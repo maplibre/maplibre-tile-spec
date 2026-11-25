@@ -80,73 +80,65 @@ function decodeVarintInt64Value(bytes: Uint8Array, pos: IntWrapper): bigint {
     return value;
 }
 
-/*
- * Since decoding Int64 values to BigInt is more than an order of magnitude slower in the tests then using a Float64,
- * this decoding method limits the max size of a Long value to 53 bits
+/**
+ * Decodes `numValues` unsigned varints of up to 64 bits into doubles, which hold them exactly up to 53 bits, and
+ * moves `offset` past the last one. The low 32 bits and the bits above them are accumulated separately, since the
+ * bitwise operators only keep 32 bits. Based on https://github.com/mapbox/pbf/blob/main/index.js
+ * @throws If a varint is longer than 10 bytes, or if `src` ends before all values are decoded.
  */
 export function decodeVarintFloat64(src: Uint8Array, offset: IntWrapper, numValues: number): Float64Array {
     const dst = new Float64Array(numValues);
+    let position = offset.get();
     for (let i = 0; i < numValues; i++) {
-        dst[i] = decodeVarintFloat64Value(src, offset);
+        let b = src[position++];
+        let low = b & 0x7f;
+        if (b < 0x80) {
+            dst[i] = low;
+            continue;
+        }
+
+        b = src[position++];
+        low |= (b & 0x7f) << 7;
+        if (b < 0x80) {
+            dst[i] = low;
+            continue;
+        }
+
+        b = src[position++];
+        low |= (b & 0x7f) << 14;
+        if (b < 0x80) {
+            dst[i] = low;
+            continue;
+        }
+
+        b = src[position++];
+        low |= (b & 0x7f) << 21;
+        if (b < 0x80) {
+            dst[i] = low;
+            continue;
+        }
+
+        b = src[position++];
+        low |= (b & 0x0f) << 28;
+        let high = (b & 0x70) >> 4;
+        for (let shift = 3; b >= 0x80; shift += 7) {
+            if (shift > 31) {
+                throw new Error("Expected varint not more than 10 bytes");
+            }
+            b = src[position++];
+            high |= (b & 0x7f) << shift;
+        }
+        dst[i] = (high >>> 0) * 0x100000000 + (low >>> 0);
     }
+
+    if (position > src.length) {
+        throw new Error(
+            `Unexpected end of buffer while decoding varints (expected ${numValues} values, buffer length ${src.length})`,
+        );
+    }
+
+    offset.set(position);
     return dst;
-}
-
-//based on https://github.com/mapbox/pbf/blob/main/index.js
-function decodeVarintFloat64Value(buf: Uint8Array, offset: IntWrapper): number {
-    let val;
-    let b;
-    b = buf[offset.get()];
-    offset.increment();
-    val = b & 0x7f;
-    if (b < 0x80) return val;
-    b = buf[offset.get()];
-    offset.increment();
-    val |= (b & 0x7f) << 7;
-    if (b < 0x80) return val;
-    b = buf[offset.get()];
-    offset.increment();
-    val |= (b & 0x7f) << 14;
-    if (b < 0x80) return val;
-    b = buf[offset.get()];
-    offset.increment();
-    val |= (b & 0x7f) << 21;
-    if (b < 0x80) return val;
-    b = buf[offset.get()];
-    val |= (b & 0x0f) << 28;
-
-    return decodeVarintRemainder(val, buf, offset);
-}
-
-function decodeVarintRemainder(l, buf, offset) {
-    let h;
-    let b;
-    b = buf[offset.get()];
-    offset.increment();
-    h = (b & 0x70) >> 4;
-    if (b < 0x80) return h * 0x100000000 + (l >>> 0);
-    b = buf[offset.get()];
-    offset.increment();
-    h |= (b & 0x7f) << 3;
-    if (b < 0x80) return h * 0x100000000 + (l >>> 0);
-    b = buf[offset.get()];
-    offset.increment();
-    h |= (b & 0x7f) << 10;
-    if (b < 0x80) return h * 0x100000000 + (l >>> 0);
-    b = buf[offset.get()];
-    offset.increment();
-    h |= (b & 0x7f) << 17;
-    if (b < 0x80) return h * 0x100000000 + (l >>> 0);
-    b = buf[offset.get()];
-    offset.increment();
-    h |= (b & 0x7f) << 24;
-    if (b < 0x80) return h * 0x100000000 + (l >>> 0);
-    b = buf[offset.get()];
-    offset.increment();
-    h |= (b & 0x01) << 31;
-    if (b < 0x80) return h * 0x100000000 + (l >>> 0);
-
-    throw new Error("Expected varint not more than 10 bytes");
 }
 
 export function decodeFastPfor(
