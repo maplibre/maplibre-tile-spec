@@ -22,6 +22,8 @@ jobs:
       ts: ${{ steps.filter.outputs.ts }}
       cpp: ${{ steps.filter.outputs.cpp }}
       docs: ${{ steps.filter.outputs.docs }}
+      actions: ${{ github.event_name != 'pull_request' || steps.filter.outputs.actions == 'true' }}
+      cargo-deps: ${{ github.event_name != 'pull_request' || steps.filter.outputs.cargo-deps == 'true' }}
       run-heavy: ${{ github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,6 +66,12 @@ jobs:
               # from the mlt CLI, so both change what its tests assert.
               - 'rust/**'
               - 'test/**'
+            actions:
+              - '.github/**'
+            cargo-deps:
+              - '.github/workflows/security.yml'
+              - 'rust/Cargo.lock'
+              - 'rust/.cargo/audit.toml'
 
   rust:
     needs: changes
@@ -108,6 +116,19 @@ jobs:
     if: needs.changes.outputs.docs == 'true'
     uses: ./.github/workflows/gh-pages.yml
     permissions: { contents: write }
+
+  security:
+    needs: changes
+    uses: ./.github/workflows/security.yml
+    with:
+      run-actions: ${{ needs.changes.outputs.actions == 'true' }}
+      run-cargo-deps: ${{ needs.changes.outputs.cargo-deps == 'true' }}
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      issues: write
+      checks: write
 
   # That no commit credits an AI tool as its author, committer or co-author
   # (`just check-commit-authors`): a pull request's own commits, whose
@@ -158,7 +179,7 @@ jobs:
           just check-commit-authors "$range"
 
   ci-passed:
-    needs: [ rust, java, ts, cpp, docs, commits ]
+    needs: [ rust, java, ts, cpp, docs, security, commits ]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -195,6 +216,6 @@ jobs:
             echo "::error::Disable auto-merge, enable it again with a message that credits AI tools with Assisted-by: trailers, then rerun this job."
             exit 1
           }
-      - run: echo "${{ toJSON(needs) }}"
+      - run: echo "${{ toJSON(needs) }}" # zizmor: ignore[template-injection]
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
