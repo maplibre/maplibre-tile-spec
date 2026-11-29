@@ -65,6 +65,13 @@ Apache-2.0 license, shall be dual licensed as above, without any
 additional terms or conditions. Similarly, any documentation or specification
 contributions shall be licensed under CC0 1.0 Universal.
 
+We follow [MapLibre's AI policy](https://github.com/maplibre/maplibre/blob/main/AI_POLICY.md):
+you stay the author of your commits.
+Credit AI tools with an `Assisted-by:` trailer, for example `Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>`,
+never as author, committer or `Co-authored-by:`, and leave out "Generated with ..." lines.
+CI rejects such commits.
+Run `just check-commit-authors` to check your branch, or `prek install` to check each commit message as you write it.
+
 ## Citing
 
 If you use MapLibre Tile in your research, please cite our paper:
