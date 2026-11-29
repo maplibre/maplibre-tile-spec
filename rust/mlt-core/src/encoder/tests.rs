@@ -3,11 +3,11 @@ use crate::encoder::model::ColumnKind;
 use crate::encoder::{ExplicitEncoder, IntEncoder, SortStrategy, StagedLayer, VertexBufferType};
 
 impl ExplicitEncoder {
-    /// Use `enc` for all integer streams, plain string encoding, and `Vec2` vertex layout.
+    /// Use `enc` for all integer streams, plain string encoding, and plain vertices.
     #[must_use]
     pub fn all(enc: IntEncoder) -> Self {
         Self {
-            vertex_buffer_type: VertexBufferType::Vec2,
+            vertex_buffer_type: VertexBufferType::Plain,
             force_stream: Box::new(|_| false),
             get_int_encoder: Box::new(move |_| enc),
             get_str_encoding: Box::new(|_| crate::encoder::StrEncoding::Plain),

@@ -7,8 +7,7 @@ use super::streams::{
     encode_level1_without_ring_buffer_length_stream, encode_level2_length_stream,
     encode_morton_vertex_streams02, encode_predicted_vertex_stream02,
     encode_predicted_xyz_vertex_stream02, encode_ring_lengths_for_mixed, encode_root_length_stream,
-    encode_vec2_vertex_stream02, encode_vec3_vertex_stream02, normalize_geometry_offsets,
-    normalize_part_offsets_for_rings, seed_curve_caches,
+    normalize_geometry_offsets, normalize_part_offsets_for_rings, seed_curve_caches,
 };
 use crate::codecs::predicted::Run;
 use crate::codecs::tri::{self, TriTrees};
@@ -19,7 +18,7 @@ use crate::decoder::{
     StreamType, Topology, VertexStorage, decode_topology, point_features, vertex_runs,
 };
 use crate::encoder::geometry::model::VertexBufferType;
-use crate::encoder::model::{PredictedVertices, StreamCtx};
+use crate::encoder::model::StreamCtx;
 use crate::encoder::{Codecs, Encoder};
 use crate::tile::ZAxis;
 use crate::{Decoder, MltError, MltResult};
@@ -475,7 +474,7 @@ impl GeometrySection02 {
         };
         let vertices = match self.z_axis {
             Some(axis) => {
-                write_xyz_vertices(&self.vertices, &runs, axis, enc, codecs)?;
+                write_xyz_vertices(&self.vertices, &runs, axis, enc)?;
                 VertexStorage::Plain
             }
             None => write_vertices(&self.vertices, &runs, tessellated, enc, codecs)?,
@@ -505,7 +504,7 @@ struct VertexRuns {
 /// Write the vertex streams and report the storage they used.
 ///
 /// Tessellated layers keep their vertices plain: no layout code pairs a triangle
-/// buffer with a vertex dictionary, so a forced dictionary falls back to [`VertexBufferType::Vec2`].
+/// buffer with a vertex dictionary, so a forced dictionary falls back to [`VertexBufferType::Plain`].
 fn write_vertices(
     vertices: &[i32],
     runs: &dyn Fn() -> MltResult<VertexRuns>,
@@ -517,20 +516,8 @@ fn write_vertices(
     enc.family_context = Family::Vertex;
 
     match (enc.override_vertex_buffer_type(), tessellated) {
-        (Some(VertexBufferType::Predicted), _) => {
-            let VertexRuns {
-                runs,
-                point_features,
-            } = runs()?;
-            encode_predicted_vertex_stream02(vertices, &runs, &point_features, enc)?;
-            return Ok(VertexStorage::Plain);
-        }
-        (Some(_), true) | (Some(VertexBufferType::Vec2), false) => {
-            encode_vec2_vertex_stream02(vertices, enc, codecs)?;
-            return Ok(VertexStorage::Plain);
-        }
-        (None, true) => {
-            write_plain_vertices(vertices, runs, enc, codecs)?;
+        (_, true) | (Some(VertexBufferType::Plain), false) => {
+            write_predicted_vertices(vertices, runs, enc)?;
             return Ok(VertexStorage::Plain);
         }
         (Some(VertexBufferType::Morton), false) => {
@@ -542,7 +529,7 @@ fn write_vertices(
     }
 
     if !dict_may_be_beneficial(vertices, enc) {
-        write_plain_vertices(vertices, runs, enc, codecs)?;
+        write_predicted_vertices(vertices, runs, enc)?;
         return Ok(VertexStorage::Plain);
     }
 
@@ -551,14 +538,27 @@ fn write_vertices(
         enc,
         codecs,
         &[
-            (VertexStorage::Plain, &|enc, codecs| {
-                write_plain_vertices(vertices, runs, enc, codecs)
+            (VertexStorage::Plain, &|enc, _| {
+                write_predicted_vertices(vertices, runs, enc)
             }),
             (VertexStorage::Dict, &|enc, codecs| {
                 encode_morton_vertex_streams02(vertices, enc, codecs)
             }),
         ],
     )
+}
+
+/// Write the plain vertex stream as predicted residuals over the layer's runs.
+fn write_predicted_vertices(
+    vertices: &[i32],
+    runs: &dyn Fn() -> MltResult<VertexRuns>,
+    enc: &mut Encoder,
+) -> MltResult<()> {
+    let VertexRuns {
+        runs,
+        point_features,
+    } = runs()?;
+    encode_predicted_vertex_stream02(vertices, &runs, &point_features, enc)
 }
 
 /// A way of writing a layer's vertex streams, and the storage it declares.
@@ -599,13 +599,10 @@ fn write_xyz_vertices(
     runs: &dyn Fn() -> MltResult<VertexRuns>,
     axis: ZAxis,
     enc: &mut Encoder,
-    codecs: &mut Codecs,
 ) -> MltResult<()> {
     enc.family_context = Family::Vertex;
     match enc.override_vertex_buffer_type() {
-        None => write_plain_xyz_vertices(vertices, runs, axis, enc, codecs),
-        Some(VertexBufferType::Vec2) => encode_vec3_vertex_stream02(vertices, axis, enc, codecs),
-        Some(VertexBufferType::Predicted) => {
+        None | Some(VertexBufferType::Plain) => {
             let VertexRuns {
                 runs,
                 point_features,
@@ -617,47 +614,4 @@ fn write_xyz_vertices(
             "Morton vertices with z coordinates, since a Morton code spans only x and y",
         )),
     }
-}
-
-/// The plain `(x, y, z)` vertex stream: componentwise delta, raced against predicted vertices when the config allows them.
-fn write_plain_xyz_vertices(
-    vertices: &[i32],
-    runs: &dyn Fn() -> MltResult<VertexRuns>,
-    axis: ZAxis,
-    enc: &mut Encoder,
-    codecs: &mut Codecs,
-) -> MltResult<()> {
-    if vertices.is_empty() || enc.config().predicted_vertices() == PredictedVertices::Off {
-        return encode_vec3_vertex_stream02(vertices, axis, enc, codecs);
-    }
-    let VertexRuns {
-        runs,
-        point_features,
-    } = runs()?;
-    let mut alt = enc.try_alternatives();
-    alt.with(|enc| encode_vec3_vertex_stream02(vertices, axis, enc, codecs))?;
-    alt.with(|enc| {
-        encode_predicted_xyz_vertex_stream02(vertices, &runs, &point_features, axis, enc)
-    })?;
-    Ok(())
-}
-
-/// The plain vertex stream the encoder picks itself: componentwise delta, raced against predicted vertices when the config allows them.
-fn write_plain_vertices(
-    vertices: &[i32],
-    runs: &dyn Fn() -> MltResult<VertexRuns>,
-    enc: &mut Encoder,
-    codecs: &mut Codecs,
-) -> MltResult<()> {
-    if vertices.is_empty() || enc.config().predicted_vertices() == PredictedVertices::Off {
-        return encode_vec2_vertex_stream02(vertices, enc, codecs);
-    }
-    let VertexRuns {
-        runs,
-        point_features,
-    } = runs()?;
-    let mut alt = enc.try_alternatives();
-    alt.with(|enc| encode_vec2_vertex_stream02(vertices, enc, codecs))?;
-    alt.with(|enc| encode_predicted_vertex_stream02(vertices, &runs, &point_features, enc))?;
-    Ok(())
 }

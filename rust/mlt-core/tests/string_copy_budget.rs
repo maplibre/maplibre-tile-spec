@@ -63,7 +63,7 @@ fn a_dictionary_entry_named_past_the_budget_is_refused() {
     )
     .unwrap();
     let explicit = ExplicitEncoder {
-        vertex_buffer_type: VertexBufferType::Vec2,
+        vertex_buffer_type: VertexBufferType::Plain,
         force_stream: Box::new(|_| false),
         get_int_encoder: Box::new(|_| IntEncoder::varint()),
         get_str_encoding: Box::new(|_| StrEncoding::Dict),

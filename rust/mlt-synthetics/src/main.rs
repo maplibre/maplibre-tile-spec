@@ -168,7 +168,7 @@ fn generate_geometry(w: &mut SynthWriter) {
         .write(w, "line_morton_curve_morton");
     geo_varint()
         .geo(LineString::new(morton_curve()))
-        .vertex_buffer_type(VertexBufferType::Vec2)
+        .vertex_buffer_type(VertexBufferType::Plain)
         .vertex_offsets(E::delta_rle_varint())
         .write(w, "line_morton_curve_no_morton");
     geo_varint()
@@ -407,7 +407,6 @@ fn wandering_line(n: usize) -> LineString<i32> {
 }
 
 fn generate_predicted_vertices(w: &mut SynthWriter) {
-    p0().predicted_vertices().write(w, "point_predicted");
     geo_varint()
         .geo(line1())
         .geo(wkt!(MULTIPOINT(6 25, 21 41, 23 69)))
@@ -416,68 +415,46 @@ fn generate_predicted_vertices(w: &mut SynthWriter) {
         .run_aligned()
         .write(w, "mix_line_mpt_polyh_pt_run_aligned");
     geo_varint()
-        .geo(line1())
-        .predicted_vertices()
-        .write(w, "line_predicted");
-    geo_varint()
-        .geo(LineString::new(morton_curve()))
-        .predicted_vertices()
-        .write(w, "line_morton_curve_predicted");
-    geo_varint()
         .geo(wandering_line(24))
-        .predicted_vertices()
+        .no_v1()
         .write(w, "line_wandering_predicted");
     geo_varint()
         .geo(wkt!(LINESTRING(196 3904, 292 3808, 388 3712, 484 3616, 580 3520, 676 3424)))
-        .predicted_vertices()
+        .no_v1()
         .write(w, "line_diagonal_predicted");
     geo_varint()
         .geo(line1())
         .geo(wkt!(MULTILINESTRING((24 10, 42 18),(30 36, 48 52, 35 62))))
-        .predicted_vertices()
+        .no_v1()
         .write(w, "multiline_predicted");
-    geo_varint()
-        .geo(poly1h())
-        .predicted_vertices()
-        .write(w, "poly_hole_predicted");
-    geo_varint()
-        .tessellate()
-        .geo(poly1h())
-        .predicted_vertices()
-        .write(w, "poly_hole_tes_predicted");
     geo_varint()
         .geo(P0)
         .geo(line1())
         .geo(poly1h())
-        .predicted_vertices()
+        .no_v1()
         .write(w, "mix_pt_line_polyh_predicted");
     geo_varint()
         .geo(wkt!(POLYGON((10 10, 10 2, 34 2, 34 10, 30 12, 26 10, 22 13, 18 10, 14 12, 10 10))))
         .geo(wkt!(POLYGON((34 10, 34 18, 10 18, 10 10, 14 12, 18 10, 22 13, 26 10, 30 12, 34 10))))
         .geo(wkt!(POLYGON((34 18, 34 26, 10 26, 10 18, 34 18))))
-        .predicted_vertices()
+        .no_v1()
         .write(w, "poly_shared_wall_predicted");
     geo_varint()
         .geo(wkt!(LINESTRING(1979 1950, 2333 2613, 2866 2790, 3227 3619, 3893 3826)))
         .geo(wkt!(LINESTRING(5 11, 530 366, 1003 669, 1150 1733, 1979 1950)))
         .geo(wkt!(LINESTRING(3986 421, 3221 1131, 2702 1475, 1979 1950)))
         .geo(wkt!(LINESTRING(1003 3900, 1517 3104, 1979 1950)))
-        .predicted_vertices()
+        .no_v1()
         .write(w, "line_junction_predicted");
     // A contour line at 25 m, whose vertices after the first need no z codeword.
     geo_varint()
-        .predicted_vertices()
+        .no_v1()
         .geo(wkt!(LINESTRING(10 40, 22 35, 35 33, 47 36, 58 44, 66 55)))
         .z(-1, decimetres(&[25; 6]))
         .write(w, "z_line_flat_predicted");
-    geo_varint()
-        .predicted_vertices()
-        .geo(poly1h())
-        .z(-1, decimetres(&[40, 41, 42, 10, 11, 12]))
-        .write(w, "z_poly_hole_predicted");
     // Three roads meet at one height, and the fourth passes over the junction on a bridge.
     geo_varint()
-        .predicted_vertices()
+        .no_v1()
         .geo(wkt!(LINESTRING(1979 1950, 2333 2613, 2866 2790, 3227 3619, 3893 3826)))
         .geo(wkt!(LINESTRING(5 11, 530 366, 1003 669, 1150 1733, 1979 1950)))
         .geo(wkt!(LINESTRING(3986 421, 3221 1131, 2702 1475, 1979 1950)))
@@ -489,10 +466,6 @@ fn generate_predicted_vertices(w: &mut SynthWriter) {
             ]),
         )
         .write(w, "z_line_junction_predicted");
-    geo_varint()
-        .predicted_vertices()
-        .meshes(0, [roof(), wall()])
-        .write(w, "mesh_roof_wall_predicted");
 }
 
 fn write_mix(w: &mut SynthWriter, current: &[usize]) {

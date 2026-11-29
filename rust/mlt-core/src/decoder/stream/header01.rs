@@ -308,7 +308,7 @@ pub(crate) fn write_stream_meta<W: io::Write>(
             ));
         }
         #[cfg(feature = "unstable-v2")]
-        LE::Vertex(VL::Xyz(..)) => {
+        LE::Vertex(VL::PredictedXyz(_)) => {
             return Err(UnsupportedLogicalEncoding(
                 meta.encoding.logical,
                 "v1, whose vertices are (x, y) pairs",
@@ -379,7 +379,7 @@ pub(crate) fn write_stream_meta<W: io::Write>(
         | LE::Vertex(VL::None | VL::Delta | VL::ComponentwiseDelta) => {}
         // Rejected before the header is written.
         #[cfg(feature = "unstable-v2")]
-        LE::Vertex(VL::Xyz(..)) => {}
+        LE::Vertex(VL::PredictedXyz(_)) => {}
         LE::Int(IL::Delta2) | LE::Vertex(VL::Predicted) => {}
         LE::Bool(BL::SelfDelimitedByteRle) => {}
     }
@@ -779,13 +779,10 @@ mod tests {
     #[test]
     fn write_rejects_xyz_vertices() {
         let step = crate::tile::ZStep::new(0).unwrap().into();
-        let logical = LogicalEncoding::Vertex(VertexLogical::Xyz(
-            step,
-            crate::decoder::XyzLogical::ComponentwiseDelta,
-        ));
-        let meta = meta(VERTEX, logical, PhysicalEncoding::VarInt, 3);
+        let logical = LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step));
+        let meta = meta(VERTEX, logical, PhysicalEncoding::None, 3);
         let err = write_stream_meta(&meta, &mut Vec::new(), false, 4).unwrap_err();
-        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(Xyz(ZAxis { step: ZStep(0), mode: Absolute }, ComponentwiseDelta)) for v1, whose vertices are (x, y) pairs");
+        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(PredictedXyz(ZAxis { step: ZStep(0), mode: Absolute })) for v1, whose vertices are (x, y) pairs");
     }
 
     #[rstest]

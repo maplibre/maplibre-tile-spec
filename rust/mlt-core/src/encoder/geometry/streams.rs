@@ -12,11 +12,7 @@ use crate::codecs::hilbert::hilbert_sort_key;
 #[cfg(feature = "unstable-v2")]
 use crate::codecs::predicted::{self, Run};
 use crate::codecs::zigzag::encode_componentwise_delta_vec2s;
-#[cfg(feature = "unstable-v2")]
-use crate::codecs::zigzag::encode_componentwise_delta_vec3s;
 use crate::decoder::GeometryType::Point;
-#[cfg(feature = "unstable-v2")]
-use crate::decoder::XyzLogical;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::stream::header02::{Family, WordWidth};
 use crate::decoder::{
@@ -354,7 +350,7 @@ pub(super) fn normalize_part_offsets_for_rings(
 }
 
 /// Whether to race the dictionary vertex layouts against
-/// the plain Vec2 layout for this geometry column.
+/// the plain vertex layout for this geometry column.
 ///
 /// Profiling showed unconditional racing is ~2× slower overall: most layers
 /// have high vertex uniqueness, where the dict layouts cannot win and the
@@ -421,7 +417,7 @@ fn get_hilbert_params(enc: &Encoder) -> CurveParams {
         .expect("hilbert_cache populated by StagedLayer::encode_into")
 }
 
-/// Encode the plain Vec2 vertex layout: componentwise-delta over the raw
+/// Encode the plain v1 vertex layout: componentwise-delta over the raw
 /// `[x0, y0, x1, y1, …]` slice.
 #[hotpath::measure]
 pub(super) fn encode_vec2_vertex_stream(
@@ -429,23 +425,16 @@ pub(super) fn encode_vec2_vertex_stream(
     enc: &mut Encoder,
     codecs: &mut Codecs,
 ) -> MltResult<u8> {
-    vec2_vertex_stream(vertices, enc, codecs, true)
+    let delta = encode_componentwise_delta_vec2s(vertices, &mut codecs.logical.u32_tmp);
+    let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Vertex), "vertex");
+    let logical = LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta);
+    write_geo_precomputed_stream(delta, ctx, logical, enc, &mut codecs.physical)
 }
 
-/// The plain Vec2 vertex layout as v2 writes it: always a stream, even an empty one.
+/// The plain v2 vertices as residuals against a guess over the layer's `runs`, always a stream, even an empty one.
 ///
 /// Every [`GeoLayout`](crate::decoder::GeoLayout) declares a vertex stream, so a layer
 /// that skipped it for having no vertices would desynchronize the reader.
-#[cfg(feature = "unstable-v2")]
-pub(super) fn encode_vec2_vertex_stream02(
-    vertices: &[i32],
-    enc: &mut Encoder,
-    codecs: &mut Codecs,
-) -> MltResult<()> {
-    vec2_vertex_stream(vertices, enc, codecs, false).map(|_| ())
-}
-
-/// The plain vertices as residuals against a guess over the layer's `runs`, with the guesses that store fewest bytes.
 #[cfg(feature = "unstable-v2")]
 pub(super) fn encode_predicted_vertex_stream02(
     vertices: &[i32],
@@ -475,14 +464,14 @@ pub(super) fn encode_predicted_xyz_vertex_stream02(
     let payload = predicted_payload::<3>(vertices, runs, point_features, enc)?;
     let meta = StreamMeta::new2(
         StreamType::Data(DictionaryType::Vertex),
-        LogicalEncoding::Vertex(VertexLogical::Xyz(axis, XyzLogical::Predicted)),
+        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(axis)),
         PhysicalEncoding::None,
         vertices.len(),
     )?;
     write_stream_payload(enc, meta, false, &payload)
 }
 
-/// The predicted payload of `D`-component `vertices`, written the way the config's [`PredictedVertices`] says, or the full search when it says off.
+/// The predicted payload of `D`-component `vertices`, written the way the config's [`PredictedVertices`] says.
 #[cfg(feature = "unstable-v2")]
 fn predicted_payload<const D: usize>(
     vertices: &[i32],
@@ -492,25 +481,11 @@ fn predicted_payload<const D: usize>(
 ) -> MltResult<Vec<u8>> {
     match enc.config().predicted_vertices() {
         PredictedVertices::Fast => predicted::encode_fast::<D>(vertices, runs),
-        PredictedVertices::Off | PredictedVertices::Smallest => {
-            predicted::encode::<D>(vertices, runs)
-        }
+        PredictedVertices::Smallest => predicted::encode::<D>(vertices, runs),
         PredictedVertices::RunAligned => {
             predicted::encode_run_aligned::<D>(vertices, runs, point_features)
         }
     }
-}
-
-fn vec2_vertex_stream(
-    vertices: &[i32],
-    enc: &mut Encoder,
-    codecs: &mut Codecs,
-    skip_empty: bool,
-) -> MltResult<u8> {
-    let delta = encode_componentwise_delta_vec2s(vertices, &mut codecs.logical.u32_tmp);
-    let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Vertex), "vertex");
-    let logical = LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta);
-    write_geo_precomputed_stream(delta, ctx, logical, enc, &mut codecs.physical, skip_empty)
 }
 
 /// Encode a Morton-keyed vertex dictionary: per-vertex offsets stream
@@ -531,7 +506,7 @@ pub(super) fn encode_morton_vertex_streams(
     let delta = encode_morton_deltas(&dict, &mut codecs.logical.u32_tmp);
     let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Morton), "vertex");
     let logical = LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton));
-    n += write_geo_precomputed_stream(delta, ctx, logical, enc, &mut codecs.physical, true)?;
+    n += write_geo_precomputed_stream(delta, ctx, logical, enc, &mut codecs.physical)?;
     Ok(n)
 }
 
@@ -566,7 +541,7 @@ pub(super) fn encode_hilbert_vertex_streams(
     encode_componentwise_delta_vec2s(&dict_xy, &mut offsets);
     let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Vertex), "vertex");
     let logical = LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta);
-    n += write_geo_precomputed_stream(&offsets, ctx, logical, enc, &mut codecs.physical, true)?;
+    n += write_geo_precomputed_stream(&offsets, ctx, logical, enc, &mut codecs.physical)?;
 
     codecs.logical.hilbert_offsets = offsets;
     codecs.logical.hilbert_dict_xy = dict_xy;
@@ -591,29 +566,12 @@ pub(super) fn encode_morton_vertex_streams02(
     let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Morton), "vertex");
     let logical = LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton));
     enc.family_context = Family::Vertex;
-    write_geo_precomputed_stream(&delta, ctx, logical, enc, &mut codecs.physical, true)?;
+    write_geo_precomputed_stream(&delta, ctx, logical, enc, &mut codecs.physical)?;
     codecs.logical.u32_tmp = delta;
 
     let ctx = StreamCtx::geom(StreamType::Offset(OffsetType::Vertex), "vertex_offsets");
     enc.family_context = Family::Int(WordWidth::W32);
     write_geo_u32_stream(&offsets, ctx, enc, codecs)?;
-    Ok(())
-}
-
-/// The plain `(x, y, z)` vertex layout v2 writes: componentwise delta over `[x0, y0, z0, …]`.
-///
-/// Always a stream, even an empty one, as [`encode_vec2_vertex_stream02`] writes.
-#[cfg(feature = "unstable-v2")]
-pub(super) fn encode_vec3_vertex_stream02(
-    vertices: &[i32],
-    axis: ZAxis,
-    enc: &mut Encoder,
-    codecs: &mut Codecs,
-) -> MltResult<()> {
-    let delta = encode_componentwise_delta_vec3s(vertices, &mut codecs.logical.u32_tmp);
-    let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Vertex), "vertex");
-    let logical = LogicalEncoding::Vertex(VertexLogical::Xyz(axis, XyzLogical::ComponentwiseDelta));
-    write_geo_precomputed_stream(delta, ctx, logical, enc, &mut codecs.physical, false)?;
     Ok(())
 }
 
@@ -648,11 +606,10 @@ fn write_geo_precomputed_stream(
     logical: LogicalEncoding,
     enc: &mut Encoder,
     physical: &mut PhysicalCodecs,
-    skip_empty: bool,
 ) -> MltResult<u8> {
     use PhysicalEncoding as PE;
 
-    if data.is_empty() && skip_empty && !enc.force_stream(&ctx) {
+    if data.is_empty() && !enc.force_stream(&ctx) {
         return Ok(0);
     }
     if let Some(int_enc) = enc.override_int_enc(&ctx) {

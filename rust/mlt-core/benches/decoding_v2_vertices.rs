@@ -27,8 +27,12 @@ fn configs() -> Vec<(&'static str, EncoderConfig)> {
     vec![
         ("mlt-v2", cfg_v2()),
         (
-            "mlt-v2-componentwise-delta",
-            cfg_v2().with_predicted_vertices(PredictedVertices::Off),
+            "mlt-v2-fast-guesses",
+            cfg_v2().with_predicted_vertices(PredictedVertices::Fast),
+        ),
+        (
+            "mlt-v2-run-aligned",
+            cfg_v2().with_predicted_vertices(PredictedVertices::RunAligned),
         ),
         ("mlt-v2-vertex-sort", cfg_v2().with_vertex_sort(true)),
         (

@@ -256,13 +256,14 @@ pub enum VertexLogical {
     None,
     /// Only the tag `0x01` codec reads it.
     Delta,
+    /// Only the tag `0x01` codec reads it.
     ComponentwiseDelta,
     MortonDelta(Morton),
     /// Residuals against a guess from the decoded vertices, coded over the runs of the layer's topology.
     Predicted,
-    /// Interleaved `(x, y, z)` triples, whose z lie on the grid of the step.
+    /// Predicted interleaved `(x, y, z)` triples, whose z lie on the grid of the step.
     #[cfg(feature = "unstable-v2")]
-    Xyz(ZAxis, XyzLogical),
+    PredictedXyz(ZAxis),
 }
 
 impl VertexLogical {
@@ -273,19 +274,9 @@ impl VertexLogical {
             Self::None | Self::Delta | Self::ComponentwiseDelta | Self::Predicted => 2,
             Self::MortonDelta(_) => 1,
             #[cfg(feature = "unstable-v2")]
-            Self::Xyz(..) => 3,
+            Self::PredictedXyz(_) => 3,
         }
     }
-}
-
-/// Logical encoding of an `(x, y, z)` vertex stream.
-///
-/// A Morton code spans only `x` and `y`, so there is no Morton member.
-#[cfg(feature = "unstable-v2")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum XyzLogical {
-    ComponentwiseDelta,
-    Predicted,
 }
 
 /// How should the stream be interpreted at the logical level (second pass of decoding)
@@ -617,11 +608,7 @@ impl Display for LogicalEncoding {
                     VertexLogical::MortonDelta(_) => "morton-delta",
                     VertexLogical::Predicted => "predicted",
                     #[cfg(feature = "unstable-v2")]
-                    VertexLogical::Xyz(_, XyzLogical::ComponentwiseDelta) => {
-                        "xyz-componentwise-delta"
-                    }
-                    #[cfg(feature = "unstable-v2")]
-                    VertexLogical::Xyz(_, XyzLogical::Predicted) => "xyz-predicted",
+                    VertexLogical::PredictedXyz(_) => "xyz-predicted",
                 },
             ),
         };
@@ -750,17 +737,12 @@ mod tests {
     }
 
     #[cfg(feature = "unstable-v2")]
-    #[rstest]
-    #[case::componentwise_delta(XyzLogical::ComponentwiseDelta, "vertex/xyz-componentwise-delta")]
-    #[case::predicted(XyzLogical::Predicted, "vertex/xyz-predicted")]
-    fn every_xyz_encoding_renders_kind_then_encoding(
-        #[case] xyz: XyzLogical,
-        #[case] expected: &str,
-    ) {
+    #[test]
+    fn predicted_xyz_renders_kind_then_encoding() {
         let step = ZStep::new(0).unwrap().into();
         assert_eq!(
-            LogicalEncoding::Vertex(VertexLogical::Xyz(step, xyz)).to_string(),
-            expected
+            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step)).to_string(),
+            "vertex/xyz-predicted"
         );
     }
 
@@ -797,7 +779,7 @@ mod tests {
     #[case::pairs(LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta), 6, 3)]
     #[case::morton_codes(LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton())), 6, 6)]
     #[cfg_attr(feature = "unstable-v2", case::triples(
-        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap().into(), XyzLogical::ComponentwiseDelta)),
+        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(ZStep::new(0).unwrap().into())),
         6,
         2
     ))]
@@ -820,7 +802,7 @@ mod tests {
     #[rstest]
     #[case::pairs(LogicalEncoding::Vertex(VertexLogical::Delta), 5, 2)]
     #[cfg_attr(feature = "unstable-v2", case::triples(
-        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap().into(), XyzLogical::ComponentwiseDelta)),
+        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(ZStep::new(0).unwrap().into())),
         4,
         3
     ))]

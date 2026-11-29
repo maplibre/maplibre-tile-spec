@@ -197,35 +197,40 @@ fn polygons_that_share_walls_are_stored_as_run_aligned_copies_under_diffable() {
 }
 
 #[test]
-fn copies_make_a_strip_of_polygons_smaller() {
+fn copies_make_a_strip_of_polygons_smaller_than_fixed_guesses() {
     let source = layer(strip(0));
-    let unpredicted = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
+    let fast = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
         .with_wire_version(WireVersion::V02)
         .with_tessellation(Tessellation::Off)
-        .with_predicted_vertices(PredictedVertices::Off);
+        .with_predicted_vertices(PredictedVertices::Fast);
     let predicted = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
         .with_wire_version(WireVersion::V02)
         .with_tessellation(Tessellation::Off)
         .with_predicted_vertices(PredictedVertices::Smallest);
-    let without = source.encode(unpredicted).unwrap();
+    let without = source.encode(fast).unwrap();
     let with = source.encode(predicted).unwrap();
-    assert_eq!((without.len(), with.len()), (201, 131));
+    assert_debug_snapshot!((without.len(), with.len()), @"
+    (
+        165,
+        131,
+    )
+    ");
 }
 
 #[test]
 fn polygons_that_share_walls_come_back_unchanged_without_vertex_sort() {
     let source = layer(strip(3));
-    let unpredicted = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
+    let fast = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
         .with_wire_version(WireVersion::V02)
         .with_tessellation(Tessellation::Off)
-        .with_predicted_vertices(PredictedVertices::Off);
+        .with_predicted_vertices(PredictedVertices::Fast);
     let predicted = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
         .with_wire_version(WireVersion::V02)
         .with_tessellation(Tessellation::Off)
         .with_predicted_vertices(PredictedVertices::Smallest);
     assert_eq!(
         decode(&source.encode(predicted).unwrap()),
-        decode(&source.encode(unpredicted).unwrap())
+        decode(&source.encode(fast).unwrap())
     );
 }
 
@@ -264,17 +269,17 @@ fn lines_that_meet_at_a_junction_are_stored_as_line_endpoint_references() {
 #[test]
 fn lines_that_meet_at_a_junction_come_back_unchanged_without_vertex_sort() {
     let source = layer(star());
-    let unpredicted = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
+    let fast = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
         .with_wire_version(WireVersion::V02)
         .with_tessellation(Tessellation::Off)
-        .with_predicted_vertices(PredictedVertices::Off);
+        .with_predicted_vertices(PredictedVertices::Fast);
     let predicted = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
         .with_wire_version(WireVersion::V02)
         .with_tessellation(Tessellation::Off)
         .with_predicted_vertices(PredictedVertices::Smallest);
     assert_eq!(
         decode(&source.encode(predicted).unwrap()),
-        decode(&source.encode(unpredicted).unwrap())
+        decode(&source.encode(fast).unwrap())
     );
 }
 

@@ -102,7 +102,7 @@ fn a_plain_fsst_string_column_walks_and_decodes() {
     )
     .unwrap();
     let explicit = ExplicitEncoder {
-        vertex_buffer_type: VertexBufferType::Vec2,
+        vertex_buffer_type: VertexBufferType::Plain,
         force_stream: Box::new(|_| false),
         get_int_encoder: Box::new(|_| IntEncoder::varint()),
         get_str_encoding: Box::new(|_| StrEncoding::Fsst),

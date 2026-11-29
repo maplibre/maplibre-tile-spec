@@ -515,11 +515,10 @@ fn decode_vertex_stream(
     #[cfg(feature = "unstable-v2")]
     {
         use crate::codecs::predicted;
-        use crate::decoder::XyzLogical;
 
         let components = match stream.meta.encoding.logical {
             LogicalEncoding::Vertex(VertexLogical::Predicted) => Some(2_u32),
-            LogicalEncoding::Vertex(VertexLogical::Xyz(_, XyzLogical::Predicted)) => Some(3),
+            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_)) => Some(3),
             LogicalEncoding::Int(_)
             | LogicalEncoding::Bool(_)
             | LogicalEncoding::Float(_)
@@ -637,7 +636,7 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
                 StreamType::Data(v) => match v {
                     DictionaryType::Vertex | DictionaryType::Morton => {
                         #[cfg(feature = "unstable-v2")]
-                        if let LogicalEncoding::Vertex(VertexLogical::Xyz(step, _)) =
+                        if let LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step)) =
                             stream.meta.encoding.logical
                         {
                             z_axis = Some(step);

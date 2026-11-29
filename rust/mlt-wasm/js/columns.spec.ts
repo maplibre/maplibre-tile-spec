@@ -184,13 +184,21 @@ function varint(value: number): Uint8Array {
   return Uint8Array.from(bytes);
 }
 
+/** A predicted vertex payload of `count` vertices at the origin, over `classes` classes that each take a zero parameter byte. */
+function originPredicted(count: number, classes: number): Uint8Array {
+  const bits = new Uint8Array(Math.ceil(count / 4)).fill(0xff);
+  if (count % 4 !== 0) {
+    bits[bits.length - 1] = (1 << (2 * (count % 4))) - 1;
+  }
+  return concat(new Uint8Array(1 + classes), bits);
+}
+
 function repeatedDictTile(
   kind: "property" | "sharedDict" | "mValue",
   features: number,
   entryBytes: number,
 ): Uint8Array {
   const name = new TextEncoder().encode("layer1");
-  const vertices = new Uint8Array(features * 2);
   const entryLen = varint(entryBytes);
   const dictLengths = concat(
     Uint8Array.of(0x88, 0x01),
@@ -231,10 +239,10 @@ function repeatedDictTile(
       Uint8Array.of(0x04, 0x08),
       varint(partLen.length),
       partLen,
-      Uint8Array.of(0x88),
+      Uint8Array.of(0x90),
       varint(features),
-      varint(vertices.length),
-      vertices,
+      varint(originPredicted(features, 3).length),
+      originPredicted(features, 3),
     );
     const mCodes = concat(
       Uint8Array.of(0xa1),
@@ -260,9 +268,9 @@ function repeatedDictTile(
     name,
     Uint8Array.of(0x10),
     varint(features),
-    Uint8Array.of(0x00, 0x08),
-    varint(vertices.length),
-    vertices,
+    Uint8Array.of(0x00, 0x10),
+    varint(originPredicted(features, 1).length),
+    originPredicted(features, 1),
     columns,
   );
   return concat(varint(body.length), body);

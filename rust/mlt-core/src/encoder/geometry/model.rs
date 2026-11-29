@@ -3,9 +3,9 @@
 #[cfg_attr(test, derive(proptest_derive::Arbitrary))]
 #[cfg_attr(all(not(test), feature = "arbitrary"), derive(arbitrary::Arbitrary))]
 pub enum VertexBufferType {
-    /// Standard 2D `(x, y)` pairs encoded with componentwise delta.
+    /// Every vertex in order: componentwise delta under v1, predicted residuals under v2.
     #[default]
-    Vec2,
+    Plain,
     /// Morton (Z-order) dictionary encoding:
     /// Unique vertices are sorted by their Morton code and stored once.
     /// Each vertex position in the stream is replaced by its index into that dictionary.
@@ -15,7 +15,4 @@ pub enum VertexBufferType {
     /// componentwise-delta encoded. Each vertex position in the stream is replaced
     /// by its index into that dictionary.
     Hilbert,
-    /// Vertices as residuals against a guess from the decoded vertices, over `(x, y)` pairs or `(x, y, z)` triples.
-    /// Only v2 can write it.
-    Predicted,
 }
