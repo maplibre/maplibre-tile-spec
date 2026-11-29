@@ -6,7 +6,7 @@ import {
     greatestMultiple,
     normalizePageSize,
     roundUpToMultipleOf32,
-} from "./fastPforShared.js";
+} from "./fastPforShared.ts";
 
 describe("FastPforShared", () => {
     describe("endian helpers", () => {

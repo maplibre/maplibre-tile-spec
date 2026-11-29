@@ -1,6 +1,6 @@
-import { createFlatGeometryVector } from "./flatGeometryVector.js";
-import type { CoordinatesArray } from "./geometryVector.js";
-import type { TopologyVector } from "./topologyVector.js";
+import { createFlatGeometryVector } from "./flatGeometryVector.ts";
+import type { CoordinatesArray } from "./geometryVector.ts";
+import type { TopologyVector } from "./topologyVector.ts";
 
 export abstract class GpuVector implements Iterable<CoordinatesArray> {
     protected constructor(

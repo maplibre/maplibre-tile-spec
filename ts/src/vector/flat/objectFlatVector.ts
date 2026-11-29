@@ -1,5 +1,5 @@
-import Vector from "../vector.js";
-import type BitVector from "./bitVector.js";
+import Vector from "../vector.ts";
+import type BitVector from "./bitVector.ts";
 
 /**
  * Holds already-decoded values of arbitrary shape, one per feature.

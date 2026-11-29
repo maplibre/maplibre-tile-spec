@@ -1,15 +1,15 @@
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.js";
-import { DictionaryType } from "../metadata/tile/dictionaryType.js";
-import { LengthType } from "../metadata/tile/lengthType.js";
-import { OffsetType } from "../metadata/tile/offsetType.js";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.js";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.js";
-import IntWrapper from "../decoding/intWrapper.js";
-import { encodeUtf8Strings, concatenateBuffers } from "./encodingUtils.js";
-import { encodeVarintInt32Value, encodeVarintInt32 } from "./integerEncodingUtils.js";
-import { encodePresentStream } from "./propertyEncoder.js";
-import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder.js";
-import type { LogicalStreamType } from "../metadata/tile/logicalStreamType.js";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
+import { LengthType } from "../metadata/tile/lengthType.ts";
+import { OffsetType } from "../metadata/tile/offsetType.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import { encodeUtf8Strings, concatenateBuffers } from "./encodingUtils.ts";
+import { encodeVarintInt32Value, encodeVarintInt32 } from "./integerEncodingUtils.ts";
+import { encodePresentStream } from "./propertyEncoder.ts";
+import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import type { LogicalStreamType } from "../metadata/tile/logicalStreamType.ts";
 
 /**
  * Encodes plain strings into a complete stream with PRESENT (if needed), LENGTH, and DATA streams.

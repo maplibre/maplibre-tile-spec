@@ -1,8 +1,8 @@
-import type IntWrapper from "./intWrapper.js";
-import { VectorType } from "../vector/vectorType.js";
-import type BitVector from "../vector/flat/bitVector.js";
-import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder.js";
-import { unpackNullableBoolean, unpackNullable } from "./unpackNullableUtils.js";
+import type IntWrapper from "./intWrapper.ts";
+import { VectorType } from "../vector/vectorType.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
+import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import { unpackNullableBoolean, unpackNullable } from "./unpackNullableUtils.ts";
 
 export function skipColumn(numStreams: number, tile: Uint8Array, offset: IntWrapper) {
     //TODO: add size of column in Mlt for fast skipping

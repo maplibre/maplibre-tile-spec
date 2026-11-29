@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { decodeStreamHeaders } from "../decoding/decodingTestUtils.js";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.js";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.js";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.js";
-import { encodeDictionaryStrings, encodePlainStrings } from "./stringEncoder.js";
+import { decodeStreamHeaders } from "../decoding/decodingTestUtils.ts";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { encodeDictionaryStrings, encodePlainStrings } from "./stringEncoder.ts";
 
 describe("stringEncoder", () => {
     it("writes plain strings as a byte-RLE Present stream, their lengths, then their bytes", () => {

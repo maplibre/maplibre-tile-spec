@@ -1,4 +1,4 @@
-import type { SelectionVector } from "./selectionVector.js";
+import type { SelectionVector } from "./selectionVector.ts";
 
 /**
  * Array-based SelectionVector for non-sequential selections.

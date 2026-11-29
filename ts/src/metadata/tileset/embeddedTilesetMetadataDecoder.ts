@@ -1,7 +1,7 @@
-import type IntWrapper from "../../decoding/intWrapper.js";
-import { decodeVarintInt32 } from "../../decoding/integerDecodingUtils.js";
-import type { Column, FeatureTableSchema, Field, TileSetMetadata } from "./tilesetMetadata.js";
-import { ColumnTypeCode, columnTypeHasChildren, columnTypeHasName, decodeColumnType } from "./typeMap.js";
+import type IntWrapper from "../../decoding/intWrapper.ts";
+import { decodeVarintInt32 } from "../../decoding/integerDecodingUtils.ts";
+import type { Column, FeatureTableSchema, Field, TileSetMetadata } from "./tilesetMetadata.ts";
+import { ColumnTypeCode, columnTypeHasChildren, columnTypeHasName, decodeColumnType } from "./typeMap.ts";
 
 const textDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
 

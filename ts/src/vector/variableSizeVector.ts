@@ -1,5 +1,5 @@
-import type BitVector from "./flat/bitVector.js";
-import Vector from "./vector.js";
+import type BitVector from "./flat/bitVector.ts";
+import Vector from "./vector.ts";
 
 export abstract class VariableSizeVector<T extends ArrayBufferView, K> extends Vector<T, K> {
     protected constructor(

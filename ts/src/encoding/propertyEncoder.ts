@@ -1,10 +1,10 @@
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.js";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.js";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.js";
-import { DictionaryType } from "../metadata/tile/dictionaryType.js";
-import type { StreamMetadata, RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.js";
-import IntWrapper from "../decoding/intWrapper.js";
-import { encodeBooleanRle, encodeFloatsLE, encodeDoubleLE } from "./encodingUtils.js";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
+import type { StreamMetadata, RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import { encodeBooleanRle, encodeFloatsLE, encodeDoubleLE } from "./encodingUtils.ts";
 import {
     encodeVarintInt32Value,
     encodeVarintInt32,
@@ -12,7 +12,7 @@ import {
     encodeZigZagInt32Value,
     encodeZigZagInt64Value,
     encodeZigZagInt32,
-} from "./integerEncodingUtils.js";
+} from "./integerEncodingUtils.ts";
 
 /**
  * Encodes INT_32 values with NONE encoding (no delta, no RLE)

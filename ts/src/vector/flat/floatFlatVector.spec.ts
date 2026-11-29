@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { FloatFlatVector } from "./floatFlatVector.js";
+import { FloatFlatVector } from "./floatFlatVector.ts";
 
 describe("FloatFlatVector", () => {
     it("should construct and return values correctly", () => {

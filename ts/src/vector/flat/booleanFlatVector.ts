@@ -1,5 +1,5 @@
-import type BitVector from "./bitVector.js";
-import Vector from "../vector.js";
+import type BitVector from "./bitVector.ts";
+import Vector from "../vector.ts";
 
 export class BooleanFlatVector extends Vector<Uint8Array, boolean> {
     private readonly dataVector: BitVector;

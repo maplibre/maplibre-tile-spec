@@ -1,5 +1,5 @@
-import { GpuVector } from "./gpuVector.js";
-import type { TopologyVector } from "./topologyVector.js";
+import { GpuVector } from "./gpuVector.ts";
+import type { TopologyVector } from "./topologyVector.ts";
 
 export function createConstGpuVector(
     numGeometries: number,

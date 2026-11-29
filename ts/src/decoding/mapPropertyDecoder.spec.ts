@@ -1,18 +1,18 @@
 import { describe, it, expect } from "vitest";
-import { decodePropertyColumn } from "./propertyDecoder.js";
-import { decodeMapPropertyColumn } from "./mapPropertyDecoder.js";
-import IntWrapper from "./intWrapper.js";
-import type Vector from "../vector/vector.js";
-import { ColumnScope, ComplexType, ScalarType, type Column, type Field } from "../metadata/tileset/tilesetMetadata.js";
-import { ObjectFlatVector } from "../vector/flat/objectFlatVector.js";
-import { encodeMapPropertyColumn, type MapEncodingOptions, type MapValue } from "../encoding/mapPropertyEncoder.js";
-import { MapControlValue } from "../metadata/tile/mapControlValue.js";
-import { MapMask } from "../metadata/tile/mapMask.js";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.js";
-import { createStream } from "./decodingTestUtils.js";
-import { concatenateBuffers, encodeBooleanRle } from "../encoding/encodingUtils.js";
-import { encodeInt32NoneColumn, encodeUint32Column } from "../encoding/propertyEncoder.js";
-import { encodePlainStrings } from "../encoding/stringEncoder.js";
+import { decodePropertyColumn } from "./propertyDecoder.ts";
+import { decodeMapPropertyColumn } from "./mapPropertyDecoder.ts";
+import IntWrapper from "./intWrapper.ts";
+import type Vector from "../vector/vector.ts";
+import { ColumnScope, ComplexType, ScalarType, type Column, type Field } from "../metadata/tileset/tilesetMetadata.ts";
+import { ObjectFlatVector } from "../vector/flat/objectFlatVector.ts";
+import { encodeMapPropertyColumn, type MapEncodingOptions, type MapValue } from "../encoding/mapPropertyEncoder.ts";
+import { MapControlValue } from "../metadata/tile/mapControlValue.ts";
+import { MapMask } from "../metadata/tile/mapMask.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { createStream } from "./decodingTestUtils.ts";
+import { concatenateBuffers, encodeBooleanRle } from "../encoding/encodingUtils.ts";
+import { encodeInt32NoneColumn, encodeUint32Column } from "../encoding/propertyEncoder.ts";
+import { encodePlainStrings } from "../encoding/stringEncoder.ts";
 
 function createMapColumnMetadata(name: string, childNames: string[] = []): Column {
     const children: Field[] = childNames.map((childName) => ({

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { decodeField, decodeEmbeddedTileSetMetadata } from "./embeddedTilesetMetadataDecoder.js";
-import IntWrapper from "../../decoding/intWrapper.js";
-import { concatenateBuffers } from "../../decoding/decodingTestUtils.js";
-import { ComplexType, LogicalScalarType, ScalarType } from "./tilesetMetadata.js";
+import { decodeField, decodeEmbeddedTileSetMetadata } from "./embeddedTilesetMetadataDecoder.ts";
+import IntWrapper from "../../decoding/intWrapper.ts";
+import { concatenateBuffers } from "../../decoding/decodingTestUtils.ts";
+import { ComplexType, LogicalScalarType, ScalarType } from "./tilesetMetadata.ts";
 import {
     encodeChildCount,
     encodeFieldName,
     encodeTypeCode,
     scalarTypeCode,
-} from "../../encoding/embeddedTilesetMetadataEncoder.js";
+} from "../../encoding/embeddedTilesetMetadataEncoder.ts";
 
 const STRUCT_TYPE_CODE = 30;
 

@@ -1,4 +1,4 @@
-import Vector from "../vector.js";
+import Vector from "../vector.ts";
 
 export abstract class SequenceVector<T extends ArrayBufferView, K> extends Vector<T, K> {
     protected readonly delta: K;

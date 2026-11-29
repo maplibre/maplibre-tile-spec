@@ -1,4 +1,4 @@
-import BitVector from "../vector/flat/bitVector.js";
+import BitVector from "../vector/flat/bitVector.ts";
 
 /**
  * Type constraint for TypedArray types that can be unpacked

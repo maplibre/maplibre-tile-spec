@@ -1,7 +1,7 @@
-import { ColumnTypeCode } from "../metadata/tileset/typeMap.js";
-import IntWrapper from "../decoding/intWrapper.js";
-import { encodeVarintInt32Value } from "./integerEncodingUtils.js";
-import { concatenateBuffers } from "../decoding/decodingTestUtils.js";
+import { ColumnTypeCode } from "../metadata/tileset/typeMap.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import { encodeVarintInt32Value } from "./integerEncodingUtils.ts";
+import { concatenateBuffers } from "../decoding/decodingTestUtils.ts";
 
 /**
  * Encodes a single typeCode as a varint.

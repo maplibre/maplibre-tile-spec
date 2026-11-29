@@ -1,5 +1,5 @@
-import type BitVector from "../flat/bitVector.js";
-import Vector from "../vector.js";
+import type BitVector from "../flat/bitVector.ts";
+import Vector from "../vector.ts";
 
 export class Int64ConstVector extends Vector<BigInt64Array | BigUint64Array, bigint> {
     public constructor(name: string, value: bigint, sizeOrNullabilityBuffer: number | BitVector, isSigned: boolean) {

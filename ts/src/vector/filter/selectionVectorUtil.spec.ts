@@ -3,10 +3,10 @@ import {
     createSelectionVector,
     createNullableSelectionVector,
     updateNullableSelectionVector,
-} from "./selectionVectorUtils.js";
-import { FlatSelectionVector } from "./flatSelectionVector.js";
-import { SequenceSelectionVector } from "./sequenceSelectionVector.js";
-import BitVector from "../flat/bitVector.js";
+} from "./selectionVectorUtils.ts";
+import { FlatSelectionVector } from "./flatSelectionVector.ts";
+import { SequenceSelectionVector } from "./sequenceSelectionVector.ts";
+import BitVector from "../flat/bitVector.ts";
 
 describe("selectionVectorUtils", () => {
     describe("createSelectionVector", () => {

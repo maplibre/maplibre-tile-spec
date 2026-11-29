@@ -1,4 +1,4 @@
-import type { SelectionVector } from "./selectionVector.js";
+import type { SelectionVector } from "./selectionVector.ts";
 
 /**
  * Memory-efficient SelectionVector for arithmetic sequences (base + index * delta).

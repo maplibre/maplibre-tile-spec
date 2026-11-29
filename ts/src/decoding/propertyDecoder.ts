@@ -1,17 +1,17 @@
-import type IntWrapper from "./intWrapper.js";
-import { type Column, ComplexType, type ScalarColumn, ScalarType } from "../metadata/tileset/tilesetMetadata.js";
-import type Vector from "../vector/vector.js";
-import BitVector from "../vector/flat/bitVector.js";
-import { decodeStreamMetadata, type RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.js";
-import { VectorType } from "../vector/vectorType.js";
-import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.js";
-import { DoubleFlatVector } from "../vector/flat/doubleFlatVector.js";
-import { FloatFlatVector } from "../vector/flat/floatFlatVector.js";
-import { Int64ConstVector } from "../vector/constant/int64ConstVector.js";
-import { Int64FlatVector } from "../vector/flat/int64FlatVector.js";
-import { Int32FlatVector } from "../vector/flat/int32FlatVector.js";
-import { Int32ConstVector } from "../vector/constant/int32ConstVector.js";
-import { decodeBooleanRle, decodeDoublesLE, decodeFloatsLE, skipColumn } from "./decodingUtils.js";
+import type IntWrapper from "./intWrapper.ts";
+import { type Column, ComplexType, type ScalarColumn, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
+import type Vector from "../vector/vector.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import { decodeStreamMetadata, type RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import { VectorType } from "../vector/vectorType.ts";
+import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
+import { DoubleFlatVector } from "../vector/flat/doubleFlatVector.ts";
+import { FloatFlatVector } from "../vector/flat/floatFlatVector.ts";
+import { Int64ConstVector } from "../vector/constant/int64ConstVector.ts";
+import { Int64FlatVector } from "../vector/flat/int64FlatVector.ts";
+import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
+import { Int32ConstVector } from "../vector/constant/int32ConstVector.ts";
+import { decodeBooleanRle, decodeDoublesLE, decodeFloatsLE, skipColumn } from "./decodingUtils.ts";
 import {
     decodeSignedConstInt32Stream,
     decodeSignedConstInt64Stream,
@@ -24,11 +24,11 @@ import {
     decodeSequenceInt32Stream,
     decodeSequenceInt64Stream,
     getVectorType,
-} from "./integerStreamDecoder.js";
-import { Int32SequenceVector } from "../vector/sequence/int32SequenceVector.js";
-import { Int64SequenceVector } from "../vector/sequence/int64SequenceVector.js";
-import { decodeSharedDictionary, decodeString } from "./stringDecoder.js";
-import { decodeMapPropertyColumn } from "./mapPropertyDecoder.js";
+} from "./integerStreamDecoder.ts";
+import { Int32SequenceVector } from "../vector/sequence/int32SequenceVector.ts";
+import { Int64SequenceVector } from "../vector/sequence/int64SequenceVector.ts";
+import { decodeSharedDictionary, decodeString } from "./stringDecoder.ts";
+import { decodeMapPropertyColumn } from "./mapPropertyDecoder.ts";
 
 export function decodePropertyColumn(
     data: Uint8Array,

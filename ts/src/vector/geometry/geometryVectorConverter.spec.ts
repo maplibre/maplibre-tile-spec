@@ -1,10 +1,10 @@
 import Point from "@mapbox/point-geometry";
 import { describe, it, expect } from "vitest";
-import { convertGeometryVector } from "./geometryVectorConverter.js";
-import { GEOMETRY_TYPE } from "./geometryType.js";
-import { VertexBufferType } from "./vertexBufferType.js";
-import { encodeZOrderCurve } from "../../encoding/zOrderCurveEncoder.js";
-import type { GeometryVector, MortonSettings } from "./geometryVector.js";
+import { convertGeometryVector } from "./geometryVectorConverter.ts";
+import { GEOMETRY_TYPE } from "./geometryType.ts";
+import { VertexBufferType } from "./vertexBufferType.ts";
+import { encodeZOrderCurve } from "../../encoding/zOrderCurveEncoder.ts";
+import type { GeometryVector, MortonSettings } from "./geometryVector.ts";
 import {
     encodeLineStringGeometryVector,
     encodeLineStringGeometryVectorWithMortonEncoding,
@@ -22,9 +22,9 @@ import {
     encodePolygonGeometryVector,
     encodePolygonGeometryVectorWithMortonOffsets,
     encodePolygonGeometryVectorWithOffsets,
-} from "../../encoding/constGeometryVectorEncoder.js";
-import { ConstGeometryVector } from "./constGeometryVector.js";
-import { FlatGeometryVector } from "./flatGeometryVector.js";
+} from "../../encoding/constGeometryVectorEncoder.ts";
+import { ConstGeometryVector } from "./constGeometryVector.ts";
+import { FlatGeometryVector } from "./flatGeometryVector.ts";
 
 describe("POINT - sequential vertex buffer (no vertexOffsets)", () => {
     it("creates a single point from the vertex buffer", () => {

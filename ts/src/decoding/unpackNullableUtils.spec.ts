@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { unpackNullable, unpackNullableBoolean } from "./unpackNullableUtils.js";
-import BitVector from "../vector/flat/bitVector.js";
-import { packNullable, packNullableBoolean } from "../encoding/packNullableUtils.js";
+import { unpackNullable, unpackNullableBoolean } from "./unpackNullableUtils.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import { packNullable, packNullableBoolean } from "../encoding/packNullableUtils.ts";
 
 describe("unpackNullableUtils", () => {
     describe("unpackNullable", () => {

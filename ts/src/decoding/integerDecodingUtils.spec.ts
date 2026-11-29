@@ -31,8 +31,8 @@ import {
     decodeRleDeltaInt32,
     decodeComponentwiseDeltaVec2,
     decodeComponentwiseDeltaVec2Scaled,
-} from "./integerDecodingUtils.js";
-import IntWrapper from "./intWrapper.js";
+} from "./integerDecodingUtils.ts";
+import IntWrapper from "./intWrapper.ts";
 import {
     encodeVarintInt32,
     encodeVarintInt64,
@@ -58,7 +58,7 @@ import {
     encodeRleDeltaInt32,
     encodeComponentwiseDeltaVec2,
     encodeComponentwiseDeltaVec2Scaled,
-} from "../encoding/integerEncodingUtils.js";
+} from "../encoding/integerEncodingUtils.ts";
 
 describe("IntegerDecodingUtils", () => {
     describe("Varint decoding", () => {

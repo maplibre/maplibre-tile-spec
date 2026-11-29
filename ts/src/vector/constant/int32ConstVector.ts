@@ -1,5 +1,5 @@
-import type BitVector from "../flat/bitVector.js";
-import Vector from "../vector.js";
+import type BitVector from "../flat/bitVector.ts";
+import Vector from "../vector.ts";
 
 export class Int32ConstVector extends Vector<Int32Array | Uint32Array, number> {
     public constructor(name: string, value: number, sizeOrNullabilityBuffer: number | BitVector, isSigned: boolean) {

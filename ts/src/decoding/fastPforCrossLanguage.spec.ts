@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 
-import IntWrapper from "./intWrapper.js";
-import { decodeBigEndianInt32sInto } from "./bigEndianDecode.js";
-import { encodeFastPfor } from "../encoding/integerEncodingUtils.js";
+import IntWrapper from "./intWrapper.ts";
+import { decodeBigEndianInt32sInto } from "./bigEndianDecode.ts";
+import { encodeFastPfor } from "../encoding/integerEncodingUtils.ts";
 import {
     createFastPforWireDecodeWorkspace,
     decodeFastPfor,
     decodeFastPforWithWorkspace,
-} from "./integerDecodingUtils.js";
+} from "./integerDecodingUtils.ts";
 
 describe("decodeFastPfor (wire format fixtures)", () => {
     const FIXTURES_DIR_URL = new URL("../../../test/fixtures/fastpfor/", import.meta.url);

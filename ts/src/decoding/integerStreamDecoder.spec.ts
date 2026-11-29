@@ -11,13 +11,13 @@ import {
     decodeUnsignedInt64AsFloat64Stream,
     decodeUnsignedInt64Stream,
     getVectorType,
-} from "./integerStreamDecoder.js";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.js";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.js";
-import { VectorType } from "../vector/vectorType.js";
-import IntWrapper from "./intWrapper.js";
-import BitVector from "../vector/flat/bitVector.js";
-import { createRleMetadata, createStreamMetadata } from "./decodingTestUtils.js";
+} from "./integerStreamDecoder.ts";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import { VectorType } from "../vector/vectorType.ts";
+import IntWrapper from "./intWrapper.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import { createRleMetadata, createStreamMetadata } from "./decodingTestUtils.ts";
 import {
     encodeFloat64,
     encodeSignedInt32Stream,
@@ -27,8 +27,8 @@ import {
     encodeInt64SignedRle,
     encodeInt64UnsignedNone,
     encodeUnsignedInt32Stream,
-} from "../encoding/integerStreamEncoder.js";
-import { encodeUint64sLE } from "../encoding/encodingUtils.js";
+} from "../encoding/integerStreamEncoder.ts";
+import { encodeUint64sLE } from "../encoding/encodingUtils.ts";
 import {
     encodeDeltaRleInt32,
     encodeFastPfor,
@@ -37,7 +37,7 @@ import {
     encodeVarintInt64,
     encodeZigZagInt32Value,
     encodeZigZagInt64Value,
-} from "../encoding/integerEncodingUtils.js";
+} from "../encoding/integerEncodingUtils.ts";
 
 function createInt32PhysicalNoneMetadata(
     numValues: number,

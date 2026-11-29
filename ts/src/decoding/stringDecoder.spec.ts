@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import IntWrapper from "./intWrapper.js";
-import { decodeString, decodeSharedDictionary } from "./stringDecoder.js";
-import { encodePlainStrings, encodeDictionaryStrings } from "../encoding/stringEncoder.js";
+import IntWrapper from "./intWrapper.ts";
+import { decodeString, decodeSharedDictionary } from "./stringDecoder.ts";
+import { encodePlainStrings, encodeDictionaryStrings } from "../encoding/stringEncoder.ts";
 import {
     concatenateBuffers,
     createColumnMetadataForStruct,
@@ -9,14 +9,14 @@ import {
     encodeFsstStrings,
     encodeSharedDictionary,
     encodeStructField,
-} from "./decodingTestUtils.js";
-import { StringFlatVector } from "../vector/flat/stringFlatVector.js";
-import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.js";
-import { StringFsstDictionaryVector } from "../vector/fsst-dictionary/stringFsstDictionaryVector.js";
-import { type Column, ColumnScope, ScalarType } from "../metadata/tileset/tilesetMetadata.js";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.js";
-import { LengthType } from "../metadata/tile/lengthType.js";
-import { DictionaryType } from "../metadata/tile/dictionaryType.js";
+} from "./decodingTestUtils.ts";
+import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
+import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.ts";
+import { StringFsstDictionaryVector } from "../vector/fsst-dictionary/stringFsstDictionaryVector.ts";
+import { type Column, ColumnScope, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { LengthType } from "../metadata/tile/lengthType.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
 
 describe("decodeString - Plain String Decoder", () => {
     it("should decode plain strings with simple ASCII values", () => {

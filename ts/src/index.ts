@@ -1,14 +1,14 @@
-export { default as decodeTile } from "./mltDecoder.js";
-export { encodeTile } from "./encoding/mltEncoder.js";
-export { default as FeatureTable } from "./vector/featureTable.js";
-export { GeometryVector } from "./vector/geometry/geometryVector.js";
-export { GpuVector } from "./vector/geometry/gpuVector.js";
-export { default as GeometryScaling } from "./decoding/geometryScaling.js";
-export { GEOMETRY_TYPE } from "./vector/geometry/geometryType.js";
-export type { TileSetMetadata } from "./metadata/tileset/tilesetMetadata.js";
-export type { Geometry } from "./vector/geometry/geometryVector.js";
-export type { Feature } from "./vector/featureTable.js";
-export type { MapEncodingOptions } from "./encoding/mapPropertyEncoder.js";
+export { default as decodeTile } from "./mltDecoder.ts";
+export { encodeTile } from "./encoding/mltEncoder.ts";
+export { default as FeatureTable } from "./vector/featureTable.ts";
+export { GeometryVector } from "./vector/geometry/geometryVector.ts";
+export { GpuVector } from "./vector/geometry/gpuVector.ts";
+export { default as GeometryScaling } from "./decoding/geometryScaling.ts";
+export { GEOMETRY_TYPE } from "./vector/geometry/geometryType.ts";
+export type { TileSetMetadata } from "./metadata/tileset/tilesetMetadata.ts";
+export type { Geometry } from "./vector/geometry/geometryVector.ts";
+export type { Feature } from "./vector/featureTable.ts";
+export type { MapEncodingOptions } from "./encoding/mapPropertyEncoder.ts";
 export type {
     EncodeOptions,
     Feature as FeatureInput,
@@ -18,4 +18,4 @@ export type {
     PropertyType,
     PropertyValue,
     StringEncoding,
-} from "./encoding/mltEncoder.js";
+} from "./encoding/mltEncoder.ts";

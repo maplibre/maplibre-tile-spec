@@ -1,7 +1,7 @@
-import { GeometryVector, type MortonSettings } from "./geometryVector.js";
-import { GEOMETRY_TYPE } from "./geometryType.js";
-import { VertexBufferType } from "./vertexBufferType.js";
-import type { TopologyVector } from "../../vector/geometry/topologyVector.js";
+import { GeometryVector, type MortonSettings } from "./geometryVector.ts";
+import { GEOMETRY_TYPE } from "./geometryType.ts";
+import { VertexBufferType } from "./vertexBufferType.ts";
+import type { TopologyVector } from "../../vector/geometry/topologyVector.ts";
 
 export function createConstGeometryVector(
     numGeometries: number,

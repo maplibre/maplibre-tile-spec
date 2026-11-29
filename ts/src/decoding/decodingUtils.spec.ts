@@ -7,8 +7,8 @@ import {
     encodeUint32sLE,
     encodeUint64sLE,
     encodeStrings,
-} from "../encoding/encodingUtils.js";
-import BitVector from "../vector/flat/bitVector.js";
+} from "../encoding/encodingUtils.ts";
+import BitVector from "../vector/flat/bitVector.ts";
 import {
     decodeBooleanRle,
     decodeByteRle,
@@ -17,8 +17,8 @@ import {
     decodeString,
     decodeUint32sLE,
     decodeUint64sLE,
-} from "./decodingUtils.js";
-import IntWrapper from "./intWrapper.js";
+} from "./decodingUtils.ts";
+import IntWrapper from "./intWrapper.ts";
 
 describe("decodingUtils", () => {
     describe("decodeFloatsLE", () => {

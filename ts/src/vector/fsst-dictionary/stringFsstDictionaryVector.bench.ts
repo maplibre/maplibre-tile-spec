@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { bench, describe } from "vitest";
-import decodeTile from "../../mltDecoder.js";
-import type BitVector from "../flat/bitVector.js";
-import { type FsstDictionaryCache, StringFsstDictionaryVector } from "./stringFsstDictionaryVector.js";
+import decodeTile from "../../mltDecoder.ts";
+import type BitVector from "../flat/bitVector.ts";
+import { type FsstDictionaryCache, StringFsstDictionaryVector } from "./stringFsstDictionaryVector.ts";
 
 type FsstVectorData = {
     indexBuffer: Uint32Array;

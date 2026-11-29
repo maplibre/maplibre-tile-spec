@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { SequenceSelectionVector } from "./sequenceSelectionVector.js";
+import { SequenceSelectionVector } from "./sequenceSelectionVector.ts";
 
 describe("sequenceSelectionVector", () => {
     describe("getIndex Test", () => {

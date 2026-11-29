@@ -1,12 +1,12 @@
-import { LogicalLevelTechnique } from "./logicalLevelTechnique.js";
-import { PhysicalLevelTechnique } from "./physicalLevelTechnique.js";
-import { decodeVarintInt32 } from "../../decoding/integerDecodingUtils.js";
-import { PhysicalStreamType } from "./physicalStreamType.js";
-import { DictionaryType } from "./dictionaryType.js";
-import { OffsetType } from "./offsetType.js";
-import { LengthType } from "./lengthType.js";
-import type { LogicalStreamType } from "./logicalStreamType.js";
-import type IntWrapper from "../../decoding/intWrapper.js";
+import { LogicalLevelTechnique } from "./logicalLevelTechnique.ts";
+import { PhysicalLevelTechnique } from "./physicalLevelTechnique.ts";
+import { decodeVarintInt32 } from "../../decoding/integerDecodingUtils.ts";
+import { PhysicalStreamType } from "./physicalStreamType.ts";
+import { DictionaryType } from "./dictionaryType.ts";
+import { OffsetType } from "./offsetType.ts";
+import { LengthType } from "./lengthType.ts";
+import type { LogicalStreamType } from "./logicalStreamType.ts";
+import type IntWrapper from "../../decoding/intWrapper.ts";
 
 export type StreamMetadata = {
     readonly physicalStreamType: PhysicalStreamType;

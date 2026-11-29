@@ -1,20 +1,20 @@
-import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder.js";
-import { StringFlatVector } from "../vector/flat/stringFlatVector.js";
-import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.js";
-import type IntWrapper from "./intWrapper.js";
-import BitVector from "../vector/flat/bitVector.js";
-import type Vector from "../vector/vector.js";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.js";
-import { DictionaryType } from "../metadata/tile/dictionaryType.js";
-import { LengthType } from "../metadata/tile/lengthType.js";
-import { decodeUnsignedInt32Stream, decodeLengthStreamToOffsetBuffer } from "./integerStreamDecoder.js";
-import { type Column, ScalarType } from "../metadata/tileset/tilesetMetadata.js";
-import { decodeVarintInt32 } from "./integerDecodingUtils.js";
-import { decodeBooleanRle, skipColumn } from "./decodingUtils.js";
+import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
+import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.ts";
+import type IntWrapper from "./intWrapper.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import type Vector from "../vector/vector.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
+import { LengthType } from "../metadata/tile/lengthType.ts";
+import { decodeUnsignedInt32Stream, decodeLengthStreamToOffsetBuffer } from "./integerStreamDecoder.ts";
+import { type Column, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
+import { decodeVarintInt32 } from "./integerDecodingUtils.ts";
+import { decodeBooleanRle, skipColumn } from "./decodingUtils.ts";
 import {
     type FsstDictionaryCache,
     StringFsstDictionaryVector,
-} from "../vector/fsst-dictionary/stringFsstDictionaryVector.js";
+} from "../vector/fsst-dictionary/stringFsstDictionaryVector.ts";
 
 export function decodeString(
     name: string,
