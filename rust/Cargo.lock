@@ -1896,15 +1896,6 @@ dependencies = [
 
 [[package]]
 name = "hotpath"
-version = "0.31.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f41c413153d29c7665f7a1a21b1fed9816c9be794fc7e58f48d420ce3e60b403"
-dependencies = [
- "hotpath-macros 0.31.3",
-]
-
-[[package]]
-name = "hotpath"
 version = "0.33.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "43bc32875cd2ac7904b2741b1bff0d39e5c3d7d335d5940b69f9ba07e463635b"
@@ -1921,7 +1912,7 @@ dependencies = [
  "futures-util",
  "hdrhistogram",
  "hotpath-drain",
- "hotpath-macros 0.33.0",
+ "hotpath-macros",
  "hotpath-meta",
  "libc",
  "pin-project-lite",
@@ -1954,12 +1945,6 @@ name = "hotpath-drain-meta"
 version = "0.33.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4995ca92f72ae599af7ac7c4ed40a6a2d7c78c8ae7620b26639d5c779aea83af"
-
-[[package]]
-name = "hotpath-macros"
-version = "0.31.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "183e2530804a17d4aeef73a9d613a6977ad220cc11a1cd9312b9b6e52852ead4"
 
 [[package]]
 name = "hotpath-macros"
@@ -2581,9 +2566,9 @@ dependencies = [
 
 [[package]]
 name = "libsqlite3-sys"
-version = "0.38.2"
+version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1d20bef17f513b9b3004532233187769cd072d790971f4e4da0e346eb6401e8"
+checksum = "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215"
 dependencies = [
  "cc",
  "pkg-config",
@@ -2672,7 +2657,7 @@ dependencies = [
  "brotli",
  "bytes",
  "flate2",
- "hotpath 0.33.0",
+ "hotpath",
  "serde",
  "serde_json",
  "strum",
@@ -2698,15 +2683,15 @@ dependencies = [
 
 [[package]]
 name = "mbtiles"
-version = "0.23.0"
+version = "0.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d63c40ed70e95012ea89df4a3de453d6f2ca927984cfb0bd6593757513fcc4f"
+checksum = "cb5f9e1deddad78855126d7715fcb68b2074c11903335a889ebbd9c2b19fe90a"
 dependencies = [
  "bytes",
  "flume",
  "fnv",
  "futures",
- "hotpath 0.31.3",
+ "hotpath",
  "itertools 0.15.0",
  "martin-tile-utils",
  "md5",
@@ -2728,6 +2713,7 @@ dependencies = [
  "tracing-indicatif",
  "walkdir",
  "xxhash-rust",
+ "zstd",
 ]
 
 [[package]]
@@ -2858,7 +2844,7 @@ dependencies = [
  "glob",
  "globset",
  "hilbert_2d",
- "hotpath 0.33.0",
+ "hotpath",
  "indicatif",
  "insta",
  "martin-tile-utils",
@@ -2912,7 +2898,7 @@ dependencies = [
  "hegeltest",
  "hex",
  "hilbert_2d",
- "hotpath 0.33.0",
+ "hotpath",
  "insta",
  "integer-encoding",
  "num-traits",
@@ -4293,11 +4279,10 @@ checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
 
 [[package]]
 name = "rsqlite-vfs"
-version = "0.1.1"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c51c9ae4df8a7fba42103df5c621fa3c37eccf3a3c650879e90fc48b11cc192c"
+checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
 dependencies = [
- "hashbrown 0.16.1",
  "thiserror 2.0.21",
 ]
 
@@ -4355,9 +4340,9 @@ dependencies = [
 
 [[package]]
 name = "rusqlite"
-version = "0.40.2"
+version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23f2a97da3e3873c73cb2a2e71b35c40ff95e0b1eefa8d72d8499a6928c3b5b3"
+checksum = "f172c4812a19b26d1c23cdb0070e69db335503dfa378b910eb857386e5b8beba"
 dependencies = [
  "bitflags 2.13.2",
  "fallible-iterator",
@@ -4950,9 +4935,9 @@ dependencies = [
 
 [[package]]
 name = "sqlite-compressions"
-version = "0.3.13"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba5d1fafd87ec87294c43bd01bbbec4cd20912024e57e33bad6147a86846ed6f"
+checksum = "f54832dbee53699a5a81fdab5099624de8a27f1439ea28ec3555635fc571c262"
 dependencies = [
  "bsdiff",
  "flate2",
@@ -4961,9 +4946,9 @@ dependencies = [
 
 [[package]]
 name = "sqlite-hashes"
-version = "0.10.11"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68c7e19955007061905ae1e354f2165cd977accf99ae8b8a98d9020a4765fb5f"
+checksum = "ce11e456547bd68fd634aa55b7e050225d70feaae2717f63c1a28cf2e6484d2e"
 dependencies = [
  "digest 0.11.3",
  "hex",
@@ -4974,14 +4959,12 @@ dependencies = [
 
 [[package]]
 name = "sqlite-wasm-rs"
-version = "0.5.5"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc3efc0da82635d7e1ced0053bbbfa8c7ab9645d0bf36ceb4f7127bb85315d75"
+checksum = "a6cd504cecbfe7eef649988840f9a6cb768d11085efec138f8e99f160632d867"
 dependencies = [
  "cc",
- "js-sys",
  "rsqlite-vfs",
- "wasm-bindgen",
 ]
 
 [[package]]
