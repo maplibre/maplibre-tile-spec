@@ -219,6 +219,24 @@ Encoder::Layer makeLayer(std::string name, std::vector<Encoder::Feature> feature
     return layer;
 }
 
+/// The metadata of the vertex data stream in a tile holding one layer with only a geometry column
+std::unique_ptr<metadata::stream::StreamMetadata> decodeVertexStreamMetadata(const std::vector<std::uint8_t>& bytes) {
+    using namespace metadata::stream;
+    BufferStream stream({reinterpret_cast<const char*>(bytes.data()), bytes.size()});
+    util::decoding::decodeVarint<std::uint32_t>(stream); // layer length
+    util::decoding::decodeVarint<std::uint32_t>(stream); // layer tag
+    metadata::tileset::decodeFeatureTable(stream);
+    const auto numStreams = util::decoding::decodeVarint<std::uint32_t>(stream);
+    for (std::uint32_t i = 0; i < numStreams; ++i) {
+        auto streamMetadata = StreamMetadata::decode(stream);
+        if (streamMetadata->getPhysicalStreamType() == PhysicalStreamType::DATA) {
+            return streamMetadata;
+        }
+        stream.consume(streamMetadata->getByteLength());
+    }
+    return nullptr;
+}
+
 template <typename T>
 T unwrapProperty(const Property& prop) {
     return std::visit(
@@ -731,6 +749,67 @@ TEST(Encode, LargeIntegerEncoding) {
     }
 }
 
+// With a fixed integer encoding option (PLAIN, or DELTA, which unsigned streams store as plain), the
+// encoder builds only the requested encoding instead of all candidates. The decoded tile must not change.
+TEST(Encode, FixedIntegerEncodingOptionsRoundtrip) {
+    std::vector<Encoder::Vertex> line;
+    line.reserve(200);
+    for (int i = 0; i < 200; ++i) {
+        // steps of equal size with occasional jumps, so delta and RLE candidates would differ
+        line.push_back({.x = (i % 10 == 0) ? i * 7 : i * 3, .y = 4000 - (i * 5)});
+    }
+
+    std::vector<Encoder::Feature> features;
+    features.reserve(60);
+    for (int i = 0; i < 60; ++i) {
+        Encoder::Feature f;
+        f.id = 1000 + i;
+        f.geometry.type = metadata::tileset::GeometryType::LINESTRING;
+        f.geometry.coordinates = line;
+        f.properties["rank"] = std::int32_t{i < 30 ? 5 : i}; // a run, then a sequence
+        f.properties["count"] = static_cast<std::uint32_t>(i * 1000);
+        f.properties["big"] = std::int64_t{1} << (20 + (i % 30));
+        // Above INT32_MAX, so the column can't take the signed path and uses the unsigned encoding
+        f.properties["huge"] = static_cast<std::uint32_t>(3'000'000'000U + static_cast<std::uint32_t>(i));
+        features.push_back(std::move(f));
+    }
+    const auto layer = makeLayer("fixed", std::move(features));
+
+    for (const auto option : {IntegerEncodingOption::PLAIN, IntegerEncodingOption::DELTA}) {
+        EncoderConfig config;
+        config.sortFeatures = false;
+        config.enableMortonEncoding = false;
+        config.integerEncodingOption = option;
+        config.geometryEncodingOption = option;
+
+        auto tile = encodeDecode({layer}, config);
+        const auto* decoded = tile.getLayer("fixed");
+        ASSERT_TRUE(decoded);
+        ASSERT_EQ(decoded->getFeatures().size(), 60u);
+
+        const auto& rank = decoded->getProperties().at("rank");
+        const auto& count = decoded->getProperties().at("count");
+        const auto& big = decoded->getProperties().at("big");
+        const auto& huge = decoded->getProperties().at("huge");
+        for (int i = 0; i < 60; ++i) {
+            const auto& feature = decoded->getFeatures()[i];
+            EXPECT_EQ(feature.getID(), static_cast<std::uint64_t>(1000 + i));
+
+            const auto& ls = dynamic_cast<const geometry::LineString&>(feature.getGeometry());
+            ASSERT_EQ(ls.getCoordinates().size(), line.size());
+            for (std::size_t v = 0; v < line.size(); ++v) {
+                EXPECT_EQ(ls.getCoordinates()[v].x, static_cast<float>(line[v].x));
+                EXPECT_EQ(ls.getCoordinates()[v].y, static_cast<float>(line[v].y));
+            }
+
+            EXPECT_EQ(std::get<std::int32_t>(*rank.getProperty(i)), i < 30 ? 5 : i);
+            EXPECT_EQ(std::get<std::uint32_t>(*count.getProperty(i)), static_cast<std::uint32_t>(i * 1000));
+            EXPECT_EQ(std::get<std::int64_t>(*big.getProperty(i)), std::int64_t{1} << (20 + (i % 30)));
+            EXPECT_EQ(std::get<std::uint32_t>(*huge.getProperty(i)), 3'000'000'000U + static_cast<std::uint32_t>(i));
+        }
+    }
+}
+
 TEST(Encode, LongIdRoundtrip) {
     auto layer = makeLayer("longids", {makePointFeature(0xFFFFFFFF00000001ULL, {.x = 10, .y = 20})});
 
@@ -1031,6 +1110,129 @@ TEST(Encode, VertexDictionaryRoundtrip) {
             auto& expected = sharedVerts[(i + j) % sharedVerts.size()];
             EXPECT_EQ(static_cast<int>(ls.getCoordinates()[j].x), expected.x) << "feature " << i;
             EXPECT_EQ(static_cast<int>(ls.getCoordinates()[j].y), expected.y) << "feature " << i;
+        }
+    }
+}
+
+TEST(Encode, VertexStreamIsComponentwiseDelta) {
+    // Evenly spaced points give a run of equal deltas, which RLE would shrink further.
+    // Other decoders would read an RLE vertex stream as runs of coordinates, not of deltas.
+    std::vector<Encoder::Feature> features;
+    for (int i = 0; i < 100; ++i) {
+        features.push_back(makePointFeature(i, {.x = i * 10, .y = i * 10}));
+    }
+
+    EncoderConfig config;
+    config.includeIds = false;
+    config.sortFeatures = false;
+    const auto bytes = Encoder().encode({makeLayer("diagonal", std::move(features))}, config);
+
+    const auto vertexStream = decodeVertexStreamMetadata(bytes);
+    ASSERT_TRUE(vertexStream);
+    EXPECT_EQ(vertexStream->getLogicalStreamType()->getDictionaryType(), metadata::stream::DictionaryType::VERTEX);
+    EXPECT_EQ(vertexStream->getLogicalLevelTechnique1(), metadata::stream::LogicalLevelTechnique::COMPONENTWISE_DELTA);
+    EXPECT_EQ(vertexStream->getLogicalLevelTechnique2(), metadata::stream::LogicalLevelTechnique::NONE);
+}
+
+TEST(Encode, RepeatedPolygonVerticesStayComponentwiseDelta) {
+    // Repeated vertices outside the Hilbert/Morton range force a plain vertex stream where RLE on the
+    // zigzag deltas would be much smaller, while default AUTO must still match explicit PLAIN encoding.
+    std::vector<Encoder::Feature> features;
+    for (std::uint32_t f = 0; f < 2; ++f) {
+        Encoder::Feature feature;
+        feature.id = f;
+        feature.geometry.type = GeometryType::POLYGON;
+        const auto x = static_cast<std::int32_t>(f) * 100;
+        feature.geometry.coordinates = {{.x = x, .y = 0}, {.x = x + 10, .y = 0}, {.x = x + 10, .y = 70'000}};
+        for (int i = 0; i < 40; ++i) {
+            feature.geometry.coordinates.push_back({.x = x + 10, .y = 70'000});
+        }
+        feature.geometry.coordinates.push_back({.x = x, .y = 70'000});
+        feature.geometry.ringSizes.push_back(static_cast<std::uint32_t>(feature.geometry.coordinates.size()));
+        features.push_back(std::move(feature));
+    }
+    const auto layer = makeLayer("oceans", std::move(features));
+
+    EncoderConfig plainConfig;
+    plainConfig.geometryEncodingOption = IntegerEncodingOption::PLAIN;
+    plainConfig.geometryTopologyEncodingOption = IntegerEncodingOption::AUTO;
+
+    Encoder encoder;
+    const auto autoTile = encoder.encode({layer});
+    const auto plainTile = encoder.encode({layer}, plainConfig);
+    EXPECT_EQ(autoTile, plainTile);
+}
+
+TEST(Encode, MortonVertexDictionaryWithFastPfor) {
+    // 300 points on 30 distinct positions, which makes the Morton dictionary the smallest vertex layout.
+    std::vector<Encoder::Feature> features;
+    for (int i = 0; i < 300; ++i) {
+        features.push_back(makePointFeature(i, {.x = ((i % 10) * 400) + (i % 3), .y = (i % 6) * 650}));
+    }
+
+    EncoderConfig config;
+    config.includeIds = false;
+    config.sortFeatures = false;
+    config.useFastPfor = true;
+    const auto bytes = Encoder().encode({makeLayer("grid", features)}, config);
+
+    const auto vertexStream = decodeVertexStreamMetadata(bytes);
+    ASSERT_TRUE(vertexStream);
+    ASSERT_EQ(vertexStream->getLogicalStreamType()->getDictionaryType(), metadata::stream::DictionaryType::MORTON);
+    EXPECT_EQ(vertexStream->getPhysicalLevelTechnique(), metadata::stream::PhysicalLevelTechnique::FAST_PFOR);
+
+    const auto tile = Decoder().decode({reinterpret_cast<const char*>(bytes.data()), bytes.size()});
+    const auto* decoded = tile.getLayer("grid");
+    ASSERT_TRUE(decoded);
+    ASSERT_EQ(decoded->getFeatures().size(), features.size());
+    for (std::size_t i = 0; i < features.size(); ++i) {
+        const auto& point = dynamic_cast<const geometry::Point&>(decoded->getFeatures()[i].getGeometry());
+        EXPECT_EQ(static_cast<int>(point.getCoordinate().x), features[i].geometry.coordinates[0].x) << "feature " << i;
+        EXPECT_EQ(static_cast<int>(point.getCoordinate().y), features[i].geometry.coordinates[0].y) << "feature " << i;
+    }
+}
+
+TEST(Encode, MortonCodesUsingTheTopBit) {
+    // With y = 32768 the Morton codes use bit 31: (0, 32768) and (1, 32768) are 0x80000000 and 0x80000001,
+    // and (0, 32767) is 0x2AAAAAAA. Thirty distinct points make the Morton dictionary smaller than the
+    // Hilbert and plain layouts for both varint and FastPFOR, while keeping those top-bit deltas first.
+    std::vector<Encoder::Vertex> highSet;
+    for (int x = 0; x < 30; ++x) {
+        highSet.push_back({.x = x, .y = 32768});
+    }
+    std::vector<Encoder::Vertex> crossingSet = {{.x = 0, .y = 32767}};
+    for (int x = 0; x < 29; ++x) {
+        crossingSet.push_back({.x = x, .y = 32768});
+    }
+    const std::vector<std::vector<Encoder::Vertex>> pointSets = {highSet, crossingSet};
+
+    for (const bool useFastPfor : {false, true}) {
+        for (const auto& points : pointSets) {
+            std::vector<Encoder::Feature> features;
+            for (std::size_t i = 0; i < 300; ++i) {
+                features.push_back(makePointFeature(i, points[i % points.size()]));
+            }
+
+            EncoderConfig config;
+            config.includeIds = false;
+            config.sortFeatures = false;
+            config.useFastPfor = useFastPfor;
+            const auto bytes = Encoder().encode({makeLayer("top", features)}, config);
+
+            const auto vertexStream = decodeVertexStreamMetadata(bytes);
+            ASSERT_TRUE(vertexStream);
+            const auto dictType = vertexStream->getLogicalStreamType()->getDictionaryType();
+            ASSERT_EQ(dictType, metadata::stream::DictionaryType::MORTON);
+
+            const auto tile = Decoder().decode({reinterpret_cast<const char*>(bytes.data()), bytes.size()});
+            const auto* decoded = tile.getLayer("top");
+            ASSERT_TRUE(decoded);
+            ASSERT_EQ(decoded->getFeatures().size(), features.size());
+            for (std::size_t i = 0; i < features.size(); ++i) {
+                const auto& point = dynamic_cast<const geometry::Point&>(decoded->getFeatures()[i].getGeometry());
+                EXPECT_EQ(static_cast<int>(point.getCoordinate().x), features[i].geometry.coordinates[0].x);
+                EXPECT_EQ(static_cast<int>(point.getCoordinate().y), features[i].geometry.coordinates[0].y);
+            }
         }
     }
 }

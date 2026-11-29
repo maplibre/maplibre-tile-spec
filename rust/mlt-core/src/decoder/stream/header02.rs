@@ -86,8 +86,6 @@ pub(crate) enum Logical {
     FrontCoded,
     BitPacked,
     Delta2,
-    CwDelta2,
-    Rans,
 }
 
 /// How a string column lays its streams out, named by the extension bits of its leading stream.
@@ -179,15 +177,8 @@ impl Family {
                 L::Delta2,
             ],
             Self::Bool => &[L::None, L::Rle],
-            Self::Float(_) => &[L::None, L::Rle, L::Alp],
-            Self::Vertex => &[
-                L::None,
-                L::Delta,
-                L::CwDelta,
-                L::Morton,
-                L::CwDelta2,
-                L::Rans,
-            ],
+            Self::Float(_) => &[L::None, L::Alp],
+            Self::Vertex => &[L::CwDelta, L::Morton],
             Self::Bytes => &[L::None, L::FrontCoded],
         }
     }
@@ -441,22 +432,15 @@ pub(crate) enum LogicalBytes {
 /// Logical encoding of a geometry vertex stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LogicalVertex {
-    None(RawInt),
-    Delta(PhysicalInt),
     CwDelta(PhysicalInt),
-    CwDelta2(PhysicalInt),
     /// Deltas between the Morton codes of a sorted vertex dictionary.
     /// The grid the codes are laid on follows the byte length as two varints.
     Morton(PhysicalInt),
-    /// rANS over componentwise deltas, so the physical field is reserved.
-    Rans,
 }
 
 /// Logical encoding of an `(x, y, z)` vertex stream, which has no Morton member.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LogicalXyz {
-    None(RawInt),
-    Delta(PhysicalInt),
     CwDelta(PhysicalInt),
 }
 
@@ -542,12 +526,9 @@ fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<Logi
             LogicalInt::BitPacked
         }
         Logical::Delta2 => LogicalInt::Delta2(physical_int(enc_byte)?),
-        Logical::CwDelta
-        | Logical::Morton
-        | Logical::Alp
-        | Logical::FrontCoded
-        | Logical::CwDelta2
-        | Logical::Rans => unreachable_member(family, logical),
+        Logical::CwDelta | Logical::Morton | Logical::Alp | Logical::FrontCoded => {
+            unreachable_member(family, logical)
+        }
     })
 }
 
@@ -588,9 +569,7 @@ impl Encoding02 {
                     | Logical::Morton
                     | Logical::Alp
                     | Logical::BitPacked
-                    | Logical::Delta2
-                    | Logical::CwDelta2
-                    | Logical::Rans => unreachable_member(family, logical),
+                    | Logical::Delta2 => unreachable_member(family, logical),
                 })
             }
             Family::Bool => Self::Bool(match logical {
@@ -603,33 +582,29 @@ impl Encoding02 {
                 | Logical::Alp
                 | Logical::FrontCoded
                 | Logical::BitPacked
-                | Logical::Delta2
-                | Logical::CwDelta2
-                | Logical::Rans => unreachable_member(family, logical),
+                | Logical::Delta2 => unreachable_member(family, logical),
             }),
             Family::Float(_) => Self::Float(match logical {
                 Logical::None => LogicalFloat::None(physical_bits(enc_byte)?),
-                Logical::Rle => return Err(MltError::ParsingEncodingByte(enc_byte)),
                 Logical::Alp => LogicalFloat::Alp(physical_int(enc_byte)?),
                 Logical::Delta
                 | Logical::CwDelta
+                | Logical::Rle
                 | Logical::DeltaRle
                 | Logical::Morton
                 | Logical::FrontCoded
                 | Logical::BitPacked
-                | Logical::Delta2
-                | Logical::CwDelta2
-                | Logical::Rans => unreachable_member(family, logical),
+                | Logical::Delta2 => unreachable_member(family, logical),
             }),
             Family::Vertex if enc_byte & EXTENSION_MASK == XYZ => Self::Xyz(match logical {
-                Logical::None => LogicalXyz::None(raw_int(enc_byte)?),
-                Logical::Delta => LogicalXyz::Delta(physical_int(enc_byte)?),
                 Logical::CwDelta => LogicalXyz::CwDelta(physical_int(enc_byte)?),
-                // A Morton code spans only x and y, and second-order deltas and rANS are defined over pairs.
-                Logical::Morton | Logical::CwDelta2 | Logical::Rans => {
+                // A Morton code spans only x and y.
+                Logical::Morton => {
                     return Err(MltError::ParsingEncodingByte(enc_byte));
                 }
-                Logical::Rle
+                Logical::None
+                | Logical::Delta
+                | Logical::Rle
                 | Logical::DeltaRle
                 | Logical::Alp
                 | Logical::FrontCoded
@@ -640,16 +615,11 @@ impl Encoding02 {
                 _ if enc_byte & EXTENSION_MASK != 0 => {
                     return Err(MltError::ParsingEncodingByte(enc_byte));
                 }
-                Logical::None => LogicalVertex::None(raw_int(enc_byte)?),
-                Logical::Delta => LogicalVertex::Delta(physical_int(enc_byte)?),
                 Logical::CwDelta => LogicalVertex::CwDelta(physical_int(enc_byte)?),
-                Logical::CwDelta2 => LogicalVertex::CwDelta2(physical_int(enc_byte)?),
                 Logical::Morton => LogicalVertex::Morton(physical_int(enc_byte)?),
-                Logical::Rans => {
-                    no_physical(enc_byte)?;
-                    LogicalVertex::Rans
-                }
-                Logical::Rle
+                Logical::None
+                | Logical::Delta
+                | Logical::Rle
                 | Logical::DeltaRle
                 | Logical::Alp
                 | Logical::FrontCoded
@@ -666,24 +636,18 @@ impl Encoding02 {
             Self::Bytes(LogicalBytes::None)
             | Self::Int(LogicalInt::None(_))
             | Self::Bool(LogicalBool(PresenceCoding::Bitmap))
-            | Self::Float(LogicalFloat::None(_))
-            | Self::Vertex(LogicalVertex::None(_))
-            | Self::Xyz(LogicalXyz::None(_)) => Logical::None,
-            Self::Int(LogicalInt::Delta(_))
-            | Self::Vertex(LogicalVertex::Delta(_))
-            | Self::Xyz(LogicalXyz::Delta(_)) => Logical::Delta,
+            | Self::Float(LogicalFloat::None(_)) => Logical::None,
+            Self::Int(LogicalInt::Delta(_)) => Logical::Delta,
             Self::Vertex(LogicalVertex::CwDelta(_)) | Self::Xyz(LogicalXyz::CwDelta(_)) => {
                 Logical::CwDelta
             }
             Self::Int(LogicalInt::Delta2(_)) => Logical::Delta2,
-            Self::Vertex(LogicalVertex::CwDelta2(_)) => Logical::CwDelta2,
             Self::Bool(LogicalBool(PresenceCoding::ByteRle)) | Self::Int(LogicalInt::Rle) => {
                 Logical::Rle
             }
             Self::Int(LogicalInt::DeltaRle) => Logical::DeltaRle,
             Self::Int(LogicalInt::BitPacked) => Logical::BitPacked,
             Self::Vertex(LogicalVertex::Morton(_)) => Logical::Morton,
-            Self::Vertex(LogicalVertex::Rans) => Logical::Rans,
             Self::Float(LogicalFloat::Alp(_)) => Logical::Alp,
             Self::Bytes(LogicalBytes::FrontCoded) => Logical::FrontCoded,
         }
@@ -693,26 +657,17 @@ impl Encoding02 {
     fn physical_label(self) -> &'static str {
         match self {
             Self::Str(logical, _) => Self::Int(logical).physical_label(),
-            Self::Int(LogicalInt::None(raw))
-            | Self::Vertex(LogicalVertex::None(raw))
-            | Self::Xyz(LogicalXyz::None(raw)) => raw.label(),
+            Self::Int(LogicalInt::None(raw)) => raw.label(),
             Self::Int(LogicalInt::Delta(p) | LogicalInt::Delta2(p))
             | Self::Float(LogicalFloat::Alp(p))
-            | Self::Vertex(
-                LogicalVertex::Delta(p)
-                | LogicalVertex::CwDelta(p)
-                | LogicalVertex::CwDelta2(p)
-                | LogicalVertex::Morton(p),
-            )
-            | Self::Xyz(LogicalXyz::Delta(p) | LogicalXyz::CwDelta(p)) => p.into(),
+            | Self::Vertex(LogicalVertex::CwDelta(p) | LogicalVertex::Morton(p))
+            | Self::Xyz(LogicalXyz::CwDelta(p)) => p.into(),
             Self::Float(LogicalFloat::None(p)) => p.into(),
             Self::Bytes(LogicalBytes::None | LogicalBytes::FrontCoded) => {
                 PhysicalBits::WithLen.into()
             }
             Self::Int(LogicalInt::BitPacked) => "BitPacked",
-            Self::Int(LogicalInt::Rle | LogicalInt::DeltaRle)
-            | Self::Bool(_)
-            | Self::Vertex(LogicalVertex::Rans) => "implied",
+            Self::Int(LogicalInt::Rle | LogicalInt::DeltaRle) | Self::Bool(_) => "implied",
         }
     }
 
@@ -720,13 +675,7 @@ impl Encoding02 {
     fn words_per_value(self) -> u32 {
         match self {
             Self::Xyz(_) => 3,
-            Self::Vertex(
-                LogicalVertex::None(_)
-                | LogicalVertex::Delta(_)
-                | LogicalVertex::CwDelta(_)
-                | LogicalVertex::CwDelta2(_)
-                | LogicalVertex::Rans,
-            ) => 2,
+            Self::Vertex(LogicalVertex::CwDelta(_)) => 2,
             Self::Int(_)
             | Self::Bool(_)
             | Self::Float(_)
@@ -741,9 +690,7 @@ impl Encoding02 {
     fn omits_byte_length(self) -> bool {
         match self {
             Self::Str(logical, _) => Self::Int(logical).omits_byte_length(),
-            Self::Int(LogicalInt::None(raw))
-            | Self::Vertex(LogicalVertex::None(raw))
-            | Self::Xyz(LogicalXyz::None(raw)) => raw == RawInt::NoneNoLen,
+            Self::Int(LogicalInt::None(raw)) => raw == RawInt::NoneNoLen,
             Self::Float(LogicalFloat::None(p)) => p == PhysicalBits::NoLen,
             Self::Bool(_) => true,
             Self::Int(_) | Self::Float(_) | Self::Vertex(_) | Self::Xyz(_) | Self::Bytes(_) => {
@@ -773,15 +720,8 @@ impl Encoding02 {
             Self::Int(LogicalInt::None(raw)) => {
                 IntEncoding::new(LogicalEncoding::Int(IntLogical::None), flat_raw_int(raw))
             }
-            Self::Vertex(LogicalVertex::None(raw)) => IntEncoding::new(
-                LogicalEncoding::Vertex(VertexLogical::None),
-                flat_raw_int(raw),
-            ),
             Self::Int(LogicalInt::Delta(p)) => {
                 IntEncoding::new(LogicalEncoding::Int(IntLogical::Delta), flat_int(p))
-            }
-            Self::Vertex(LogicalVertex::Delta(p)) => {
-                IntEncoding::new(LogicalEncoding::Vertex(VertexLogical::Delta), flat_int(p))
             }
             Self::Vertex(LogicalVertex::CwDelta(p)) => IntEncoding::new(
                 LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta),
@@ -790,14 +730,6 @@ impl Encoding02 {
             Self::Int(LogicalInt::Delta2(p)) => {
                 IntEncoding::new(LogicalEncoding::Int(IntLogical::Delta2), flat_int(p))
             }
-            Self::Vertex(LogicalVertex::CwDelta2(p)) => IntEncoding::new(
-                LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta2),
-                flat_int(p),
-            ),
-            Self::Vertex(LogicalVertex::Rans) => IntEncoding::new(
-                LogicalEncoding::Vertex(VertexLogical::Rans),
-                PhysicalEncoding::None,
-            ),
             Self::Int(LogicalInt::Rle) => IntEncoding::new(
                 LogicalEncoding::Int(IntLogical::Rle(rle())),
                 PhysicalEncoding::VarInt,
@@ -833,8 +765,6 @@ impl Encoding02 {
                 let (after, step) = parse_u8(input)?;
                 rest = after;
                 let (logical, physical) = match xyz {
-                    LogicalXyz::None(raw) => (XyzLogical::None, flat_raw_int(raw)),
-                    LogicalXyz::Delta(p) => (XyzLogical::Delta, flat_int(p)),
                     LogicalXyz::CwDelta(p) => (XyzLogical::ComponentwiseDelta, flat_int(p)),
                 };
                 IntEncoding::new(
@@ -956,9 +886,13 @@ fn wire_fields(
     }
 
     Ok(match encoding.logical {
-        LE::Int(IL::None)
-        | LE::Float(FL::None)
-        | LE::Vertex(VL::None | VL::Xyz(_, XyzLogical::None)) => {
+        LE::Vertex(VL::None | VL::Delta) => {
+            return Err(MltError::UnsupportedLogicalEncoding(
+                encoding.logical,
+                "v2, which reserves the vertex None and Delta codes",
+            ));
+        }
+        LE::Int(IL::None) | LE::Float(FL::None) => {
             match (encoding.physical, family.raw_byte_length(num_words)?) {
                 (PhysicalEncoding::None, Some(expected)) => {
                     fail_if_invalid_stream_size(byte_length.into_usize(), expected.into_usize())?;
@@ -971,22 +905,11 @@ fn wire_fields(
                 _ => with_length(Logical::None, physical(encoding)?),
             }
         }
-        LE::Int(IL::Delta) | LE::Vertex(VL::Delta | VL::Xyz(_, XyzLogical::Delta)) => {
-            with_length(Logical::Delta, physical(encoding)?)
-        }
+        LE::Int(IL::Delta) => with_length(Logical::Delta, physical(encoding)?),
         LE::Vertex(VL::ComponentwiseDelta | VL::Xyz(_, XyzLogical::ComponentwiseDelta)) => {
             with_length(Logical::CwDelta, physical(encoding)?)
         }
         LE::Int(IL::Delta2) => with_length(Logical::Delta2, physical(encoding)?),
-        LE::Vertex(VL::ComponentwiseDelta2) => with_length(Logical::CwDelta2, physical(encoding)?),
-        LE::Vertex(VL::Rans) => {
-            if encoding.physical != PhysicalEncoding::None {
-                return Err(MltError::UnsupportedPhysicalEncoding(
-                    "v2 rANS, which defines its own payload",
-                ));
-            }
-            with_length(Logical::Rans, 0)
-        }
         LE::Int(IL::Rle(rle) | IL::DeltaRle(rle)) => {
             if !matches!(rle, RleMeta::Interleaved { .. }) {
                 return Err(MltError::UnsupportedLogicalEncoding(
@@ -1296,12 +1219,9 @@ mod tests {
     #[case::bool_none(Family::Bool, Logical::None, 0b000)]
     #[case::bool_byte_rle(Family::Bool, Logical::Rle, 0b001)]
     #[case::float_none(FLOAT_FAMILY, Logical::None, 0b000)]
-    #[case::float_rle(FLOAT_FAMILY, Logical::Rle, 0b001)]
-    #[case::float_alp(FLOAT_FAMILY, Logical::Alp, 0b010)]
-    #[case::vertex_none(Family::Vertex, Logical::None, 0b000)]
-    #[case::vertex_delta(Family::Vertex, Logical::Delta, 0b001)]
-    #[case::vertex_cw_delta(Family::Vertex, Logical::CwDelta, 0b010)]
-    #[case::vertex_morton(Family::Vertex, Logical::Morton, 0b011)]
+    #[case::float_alp(FLOAT_FAMILY, Logical::Alp, 0b001)]
+    #[case::vertex_cw_delta(Family::Vertex, Logical::CwDelta, 0b000)]
+    #[case::vertex_morton(Family::Vertex, Logical::Morton, 0b001)]
     #[case::str_none(Family::Str(StrLayout::Dict), Logical::None, 0b000)]
     #[case::str_delta_rle(Family::Str(StrLayout::Dict), Logical::DeltaRle, 0b011)]
     #[case::bytes_none(Family::Bytes, Logical::None, 0b000)]
@@ -1442,47 +1362,35 @@ mod tests {
     )]
     #[case::raw_float(float(FloatLogical::None, PE::None, 5), 5, FLOAT_FAMILY, 0b0000_0000)]
     #[case::raw_bool(boolean(BoolLogical::None, PE::None, 5), 5, Family::Bool, 0b0000_0000)]
-    #[case::raw_vertices(
-        vertex(VertexLogical::None, PE::None, 6),
-        5,
-        Family::Vertex,
-        0b1000_0000
-    )]
-    #[case::xyz_raw_vertices(
-        vertex(xyz(XyzLogical::None), PE::None, 6),
-        6,
-        Family::Vertex,
-        0b0000_0001
-    )]
     #[case::xyz_cw_delta_vertices(
         vertex(xyz(XyzLogical::ComponentwiseDelta), PE::VarInt, 6),
         6,
         Family::Vertex,
-        0b0010_1001
+        0b0000_1001
     )]
     #[case::float_alp_integers(
         float(FloatLogical::Alp(Alp::new(3, 1, 0).unwrap()), PE::VarInt, 5),
         5,
         FLOAT_FAMILY,
-        0b0010_1000
+        0b0001_1000
     )]
     #[case::float_alp_integers_raw(
         float(FloatLogical::Alp(Alp::new(3, 1, 0).unwrap()), PE::None, 5),
         5,
         FLOAT_FAMILY,
-        0b0010_0100
+        0b0001_0100
     )]
     #[case::cw_delta_vertices_explicit(
         vertex(VertexLogical::ComponentwiseDelta, PE::VarInt, 8),
         5,
         Family::Vertex,
-        0b1010_1000
+        0b1000_1000
     )]
     #[case::morton_dict_varint(
         vertex(VertexLogical::MortonDelta(Morton::new(12, 3).unwrap()), PE::VarInt, 5),
         5,
         Family::Vertex,
-        0b0011_1000
+        0b0001_1000
     )]
     #[case::str_plain_lengths(
         int(IntLogical::None, PE::VarInt, 5),
@@ -1576,8 +1484,6 @@ mod tests {
         5,
         VERTEX
     )]
-    #[case::xyz_none(vertex(xyz(XyzLogical::None), PE::VarInt, 9), 9, VERTEX)]
-    #[case::xyz_delta(vertex(xyz(XyzLogical::Delta), PE::VarInt, 9), 9, VERTEX)]
     #[case::xyz_cw_delta(vertex(xyz(XyzLogical::ComponentwiseDelta), FPF128, 9), 5, VERTEX)]
     #[case::xyz_finest_step(
         vertex(VertexLogical::Xyz(ZStep::new(-3).unwrap().into(), XyzLogical::ComponentwiseDelta), PE::VarInt, 3),
@@ -1660,18 +1566,6 @@ mod tests {
     #[case::bitmap(boolean(BoolLogical::None, PE::None, 9), BOOL, &[0b1010_1010, 1], &[0b1000_0000, 9])]
     #[case::bitmap_of_no_bits(boolean(BoolLogical::None, PE::None, 0), BOOL, &[], &[0b1000_0000, 0])]
     #[case::byte_rle(boolean(BoolLogical::SelfDelimitedByteRle, PE::None, 9), BOOL, &[0xFE, 0xAA, 0x01], &[0b1001_0000, 9])]
-    #[case::vertex_pairs(
-        vertex(VertexLogical::None, PE::None, 2),
-        VERTEX,
-        &[1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0],
-        &[0b0000_0000]
-    )]
-    #[case::xyz_vertex_triple(
-        vertex(xyz(XyzLogical::None), PE::None, 1),
-        VERTEX,
-        &[1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0],
-        &[0b1000_0001, 1, 1]
-    )]
     #[case::str_dict_codes(
         int(IntLogical::None, PE::None, 2),
         StreamCtx02::StrData(StrLayout::Dict),
@@ -1728,7 +1622,7 @@ mod tests {
 
     #[test]
     fn a_vertex_count_whose_word_count_overflows_is_rejected() {
-        let mut buf = vec![0b1010_1001];
+        let mut buf = vec![0b1000_1001];
         buf.write_varint(u32::MAX / 2).unwrap();
         buf.push(0);
         let err = parse_stream(&buf, VERTEX, Count02::Explicit, &mut parser()).unwrap_err();
@@ -1780,7 +1674,6 @@ mod tests {
         24,
         12
     )]
-    #[case::vertex_pairs(vertex(VertexLogical::None, PE::None, 3), Family::Vertex, 12, 24)]
     fn write_rejects_a_raw_payload_that_is_not_its_count_of_elements(
         #[case] meta: StreamMeta,
         #[case] family: Family,
@@ -1805,8 +1698,8 @@ mod tests {
     #[case::delta_rle_with_physical(INT, 0b0011_1000)]
     #[case::int_logical_past_table(INT, 0b0110_1000)]
     #[case::bool_logical_past_table(BOOL, 0b0010_0100)]
-    #[case::float_logical_past_table(FLOAT, 0b0011_0100)]
-    #[case::float_alp_with_extension(FLOAT, 0b0010_1001)]
+    #[case::float_logical_past_table(FLOAT, 0b0010_0100)]
+    #[case::float_alp_with_extension(FLOAT, 0b0001_1001)]
     #[case::vertex_logical_past_table(VERTEX, 0b0101_1000)]
     #[case::float_physical_varint(FLOAT, 0b0000_1000)]
     #[case::float_physical_fastpfor(FLOAT, 0b0000_1100)]
@@ -1821,15 +1714,15 @@ mod tests {
     #[case::blob_front_coded_no_len(BLOB, 0b0001_0000)]
     #[case::delta_no_len(INT, 0b0001_0000)]
     #[case::str_delta_no_len(STR_PLAIN, 0b0001_0000)]
-    #[case::float_alp_no_len(FLOAT, 0b0010_0000)]
-    #[case::vertex_delta_no_len(VERTEX, 0b0001_0000)]
-    #[case::cw_delta_no_len(VERTEX, 0b0010_0000)]
-    #[case::morton_no_len(VERTEX, 0b0011_0000)]
-    #[case::xyz_morton(VERTEX, 0b0011_1001)]
-    #[case::xyz_cw_delta2(VERTEX, 0b0100_1001)]
-    #[case::vertex_extension_bit1(VERTEX, 0b0010_1010)]
-    #[case::vertex_both_extension_bits(VERTEX, 0b0010_1011)]
-    #[case::xyz_cw_delta_no_len(VERTEX, 0b0010_0001)]
+    #[case::float_alp_no_len(FLOAT, 0b0001_0000)]
+    #[case::vertex_code_two(VERTEX, 0b0010_1000)]
+    #[case::xyz_code_two(VERTEX, 0b0010_1001)]
+    #[case::cw_delta_no_len(VERTEX, 0b0000_0000)]
+    #[case::morton_no_len(VERTEX, 0b0001_0000)]
+    #[case::xyz_morton(VERTEX, 0b0001_1001)]
+    #[case::vertex_extension_bit1(VERTEX, 0b0000_1010)]
+    #[case::vertex_both_extension_bits(VERTEX, 0b0000_1011)]
+    #[case::xyz_cw_delta_no_len(VERTEX, 0b0000_0001)]
     fn parse_rejects_malformed_encoding_byte(#[case] ctx: StreamCtx02, #[case] enc_byte: u8) {
         let buf = [enc_byte, 0];
         let err = parse_stream(&buf, ctx, Count02::Implied(0), &mut parser()).unwrap_err();
@@ -1844,7 +1737,7 @@ mod tests {
     #[case::high_bit(0x80)]
     #[case::high_bit_relative_to_ground(0x88)]
     fn parse_rejects_a_z_byte_with_a_reserved_bit(#[case] code: u8) {
-        let buf = [0b0010_1001, 0, code];
+        let buf = [0b0000_1001, 0, code];
         let err = parse_stream(&buf, VERTEX, Count02::Implied(0), &mut parser()).unwrap_err();
         assert!(
             matches!(err, MltError::InvalidZCode(c) if c == code),
@@ -1894,33 +1787,11 @@ mod tests {
     }
 
     #[test]
-    fn logical_code_one_is_delta_for_ints_and_unassigned_for_floats() {
-        let buf = [0b0001_1000, 0];
-        let (_, as_int) = parse_stream(&buf, INT, Count02::Implied(0), &mut parser()).unwrap();
-        assert_eq!(
-            as_int.meta.encoding,
-            IntEncoding::new(LogicalEncoding::Int(IntLogical::Delta), PE::VarInt)
-        );
-        let buf = [0b0001_0000, 0];
-        let as_float = parse_stream(&buf, FLOAT, Count02::Implied(0), &mut parser()).unwrap_err();
-        assert!(
-            matches!(as_float, MltError::ParsingEncodingByte(0b0001_0000)),
-            "{as_float:?}"
-        );
-    }
-
-    #[test]
-    fn a_raw_vertex_byte_names_both_fields() {
-        let (logical, physical) = describe_encoding(Family::Vertex, 0);
-        assert_eq!(format!("{logical} {physical}"), "None NoneNoLen");
-    }
-
-    #[test]
-    fn a_delta_vertex_byte_names_its_physical_codec() {
-        let byte = (Family::Vertex.code(Logical::Delta).unwrap() << LOGICAL_SHIFT)
+    fn a_cw_delta_vertex_byte_names_its_physical_codec() {
+        let byte = (Family::Vertex.code(Logical::CwDelta).unwrap() << LOGICAL_SHIFT)
             | PhysicalInt::VarInt as u8;
         let (logical, physical) = describe_encoding(Family::Vertex, byte);
-        assert_eq!(format!("{logical} {physical}"), "Delta VarInt");
+        assert_eq!(format!("{logical} {physical}"), "CwDelta VarInt");
     }
 
     #[test]
@@ -1959,7 +1830,6 @@ mod tests {
         boolean(BoolLogical::SelfDelimitedByteRle, PE::VarInt, 5),
         Family::Bool
     )]
-    #[case::varint_rans(vertex(VertexLogical::Rans, PE::VarInt, 5), Family::Vertex)]
     #[case::rle_without_varint(int(IntLogical::Rle(rle(5)), PE::None, 5), INT_FAMILY)]
     fn write_rejects_a_physical_codec_the_encoding_cannot_carry(
         #[case] meta: StreamMeta,
@@ -2077,6 +1947,26 @@ mod tests {
             matches!(
                 err,
                 MltError::UnsupportedLogicalEncoding(_, _) | MltError::NotImplemented(_)
+            ),
+            "{err:?}"
+        );
+    }
+
+    #[rstest]
+    #[case::none(VertexLogical::None, PE::None)]
+    #[case::delta(VertexLogical::Delta, PE::VarInt)]
+    fn write_rejects_a_vertex_encoding_only_v1_reads(
+        #[case] logical: VertexLogical,
+        #[case] physical: PhysicalEncoding,
+    ) {
+        let meta = vertex(logical, physical, 5);
+        let mut buf = Vec::new();
+        let err = write_stream_meta(&meta, &mut buf, 40, Count02::Implied(5), Family::Vertex)
+            .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                MltError::UnsupportedLogicalEncoding(LogicalEncoding::Vertex(l), _) if l == logical
             ),
             "{err:?}"
         );

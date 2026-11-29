@@ -209,7 +209,7 @@ mod ffi {
             self.0 = self.0.with_triangles_only(enabled);
         }
 
-        /// v2 only: allow integer and vertex streams to store the deltas of their deltas.
+        /// v2 only: allow integer streams to store the deltas of their deltas.
         pub fn set_allow_delta2(&mut self, enabled: bool) {
             self.0 = self.0.with_delta2(enabled);
         }
@@ -227,11 +227,6 @@ mod ffi {
         /// v2 only: allow dictionary code streams to be bit-packed.
         pub fn set_allow_packed_dict_codes(&mut self, enabled: bool) {
             self.0 = self.0.with_packed_dict_codes(enabled);
-        }
-
-        /// v2 only: allow plain vertex streams to be rANS-coded.
-        pub fn set_allow_rans_vertices(&mut self, enabled: bool) {
-            self.0 = self.0.with_rans_vertices(enabled);
         }
 
         /// v2 only: let a nested struct or map code its row shapes instead of per-field presence.

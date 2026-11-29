@@ -252,14 +252,12 @@ pub enum FloatLogical {
 /// Logical encoding of a geometry vertex stream, whose values are interleaved coordinate pairs.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum VertexLogical {
+    /// Only the tag `0x01` codec reads it.
     None,
+    /// Only the tag `0x01` codec reads it.
     Delta,
     ComponentwiseDelta,
-    /// Componentwise deltas of the componentwise deltas.
-    ComponentwiseDelta2,
     MortonDelta(Morton),
-    /// rANS over componentwise deltas, coded per run of the layer's topology.
-    Rans,
     /// Interleaved `(x, y, z)` triples, whose z lie on the grid of the step.
     #[cfg(feature = "unstable-v2")]
     Xyz(ZAxis, XyzLogical),
@@ -270,11 +268,7 @@ impl VertexLogical {
     #[must_use]
     pub fn words_per_vertex(self) -> u32 {
         match self {
-            Self::None
-            | Self::Delta
-            | Self::ComponentwiseDelta
-            | Self::ComponentwiseDelta2
-            | Self::Rans => 2,
+            Self::None | Self::Delta | Self::ComponentwiseDelta => 2,
             Self::MortonDelta(_) => 1,
             #[cfg(feature = "unstable-v2")]
             Self::Xyz(..) => 3,
@@ -288,8 +282,6 @@ impl VertexLogical {
 #[cfg(feature = "unstable-v2")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum XyzLogical {
-    None,
-    Delta,
     ComponentwiseDelta,
 }
 
@@ -619,13 +611,7 @@ impl Display for LogicalEncoding {
                     VertexLogical::None => "none",
                     VertexLogical::Delta => "delta",
                     VertexLogical::ComponentwiseDelta => "componentwise-delta",
-                    VertexLogical::ComponentwiseDelta2 => "componentwise-delta2",
                     VertexLogical::MortonDelta(_) => "morton-delta",
-                    VertexLogical::Rans => "rans",
-                    #[cfg(feature = "unstable-v2")]
-                    VertexLogical::Xyz(_, XyzLogical::None) => "xyz-none",
-                    #[cfg(feature = "unstable-v2")]
-                    VertexLogical::Xyz(_, XyzLogical::Delta) => "xyz-delta",
                     #[cfg(feature = "unstable-v2")]
                     VertexLogical::Xyz(_, XyzLogical::ComponentwiseDelta) => {
                         "xyz-componentwise-delta"
@@ -745,11 +731,6 @@ mod tests {
         LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta),
         "vertex/componentwise-delta"
     )]
-    #[case::vertex_componentwise_delta2(
-        LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta2),
-        "vertex/componentwise-delta2"
-    )]
-    #[case::vertex_rans(LogicalEncoding::Vertex(VertexLogical::Rans), "vertex/rans")]
     #[case::vertex_morton_delta(
         LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton())),
         "vertex/morton-delta"
@@ -763,8 +744,6 @@ mod tests {
 
     #[cfg(feature = "unstable-v2")]
     #[rstest]
-    #[case::none(XyzLogical::None, "vertex/xyz-none")]
-    #[case::delta(XyzLogical::Delta, "vertex/xyz-delta")]
     #[case::componentwise_delta(XyzLogical::ComponentwiseDelta, "vertex/xyz-componentwise-delta")]
     fn every_xyz_encoding_renders_kind_then_encoding(
         #[case] xyz: XyzLogical,
@@ -810,7 +789,7 @@ mod tests {
     #[case::pairs(LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta), 6, 3)]
     #[case::morton_codes(LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton())), 6, 6)]
     #[cfg_attr(feature = "unstable-v2", case::triples(
-        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap().into(), XyzLogical::Delta)),
+        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap().into(), XyzLogical::ComponentwiseDelta)),
         6,
         2
     ))]
@@ -833,7 +812,7 @@ mod tests {
     #[rstest]
     #[case::pairs(LogicalEncoding::Vertex(VertexLogical::Delta), 5, 2)]
     #[cfg_attr(feature = "unstable-v2", case::triples(
-        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap().into(), XyzLogical::Delta)),
+        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap().into(), XyzLogical::ComponentwiseDelta)),
         4,
         3
     ))]

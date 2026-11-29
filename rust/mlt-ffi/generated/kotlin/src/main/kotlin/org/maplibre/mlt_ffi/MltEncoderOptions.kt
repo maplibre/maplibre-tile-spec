@@ -75,11 +75,6 @@ internal interface MltEncoderOptionsLib : Library {
         enabled: Boolean,
     ): Unit
 
-    fun MltEncoderOptions_set_allow_rans_vertices(
-        handle: Pointer,
-        enabled: Boolean,
-    ): Unit
-
     fun MltEncoderOptions_set_allow_row_shapes(
         handle: Pointer,
         enabled: Boolean,
@@ -204,7 +199,7 @@ class MltEncoderOptions internal constructor(
     }
 
     /**
-     * v2 only: allow integer and vertex streams to store the deltas of their deltas.
+     * v2 only: allow integer streams to store the deltas of their deltas.
      */
     fun setAllowDelta2(enabled: Boolean) {
         val returnVal = lib.MltEncoderOptions_set_allow_delta2(handle, enabled)
@@ -229,13 +224,6 @@ class MltEncoderOptions internal constructor(
      */
     fun setAllowPackedDictCodes(enabled: Boolean) {
         val returnVal = lib.MltEncoderOptions_set_allow_packed_dict_codes(handle, enabled)
-    }
-
-    /**
-     * v2 only: allow plain vertex streams to be rANS-coded.
-     */
-    fun setAllowRansVertices(enabled: Boolean) {
-        val returnVal = lib.MltEncoderOptions_set_allow_rans_vertices(handle, enabled)
     }
 
     /**

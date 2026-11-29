@@ -83,7 +83,7 @@ public:
     inline void set_allow_triangles_only(bool enabled);
 
     /**
-     * v2 only: allow integer and vertex streams to store the deltas of their deltas.
+     * v2 only: allow integer streams to store the deltas of their deltas.
      */
     inline void set_allow_delta2(bool enabled);
 
@@ -101,11 +101,6 @@ public:
      * v2 only: allow dictionary code streams to be bit-packed.
      */
     inline void set_allow_packed_dict_codes(bool enabled);
-
-    /**
-     * v2 only: allow plain vertex streams to be rANS-coded.
-     */
-    inline void set_allow_rans_vertices(bool enabled);
 
     /**
      * v2 only: let a nested struct or map code its row shapes instead of per-field presence.
