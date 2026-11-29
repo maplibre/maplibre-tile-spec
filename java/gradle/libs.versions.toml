@@ -41,7 +41,7 @@ tileverse-storage-all = { module = "io.tileverse.storage:tileverse-storage-all" 
 lombok = { group = "org.projectlombok", name = "lombok", version.ref = "lombok" }
 
 [plugins]
-diffplug-spotless = { id = "com.diffplug.spotless", version = "8.11.0"}
+diffplug-spotless = { id = "com.diffplug.spotless", version = "8.12.0"}
 gradleup-shadow = { id = "com.gradleup.shadow", version = "9.6.1"}
 me-champeau-jmh = { id = "me.champeau.jmh", version = "0.7.4" }
 maven-publish = { id = "com.vanniktech.maven.publish", version = "0.37.0" }
