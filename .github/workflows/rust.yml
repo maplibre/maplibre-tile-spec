@@ -369,6 +369,7 @@ jobs:
       && inputs.run-release
       && github.repository_owner == 'maplibre'
     runs-on: ubuntu-latest
+    environment: release
     permissions: { contents: read, id-token: write }
     concurrency:
       group: release-plz-${{ github.ref }}
@@ -451,6 +452,7 @@ jobs:
       && needs.release-plz.outputs.releases_created == 'true'
       && contains(fromJSON(needs.release-plz.outputs.releases || '[]').*.package_name, 'mlt-wasm')
     runs-on: ubuntu-latest
+    environment: release
     permissions: { contents: write, id-token: write }
     steps:
       - name: Get mlt-wasm release version
