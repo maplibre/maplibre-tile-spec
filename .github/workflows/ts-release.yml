@@ -1,8 +1,6 @@
 name: TypeScript - Release
 
-permissions:
-  id-token: write  # Required for trusted publishing
-  contents: write
+permissions: { }
 
 on:
   push:
@@ -14,11 +12,13 @@ jobs:
   release-check:
     name: Check if version changed
     runs-on: ubuntu-latest
+    permissions: { contents: read }
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with: { tool: 'just,cargo-binstall' }
 
@@ -37,11 +37,15 @@ jobs:
     needs: release-check
     if: ${{ needs.release-check.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write  # Required for trusted publishing
+      contents: write
     defaults:
       run:
         working-directory: ts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with: { tool: 'just,cargo-binstall' }
 

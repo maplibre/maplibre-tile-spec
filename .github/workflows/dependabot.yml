@@ -1,12 +1,14 @@
 name: Dependabot auto-merge
 on: pull_request
 
-permissions: write-all
+permissions: { }
 
 jobs:
   dependabot:
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    # The pull request's author, since the actor is whoever triggered this run
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions: { contents: write, pull-requests: write }  # approve and enable auto-merge
     steps:
       - name: Dependabot metadata
         id: metadata
