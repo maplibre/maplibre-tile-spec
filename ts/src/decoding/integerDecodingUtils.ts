@@ -84,11 +84,16 @@ function decodeVarintInt64Value(bytes: Uint8Array, pos: IntWrapper): bigint {
  * Decodes `numValues` unsigned varints of up to 64 bits into doubles, which hold them exactly up to 53 bits, and
  * moves `offset` past the last one. The low 32 bits and the bits above them are accumulated separately, since the
  * bitwise operators only keep 32 bits. Based on https://github.com/mapbox/pbf/blob/main/index.js
- * @throws If a varint is longer than 10 bytes, or if `src` ends before all values are decoded.
+ * @throws If a varint is longer than 10 bytes, or if `src` ends before all values are decoded. A varint takes at
+ * least one byte, so a `src` with fewer bytes left than `numValues` throws before anything is allocated or decoded.
  */
 export function decodeVarintFloat64(src: Uint8Array, offset: IntWrapper, numValues: number): Float64Array {
-    const dst = new Float64Array(numValues);
     let position = offset.get();
+    if (numValues > src.length - position) {
+        throw truncatedVarintsError(src, numValues);
+    }
+
+    const dst = new Float64Array(numValues);
     for (let i = 0; i < numValues; i++) {
         let b = src[position++];
         let low = b & 0x7f;
@@ -132,13 +137,17 @@ export function decodeVarintFloat64(src: Uint8Array, offset: IntWrapper, numValu
     }
 
     if (position > src.length) {
-        throw new Error(
-            `Unexpected end of buffer while decoding varints (expected ${numValues} values, buffer length ${src.length})`,
-        );
+        throw truncatedVarintsError(src, numValues);
     }
 
     offset.set(position);
     return dst;
+}
+
+function truncatedVarintsError(src: Uint8Array, numValues: number): Error {
+    return new Error(
+        `Unexpected end of buffer while decoding varints (expected ${numValues} values, buffer length ${src.length})`,
+    );
 }
 
 export function decodeFastPfor(

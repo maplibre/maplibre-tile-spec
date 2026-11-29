@@ -124,6 +124,14 @@ describe("IntegerDecodingUtils", () => {
                 "Unexpected end of buffer while decoding varints (expected 2 values, buffer length 7)",
             );
         });
+
+        it("should throw without allocating when more float64 varints are expected than bytes are left", () => {
+            const encoded = new Uint8Array(1);
+
+            expect(() => decodeVarintFloat64(encoded, new IntWrapper(0), Number.MAX_SAFE_INTEGER)).toThrow(
+                "Unexpected end of buffer while decoding varints (expected 9007199254740991 values, buffer length 1)",
+            );
+        });
     });
 
     describe("ZigZag encoding", () => {
