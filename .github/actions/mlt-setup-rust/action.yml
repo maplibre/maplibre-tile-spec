@@ -12,6 +12,12 @@ inputs:
       Collect it with `just rust::coverage-report <suite>` and the mlt-upload-coverage action.
     required: false
     default: 'false'
+  cache:
+    description: >-
+      Restore the Cargo cache. Jobs that build what gets published turn it off,
+      so a poisoned cache entry cannot reach a release.
+    required: false
+    default: 'true'
   fuzz:
     description: Also cache the target dir of the cargo-fuzz workspace in rust/mlt-core/fuzz.
     required: false
@@ -46,7 +52,7 @@ runs:
       run: echo "CARGO_PROFILE_DEV_DEBUG=0" >> "$GITHUB_ENV"
 
     - name: Cache Cargo registry and build artifacts
-      if: github.event_name != 'release' && github.event_name != 'workflow_dispatch'
+      if: inputs.cache == 'true' && github.event_name != 'release' && github.event_name != 'workflow_dispatch'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: |

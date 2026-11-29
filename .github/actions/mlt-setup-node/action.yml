@@ -1,7 +1,13 @@
 name: mlt-setup-node
 description: Setup Node-JS requirements
 
-inputs: { }
+inputs:
+  cache:
+    description: >-
+      Restore the npm cache. Jobs that build what gets published turn it off,
+      so a poisoned cache entry cannot reach a release.
+    required: false
+    default: 'true'
 
 runs:
   using: 'composite'
@@ -11,6 +17,7 @@ runs:
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version-file: 'ts/.nvmrc'
-        cache: 'npm'
+        cache: ${{ inputs.cache == 'true' && 'npm' || '' }}
+        package-manager-cache: ${{ inputs.cache == 'true' }}
         cache-dependency-path: 'ts/package-lock.json'
         registry-url: 'https://registry.npmjs.org'
