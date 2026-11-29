@@ -9,6 +9,8 @@ on:
         default: true
   workflow_dispatch:
 
+permissions: { }
+
 jobs:
   cpp-build:
     if: ${{ github.event_name != 'pull_request' || inputs.run-heavy }}
@@ -24,7 +26,7 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { submodules: recursive, fetch-depth: 1 }
+        with: { persist-credentials: false, submodules: recursive, fetch-depth: 1 }
 
       - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with: { tool: 'just,cargo-binstall' }

@@ -10,6 +10,9 @@ on:
         description: Run the expensive artifact/fuzz jobs. Off for pull requests that are not on top of their stack.
         type: boolean
         default: true
+    secrets:
+      RELEASE_PLZ_APP_ID: { required: false }
+      RELEASE_PLZ_APP_PRIVATE_KEY: { required: false }
   workflow_dispatch:
 
 # Jobs that publish coverage or releases grant themselves more

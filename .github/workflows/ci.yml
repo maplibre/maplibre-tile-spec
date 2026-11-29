@@ -10,9 +10,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions: { }
+
 jobs:
   changes:
     runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read }
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
       java: ${{ steps.filter.outputs.java }}
@@ -22,6 +25,7 @@ jobs:
       run-heavy: ${{ github.event.pull_request.stack == null || github.event.pull_request.stack.position == github.event.pull_request.stack.size }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
@@ -68,7 +72,9 @@ jobs:
     with:
       run-release: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       run-heavy: ${{ needs.changes.outputs.run-heavy == 'true' }}
-    secrets: inherit
+    secrets:
+      RELEASE_PLZ_APP_ID: ${{ secrets.RELEASE_PLZ_APP_ID }}
+      RELEASE_PLZ_APP_PRIVATE_KEY: ${{ secrets.RELEASE_PLZ_APP_PRIVATE_KEY }}
     permissions: { actions: write, contents: write, id-token: write, code-quality: write, pull-requests: read }
 
   java:

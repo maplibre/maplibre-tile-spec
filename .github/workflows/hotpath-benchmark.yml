@@ -29,6 +29,7 @@ jobs:
       id-token: write # the upload authenticates with the job's OIDC token
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: ./.github/actions/mlt-setup-rust
 
       - name: Cache benchmark tiles
@@ -62,6 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # The pull request's head commit, not the default merge commit.
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
