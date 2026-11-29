@@ -17,6 +17,9 @@ type Expected = {
 /** Fixtures written with the TessPolygonsWithOutlines (`_tes`) or TessPolygons (`_tri`) layout. */
 const TESSELLATED = /_(tes|tri)$/;
 
+/** Fixtures written with the Meshes layout, which `meshes.spec.ts` reads. */
+const MESHES = /\/mesh_/;
+
 describe("decodeTile3D against every synthetic fixture", () => {
   const { active } = getTestCases([]);
   for (const { name, content, fileName } of active) {
@@ -28,6 +31,7 @@ describe("decodeTile3D against every synthetic fixture", () => {
       });
       continue;
     }
+    if (MESHES.test(name)) continue;
     if (TESSELLATED.test(name)) {
       it(`${name} (tessellated: throws)`, () => {
         expect(() => decodeTile3D(data)).toThrow(
@@ -54,7 +58,7 @@ describe("decodeTile3D against every synthetic fixture", () => {
   }
 });
 
-describe("tessellated layouts", () => {
+describe("triangle layouts", () => {
   it.each([
     ["0x02/z_poly_hole_tes", "TessPolygonsWithOutlines"],
     ["0x02/z_poly_hole_tri", "TessPolygons"],
@@ -70,7 +74,7 @@ describe("raw z", () => {
     const [layer] = layersOf("0x02/z_point");
     expect(layer.zStep).toBe(-1);
     const [x, y, z] = layer.feature(0).loadGeometry()[0][0];
-    expect([x, y, z]).toEqual([13, 42, 100_120]);
+    expect([x, y, z]).toEqual([13, 42, 120]);
     expect(toElevation(z, layer.zStep)).toBe(12);
   });
 });

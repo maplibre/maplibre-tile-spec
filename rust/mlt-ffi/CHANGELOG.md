@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-ffi-v0.2.5...rust-mlt-ffi-v0.3.0) - 2026-11-25
+
+### Added
+
+- *(v2)* [**breaking**] replace the Runs and Sparse presence codings with Boolean RLE ([#2123](https://github.com/maplibre/maplibre-tile-spec/pull/2123))
+- *(v2)* [**breaking**] drop the float dictionary encoding ([#2115](https://github.com/maplibre/maplibre-tile-spec/pull/2115))
+
+## [0.2.5](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-ffi-v0.2.4...rust-mlt-ffi-v0.2.5) - 2026-11-22
+
+### Added
+
+- *(mlt-wasm)* decode v2 Meshes layers and vertex/triangle m-value columns ([#2086](https://github.com/maplibre/maplibre-tile-spec/pull/2086))
+- *(rust)* implement v2 Meshes layout, triangle-scoped m-values, and cycle-ordered mesh encoding ([#2079](https://github.com/maplibre/maplibre-tile-spec/pull/2079))
+- *(v2)* sea-level z and KML height modes ([#2053](https://github.com/maplibre/maplibre-tile-spec/pull/2053))
+
+### Other
+
+- *(rust)* v2 mesh synthetics ([#2081](https://github.com/maplibre/maplibre-tile-spec/pull/2081))
+
+## [0.2.4](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-ffi-v0.2.3...rust-mlt-ffi-v0.2.4) - 2026-11-15
+
+### Fixed
+
+- *(ffi)* delete extracted Java native libraries left behind by exited JVMs ([#2044](https://github.com/maplibre/maplibre-tile-spec/pull/2044))
+- *(ffi)* declare MIT OR Apache-2.0 in the Java and Kotlin POMs ([#2043](https://github.com/maplibre/maplibre-tile-spec/pull/2043))
+
+### Other
+
+- *(deps)* bump the all-actions-version-updates group with 5 updates ([#2012](https://github.com/maplibre/maplibre-tile-spec/pull/2012))
+
 ## [0.2.3](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-ffi-v0.2.2...rust-mlt-ffi-v0.2.3) - 2026-10-27
 
 ### Added

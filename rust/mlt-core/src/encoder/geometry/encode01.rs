@@ -7,15 +7,17 @@ use super::streams::{
     encode_vec2_vertex_stream, normalize_geometry_offsets, normalize_part_offsets_for_rings,
     seed_curve_caches, write_geo_u32_stream,
 };
+#[cfg(feature = "unstable-v2")]
+use crate::MltError;
 use crate::decoder::GeometryType::{LineString, Point, Polygon};
 use crate::decoder::{
-    ColumnType, GeometryType, GeometryValues, LengthType, Levels, LogicalEncoding, OffsetType,
-    StreamType, VertexLogical, decode_topology,
+    ColumnType, GeometryLayout, GeometryType, GeometryValues, LengthType, Levels, OffsetType,
+    StreamType, decode_topology,
 };
 use crate::encoder::geometry::model::VertexBufferType;
 use crate::encoder::model::StreamCtx;
 use crate::encoder::{Codecs, Encoder};
-use crate::{Decoder, MltError, MltResult};
+use crate::{Decoder, MltResult};
 
 impl GeometryValues {
     /// Write the geometry column to `enc`.
@@ -29,10 +31,22 @@ impl GeometryValues {
             index_buffer,
             triangle_offsets,
             vertices,
-            // The layer writer rejects a geometry with z coordinates before it gets here.
             #[cfg(feature = "unstable-v2")]
-                z_step: _,
+            z_axis,
+            #[cfg(feature = "unstable-v2")]
+            layout,
+            #[cfg(not(feature = "unstable-v2"))]
+                layout: _,
         } = self;
+
+        #[cfg(feature = "unstable-v2")]
+        if layout == GeometryLayout::Meshes {
+            return Err(MltError::MeshNeedsV2(String::new()));
+        }
+        #[cfg(feature = "unstable-v2")]
+        if z_axis.is_some() {
+            return Err(MltError::ZNeedsV2(String::new()));
+        }
 
         // Flatten every Option<Vec> -> Vec  (empty == not present).
         // vertices: None means no coordinate data (e.g. empty layer).
@@ -174,12 +188,6 @@ impl GeometryValues {
         let tessellated = !index_buffer.is_empty();
         if let Some(forced) = enc.override_vertex_buffer_type() {
             n += match forced {
-                VertexBufferType::Rans => {
-                    return Err(MltError::UnsupportedLogicalEncoding(
-                        LogicalEncoding::Vertex(VertexLogical::Rans),
-                        "v1, which has no rANS vertex coding",
-                    ));
-                }
                 VertexBufferType::Vec2 | VertexBufferType::Morton | VertexBufferType::Hilbert
                     if tessellated =>
                 {
@@ -272,7 +280,8 @@ fn feature_relative_triangles(
         triangle_offsets: Some(triangle_offsets),
         vertices: None,
         #[cfg(feature = "unstable-v2")]
-        z_step: None,
+        z_axis: None,
+        layout: GeometryLayout::Tessellated,
     };
     dense.rebase_indices_to_feature()?;
     Ok((triangles, dense.index_buffer.unwrap_or_default()))

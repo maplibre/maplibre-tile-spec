@@ -1,9 +1,10 @@
 use std::borrow::Cow;
 
-use geo::{Convert as _, TriangulateEarcut as _};
+use earcut::Earcut;
 use geo_types::{Coord, Geometry, LineString, Polygon};
 
-use crate::decoder::{GeometryType, GeometryValues};
+use super::stager::GeometryStager;
+use crate::decoder::{GeometryLayout, GeometryType, GeometryValues};
 use crate::tile::{TileLayer, stored_len};
 
 impl TryFrom<&Geometry<i32>> for GeometryType {
@@ -77,18 +78,19 @@ fn earcut_into<'c>(
         }
         stored_start += stored_len(ring);
     }
-    let polygon_f64: Polygon<f64> = Polygon::new(exterior, holes).convert();
-    let raw = polygon_f64.earcut_triangles_raw();
-    let num_triangles = u32::try_from(raw.triangle_indices.len() / 3).expect("too many triangles");
-
     // Earcut numbers the kept rings' vertices back to back, one per coordinate but the closing one.
+    let mut vertices = Vec::new();
     let mut earcut_starts = Vec::with_capacity(stored_starts.len());
-    let mut earcut_start = 0;
-    for ring in std::iter::once(polygon_f64.exterior()).chain(polygon_f64.interiors()) {
-        earcut_starts.push(earcut_start);
-        earcut_start += ring.0.len() - 1;
+    for ring in std::iter::once(&exterior).chain(&holes) {
+        earcut_starts.push(vertices.len());
+        let open = &ring.0[..ring.0.len() - 1];
+        vertices.extend(open.iter().map(|c| [f64::from(c.x), f64::from(c.y)]));
     }
-    for i in raw.triangle_indices {
+    let mut triangle_indices: Vec<usize> = Vec::new();
+    Earcut::new().earcut(vertices, &earcut_starts[1..], &mut triangle_indices);
+    let num_triangles = u32::try_from(triangle_indices.len() / 3).expect("too many triangles");
+
+    for i in triangle_indices {
         let ring = earcut_starts.partition_point(|&start| start <= i) - 1;
         let stored = stored_starts[ring] + (i - earcut_starts[ring]);
         let idx = u32::try_from(stored)
@@ -128,15 +130,29 @@ fn has_area(ring: &LineString<i32>) -> bool {
 }
 
 impl GeometryValues {
-    /// Returns a [`GeometryValues`] with its triangle offsets pre-initialized.
+    /// Returns an empty [`GeometryValues`] of the [`GeometryLayout::Tessellated`] layout.
     ///
-    /// When they are `Some`, polygon push methods automatically compute and store
-    /// Earcut tessellation data as geometries are added.
+    /// Its polygon push methods compute and store the Earcut triangles of each polygon as it is added.
     /// Use [`Self::default`] when tessellation is not required.
     #[must_use]
     pub fn new_tessellated() -> Self {
         Self {
             triangle_offsets: Some(vec![0]),
+            layout: GeometryLayout::Tessellated,
+            ..Default::default()
+        }
+    }
+
+    /// Returns an empty [`GeometryValues`] of the [`GeometryLayout::Meshes`] layout.
+    ///
+    /// Push its meshes with [`Self::push_mesh`], then their z with [`Self::add_z`].
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn new_meshes() -> Self {
+        Self {
+            geometry_offsets: Some(vec![0]),
+            triangle_offsets: Some(vec![0]),
+            layout: GeometryLayout::Meshes,
             ..Default::default()
         }
     }
@@ -169,6 +185,9 @@ impl GeometryValues {
     ) where
         R: Iterator<Item = &'c [Coord<i32>]>,
     {
+        if self.layout != GeometryLayout::Tessellated {
+            return;
+        }
         if let Some(offsets) = self.triangle_offsets.as_mut() {
             let mut total = *offsets.last().expect("offsets start at 0");
             let mut vertex_offset = first_vertex;
@@ -196,24 +215,20 @@ impl GeometryValues {
     /// Its vertices are `(x, y)` pairs, so it must come before [`Self::add_z`].
     pub fn push_geom(&mut self, geom: &Geometry<i32>) {
         #[cfg(feature = "unstable-v2")]
-        debug_assert!(self.z_step.is_none(), "push_geom after add_z");
-        match geom {
-            Geometry::<i32>::Point(p) => self.push_point(p.0),
-            Geometry::<i32>::Line(l) => self.push_linestring(&[l.start, l.end]),
-            Geometry::<i32>::LineString(ls) => self.push_linestring(&ls.0),
-            Geometry::<i32>::Polygon(p) => self.push_polygon(rings(p)),
-            Geometry::<i32>::MultiPoint(mp) => self.push_multi_point(mp.0.iter().map(|p| p.0)),
-            Geometry::<i32>::MultiLineString(mls) => {
-                self.push_multi_linestring(mls.0.iter().map(|ls| ls.0.as_slice()));
-            }
-            Geometry::<i32>::MultiPolygon(mp) => self.push_multi_polygon(mp.0.iter().map(rings)),
-            Geometry::<i32>::Triangle(t) => self.push_polygon(rings(&t.to_polygon())),
-            Geometry::<i32>::Rect(r) => self.push_polygon(rings(&r.to_polygon())),
-            Geometry::<i32>::GeometryCollection(gc) => {
-                for g in gc {
-                    self.push_geom(g);
-                }
-            }
+        debug_assert!(self.z_axis.is_none(), "push_geom after add_z");
+        GeometryStager::new(self).geom(geom);
+    }
+
+    /// The `x` and `y` of the vertex pushed last, or [`None`] before the first one.
+    pub(crate) fn last_vertex(&self) -> Option<Coord<i32>> {
+        match self
+            .vertices
+            .as_deref()?
+            .rchunks_exact(self.stride())
+            .next()?
+        {
+            &[x, y, ..] => Some(Coord { x, y }),
+            _ => None,
         }
     }
 
@@ -239,20 +254,11 @@ impl GeometryValues {
         push_linestrings(std::iter::once(line), verts, offsets);
     }
 
-    /// Add a polygon given as its rings, exterior first, each open or closed.
-    pub(crate) fn push_polygon<'c>(
+    /// Add a polygon given as its rings, exterior first, each already wound and open or closed.
+    pub(crate) fn push_wound_polygon<'c>(
         &mut self,
         rings: impl Iterator<Item = &'c [Coord<i32>]> + Clone,
     ) {
-        if any_reversal(rings.clone()) {
-            let rings = wound(rings);
-            self.push_wound_polygon(rings.iter().map(AsRef::as_ref));
-        } else {
-            self.push_wound_polygon(rings);
-        }
-    }
-
-    fn push_wound_polygon<'c>(&mut self, rings: impl Iterator<Item = &'c [Coord<i32>]> + Clone) {
         // Only on the very first polygon: if LineStrings were pushed before us,
         // their vertex offsets are sitting in part_offsets. Move them to
         // ring_offsets now, before we set up ring_offsets for polygon use.
@@ -319,24 +325,8 @@ impl GeometryValues {
         self.push_geometry_count(count);
     }
 
-    /// Add polygons, each given as its rings like [`Self::push_polygon`].
-    pub(crate) fn push_multi_polygon<'c, R>(
-        &mut self,
-        polygons: impl ExactSizeIterator<Item = R> + Clone,
-    ) where
-        R: Iterator<Item = &'c [Coord<i32>]>,
-    {
-        if polygons.clone().any(any_reversal) {
-            let polygons: Vec<_> = polygons.map(wound).collect();
-            self.push_wound_multi_polygon(
-                polygons.iter().map(|rings| rings.iter().map(AsRef::as_ref)),
-            );
-        } else {
-            self.push_wound_multi_polygon(polygons);
-        }
-    }
-
-    fn push_wound_multi_polygon<'c, R>(
+    /// Add polygons, each given as its rings like [`Self::push_wound_polygon`].
+    pub(crate) fn push_wound_multi_polygon<'c, R>(
         &mut self,
         polygons: impl ExactSizeIterator<Item = R> + Clone,
     ) where
@@ -366,6 +356,45 @@ impl GeometryValues {
         self.tessellate_polygons(polygons, first_vertex);
     }
 
+    /// Add a mesh of `vertices` and the `triangles` between them, which name the vertices
+    /// by their index among them.
+    ///
+    /// The vertices run on from the layer's, so the triangles are stored shifted past those.
+    /// Its vertices are `(x, y)` pairs, so it must come before [`Self::add_z`].
+    /// Only a [`GeometryLayout::Meshes`] geometry holds meshes.
+    #[cfg(feature = "unstable-v2")]
+    pub fn push_mesh(
+        &mut self,
+        vertices: impl Iterator<Item = Coord<i32>>,
+        triangles: &[[u32; 3]],
+    ) {
+        debug_assert_eq!(
+            self.layout,
+            GeometryLayout::Meshes,
+            "push_mesh outside Meshes"
+        );
+        self.vector_types.push(GeometryType::Mesh);
+        let first_vertex = self.stored_vertex_count();
+        let verts = self.vertices.get_or_insert_with(Vec::new);
+        let start = verts.len();
+        verts.extend(vertices.flat_map(|vertex| [vertex.x, vertex.y]));
+        let count = u32::try_from((verts.len() - start) / 2).expect("vertex count overflow");
+        self.push_geometry_count(count);
+
+        let offsets = self.triangle_offsets.get_or_insert_with(|| vec![0]);
+        let total = u32::try_from(triangles.len())
+            .ok()
+            .and_then(|n| offsets.last()?.checked_add(n))
+            .expect("triangle count overflow");
+        offsets.push(total);
+        self.index_buffer.get_or_insert_with(Vec::new).extend(
+            triangles
+                .as_flattened()
+                .iter()
+                .map(|&v| v.checked_add(first_vertex).expect("vertex index overflow")),
+        );
+    }
+
     /// Initialize and update `geometry_offsets` with a sub-geometry count.
     fn push_geometry_count(&mut self, count: u32) {
         let g = self.geometry_offsets.get_or_insert_with(Vec::new);
@@ -375,16 +404,9 @@ impl GeometryValues {
 }
 
 /// The rings of a polygon, exterior first.
-fn rings(polygon: &Polygon<i32>) -> impl Iterator<Item = &[Coord<i32>]> + Clone {
+pub(super) fn rings(polygon: &Polygon<i32>) -> impl Iterator<Item = &[Coord<i32>]> + Clone {
     std::iter::once(polygon.exterior().0.as_slice())
         .chain(polygon.interiors().iter().map(|ring| ring.0.as_slice()))
-}
-
-/// Whether any ring of the polygon winds against MVT.
-fn any_reversal<'c>(rings: impl Iterator<Item = &'c [Coord<i32>]>) -> bool {
-    rings
-        .enumerate()
-        .any(|(i, ring)| needs_reversal(ring, i == 0))
 }
 
 /// The rings of a polygon wound as MVT winds them: counter-clockwise exterior, clockwise holes.
@@ -399,12 +421,16 @@ fn wound<'c>(rings: impl Iterator<Item = &'c [Coord<i32>]>) -> Vec<Cow<'c, [Coor
             }
             let (stored, closing) = ring.split_at(stored_len(ring));
             let mut reversed = Vec::with_capacity(ring.len());
-            reversed.extend(stored.first());
-            reversed.extend(stored.iter().skip(1).rev());
+            reversed.extend((0..stored.len()).map(|i| stored[reversed_position(i, stored.len())]));
             reversed.extend(closing);
             Cow::Owned(reversed)
         })
         .collect()
+}
+
+/// The source position of the vertex stored at `i` in a reversed ring of `len` stored vertices, which keeps its first vertex.
+pub(super) fn reversed_position(i: usize, len: usize) -> usize {
+    if i == 0 { 0 } else { len - i }
 }
 
 /// The layer with its polygon rings wound as the encoder stores them, and the values held per vertex moved along.
@@ -413,12 +439,16 @@ pub fn wound_layer(layer: &TileLayer) -> TileLayer {
     let mut layer = layer.clone();
     for feature in &mut layer.features {
         #[cfg(feature = "unstable-v2")]
-        if let Some(order) = wound_vertex_order(&feature.geometry) {
-            if order.len() == feature.z.len() {
-                feature.z = order.iter().map(|&i| feature.z[i]).collect();
-            }
-            for m_value in &mut feature.m_values {
-                m_value.reorder(&order);
+        {
+            let mut scratch = GeometryValues::default();
+            let mut stager = GeometryStager::new(&mut scratch).tracked(true);
+            stager.geom(&feature.geometry);
+            let moves = stager.finish_feature();
+            feature.z = moves.apply(&feature.z, |&z| z);
+            for (m_value, &scope) in feature.m_values.iter_mut().zip(&layer.m_value_scopes) {
+                if scope == crate::MValueScope::Vertex {
+                    m_value.reorder(&moves);
+                }
             }
         }
         feature.geometry = wound_geometry(&feature.geometry);
@@ -460,7 +490,7 @@ pub fn wound_geometry(geom: &Geometry<i32>) -> Geometry<i32> {
 /// A ring of zero area has no winding.
 /// Reversing a ring negates its area, so a wound ring is never reversed again.
 /// The area is summed on `i128`, since `i32` products overflow.
-fn needs_reversal(ring: &[Coord<i32>], exterior: bool) -> bool {
+pub(super) fn needs_reversal(ring: &[Coord<i32>], exterior: bool) -> bool {
     let ring = &ring[..stored_len(ring)];
     let next = ring.iter().cycle().skip(1);
     let area: i128 = ring
@@ -469,58 +499,6 @@ fn needs_reversal(ring: &[Coord<i32>], exterior: bool) -> bool {
         .map(|(a, b)| i128::from(a.x) * i128::from(b.y) - i128::from(b.x) * i128::from(a.y))
         .sum();
     if exterior { area < 0 } else { area > 0 }
-}
-
-/// Where each stored vertex of the geometry ends up once its polygon rings are wound.
-///
-/// Entry `i` is the input position of the vertex stored at `i`, so a value held per vertex follows by reading its run through the entries.
-/// Is [`None`] when no ring is reversed.
-#[cfg(feature = "unstable-v2")]
-pub(crate) fn wound_vertex_order(geom: &Geometry<i32>) -> Option<Vec<usize>> {
-    fn plain(order: &mut Vec<usize>, len: usize) {
-        order.extend(order.len()..order.len() + len);
-    }
-    fn polygon(order: &mut Vec<usize>, reversed: &mut bool, polygon: &Polygon<i32>) {
-        for (i, ring) in rings(polygon).enumerate() {
-            let start = order.len();
-            let end = start + stored_len(ring);
-            if needs_reversal(ring, i == 0) {
-                *reversed = true;
-                // Reversing the closed ring leaves its first vertex where it was.
-                order.extend((start..end.min(start + 1)).chain((start + 1..end).rev()));
-            } else {
-                order.extend(start..end);
-            }
-        }
-    }
-    fn walk(order: &mut Vec<usize>, reversed: &mut bool, geom: &Geometry<i32>) {
-        match geom {
-            Geometry::<i32>::Point(_) => plain(order, 1),
-            Geometry::<i32>::Line(_) => plain(order, 2),
-            Geometry::<i32>::LineString(ls) => plain(order, ls.0.len()),
-            Geometry::<i32>::MultiPoint(mp) => plain(order, mp.0.len()),
-            Geometry::<i32>::MultiLineString(mls) => {
-                plain(order, mls.0.iter().map(|ls| ls.0.len()).sum());
-            }
-            Geometry::<i32>::Polygon(p) => polygon(order, reversed, p),
-            Geometry::<i32>::MultiPolygon(mp) => {
-                for p in &mp.0 {
-                    polygon(order, reversed, p);
-                }
-            }
-            Geometry::<i32>::Triangle(t) => polygon(order, reversed, &t.to_polygon()),
-            Geometry::<i32>::Rect(r) => polygon(order, reversed, &r.to_polygon()),
-            Geometry::<i32>::GeometryCollection(gc) => {
-                for g in gc {
-                    walk(order, reversed, g);
-                }
-            }
-        }
-    }
-    let mut order = Vec::new();
-    let mut reversed = false;
-    walk(&mut order, &mut reversed, geom);
-    reversed.then_some(order)
 }
 
 /// Ensure offset array starts with 0.
@@ -574,13 +552,13 @@ fn push_linestrings<'a>(
 
 #[cfg(test)]
 mod tests {
-    use crate::encoder::{Network, Profile};
     use geo_types::{LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon, wkt};
     use insta::assert_snapshot;
     use integer_encoding::VarInt;
     use proptest::prelude::*;
 
     use super::*;
+    use crate::encoder::{Network, Profile};
 
     fn wound_rings(rings: &[&[(i32, i32)]]) -> Vec<Vec<(i32, i32)>> {
         let rings: Vec<Vec<Coord<i32>>> = rings
@@ -1041,6 +1019,19 @@ mod tests {
         use crate::decoder::GeometryValues;
 
         #[test]
+        fn a_hole_reaching_past_the_bounding_box_of_its_shell_is_tessellated() {
+            let shell: Vec<(i32, i32)> = (0..=100)
+                .map(|i| (i, 0))
+                .chain([(100, 100), (0, 100), (0, 0)])
+                .collect();
+            let hole = vec![(10, 40), (40, 40), (30, -5), (10, 40)];
+            let polygon = Polygon::new(LineString::from(shell), vec![LineString::from(hole)]);
+            let mut g = GeometryValues::new_tessellated();
+            g.push_geom(&Geometry::<i32>::Polygon(polygon));
+            assert!(g.triangle_offsets().expect("triangle offsets")[1] > 0);
+        }
+
+        #[test]
         fn earcut_polygon_indices_in_range() {
             let exterior = LineString::from(vec![(0_i32, 0), (10, 0), (10, 10), (0, 10), (0, 0)]);
             let polygon = Polygon::new(exterior, vec![]);
@@ -1096,6 +1087,24 @@ mod tests {
             g.index_buffer().unwrap_or_default().to_vec()
         }
 
+        fn canonical_triangles(indices: &[u32]) -> Vec<[u32; 3]> {
+            assert_eq!(indices.len() % 3, 0);
+            let mut triangles = indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|&[a, b, c]| {
+                    [(a, b, c), (b, c, a), (c, a, b)]
+                        .into_iter()
+                        .min()
+                        .map(|(a, b, c)| [a, b, c])
+                        .unwrap()
+                })
+                .collect::<Vec<_>>();
+            triangles.sort_unstable();
+            triangles
+        }
+
         #[test]
         fn a_polygon_of_one_repeated_coordinate_has_no_triangles() {
             let point = Polygon::new(LineString::from(vec![(5, 5), (5, 5), (5, 5)]), vec![]);
@@ -1106,7 +1115,10 @@ mod tests {
         fn a_one_coordinate_polygon_still_shifts_the_next_polygons_indices() {
             let point = Polygon::new(LineString::from(vec![(5, 5)]), vec![]);
             let geometry = Geometry::MultiPolygon(MultiPolygon(vec![point, square(20)]));
-            assert_eq!(triangles(&geometry), [3, 4, 1, 1, 2, 3]);
+            assert_eq!(
+                canonical_triangles(&triangles(&geometry)),
+                canonical_triangles(&[3, 4, 1, 1, 2, 3])
+            );
         }
 
         #[test]
@@ -1153,7 +1165,17 @@ mod tests {
             let mut holed = square(0);
             holed.interiors_push(LineString::from(vec![(2, 2), (3, 3)]));
             let geometry = Geometry::MultiPolygon(MultiPolygon(vec![holed, square(20)]));
-            assert_eq!(triangles(&geometry), [2, 3, 0, 0, 1, 2, 8, 9, 6, 6, 7, 8]);
+            let actual = triangles(&geometry);
+            let expected = [2, 3, 0, 0, 1, 2, 8, 9, 6, 6, 7, 8];
+            assert_eq!(actual.len(), expected.len());
+            assert_eq!(
+                canonical_triangles(&actual[..6]),
+                canonical_triangles(&expected[..6])
+            );
+            assert_eq!(
+                canonical_triangles(&actual[6..]),
+                canonical_triangles(&expected[6..])
+            );
         }
     }
 

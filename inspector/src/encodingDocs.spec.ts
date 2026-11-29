@@ -29,7 +29,6 @@ describe("the docs the app points at", () => {
     "bool/byte-rle",
     "bool/none",
     "float/alp",
-    "float/dict",
     "float/none",
     "int/delta",
     "int/delta-rle",
@@ -132,7 +131,7 @@ const POINT_TILE = [
   region(3, "encoding"),
   region(3, "num_values"),
   region(3, "byte_length"),
-  region(3, "z_step"),
+  region(3, "z_axis"),
   region(3, "data", {
     streamType: "data[vertex]",
     logical: "vertex/componentwise-delta",

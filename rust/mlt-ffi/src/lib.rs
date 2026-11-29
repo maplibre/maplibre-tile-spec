@@ -209,14 +209,14 @@ mod ffi {
             self.0 = self.0.with_triangles_only(enabled);
         }
 
-        /// v2 only: allow integer and vertex streams to store the deltas of their deltas.
+        /// v2 only: allow integer streams to store the deltas of their deltas.
         pub fn set_allow_delta2(&mut self, enabled: bool) {
             self.0 = self.0.with_delta2(enabled);
         }
 
-        /// v2 only: allow float columns to store one code per value into a dictionary.
-        pub fn set_allow_float_dict(&mut self, enabled: bool) {
-            self.0 = self.0.with_float_dict(enabled);
+        /// v2 only: allow presence and bool bitfields to be stored as Boolean RLE.
+        pub fn set_allow_presence_rle(&mut self, enabled: bool) {
+            self.0 = self.0.with_presence_rle(enabled);
         }
 
         /// v2 only: allow float columns to store each value as a decimal-scaled integer (ALP).
@@ -227,11 +227,6 @@ mod ffi {
         /// v2 only: allow dictionary code streams to be bit-packed.
         pub fn set_allow_packed_dict_codes(&mut self, enabled: bool) {
             self.0 = self.0.with_packed_dict_codes(enabled);
-        }
-
-        /// v2 only: allow plain vertex streams to be rANS-coded.
-        pub fn set_allow_rans_vertices(&mut self, enabled: bool) {
-            self.0 = self.0.with_rans_vertices(enabled);
         }
 
         /// v2 only: let a nested struct or map code its row shapes instead of per-field presence.
@@ -466,6 +461,7 @@ mod tests {
     const POLYGON: &[u8] = include_bytes!("../../../test/fixtures/simple/polygon-boolean.mvt");
     const MULTIPOLYGON: &[u8] =
         include_bytes!("../../../test/fixtures/simple/multipolygon-boolean.mvt");
+    const MESH: &[u8] = include_bytes!("../../../test/synthetic/0x02/mesh_roof_wall.mlt");
 
     #[test]
     fn v1_encoding_of_a_point_layer_decodes_to_the_same_layers() {
@@ -536,9 +532,10 @@ mod tests {
                 ],
                 m_value_names: [],
                 m_value_kinds: [],
+                m_value_scopes: [],
                 nested_names: [],
                 nested_kinds: [],
-                z_step: None,
+                kind: Flat,
                 features: [
                     TileFeature {
                         id: Some(
@@ -555,6 +552,7 @@ mod tests {
                         m_values: [],
                         nested: [],
                         z: [],
+                        triangles: None,
                     },
                 ],
             },
@@ -624,6 +622,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
         ]
         "#);
@@ -715,6 +714,14 @@ mod tests {
     }
 
     #[test]
+    fn a_mesh_layer_cannot_decode_to_mvt() {
+        let error = MltConverter::mlt_to_mvt(MESH).err().unwrap();
+
+        assert_eq!(error.kind(), ConvertErrorKind::InvalidInput);
+        assert_debug_snapshot!(error.message_text(), @r#""MVT has no meshes, so layer layer1 cannot be written as MVT""#);
+    }
+
+    #[test]
     fn setting_a_property_before_a_feature_begins_is_invalid() {
         let mut builder = MltLayerBuilder::new("layer", 4096).ok().unwrap();
 
@@ -771,6 +778,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
             TileFeature {
                 id: None,
@@ -785,6 +793,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
         ]
         ");
@@ -824,6 +833,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
             TileFeature {
                 id: None,
@@ -838,6 +848,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
         ]
         "#);
@@ -935,6 +946,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
         ]
         ");
@@ -968,6 +980,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
             TileFeature {
                 id: None,
@@ -976,6 +989,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
             TileFeature {
                 id: None,
@@ -984,6 +998,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
         ]
         ");
@@ -1006,6 +1021,7 @@ mod tests {
                 m_values: [],
                 nested: [],
                 z: [],
+                triangles: None,
             },
         ]
         ");

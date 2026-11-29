@@ -1,8 +1,7 @@
 //! `GeoJSON` for the v2-only columns: vertex-scoped m-values and nested properties.
 
 use insta::assert_snapshot;
-use mlt_core::encoder::{EncoderConfig, WireVersion};
-use mlt_core::encoder::{Network, Profile};
+use mlt_core::encoder::{EncoderConfig, Network, Profile, WireVersion};
 use mlt_core::geo_types::{Coord, Geometry, LineString};
 use mlt_core::geojson::FeatureCollection;
 use mlt_core::test_helpers::{dec, parser};
@@ -30,7 +29,7 @@ fn as_geojson(layer: &TileLayer) -> String {
     let layers = parser.parse_layers(&bytes).expect("parse");
     let mut decoder = dec();
     let layers = decoder.decode_all(layers).expect("decode");
-    let collection = FeatureCollection::from_layers(layers).expect("to geojson");
+    let collection = FeatureCollection::from_layers(layers, &mut decoder).expect("to geojson");
     serde_json::to_string(&collection).expect("serialize")
 }
 

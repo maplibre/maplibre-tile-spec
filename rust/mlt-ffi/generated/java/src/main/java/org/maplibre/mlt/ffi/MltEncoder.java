@@ -382,14 +382,14 @@ public final class MltEncoder implements AutoCloseable {
       return set(MltEncoderOptions.Flag.TRIANGLES_ONLY, enabled);
     }
 
-    /** v2 only: allows integer and vertex streams to store the deltas of their deltas. */
+    /** v2 only: allows integer streams to store the deltas of their deltas. */
     public Builder allowDelta2(boolean enabled) {
       return set(MltEncoderOptions.Flag.DELTA2, enabled);
     }
 
-    /** v2 only: allows float columns to store one code per value into a dictionary. */
-    public Builder allowFloatDict(boolean enabled) {
-      return set(MltEncoderOptions.Flag.FLOAT_DICT, enabled);
+    /** v2 only: allows presence and bool bitfields to be stored as Boolean RLE. */
+    public Builder allowPresenceRle(boolean enabled) {
+      return set(MltEncoderOptions.Flag.PRESENCE_RLE, enabled);
     }
 
     /** v2 only: allows float columns to store each value as a decimal-scaled integer (ALP). */
@@ -400,11 +400,6 @@ public final class MltEncoder implements AutoCloseable {
     /** v2 only: allows dictionary code streams to be bit-packed. */
     public Builder allowPackedDictCodes(boolean enabled) {
       return set(MltEncoderOptions.Flag.PACKED_DICT_CODES, enabled);
-    }
-
-    /** v2 only: allows plain vertex streams to be rANS-coded. */
-    public Builder allowRansVertices(boolean enabled) {
-      return set(MltEncoderOptions.Flag.RANS_VERTICES, enabled);
     }
 
     /** v2 only: lets a nested struct or map code its row shapes instead of per-field presence. */

@@ -23,6 +23,7 @@ mod tile;
 mod unknown;
 mod writer;
 
+pub(crate) use geometry::GeometryStager;
 #[cfg(not(feature = "__private"))]
 pub(crate) use geometry::VertexBufferType;
 #[cfg(all(test, not(feature = "__private")))]
@@ -36,6 +37,8 @@ pub(crate) use nested::{
 pub(crate) use optimizer::encode_layer;
 pub(crate) use property::*;
 pub(crate) use source::LayerSource;
+#[cfg(feature = "unstable-v2")]
+pub(crate) use source::V2Layout;
 pub(crate) use stream::*;
 
 #[cfg(feature = "__private")]

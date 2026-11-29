@@ -33,6 +33,7 @@ fn the_native_preset_keeps_the_source_order() {
     assert!(!native.attempt_spatial_morton_sort());
     assert!(!native.attempt_spatial_hilbert_sort());
     assert!(!native.attempt_id_sort());
+    assert!(!native.vertex_sort());
 }
 
 #[test]
@@ -86,17 +87,22 @@ fn the_min_size_preset_tries_hilbert_and_id_sorts() {
 }
 
 #[test]
+fn the_min_size_preset_keeps_the_vertex_order() {
+    let min_size = EncoderConfig::from_profile(Profile::MinSize);
+    assert!(!min_size.vertex_sort());
+}
+
+#[test]
+fn the_diffable_preset_keeps_the_vertex_order() {
+    let diffable = EncoderConfig::from_profile(Profile::Diffable);
+    assert!(!diffable.vertex_sort());
+}
+
+#[test]
 fn the_min_size_preset_allows_delta2_under_v2() {
     let min_size_v2 =
         EncoderConfig::from_profile(Profile::MinSize).with_wire_version(WireVersion::V02);
     assert!(min_size_v2.allow_delta2());
-}
-
-#[test]
-fn the_min_size_preset_allows_rans_vertices_under_v2() {
-    let min_size_v2 =
-        EncoderConfig::from_profile(Profile::MinSize).with_wire_version(WireVersion::V02);
-    assert!(min_size_v2.allow_rans_vertices());
 }
 
 #[test]
@@ -125,9 +131,9 @@ fn the_diffable_preset_switches_shared_dictionaries_off() {
 }
 
 #[test]
-fn the_diffable_preset_keeps_fastpfor() {
+fn the_diffable_preset_switches_fastpfor_off() {
     let diffable = EncoderConfig::from_profile(Profile::Diffable);
-    assert!(diffable.allow_fastpfor());
+    assert!(!diffable.allow_fastpfor());
 }
 
 #[test]
@@ -166,6 +172,7 @@ fn the_fast_encoding_preset_keeps_the_source_order() {
     assert!(!fast.attempt_spatial_morton_sort());
     assert!(!fast.attempt_spatial_hilbert_sort());
     assert!(!fast.attempt_id_sort());
+    assert!(!fast.vertex_sort());
 }
 
 #[test]
@@ -193,9 +200,45 @@ fn the_fast_encoding_preset_allows_no_delta2_under_v2() {
     assert!(!fast_v2.allow_delta2());
 }
 
+#[rstest::rstest]
+#[case::native(Profile::Native(Network::Cellular4G), true)]
+#[case::web(Profile::Web(Network::Cellular4G), false)]
+#[case::min_size(Profile::MinSize, true)]
+#[case::diffable(Profile::Diffable, false)]
+#[case::fast_encoding(Profile::FastEncoding, false)]
+fn a_preset_allows_presence_rle_under_v2_as_documented(
+    #[case] profile: Profile,
+    #[case] allowed: bool,
+) {
+    let v2 = EncoderConfig::from_profile(profile).with_wire_version(WireVersion::V02);
+    assert_eq!(v2.allow_presence_rle(), allowed);
+}
+
+#[rstest::rstest]
+#[case::native(Profile::Native(Network::Cellular4G), false)]
+#[case::web(Profile::Web(Network::Cellular4G), false)]
+#[case::min_size(Profile::MinSize, true)]
+#[case::diffable(Profile::Diffable, false)]
+#[case::fast_encoding(Profile::FastEncoding, false)]
+fn a_preset_allows_float_alp_under_v2_as_documented(
+    #[case] profile: Profile,
+    #[case] allowed: bool,
+) {
+    let v2 = EncoderConfig::from_profile(profile).with_wire_version(WireVersion::V02);
+    assert_eq!(v2.allow_float_alp(), allowed);
+}
+
 #[test]
-fn the_fast_encoding_preset_allows_no_rans_vertices_under_v2() {
-    let fast_v2 =
-        EncoderConfig::from_profile(Profile::FastEncoding).with_wire_version(WireVersion::V02);
-    assert!(!fast_v2.allow_rans_vertices());
+fn the_min_size_preset_allows_no_float_alp_under_v1() {
+    let min_size_v1 =
+        EncoderConfig::from_profile(Profile::MinSize).with_wire_version(WireVersion::V01);
+    assert!(!min_size_v1.allow_float_alp());
+}
+
+#[rstest::rstest]
+#[case::native(Profile::Native(Network::Cellular4G))]
+#[case::min_size(Profile::MinSize)]
+fn a_preset_allows_no_presence_rle_under_v1(#[case] profile: Profile) {
+    let v1 = EncoderConfig::from_profile(profile).with_wire_version(WireVersion::V01);
+    assert!(!v1.allow_presence_rle());
 }

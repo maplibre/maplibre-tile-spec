@@ -19,7 +19,7 @@ use mlt_core::wire::{
     FloatLogical, IntLogical, LengthType, LogicalEncoding, OffsetType, PhysicalEncoding,
     StreamMeta, StreamType, StringLayout, VertexLogical, XyzLogical,
 };
-use mlt_core::{Decoder, GeometryType, Layer, ParsedLayer, Parser, PropKind, ZStep};
+use mlt_core::{Decoder, GeometryType, HeightMode, Layer, ParsedLayer, Parser, PropKind, ZStep};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
 use serde::Serialize;
 use size_format::SizeFormatterSI;
@@ -201,14 +201,18 @@ fn logical_token(logical: StatLogicalCodec) -> Option<&'static str> {
         StatLogicalCodec::DeltaRle => "delta-rle",
         StatLogicalCodec::Rle => "rle",
         StatLogicalCodec::ComponentwiseDelta => "componentwise-delta",
-        StatLogicalCodec::ComponentwiseDelta2 => "componentwise-delta2",
         StatLogicalCodec::MortonDelta => "morton-delta",
-        StatLogicalCodec::Dict => "dict",
         StatLogicalCodec::Alp => "alp",
-        StatLogicalCodec::Runs => "runs",
-        StatLogicalCodec::Sparse => "sparse",
-        StatLogicalCodec::Rans => "rans",
     })
+}
+
+/// `None` is a layer whose vertices carry no z, which the spec reads as clampToGround.
+fn height_mode_token(mode: Option<HeightMode>) -> &'static str {
+    match mode {
+        Some(HeightMode::Absolute) => "absolute",
+        Some(HeightMode::RelativeToGround) => "relative-to-ground",
+        None => "clamp-to-ground",
+    }
 }
 
 fn z_step_token(step: ZStep) -> &'static str {
@@ -276,6 +280,7 @@ fn geometry_token(geometry: GeometryType) -> &'static str {
         GeometryType::MultiPoint => "multi-point",
         GeometryType::MultiLineString => "multi-line-string",
         GeometryType::MultiPolygon => "multi-polygon",
+        GeometryType::Mesh => "mesh",
     }
 }
 
@@ -312,6 +317,7 @@ fn geom_layout_token(layout: mlt_core::wire::GeoLayout) -> &'static str {
         G::MultiPolygonsDict => "multi-polygons-dict",
         G::TessPolygons => "tess-polygons",
         G::TessPolygonsWithOutlines => "tess-polygons-with-outlines",
+        G::Meshes => "meshes",
     }
 }
 
@@ -374,9 +380,8 @@ pub fn na(v: Option<String>) -> String {
 /// holds: that keeps the shape its own consumers need, while this is the one flat
 /// surface a facet filter reads.
 ///
-/// TODO: a `presence` axis (bitmap / runs / indices / shared) belongs here, but
-/// `RawPresence` collapses `Runs` and `Indices` into one variant and does not record
-/// whether a bitfield was inline or shared, so the coding is lost during parsing.
+/// TODO: a `presence` axis (bitmap / byte-rle / shared) belongs here, but `RawPresence`
+/// does not record whether a bitfield was inline or shared, so the coding is lost during parsing.
 /// Reporting it needs the coding retained in `mlt-core`'s v2 parse path first.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -391,6 +396,8 @@ pub struct Facets {
     /// The step of the elevation a vertex stream carries, as the spec's table names it.
     /// v2 only, and empty for a tile whose vertices are `(x, y)` pairs.
     pub z_step: BTreeSet<&'static str>,
+    /// What each layer's z is measured from, `clamp-to-ground` for a layer without z.
+    pub height_mode: BTreeSet<&'static str>,
     /// Each feature-scoped column as a type paired with its nullability, `i32!` or
     /// `i32?`, the id column included.
     pub data_type: BTreeSet<&'static str>,
@@ -424,8 +431,9 @@ impl Facets {
     }
 
     fn add_z(&mut self, logical: LogicalEncoding) {
-        if let LogicalEncoding::Vertex(VertexLogical::Xyz(step, _)) = logical {
-            self.z_step.insert(z_step_token(step));
+        if let LogicalEncoding::Vertex(VertexLogical::Xyz(axis, _)) = logical {
+            self.z_step.insert(z_step_token(axis.step));
+            self.height_mode.insert(height_mode_token(Some(axis.mode)));
         }
     }
 
@@ -835,7 +843,8 @@ pub fn analyze_mlt_buffer(buffer: &[u8], path: &Path, flags: LsFlags) -> AnyResu
         }
     }
 
-    let layers = Decoder::default().decode_all(layers)?;
+    let mut dec = Decoder::default();
+    let layers = dec.decode_all(layers)?;
 
     let mut geometries = BTreeSet::new();
     let mut feature_count = 0;
@@ -852,8 +861,10 @@ pub fn analyze_mlt_buffer(buffer: &[u8], path: &Path, flags: LsFlags) -> AnyResu
         data_size += layer01.collect_statistic(DecodedDataSize);
         meta_size += layer01.collect_statistic(DecodedMetaSize);
         feature_count += layer01.collect_statistic(FeatureCount);
-        for &geom_type in layer01.geometry_values().vector_types() {
-            geometries.insert(geom_type);
+        let geometry = layer01.geometry_values();
+        geometries.extend(geometry.vector_types());
+        if !geometry.vector_types().is_empty() && geometry.z_axis().is_none() {
+            facets.height_mode.insert(height_mode_token(None));
         }
         for property in layer01.properties() {
             content.insert(property.kind().into());
@@ -876,7 +887,7 @@ pub fn analyze_mlt_buffer(buffer: &[u8], path: &Path, flags: LsFlags) -> AnyResu
         if json_path.is_file() {
             let expected = FeatureCollection::from_str(&fs::read_to_string(&json_path)?)
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
-            let actual = FeatureCollection::from_layers(layers)?;
+            let actual = FeatureCollection::from_layers(layers, &mut dec)?;
             Some(actual.equals(&expected)?)
         } else {
             Some(false)
@@ -952,14 +963,9 @@ pub enum StatLogicalCodec {
     Delta2,
     DeltaRle,
     ComponentwiseDelta,
-    ComponentwiseDelta2,
     Rle,
     MortonDelta,
-    Dict,
     Alp,
-    Rans,
-    Runs,
-    Sparse,
 }
 
 impl From<LogicalEncoding> for StatLogicalCodec {
@@ -973,20 +979,14 @@ impl From<LogicalEncoding> for StatLogicalCodec {
             LE::Int(IntLogical::Delta) | LE::Vertex(VertexLogical::Delta) => Self::Delta,
             LE::Int(IntLogical::DeltaRle(_)) => Self::DeltaRle,
             LE::Vertex(VertexLogical::ComponentwiseDelta) => Self::ComponentwiseDelta,
-            LE::Int(IntLogical::Rle(_)) | LE::Bool(BoolLogical::ByteRle(_)) => Self::Rle,
+            LE::Int(IntLogical::Rle(_))
+            | LE::Bool(BoolLogical::ByteRle(_) | BoolLogical::SelfDelimitedByteRle) => Self::Rle,
             LE::Vertex(VertexLogical::MortonDelta(_)) => Self::MortonDelta,
-            LE::Float(FloatLogical::Dict) => Self::Dict,
             LE::Float(FloatLogical::Alp(_)) => Self::Alp,
             LE::Int(IntLogical::Delta2) => Self::Delta2,
-            LE::Vertex(VertexLogical::ComponentwiseDelta2) => Self::ComponentwiseDelta2,
-            LE::Vertex(VertexLogical::Rans) => Self::Rans,
-            LE::Bool(BoolLogical::Runs) => Self::Runs,
-            LE::Bool(BoolLogical::Sparse) => Self::Sparse,
             // z is the extension bit, not a codec: report the codec the triples use,
             // and leave the step to the `zStep` facet.
             LE::Vertex(VertexLogical::Xyz(_, xyz)) => match xyz {
-                XyzLogical::None => Self::None,
-                XyzLogical::Delta => Self::Delta,
                 XyzLogical::ComponentwiseDelta => Self::ComponentwiseDelta,
             },
         }
@@ -1016,6 +1016,7 @@ fn geometries_display(geometries: &BTreeSet<GeometryType>) -> String {
         GeometryType::MultiPoint => "MPt",
         GeometryType::MultiLineString => "MLine",
         GeometryType::MultiPolygon => "MPoly",
+        GeometryType::Mesh => "Mesh",
     };
     let mut v: Vec<GeometryType> = geometries.iter().copied().collect();
     v.sort_unstable();
@@ -1354,6 +1355,7 @@ mod tests {
         insta::assert_snapshot!(info.algorithms_display(), @"data[vertex]/varint/componentwise-delta,length[parts]/varint");
         // the step moves to its own facet rather than vanishing with the codec rename
         assert_eq!(info.facets.z_step, BTreeSet::from(["1dm"]));
+        assert_eq!(info.facets.height_mode, BTreeSet::from(["absolute"]));
     }
 
     #[test]
