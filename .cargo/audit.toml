@@ -1,0 +1,20 @@
+# Read by `cargo audit --file rust/Cargo.lock` run from the repository root, as audit-check does.
+[advisories]
+ignore = [
+    "RUSTSEC-2026-0543", # chrono unmaintained, no vulnerability; required by pyo3-stub-gen 0.23.3 (latest)
+    "RUSTSEC-2025-0075", # unic-char-range unmaintained; pyo3-stub-gen-derive 0.23.3 (latest) -> rustpython-parser 0.4
+    "RUSTSEC-2025-0080", # unic-common, same path
+    "RUSTSEC-2025-0081", # unic-char-property, same path
+    "RUSTSEC-2025-0090", # unic-emoji-char, same path
+    "RUSTSEC-2025-0098", # unic-ucd-version, same path
+    "RUSTSEC-2025-0100", # unic-ucd-ident, same path
+    "RUSTSEC-2026-0574", # heapless 0.8 unsound APIs; geo 0.33.1 (latest) -> rstar 0.12, which only uses BinaryHeap
+    "RUSTSEC-2026-0575", # heapless 0.8, same path
+    "RUSTSEC-2026-0576", # heapless 0.8, same path
+    "RUSTSEC-2026-0577", # heapless 0.8, same path
+    "RUSTSEC-2026-0578", # heapless 0.8, same path
+    "RUSTSEC-2026-0579", # heapless 0.8, same path
+    "RUSTSEC-2026-0580", # heapless 0.8, same path
+    "RUSTSEC-2026-0581", # heapless 0.8, same path
+    "RUSTSEC-2026-0582", # heapless 0.8, same path
+]

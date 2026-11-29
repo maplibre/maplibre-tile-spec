@@ -1,6 +1,8 @@
 name: hotpath relay
 
 on:
+  # zizmor: ignore[dangerous-triggers] fork PRs get no OIDC token, so this run uploads their
+  # benchmark artifact; it checks out main and only reads the artifact's numbers
   workflow_run:
     workflows: ["hotpath benchmark"]
     types: [completed]
