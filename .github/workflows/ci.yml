@@ -15,7 +15,7 @@ permissions: { }
 jobs:
   changes:
     runs-on: ubuntu-latest
-    permissions: { contents: read, pull-requests: read }  # paths-filter lists a pull request's files
+    permissions: { contents: read, pull-requests: read }
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
       java: ${{ steps.filter.outputs.java }}
