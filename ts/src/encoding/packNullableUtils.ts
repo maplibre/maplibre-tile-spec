@@ -1,5 +1,5 @@
-import type { TypedArrayConstructor, TypedArrayInstance } from "../decoding/unpackNullableUtils";
-import BitVector from "../vector/flat/bitVector";
+import type { TypedArrayConstructor, TypedArrayInstance } from "../decoding/unpackNullableUtils.ts";
+import BitVector from "../vector/flat/bitVector.ts";
 
 export function packNullable<T extends TypedArrayInstance>(data: T, presentBits: BitVector | null): T {
     // Non-nullable case: if no mask is provided, the data is already "packed"

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { bench, describe } from "vitest";
-import decodeTile from "../mltDecoder";
-import { StringFsstDictionaryVector } from "../vector/fsst-dictionary/stringFsstDictionaryVector";
-import { decodeFsst } from "./fsstDecoder";
+import decodeTile from "../mltDecoder.ts";
+import { StringFsstDictionaryVector } from "../vector/fsst-dictionary/stringFsstDictionaryVector.ts";
+import { decodeFsst } from "./fsstDecoder.ts";
 
 type FsstDictionary = {
     symbols: Uint8Array;

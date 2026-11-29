@@ -1,5 +1,5 @@
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique";
-import IntWrapper from "./intWrapper";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import IntWrapper from "./intWrapper.ts";
 import {
     decodeComponentwiseDeltaVec2,
     decodeComponentwiseDeltaVec2Scaled,
@@ -38,14 +38,14 @@ import {
     decodeZigZagRleInt32,
     decodeZigZagRleInt64,
     decodeZigZagRleFloat64,
-} from "./integerDecodingUtils";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique";
-import type { StreamMetadata, RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder";
-import BitVector from "../vector/flat/bitVector";
-import { VectorType } from "../vector/vectorType";
-import type GeometryScaling from "./geometryScaling";
-import { decodeUint32sLE, decodeUint64sLE } from "./decodingUtils";
-import { unpackNullable } from "./unpackNullableUtils";
+} from "./integerDecodingUtils.ts";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
+import type { StreamMetadata, RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import { VectorType } from "../vector/vectorType.ts";
+import type GeometryScaling from "./geometryScaling.ts";
+import { decodeUint32sLE, decodeUint64sLE } from "./decodingUtils.ts";
+import { unpackNullable } from "./unpackNullableUtils.ts";
 
 export function decodeSignedInt32Stream(
     data: Uint8Array,

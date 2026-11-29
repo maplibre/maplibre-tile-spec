@@ -1,20 +1,20 @@
-import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder";
-import { StringFlatVector } from "../vector/flat/stringFlatVector";
-import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector";
-import type IntWrapper from "./intWrapper";
-import BitVector from "../vector/flat/bitVector";
-import type Vector from "../vector/vector";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType";
-import { DictionaryType } from "../metadata/tile/dictionaryType";
-import { LengthType } from "../metadata/tile/lengthType";
-import { decodeUnsignedInt32Stream, decodeLengthStreamToOffsetBuffer } from "./integerStreamDecoder";
-import { type Column, ScalarType } from "../metadata/tileset/tilesetMetadata";
-import { decodeVarintInt32 } from "./integerDecodingUtils";
-import { decodeBooleanRle, skipColumn } from "./decodingUtils";
+import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
+import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.ts";
+import type IntWrapper from "./intWrapper.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import type Vector from "../vector/vector.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
+import { LengthType } from "../metadata/tile/lengthType.ts";
+import { decodeUnsignedInt32Stream, decodeLengthStreamToOffsetBuffer } from "./integerStreamDecoder.ts";
+import { type Column, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
+import { decodeVarintInt32 } from "./integerDecodingUtils.ts";
+import { decodeBooleanRle, skipColumn } from "./decodingUtils.ts";
 import {
     type FsstDictionaryCache,
     StringFsstDictionaryVector,
-} from "../vector/fsst-dictionary/stringFsstDictionaryVector";
+} from "../vector/fsst-dictionary/stringFsstDictionaryVector.ts";
 
 export function decodeString(
     name: string,

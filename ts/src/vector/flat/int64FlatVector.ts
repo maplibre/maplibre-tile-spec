@@ -1,4 +1,4 @@
-import { FixedSizeVector } from "../fixedSizeVector";
+import { FixedSizeVector } from "../fixedSizeVector.ts";
 
 export class Int64FlatVector extends FixedSizeVector<BigInt64Array | BigUint64Array, bigint> {
     protected getValueFromBuffer(index: number): bigint {

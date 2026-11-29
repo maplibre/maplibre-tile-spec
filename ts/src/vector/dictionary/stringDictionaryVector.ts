@@ -1,6 +1,6 @@
-import { VariableSizeVector } from "../variableSizeVector";
-import type BitVector from "../flat/bitVector";
-import { decodeString } from "../../decoding/decodingUtils";
+import { VariableSizeVector } from "../variableSizeVector.ts";
+import type BitVector from "../flat/bitVector.ts";
+import { decodeString } from "../../decoding/decodingUtils.ts";
 
 export class StringDictionaryVector extends VariableSizeVector<Uint8Array, string> {
     constructor(

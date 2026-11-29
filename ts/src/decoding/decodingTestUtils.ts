@@ -1,19 +1,19 @@
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique";
-import { DictionaryType } from "../metadata/tile/dictionaryType";
-import { LengthType } from "../metadata/tile/lengthType";
-import { OffsetType } from "../metadata/tile/offsetType";
-import IntWrapper from "./intWrapper";
-import { type Column, type Field, ColumnScope, ComplexType, ScalarType } from "../metadata/tileset/tilesetMetadata";
-import { encodeBooleanRle, encodeUtf8Strings } from "../encoding/encodingUtils";
-import { encodeVarintInt32Value, encodeVarintInt32 } from "../encoding/integerEncodingUtils";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
+import { LengthType } from "../metadata/tile/lengthType.ts";
+import { OffsetType } from "../metadata/tile/offsetType.ts";
+import IntWrapper from "./intWrapper.ts";
+import { type Column, type Field, ColumnScope, ComplexType, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
+import { encodeBooleanRle, encodeUtf8Strings } from "../encoding/encodingUtils.ts";
+import { encodeVarintInt32Value, encodeVarintInt32 } from "../encoding/integerEncodingUtils.ts";
 import {
     decodeStreamMetadata,
     type RleEncodedStreamMetadata,
     type StreamMetadata,
-} from "../metadata/tile/streamMetadataDecoder";
-import type { LogicalStreamType } from "../metadata/tile/logicalStreamType";
+} from "../metadata/tile/streamMetadataDecoder.ts";
+import type { LogicalStreamType } from "../metadata/tile/logicalStreamType.ts";
 
 /**
  * Creates basic stream metadata with logical techniques.

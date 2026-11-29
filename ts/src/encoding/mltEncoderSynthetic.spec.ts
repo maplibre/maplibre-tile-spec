@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { compareWithTolerance, getTestCases } from "../../../test/synthetic/synthetic-test-utils";
-import decodeTile from "../mltDecoder";
-import { featureTablesToFeatureCollection, getGeometry } from "../vector/featureTablesToGeoJson";
-import type FeatureTable from "../vector/featureTable";
-import { encodeTile, type Feature, type FeatureGeometry, type Layer, type PropertyValue } from "./mltEncoder";
+import { compareWithTolerance, getTestCases } from "../../../test/synthetic/synthetic-test-utils/index.ts";
+import decodeTile from "../mltDecoder.ts";
+import { featureTablesToFeatureCollection, getGeometry } from "../vector/featureTablesToGeoJson.ts";
+import type FeatureTable from "../vector/featureTable.ts";
+import { encodeTile, type Feature, type FeatureGeometry, type Layer, type PropertyValue } from "./mltEncoder.ts";
 
 /**
  * Fixtures that cannot survive this round trip. Each is checked below to still *fail*, so an entry

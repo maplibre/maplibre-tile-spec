@@ -1,20 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { decodePropertyColumn } from "./propertyDecoder";
-import IntWrapper from "./intWrapper";
-import type Vector from "../vector/vector";
-import { ScalarType, type Column } from "../metadata/tileset/tilesetMetadata";
-import { Int32FlatVector } from "../vector/flat/int32FlatVector";
-import { Int64FlatVector } from "../vector/flat/int64FlatVector";
-import { FloatFlatVector } from "../vector/flat/floatFlatVector";
-import { DoubleFlatVector } from "../vector/flat/doubleFlatVector";
-import { BooleanFlatVector } from "../vector/flat/booleanFlatVector";
-import { Int32SequenceVector } from "../vector/sequence/int32SequenceVector";
-import { Int64SequenceVector } from "../vector/sequence/int64SequenceVector";
-import { Int32ConstVector } from "../vector/constant/int32ConstVector";
-import { Int64ConstVector } from "../vector/constant/int64ConstVector";
-import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector";
-import { createColumnMetadataForStruct, encodeSharedDictionary, encodeStructField } from "./decodingTestUtils";
-import { concatenateBuffers } from "../encoding/encodingUtils";
+import { decodePropertyColumn } from "./propertyDecoder.ts";
+import IntWrapper from "./intWrapper.ts";
+import type Vector from "../vector/vector.ts";
+import { ScalarType, type Column } from "../metadata/tileset/tilesetMetadata.ts";
+import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
+import { Int64FlatVector } from "../vector/flat/int64FlatVector.ts";
+import { FloatFlatVector } from "../vector/flat/floatFlatVector.ts";
+import { DoubleFlatVector } from "../vector/flat/doubleFlatVector.ts";
+import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
+import { Int32SequenceVector } from "../vector/sequence/int32SequenceVector.ts";
+import { Int64SequenceVector } from "../vector/sequence/int64SequenceVector.ts";
+import { Int32ConstVector } from "../vector/constant/int32ConstVector.ts";
+import { Int64ConstVector } from "../vector/constant/int64ConstVector.ts";
+import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.ts";
+import { createColumnMetadataForStruct, encodeSharedDictionary, encodeStructField } from "./decodingTestUtils.ts";
+import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import {
     encodeInt32NoneColumn,
     encodeInt32DeltaColumn,
@@ -35,7 +35,7 @@ import {
     encodeBooleanColumn,
     encodeBooleanNullableColumn,
     encodeInt32NullableColumn,
-} from "../encoding/propertyEncoder";
+} from "../encoding/propertyEncoder.ts";
 
 function createColumnMetadata(name: string, scalarType: number, nullable = false): Column {
     return {

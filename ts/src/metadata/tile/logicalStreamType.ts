@@ -1,6 +1,6 @@
-import type { DictionaryType } from "./dictionaryType";
-import type { OffsetType } from "./offsetType";
-import type { LengthType } from "./lengthType";
+import type { DictionaryType } from "./dictionaryType.ts";
+import type { OffsetType } from "./offsetType.ts";
+import type { LengthType } from "./lengthType.ts";
 
 export type LogicalStreamType = {
     readonly dictionaryType?: DictionaryType;

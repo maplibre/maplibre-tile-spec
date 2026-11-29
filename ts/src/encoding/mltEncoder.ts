@@ -1,17 +1,17 @@
-import { GEOMETRY_TYPE } from "../vector/geometry/geometryType";
-import { ScalarType } from "../metadata/tileset/tilesetMetadata";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType";
-import { LengthType } from "../metadata/tile/lengthType";
-import { DictionaryType } from "../metadata/tile/dictionaryType";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique";
-import { createStream } from "../decoding/decodingTestUtils";
-import IntWrapper from "../decoding/intWrapper";
-import { concatenateBuffers } from "./encodingUtils";
-import { encodeVarintInt32, encodeVarintInt32Value, encodeZigZagVarintInt32 } from "./integerEncodingUtils";
-import { encodeChildCount, encodeFieldName, encodeTypeCode, scalarTypeCode } from "./embeddedTilesetMetadataEncoder";
-import { ColumnTypeCode } from "../metadata/tileset/typeMap";
-import { encodeDictionaryStrings, encodePlainStrings } from "./stringEncoder";
-import { encodeMapPropertyColumn, type MapEncodingOptions, type MapValue } from "./mapPropertyEncoder";
+import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import { ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { LengthType } from "../metadata/tile/lengthType.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import { createStream } from "../decoding/decodingTestUtils.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import { concatenateBuffers } from "./encodingUtils.ts";
+import { encodeVarintInt32, encodeVarintInt32Value, encodeZigZagVarintInt32 } from "./integerEncodingUtils.ts";
+import { encodeChildCount, encodeFieldName, encodeTypeCode, scalarTypeCode } from "./embeddedTilesetMetadataEncoder.ts";
+import { ColumnTypeCode } from "../metadata/tileset/typeMap.ts";
+import { encodeDictionaryStrings, encodePlainStrings } from "./stringEncoder.ts";
+import { encodeMapPropertyColumn, type MapEncodingOptions, type MapValue } from "./mapPropertyEncoder.ts";
 import {
     encodeBooleanColumn,
     encodeBooleanNullableColumn,
@@ -26,7 +26,7 @@ import {
     encodeUint32Column,
     encodeUint64Column,
     encodeUint64NullableColumn,
-} from "./propertyEncoder";
+} from "./propertyEncoder.ts";
 
 /** A coordinate pair in tile-local units. */
 export type Position = [number, number];

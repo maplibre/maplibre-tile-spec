@@ -1,9 +1,9 @@
-import { convertGeometryVector } from "./geometryVectorConverter";
-import { decodeZOrderCurve } from "./zOrderCurve";
+import { convertGeometryVector } from "./geometryVectorConverter.ts";
+import { decodeZOrderCurve } from "./zOrderCurve.ts";
 import type Point from "@mapbox/point-geometry";
-import type { GEOMETRY_TYPE } from "./geometryType";
-import type { VertexBufferType } from "./vertexBufferType";
-import type { TopologyVector } from "../../vector/geometry/topologyVector";
+import type { GEOMETRY_TYPE } from "./geometryType.ts";
+import type { VertexBufferType } from "./vertexBufferType.ts";
+import type { TopologyVector } from "../../vector/geometry/topologyVector.ts";
 
 export type CoordinatesArray = Array<Array<Point>>;
 

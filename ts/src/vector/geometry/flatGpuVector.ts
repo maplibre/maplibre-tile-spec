@@ -1,5 +1,5 @@
-import { GpuVector } from "./gpuVector";
-import type { TopologyVector } from "./topologyVector";
+import { GpuVector } from "./gpuVector.ts";
+import type { TopologyVector } from "./topologyVector.ts";
 
 export function createFlatGpuVector(
     geometryTypes: Uint32Array,

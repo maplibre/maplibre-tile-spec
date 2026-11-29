@@ -1,15 +1,15 @@
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType";
-import { DictionaryType } from "../metadata/tile/dictionaryType";
-import { LengthType } from "../metadata/tile/lengthType";
-import { OffsetType } from "../metadata/tile/offsetType";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique";
-import IntWrapper from "../decoding/intWrapper";
-import { encodeUtf8Strings, concatenateBuffers } from "./encodingUtils";
-import { encodeVarintInt32Value, encodeVarintInt32 } from "./integerEncodingUtils";
-import { encodePresentStream } from "./propertyEncoder";
-import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder";
-import type { LogicalStreamType } from "../metadata/tile/logicalStreamType";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
+import { LengthType } from "../metadata/tile/lengthType.ts";
+import { OffsetType } from "../metadata/tile/offsetType.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import { encodeUtf8Strings, concatenateBuffers } from "./encodingUtils.ts";
+import { encodeVarintInt32Value, encodeVarintInt32 } from "./integerEncodingUtils.ts";
+import { encodePresentStream } from "./propertyEncoder.ts";
+import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import type { LogicalStreamType } from "../metadata/tile/logicalStreamType.ts";
 
 /**
  * Encodes plain strings into a complete stream with PRESENT (if needed), LENGTH, and DATA streams.

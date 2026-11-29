@@ -1,10 +1,10 @@
 import Point from "@mapbox/point-geometry";
 import { describe, it, expect } from "vitest";
-import { convertGeometryVector } from "./geometryVectorConverter";
-import { GEOMETRY_TYPE } from "./geometryType";
-import { VertexBufferType } from "./vertexBufferType";
-import { encodeZOrderCurve } from "../../encoding/zOrderCurveEncoder";
-import type { GeometryVector, MortonSettings } from "./geometryVector";
+import { convertGeometryVector } from "./geometryVectorConverter.ts";
+import { GEOMETRY_TYPE } from "./geometryType.ts";
+import { VertexBufferType } from "./vertexBufferType.ts";
+import { encodeZOrderCurve } from "../../encoding/zOrderCurveEncoder.ts";
+import type { GeometryVector, MortonSettings } from "./geometryVector.ts";
 import {
     encodeLineStringGeometryVector,
     encodeLineStringGeometryVectorWithMortonEncoding,
@@ -22,9 +22,9 @@ import {
     encodePolygonGeometryVector,
     encodePolygonGeometryVectorWithMortonOffsets,
     encodePolygonGeometryVectorWithOffsets,
-} from "../../encoding/constGeometryVectorEncoder";
-import { ConstGeometryVector } from "./constGeometryVector";
-import { FlatGeometryVector } from "./flatGeometryVector";
+} from "../../encoding/constGeometryVectorEncoder.ts";
+import { ConstGeometryVector } from "./constGeometryVector.ts";
+import { FlatGeometryVector } from "./flatGeometryVector.ts";
 
 describe("POINT - sequential vertex buffer (no vertexOffsets)", () => {
     it("creates a single point from the vertex buffer", () => {

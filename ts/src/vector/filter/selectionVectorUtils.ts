@@ -1,7 +1,7 @@
-import type { SelectionVector } from "./selectionVector";
-import { FlatSelectionVector } from "./flatSelectionVector";
-import type BitVector from "../flat/bitVector";
-import { SequenceSelectionVector } from "./sequenceSelectionVector";
+import type { SelectionVector } from "./selectionVector.ts";
+import { FlatSelectionVector } from "./flatSelectionVector.ts";
+import type BitVector from "../flat/bitVector.ts";
+import { SequenceSelectionVector } from "./sequenceSelectionVector.ts";
 
 export function createSelectionVector(size: number) {
     return new SequenceSelectionVector(0, 1, size);

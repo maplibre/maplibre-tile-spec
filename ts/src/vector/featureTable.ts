@@ -1,11 +1,11 @@
-import type { Geometry, GeometryVector } from "./geometry/geometryVector";
-import type Vector from "./vector";
-import type { IdVector } from "./idVector";
-import { Int32FlatVector } from "./flat/int32FlatVector";
-import { DoubleFlatVector } from "./flat/doubleFlatVector";
-import { Int32SequenceVector } from "./sequence/int32SequenceVector";
-import { Int32ConstVector } from "./constant/int32ConstVector";
-import type { GpuVector } from "./geometry/gpuVector";
+import type { Geometry, GeometryVector } from "./geometry/geometryVector.ts";
+import type Vector from "./vector.ts";
+import type { IdVector } from "./idVector.ts";
+import { Int32FlatVector } from "./flat/int32FlatVector.ts";
+import { DoubleFlatVector } from "./flat/doubleFlatVector.ts";
+import { Int32SequenceVector } from "./sequence/int32SequenceVector.ts";
+import { Int32ConstVector } from "./constant/int32ConstVector.ts";
+import type { GpuVector } from "./geometry/gpuVector.ts";
 
 export interface Feature {
     id: number | bigint | undefined;

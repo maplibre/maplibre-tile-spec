@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import decodeTile from "../mltDecoder";
-import { encodeTile, type EncodeOptions, type Feature, type FeatureGeometry } from "./mltEncoder";
-import { GEOMETRY_TYPE } from "../vector/geometry/geometryType";
-import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector";
-import { StringFlatVector } from "../vector/flat/stringFlatVector";
+import decodeTile from "../mltDecoder.ts";
+import { encodeTile, type EncodeOptions, type Feature, type FeatureGeometry } from "./mltEncoder.ts";
+import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.ts";
+import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
 
 /** Encodes one layer, decodes it again, and returns the features in a comparable plain shape. */
 function roundTrip(features: Feature[], options: EncodeOptions = {}, extent = 4096) {

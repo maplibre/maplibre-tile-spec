@@ -1,5 +1,5 @@
-import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique";
+import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
 import {
     encodeDeltaRleInt32,
     encodeZigZagInt32,
@@ -17,12 +17,12 @@ import {
     encodeComponentwiseDeltaVec2,
     encodeComponentwiseDeltaVec2Scaled,
     encodeZigZagDeltaInt32,
-} from "./integerEncodingUtils";
-import type BitVector from "../vector/flat/bitVector";
-import { packNullable } from "./packNullableUtils";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique";
-import type GeometryScaling from "../decoding/geometryScaling";
-import { encodeUint32sLE } from "./encodingUtils";
+} from "./integerEncodingUtils.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
+import { packNullable } from "./packNullableUtils.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import type GeometryScaling from "../decoding/geometryScaling.ts";
+import { encodeUint32sLE } from "./encodingUtils.ts";
 
 export function encodeSignedInt32Stream(
     values: Int32Array,

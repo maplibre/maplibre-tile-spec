@@ -1,27 +1,30 @@
-import { decodeStreamMetadata, type MortonEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder";
-import type IntWrapper from "./intWrapper";
+import { decodeStreamMetadata, type MortonEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import type IntWrapper from "./intWrapper.ts";
 import {
     decodeSignedInt32Stream,
     decodeLengthStreamToOffsetBuffer,
     decodeUnsignedConstInt32Stream,
     decodeUnsignedInt32Stream,
     getVectorType,
-} from "./integerStreamDecoder";
-import { VectorType } from "../vector/vectorType";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType";
-import { LengthType } from "../metadata/tile/lengthType";
-import { DictionaryType } from "../metadata/tile/dictionaryType";
+} from "./integerStreamDecoder.ts";
+import { VectorType } from "../vector/vectorType.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { LengthType } from "../metadata/tile/lengthType.ts";
+import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
 import {
     createConstGeometryVector,
     createMortonEncodedConstGeometryVector,
-} from "../vector/geometry/constGeometryVector";
-import { createFlatGeometryVector, createFlatGeometryVectorMortonEncoded } from "../vector/geometry/flatGeometryVector";
-import { OffsetType } from "../metadata/tile/offsetType";
-import { createConstGpuVector } from "../vector/geometry/constGpuVector";
-import { createFlatGpuVector } from "../vector/geometry/flatGpuVector";
-import type { GeometryVector, MortonSettings } from "../vector/geometry/geometryVector";
-import type { GpuVector } from "../vector/geometry/gpuVector";
-import type GeometryScaling from "./geometryScaling";
+} from "../vector/geometry/constGeometryVector.ts";
+import {
+    createFlatGeometryVector,
+    createFlatGeometryVectorMortonEncoded,
+} from "../vector/geometry/flatGeometryVector.ts";
+import { OffsetType } from "../metadata/tile/offsetType.ts";
+import { createConstGpuVector } from "../vector/geometry/constGpuVector.ts";
+import { createFlatGpuVector } from "../vector/geometry/flatGpuVector.ts";
+import type { GeometryVector, MortonSettings } from "../vector/geometry/geometryVector.ts";
+import type { GpuVector } from "../vector/geometry/gpuVector.ts";
+import type GeometryScaling from "./geometryScaling.ts";
 
 // TODO: get rid of numFeatures parameter
 export function decodeGeometryColumn(

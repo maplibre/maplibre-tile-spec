@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { decodeStreamHeaders } from "../decoding/decodingTestUtils";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique";
-import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType";
-import { encodeBooleanNullableColumn, encodeDoubleNullableColumn, encodeFloatNullableColumn } from "./propertyEncoder";
+import { decodeStreamHeaders } from "../decoding/decodingTestUtils.ts";
+import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
+import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import {
+    encodeBooleanNullableColumn,
+    encodeDoubleNullableColumn,
+    encodeFloatNullableColumn,
+} from "./propertyEncoder.ts";
 
 describe("propertyEncoder", () => {
     it("writes a nullable boolean column as a Present stream and a data stream, both byte-RLE", () => {

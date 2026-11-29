@@ -1,7 +1,7 @@
-import { GeometryVector, type MortonSettings } from "./geometryVector";
-import { GEOMETRY_TYPE } from "./geometryType";
-import { VertexBufferType } from "./vertexBufferType";
-import type { TopologyVector } from "../../vector/geometry/topologyVector";
+import { GeometryVector, type MortonSettings } from "./geometryVector.ts";
+import { GEOMETRY_TYPE } from "./geometryType.ts";
+import { VertexBufferType } from "./vertexBufferType.ts";
+import type { TopologyVector } from "../../vector/geometry/topologyVector.ts";
 
 export function createFlatGeometryVector(
     geometryTypes: Uint32Array,

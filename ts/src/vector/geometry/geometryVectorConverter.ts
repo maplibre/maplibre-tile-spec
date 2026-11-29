@@ -1,7 +1,7 @@
-import type { GeometryVector, MortonSettings, CoordinatesArray } from "./geometryVector";
-import { decodeZOrderCurve } from "./zOrderCurve";
-import { GEOMETRY_TYPE } from "./geometryType";
-import { VertexBufferType } from "./vertexBufferType";
+import type { GeometryVector, MortonSettings, CoordinatesArray } from "./geometryVector.ts";
+import { decodeZOrderCurve } from "./zOrderCurve.ts";
+import { GEOMETRY_TYPE } from "./geometryType.ts";
+import { VertexBufferType } from "./vertexBufferType.ts";
 import Point from "@mapbox/point-geometry";
 
 export function convertGeometryVector(geometryVector: GeometryVector): CoordinatesArray[] {

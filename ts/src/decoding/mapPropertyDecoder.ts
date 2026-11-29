@@ -1,20 +1,20 @@
-import type IntWrapper from "./intWrapper";
-import type { Column } from "../metadata/tileset/tilesetMetadata";
-import type Vector from "../vector/vector";
-import { ObjectFlatVector } from "../vector/flat/objectFlatVector";
-import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder";
-import { PhysicalStreamType } from "../metadata/tile/physicalStreamType";
-import { MapMask } from "../metadata/tile/mapMask";
-import { MapControlValue } from "../metadata/tile/mapControlValue";
-import { decodeBooleanRle, decodeDoublesLE, decodeFloatsLE } from "./decodingUtils";
+import type IntWrapper from "./intWrapper.ts";
+import type { Column } from "../metadata/tileset/tilesetMetadata.ts";
+import type Vector from "../vector/vector.ts";
+import { ObjectFlatVector } from "../vector/flat/objectFlatVector.ts";
+import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
+import { MapMask } from "../metadata/tile/mapMask.ts";
+import { MapControlValue } from "../metadata/tile/mapControlValue.ts";
+import { decodeBooleanRle, decodeDoublesLE, decodeFloatsLE } from "./decodingUtils.ts";
 import {
     decodeSignedInt32Stream,
     decodeSignedInt64Stream,
     decodeUnsignedInt32Stream,
     decodeUnsignedInt64Stream,
-} from "./integerStreamDecoder";
-import { decodeString } from "./stringDecoder";
-import BitVector from "../vector/flat/bitVector";
+} from "./integerStreamDecoder.ts";
+import { decodeString } from "./stringDecoder.ts";
+import BitVector from "../vector/flat/bitVector.ts";
 
 type MapValue = unknown;
 

@@ -1,7 +1,7 @@
-import { GEOMETRY_TYPE } from "./geometry/geometryType";
-import { classifyRings } from "./geometry/classifyRings";
-import type { Geometry } from "./geometry/geometryVector";
-import type FeatureTable from "./featureTable";
+import { GEOMETRY_TYPE } from "./geometry/geometryType.ts";
+import { classifyRings } from "./geometry/classifyRings.ts";
+import type { Geometry } from "./geometry/geometryVector.ts";
+import type FeatureTable from "./featureTable.ts";
 
 /**
  * Converts decoded feature tables into the GeoJSON shape the synthetic fixtures are written in.

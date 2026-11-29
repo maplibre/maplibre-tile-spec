@@ -1,17 +1,17 @@
-import type IntWrapper from "./intWrapper";
-import { type Column, ComplexType, type ScalarColumn, ScalarType } from "../metadata/tileset/tilesetMetadata";
-import type Vector from "../vector/vector";
-import BitVector from "../vector/flat/bitVector";
-import { decodeStreamMetadata, type RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder";
-import { VectorType } from "../vector/vectorType";
-import { BooleanFlatVector } from "../vector/flat/booleanFlatVector";
-import { DoubleFlatVector } from "../vector/flat/doubleFlatVector";
-import { FloatFlatVector } from "../vector/flat/floatFlatVector";
-import { Int64ConstVector } from "../vector/constant/int64ConstVector";
-import { Int64FlatVector } from "../vector/flat/int64FlatVector";
-import { Int32FlatVector } from "../vector/flat/int32FlatVector";
-import { Int32ConstVector } from "../vector/constant/int32ConstVector";
-import { decodeBooleanRle, decodeDoublesLE, decodeFloatsLE, skipColumn } from "./decodingUtils";
+import type IntWrapper from "./intWrapper.ts";
+import { type Column, ComplexType, type ScalarColumn, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
+import type Vector from "../vector/vector.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import { decodeStreamMetadata, type RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
+import { VectorType } from "../vector/vectorType.ts";
+import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
+import { DoubleFlatVector } from "../vector/flat/doubleFlatVector.ts";
+import { FloatFlatVector } from "../vector/flat/floatFlatVector.ts";
+import { Int64ConstVector } from "../vector/constant/int64ConstVector.ts";
+import { Int64FlatVector } from "../vector/flat/int64FlatVector.ts";
+import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
+import { Int32ConstVector } from "../vector/constant/int32ConstVector.ts";
+import { decodeBooleanRle, decodeDoublesLE, decodeFloatsLE, skipColumn } from "./decodingUtils.ts";
 import {
     decodeSignedConstInt32Stream,
     decodeSignedConstInt64Stream,
@@ -24,11 +24,11 @@ import {
     decodeSequenceInt32Stream,
     decodeSequenceInt64Stream,
     getVectorType,
-} from "./integerStreamDecoder";
-import { Int32SequenceVector } from "../vector/sequence/int32SequenceVector";
-import { Int64SequenceVector } from "../vector/sequence/int64SequenceVector";
-import { decodeSharedDictionary, decodeString } from "./stringDecoder";
-import { decodeMapPropertyColumn } from "./mapPropertyDecoder";
+} from "./integerStreamDecoder.ts";
+import { Int32SequenceVector } from "../vector/sequence/int32SequenceVector.ts";
+import { Int64SequenceVector } from "../vector/sequence/int64SequenceVector.ts";
+import { decodeSharedDictionary, decodeString } from "./stringDecoder.ts";
+import { decodeMapPropertyColumn } from "./mapPropertyDecoder.ts";
 
 export function decodePropertyColumn(
     data: Uint8Array,
