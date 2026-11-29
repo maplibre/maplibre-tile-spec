@@ -71,6 +71,7 @@ jobs:
             cargo-deps:
               - '.github/workflows/security.yml'
               - 'rust/Cargo.lock'
+              - '.cargo/audit.toml'
 
   rust:
     needs: changes
