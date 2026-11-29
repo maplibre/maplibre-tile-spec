@@ -67,7 +67,7 @@ repos:
         pass_filenames: false
 
   - repo: https://github.com/keith/pre-commit-buildifier
-    rev: 10.1.0
+    rev: 10.2.0
     hooks:
       - id: buildifier
 
