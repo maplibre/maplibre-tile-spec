@@ -11,7 +11,8 @@ updates:
 
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: github-actions
-    directory: "/"
+    # The composite actions pin actions too, and "/" covers only the workflows
+    directories: [ "/", "/.github/actions/*" ]
     schedule:
       interval: weekly
     groups:
