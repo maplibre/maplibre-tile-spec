@@ -206,7 +206,7 @@ fn the_fast_encoding_preset_allows_no_delta2_under_v2() {
 #[case::native(Profile::Native(Network::Cellular4G), PredictedVertices::Smallest)]
 #[case::web(Profile::Web(Network::Cellular4G), PredictedVertices::Smallest)]
 #[case::min_size(Profile::MinSize, PredictedVertices::Smallest)]
-#[case::diffable(Profile::Diffable, PredictedVertices::Off)]
+#[case::diffable(Profile::Diffable, PredictedVertices::RunAligned)]
 #[case::fast_encoding(Profile::FastEncoding, PredictedVertices::Fast)]
 fn a_preset_predicts_vertices_under_v2_as_documented(
     #[case] profile: Profile,

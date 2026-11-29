@@ -253,6 +253,7 @@ fn meshes_and_their_triangle_values_survive_every_encoder_setting() {
         cfg_v2().with_tessellation(Tessellation::Off),
         cfg_v2().with_triangles_only(true),
         cfg_v2().with_predicted_vertices(PredictedVertices::Off),
+        cfg_v2().with_predicted_vertices(PredictedVertices::RunAligned),
     ] {
         let bytes = layer.encode(cfg).expect("v2 encode");
         assert_dump_of_meshes(&bytes);

@@ -456,6 +456,8 @@ pub enum PredictedVertices {
     Fast,
     /// With the guesses, copies and line part endpoint references that store the fewest bytes.
     Smallest,
+    /// As [`Self::Smallest`], with the bit stream padded to a byte before every run and point feature, so an edit stays local in a binary diff.
+    RunAligned,
 }
 
 /// Encoder defaults for one kind of tile consumer, which explicit settings override.
@@ -467,7 +469,7 @@ pub enum Profile {
     Native(Network),
     /// The fewest stored bytes: no triangles, Hilbert and feature-ID sort, and under v2 ALP floats, second-order deltas and Boolean RLE presence.
     MinSize,
-    /// Small binary diffs between releases: no triangles, no `FSST`, `FastPFOR` or shared dictionaries, and under v2 second-order deltas but no Boolean RLE presence or predicted vertices.
+    /// Small binary diffs between releases: no triangles, no `FSST`, `FastPFOR` or shared dictionaries, and under v2 second-order deltas and run-aligned predicted vertices but no Boolean RLE presence.
     Diffable,
     /// The quickest encode: no triangles, sorts or optional codecs, so tiles come out larger, and under v2 predicted vertices from one fixed pair of guesses.
     FastEncoding,
@@ -666,7 +668,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 allow_presence_rle: false,
                 #[cfg(feature = "unstable-v2")]
-                predicted_vertices: PredictedVertices::Off,
+                predicted_vertices: PredictedVertices::RunAligned,
             },
             Profile::FastEncoding => Self {
                 #[cfg(feature = "unstable-v2")]

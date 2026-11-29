@@ -185,6 +185,18 @@ fn the_fast_encoding_profile_stores_shared_walls_as_residuals() {
 }
 
 #[test]
+fn polygons_that_share_walls_are_stored_as_run_aligned_copies_under_diffable() {
+    let diffable =
+        EncoderConfig::from_profile(Profile::Diffable).with_wire_version(WireVersion::V02);
+    let bytes = layer(strip(0)).encode(diffable).unwrap();
+    assert_debug_snapshot!(predicted_headers(&bytes), @r#"
+    [
+        "starts from the previous run, lines from the previous vertex, copies, run-aligned, 115 B",
+    ]
+    "#);
+}
+
+#[test]
 fn copies_make_a_strip_of_polygons_smaller() {
     let source = layer(strip(0));
     let unpredicted = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))

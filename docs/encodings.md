@@ -896,7 +896,8 @@ Bit 0 is the least significant bit of the header byte.
 | 1-2 | line guess | `0` to `2`, the [line guess](#guesses), `3` reserved |
 | 3 | copies | `1` the payload holds [vertex copies](#vertex-copies) |
 | 4 | line references | `1` the payload holds [line endpoint references](#line-endpoint-references) |
-| 5-7 | reserved | `0` |
+| 5 | run-aligned | `1` the bit data is [run-aligned](#run-alignment) |
+| 6-7 | reserved | `0` |
 
 A header with a line guess of `3` or a reserved bit set MUST be rejected.
 
@@ -1015,7 +1016,7 @@ With `q >= 16`, the codeword is an escape: 16 zero bits, then `n` in 6 bits, the
 
 The bit data fills each byte from bit 0, its least significant bit, to bit 7, then the next byte.
 Each field of a codeword is written from its least significant bit.
-Codewords follow each other with no alignment, so a codeword may span several bytes.
+Codewords follow each other with no alignment, so a codeword may span several bytes, unless the payload is [run-aligned](#run-alignment).
 The bits after the last codeword fill its byte with zeros.
 
 A decoder counts zero bits, up to 16, at the start of each codeword:
@@ -1057,6 +1058,51 @@ A payload MUST be rejected when:
     For each axis, it adds up the codeword bits of the class's residuals for every `k` from `0` to `15`.
     It keeps the `k` with the fewest bits, and the lowest `k` on a tie.
     On triples, it picks `k_z` the same way, and sets the zero flag when every `z` residual of the class is `0`.
+
+#### Run alignment {#run-alignment}
+
+With header bit 5 set, the bit data pads with zero bits to the next byte boundary before the first vertex of every run and of every point feature.
+A point feature is a feature of type `Point`, `MultiPoint` or `Mesh`, and its first vertex is the first vertex its topology names.
+In a layer without offset streams, feature `i` is vertex `i`.
+A `TessPolygons` layer names no run and no point feature, so its bit data pads only at the end.
+
+The padding comes before the vertex whether or not the vertex has a codeword, so a [shared vertex](#shared-vertices) pads too.
+Padding at a byte boundary adds no bit, so the first vertex never pads, and boundaries with no codeword between them pad once.
+Every padding bit MUST be `0`.
+`byte_len`, where present, counts the padding bits.
+The counts, the parameter bytes, the copy ops and the reference bits are the same as without bit 5.
+
+[View example](inspector/app/?fixture=0x02%2Fmix_line_mpt_polyh_pt_run_aligned.mlt&at=vertices){target=_blank .inspector-example} - a line, a multipoint, a polygon with a hole and a point, each starting on a byte.
+
+A line part of three vertices, a `MultiPoint` of two points and a `Point`, with the previous-vertex guesses:
+
+=== "Values"
+
+    ```
+    vertices:     (10, 10)  (12, 11)     (15, 13)  (40, 40)  (41, 42)  (39, 41)
+    class:        start     line second  line      point     point     point
+    feature:      line                             multipoint          point
+    zigzag:       (20, 20)  (4, 2)       (6, 4)    (50, 54)  (2, 4)    (3, 1)
+    ```
+
+=== "Payload"
+
+    ```
+    header:       20
+    parameters:   33 33 01 12           start, point, line second, line
+    bit data:     24 49 54 02           line part: 27 bits, 5 padding bits
+                  40 01 5D 09           multipoint: 28 bits, 4 padding bits
+                  37                    point: 8 bits
+    payload:      20 33 33 01 12 24 49 54 02 40 01 5D 09 37
+    ```
+
+Without bit 5, the bit data of the same vertices is `24 49 54 02 0A E8 CA 1B`.
+
+??? note "Why run alignment"
+
+    A changed residual changes its codeword length, which shifts every later bit of unaligned bit data.
+    A binary diff between two versions of a tile then grows with the bytes after the edit.
+    With bit 5, the shift ends at the next run or point feature.
 
 #### Example {#predicted-example}
 
@@ -1218,9 +1264,10 @@ An index past the slots, a missing bit, a set padding bit or a byte left over MU
 6. With copies or line refs, read `byte_len`.
 7. Take the bit data, then the copy ops and the reference bits from the rest of the payload.
 8. Decode the vertices in buffer order:
-    1. A vertex an op covers is the next vertex of its source.
-    2. Otherwise, a line part endpoint with a flag of `1` is the slot its index names.
-    3. Otherwise, the vertex is its guess plus the next residual in the bit data, read with the parameters of its class, with the zigzag undone.
+    1. With bit 5, at the first vertex of a run or a point feature, skip the bit data to the next byte boundary.
+    2. A vertex an op covers is the next vertex of its source.
+    3. Otherwise, a line part endpoint with a flag of `1` is the slot its index names.
+    4. Otherwise, the vertex is its guess plus the next residual in the bit data, read with the parameters of its class, with the zigzag undone.
 9. Check that the bit data, the copy ops and the reference bits are consumed exactly.
 
 Two squares that share a wall, then two line parts that meet, with the run-start guess, copies and line references:
@@ -1246,8 +1293,9 @@ references:  C0                           D0: flag 1, index 1 of 2 slots | D1: f
 
 ??? note "Rust encoder"
 
-    Under v2, every profile but `--profile diffable` races predicted vertices against the other vertex encodings.
+    Under v2, every profile races predicted vertices against the other vertex encodings.
     `--profile fast_encoding` writes them with start guess `1` and line guess `1`, and shares no vertex.
+    `--profile diffable` sets bit 5.
     The other profiles plan copies greedily: from each vertex it tries the latest 32 earlier vertices at the same position, both ways, and keeps the copy of two or more vertices that saves the most residual bytes over its op.
     A line endpoint refers to the first slot that holds its position.
     It prices each of the six guess pairs with no sharing, copies, line references and both.
