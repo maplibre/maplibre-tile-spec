@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use mlt_core::dump::{DumpTree, RenderOpts, annotate_tile, render};
-use mlt_core::encoder::{EncoderConfig, WireVersion};
-use mlt_core::encoder::{Network, Profile};
+use mlt_core::encoder::{EncoderConfig, Network, Profile, WireVersion};
 use mlt_core::geo_types::{Coord, Geometry, LineString, Point};
 use mlt_core::wire::ColumnStorage;
 use mlt_core::{
@@ -239,8 +238,14 @@ fn a_struct_of_every_leaf_type_round_trips() {
             ("u8", NestedValue::Leaf(PropValue::U8(Some(2)))),
             ("i32", i32_value(n)),
             ("u32", NestedValue::Leaf(PropValue::U32(Some(4)))),
-            ("i64", NestedValue::Leaf(PropValue::I64(Some(-5)))),
-            ("u64", NestedValue::Leaf(PropValue::U64(Some(6)))),
+            (
+                "i64",
+                NestedValue::Leaf(PropValue::I64(Some(-5_000_000_000))),
+            ),
+            (
+                "u64",
+                NestedValue::Leaf(PropValue::U64(Some(6_000_000_000))),
+            ),
             ("f32", NestedValue::Leaf(PropValue::F32(Some(7.5)))),
             ("f64", NestedValue::Leaf(PropValue::F64(Some(8.25)))),
             ("s", str_value("ok")),
@@ -248,6 +253,63 @@ fn a_struct_of_every_leaf_type_round_trips() {
     };
     let layer = nested_layer(kind, &two_points(), &[value(0), value(1)]);
     assert_round_trips_as_v2(&layer);
+}
+
+#[rstest]
+#[case::i64_to_u32(PropValue::I64(Some(6)), PropValue::U32(Some(6)))]
+#[case::i64_to_i32(PropValue::I64(Some(-5)), PropValue::I32(Some(-5)))]
+#[case::i64_kept(PropValue::I64(Some(-5_000_000_000)), PropValue::I64(Some(-5_000_000_000)))]
+#[case::u64_to_u32(PropValue::U64(Some(6)), PropValue::U32(Some(6)))]
+#[case::u64_kept(
+    PropValue::U64(Some(6_000_000_000)),
+    PropValue::U64(Some(6_000_000_000))
+)]
+fn a_64_bit_leaf_narrows_to_the_smallest_type_that_fits(
+    #[case] written: PropValue,
+    #[case] decoded: PropValue,
+) {
+    let kind = map_kind(&[("v", leaf(written.kind()))]);
+    let value = entries(&[("v", NestedValue::Leaf(written))]);
+    let layer = nested_layer(kind, &two_points(), &[value.clone(), value]);
+
+    let tile = decode(&layer.encode(cfg_v2()).expect("v2 encode"));
+
+    assert_eq!(
+        tile.nested_kinds(),
+        [map_kind(&[("v", leaf(decoded.kind()))])]
+    );
+    assert_eq!(
+        tile.features()[0].nested(),
+        [entries(&[("v", NestedValue::Leaf(decoded))])]
+    );
+}
+
+#[rstest]
+#[case::small_then_past_both_ranges(PropValue::I64(Some(1)), PropValue::I64(Some(5_000_000_000)))]
+#[case::negative_then_past_i32(
+    PropValue::I64(Some(-1)),
+    PropValue::I64(Some(i64::from(i32::MAX) + 1))
+)]
+#[case::small_then_past_u32(
+    PropValue::U64(Some(1)),
+    PropValue::U64(Some(u64::from(u32::MAX) + 1))
+)]
+fn a_64_bit_leaf_stays_64_bit_unless_every_value_fits(
+    #[case] first: PropValue,
+    #[case] second: PropValue,
+) {
+    let kind = map_kind(&[("v", leaf(first.kind()))]);
+    let values = [first, second].map(|v| entries(&[("v", NestedValue::Leaf(v))]));
+    assert_round_trips_as_v2(&nested_layer(kind, &two_points(), &values));
+}
+
+#[rstest]
+#[case::i64(PropValue::I64(None))]
+#[case::u64(PropValue::U64(None))]
+fn an_all_null_64_bit_leaf_keeps_its_type(#[case] null: PropValue) {
+    let kind = NestedKind::list(leaf(null.kind()));
+    let value = NestedValue::list([NestedValue::Leaf(null)]);
+    assert_round_trips_as_v2(&nested_layer(kind, &two_points(), &[value.clone(), value]));
 }
 
 #[test]
@@ -483,8 +545,8 @@ fn a_nested_column_becomes_a_json_object() {
     let layers = parser.parse_layers(&bytes).expect("parse");
     let mut dec = Decoder::default();
     let parsed = dec.decode_all(layers).expect("decode_all");
-    let collection =
-        mlt_core::geojson::FeatureCollection::from_layers(parsed).expect("feature collection");
+    let collection = mlt_core::geojson::FeatureCollection::from_layers(parsed, &mut dec)
+        .expect("feature collection");
 
     assert_eq!(
         collection.features[0].properties["n"],
@@ -866,8 +928,7 @@ fn a_root_holding_fewer_values_than_its_column_is_rejected() {
     );
 }
 
-#[test]
-fn a_node_present_on_one_block_of_rows_writes_its_presence_in_runs() {
+fn one_block_of_rows_layer() -> TileLayer {
     let kind = map_kind(&[("a", leaf(PropKind::I32)), ("b", leaf(PropKind::I32))]);
     let geometries: Vec<_> = (0..200).map(|i| point(i, i)).collect();
     let values: Vec<_> = (0..200)
@@ -879,9 +940,19 @@ fn a_node_present_on_one_block_of_rows_writes_its_presence_in_runs() {
             }
         })
         .collect();
-    let bytes = assert_round_trips_as_v2(&nested_layer(kind, &geometries, &values));
+    nested_layer(kind, &geometries, &values)
+}
+
+#[rstest::rstest]
+#[case::byte_rle_allowed(cfg_v2(), 0b0001_0000)]
+#[case::byte_rle_not_allowed(cfg_v2().with_presence_rle(false), 0b0000_0000)]
+fn a_node_present_on_one_block_of_rows_picks_its_presence_coding(
+    #[case] cfg: EncoderConfig,
+    #[case] logical_bits: u8,
+) {
+    let bytes = assert_round_trips_with(&one_block_of_rows_layer(), cfg);
     let (offset, _) = region(&bytes, "encoding", encoding_index(&bytes, "present"));
-    assert_eq!(bytes[offset] & 0b0111_0000, 0b0001_0000);
+    assert_eq!(bytes[offset] & 0b0111_0000, logical_bits);
 }
 
 fn shape_labels(bytes: &[u8]) -> Vec<String> {
@@ -1283,4 +1354,58 @@ fn struct_of_interiors_layer() -> TileLayer {
 fn a_shape_coded_struct_hands_its_presence_to_interior_fields() {
     let bytes = assert_round_trips_with(&struct_of_interiors_layer(), cfg_row_shapes());
     assert_eq!(shape_labels(&bytes), ["shapes", "shape_table", "shape_ids"]);
+}
+
+#[test]
+fn into_tile_refuses_a_nested_dictionary_entry_named_past_the_budget() {
+    let entry = "x".repeat(1000);
+    let geometries: Vec<_> = (0..100).map(|i| point(i, i)).collect();
+    let values = vec![NestedValue::list([str_value(&entry)]); 100];
+    let layer = nested_layer(NestedKind::list(leaf(PropKind::Str)), &geometries, &values);
+    let bytes = layer.encode(cfg_v2()).expect("v2 encode");
+    assert!(bytes.len() < 2 * 1000, "{} bytes", bytes.len());
+
+    let Some(Layer::Tag02(layer)) = Parser::default().parse_layers(&bytes).expect("parse").pop()
+    else {
+        panic!("expected a v2 layer")
+    };
+    let mut dec = Decoder::with_max_size(64 * 1024);
+    let parsed = layer.decode_all(&mut dec).expect("decode_all");
+    let err = parsed.into_tile(&mut dec).expect_err("into_tile");
+    assert!(
+        matches!(
+            err,
+            MltError::MemoryLimitExceeded {
+                requested: 100_000,
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn geojson_refuses_a_nested_dictionary_entry_named_past_the_budget() {
+    let entry = "x".repeat(1000);
+    let geometries: Vec<_> = (0..100).map(|i| point(i, i)).collect();
+    let values = vec![NestedValue::list([str_value(&entry)]); 100];
+    let layer = nested_layer(NestedKind::list(leaf(PropKind::Str)), &geometries, &values);
+    let bytes = layer.encode(cfg_v2()).expect("v2 encode");
+    assert!(bytes.len() < 2 * 1000, "{} bytes", bytes.len());
+
+    let layers = Parser::default().parse_layers(&bytes).expect("parse");
+    let mut dec = Decoder::with_max_size(64 * 1024);
+    let parsed = dec.decode_all(layers).expect("decode_all");
+    let err = mlt_core::geojson::FeatureCollection::from_layers(parsed, &mut dec)
+        .expect_err("from_layers");
+    assert!(
+        matches!(
+            err,
+            MltError::MemoryLimitExceeded {
+                requested: 100_000,
+                ..
+            }
+        ),
+        "{err:?}"
+    );
 }

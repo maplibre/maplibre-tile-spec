@@ -6,13 +6,12 @@ use fast_mvt::{MvtFeatureBuilder, MvtLayerBuilder};
 use geo::CoordsIter as _;
 use geo_types::{Coord, Geometry, Polygon};
 
-use crate::decoder::GeometryValues;
-use crate::encoder::geometry::coord_count;
 #[cfg(feature = "unstable-v2")]
-use crate::encoder::geometry::wound_vertex_order;
+use crate::encoder::StagedValues;
+use crate::encoder::geometry::{GeometryStager, coord_count};
 use crate::tile::{Extent, PropKind, TileLayer};
 #[cfg(feature = "unstable-v2")]
-use crate::tile::{MValue, NestedKind, NestedValue, ZStep};
+use crate::tile::{MValue, MValueScope, NestedKind, NestedValue, VertexMoves, ZAxis};
 use crate::{MltResult, PropValueRef};
 
 /// Everything the encoder reads from a layer, feature by feature.
@@ -32,7 +31,7 @@ pub(crate) trait LayerSource {
     fn first_coord(&self, feature: usize) -> Option<Coord<i32>>;
     /// How many coordinates the feature holds, to size the geometry buffers up front.
     fn coord_count(&self, feature: usize) -> usize;
-    fn push_geometry(&self, feature: usize, geometry: &mut GeometryValues);
+    fn push_geometry(&self, feature: usize, geometry: &mut GeometryStager<'_>);
     /// The rings of each of the feature's polygons, exterior first, and none for points and lines.
     fn polygons(
         &self,
@@ -45,10 +44,23 @@ pub(crate) trait LayerSource {
     fn v2_layout(&self) -> V2Layout<'_> {
         V2Layout::default()
     }
+    /// The kind of each m-value column, which [`Self::m_value_name`] and
+    /// [`Self::push_m_values`] index.
     #[cfg(feature = "unstable-v2")]
-    fn m_value(&self, _feature: usize, _column: usize) -> Option<&MValue> {
-        None
-    }
+    fn m_value_kinds(&self) -> &[PropKind];
+    #[cfg(feature = "unstable-v2")]
+    fn m_value_name(&self, column: usize) -> &str;
+    /// Appends the feature's values in m-value `column` to `values`, which holds the column's kind.
+    /// Each value moves with its vertex by `moves`.
+    /// Returns whether the feature is not null there.
+    #[cfg(feature = "unstable-v2")]
+    fn push_m_values(
+        &self,
+        feature: usize,
+        column: usize,
+        moves: &VertexMoves,
+        values: &mut StagedValues,
+    ) -> bool;
     #[cfg(feature = "unstable-v2")]
     fn nested(&self, _feature: usize, _column: usize) -> Option<&NestedValue> {
         None
@@ -58,24 +70,30 @@ pub(crate) trait LayerSource {
     fn z(&self, _feature: usize) -> &[i32] {
         &[]
     }
-    /// Where each stored vertex of the feature moves to when its rings are wound,
-    /// or [`None`] when none does, which the values held per vertex must follow.
-    #[cfg(feature = "unstable-v2")]
-    fn vertex_order(&self, _feature: usize) -> Option<Vec<usize>> {
-        None
-    }
 }
 
-/// The columns only the v2 wire format has, which [`LayerSource::m_value`] and
-/// [`LayerSource::nested`] index.
+/// The nested columns, which [`LayerSource::nested`] indexes, and the z grid, which only the v2
+/// wire format has.
 #[cfg(feature = "unstable-v2")]
 #[derive(Default)]
 pub(crate) struct V2Layout<'a> {
-    pub(crate) m_value_names: &'a [String],
-    pub(crate) m_value_kinds: &'a [PropKind],
+    /// Parallel to [`LayerSource::m_value_kinds`], or [`None`] for a source whose columns are all
+    /// vertex-scoped.
+    pub(crate) m_value_scopes: Option<&'a [MValueScope]>,
     pub(crate) nested_names: &'a [String],
     pub(crate) nested_kinds: &'a [NestedKind],
-    pub(crate) z_step: Option<ZStep>,
+    pub(crate) z_axis: Option<ZAxis>,
+    /// Whether every feature is a mesh, which a Meshes layer says even when it holds none.
+    pub(crate) meshes: bool,
+}
+
+#[cfg(feature = "unstable-v2")]
+impl V2Layout<'_> {
+    /// What m-value `column` holds one value per.
+    pub(crate) fn m_value_scope(&self, column: usize) -> MValueScope {
+        self.m_value_scopes
+            .map_or(MValueScope::Vertex, |scopes| scopes[column])
+    }
 }
 
 /// The order features are staged in: as stored, or a permutation of them.
@@ -147,8 +165,16 @@ impl LayerSource for TileLayer {
         coord_count(&self.features[feature].geometry)
     }
 
-    fn push_geometry(&self, feature: usize, geometry: &mut GeometryValues) {
-        geometry.push_geom(&self.features[feature].geometry);
+    fn push_geometry(&self, feature: usize, geometry: &mut GeometryStager<'_>) {
+        let feature = &self.features[feature];
+        #[cfg(feature = "unstable-v2")]
+        if let (Some(triangles), Geometry::MultiPoint(points)) =
+            (&feature.triangles, &feature.geometry)
+        {
+            geometry.mesh(points.0.iter().map(|p| p.0), triangles);
+            return;
+        }
+        geometry.geom(&feature.geometry);
     }
 
     fn polygons(
@@ -175,23 +201,74 @@ impl LayerSource for TileLayer {
     }
 
     fn mvt_feature(&self, feature: usize, layer: MvtLayerBuilder) -> MltResult<MvtFeatureBuilder> {
-        Ok(layer.feature(&self.features[feature].geometry)?)
+        let feature = &self.features[feature];
+        #[cfg(feature = "unstable-v2")]
+        if feature.triangles.is_some() {
+            return Err(crate::MltError::MeshNotMvt(self.name.clone()));
+        }
+        Ok(layer.feature(&feature.geometry)?)
     }
 
     #[cfg(feature = "unstable-v2")]
     fn v2_layout(&self) -> V2Layout<'_> {
         V2Layout {
-            m_value_names: &self.m_value_names,
-            m_value_kinds: &self.m_value_kinds,
+            m_value_scopes: Some(&self.m_value_scopes),
             nested_names: &self.nested_names,
             nested_kinds: &self.nested_kinds,
-            z_step: self.z_step,
+            z_axis: self.z_axis(),
+            meshes: self.is_meshes(),
         }
     }
 
     #[cfg(feature = "unstable-v2")]
-    fn m_value(&self, feature: usize, column: usize) -> Option<&MValue> {
-        self.features[feature].m_values.get(column)
+    fn m_value_kinds(&self) -> &[PropKind] {
+        &self.m_value_kinds
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    fn m_value_name(&self, column: usize) -> &str {
+        &self.m_value_names[column]
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    fn push_m_values(
+        &self,
+        feature: usize,
+        column: usize,
+        moves: &VertexMoves,
+        values: &mut StagedValues,
+    ) -> bool {
+        /// Appends the run of a non-null value, in the feature's vertex order.
+        fn push<T: Clone>(run: Option<&[T]>, out: &mut Vec<T>, moves: &VertexMoves) -> bool {
+            let Some(run) = run else {
+                return false;
+            };
+            moves.extend(out, run, T::clone);
+            true
+        }
+        let Some(m_value) = self.features[feature].m_values.get(column) else {
+            return false;
+        };
+        // A triangle's value belongs to the triangle, so it stays put when the vertices move.
+        let moves = if self.m_value_scopes[column] == MValueScope::Triangle {
+            &VertexMoves::Kept
+        } else {
+            moves
+        };
+        /// Pairs each kind of value with the staged column of that kind.
+        macro_rules! push_kinds {
+            (
+                scalar { $($sv:ident),* $(,)? }
+                string { $($gv:ident),* $(,)? }
+            ) => {
+                match (m_value, values) {
+                    $((MValue::$sv(run), StagedValues::$sv(out)) => push(run.as_deref(), out, moves),)*
+                    $((MValue::$gv(run), StagedValues::$gv(out)) => push(run.as_deref(), out, moves),)*
+                    _ => unreachable!("m-value kind matches its column"),
+                }
+            };
+        }
+        with_kinds!(push_kinds)
     }
 
     #[cfg(feature = "unstable-v2")]
@@ -202,11 +279,6 @@ impl LayerSource for TileLayer {
     #[cfg(feature = "unstable-v2")]
     fn z(&self, feature: usize) -> &[i32] {
         &self.features[feature].z
-    }
-
-    #[cfg(feature = "unstable-v2")]
-    fn vertex_order(&self, feature: usize) -> Option<Vec<usize>> {
-        wound_vertex_order(&self.features[feature].geometry)
     }
 }
 

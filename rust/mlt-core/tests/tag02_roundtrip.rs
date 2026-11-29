@@ -2,8 +2,7 @@
 
 use insta::{assert_snapshot, with_settings};
 use mlt_core::dump::{DumpTree, RenderOpts, annotate_tile, render};
-use mlt_core::encoder::{EncoderConfig, Tessellation, WireVersion};
-use mlt_core::encoder::{Network, Profile};
+use mlt_core::encoder::{EncoderConfig, Network, Profile, Tessellation, WireVersion};
 use mlt_core::geo_types::{
     Coord, Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon,
 };
@@ -1422,16 +1421,8 @@ mod float_codecs {
 
     use super::*;
 
-    pub fn cfg_dict() -> EncoderConfig {
-        cfg_v2().with_float_dict(true)
-    }
-
     pub fn cfg_alp() -> EncoderConfig {
         cfg_v2().with_float_alp(true)
-    }
-
-    pub fn cfg_both() -> EncoderConfig {
-        cfg_dict().with_float_alp(true)
     }
 
     pub fn f64_col(values: &[f64]) -> Vec<PropValue> {
@@ -1448,18 +1439,6 @@ mod float_codecs {
             None,
             &[("v", f32_col(values))],
         )
-    }
-
-    /// A few decimals repeated, which is what a float dictionary is for.
-    pub fn repeated_decimals(n: usize) -> Vec<f64> {
-        const PATTERN: [f64; 6] = [1.5, 2.5, 1.5, 1.5, 2.5, 3.5];
-        (0..n).map(|i| PATTERN[i % PATTERN.len()]).collect()
-    }
-
-    /// Values no power of ten scales to an integer, so Framed, Exception-Free ALP cannot take them.
-    pub fn irrational(n: usize) -> Vec<f64> {
-        use std::f64::consts::{E, PI, SQRT_2};
-        (0..n).map(|i| [PI, E, SQRT_2][i % 3]).collect()
     }
 
     /// The column's values as bit patterns, so NaN and `-0.0` compare usefully.
@@ -1522,92 +1501,10 @@ mod float_codecs {
     }
 
     #[test]
-    fn a_repetitive_column_round_trips_through_a_dictionary() {
-        let l = column(&repeated_decimals(12));
-        assert_eq!(round_trip(&l, cfg_dict()), round_trip(&l, cfg_v2()));
-    }
-
-    #[test]
-    fn a_dictionary_column_is_smaller_than_the_raw_one() {
-        let l = column(&repeated_decimals(12));
-        let plain = l.encode(cfg_v2()).unwrap();
-        let dict = l.encode(cfg_dict()).unwrap();
-        assert!(
-            dict.len() < plain.len(),
-            "{} vs {}",
-            dict.len(),
-            plain.len()
-        );
-        assert_eq!(
-            value_bits(&round_trip(&l, cfg_dict())),
-            value_bits(&round_trip(&l, cfg_v2()))
-        );
-    }
-
-    #[test]
-    fn a_decimal_column_takes_the_dictionary_when_alp_is_off() {
-        let bytes = column(&repeated_decimals(12)).encode(cfg_dict()).unwrap();
-        assert_eq!(
-            float_encodings(&bytes),
-            [FloatLogical::Dict, FloatLogical::None]
-        );
-    }
-
-    #[test]
-    fn a_column_alp_cannot_carry_still_takes_the_dictionary() {
-        let bytes = column(&irrational(12)).encode(cfg_both()).unwrap();
-        assert_eq!(
-            float_encodings(&bytes),
-            [FloatLogical::Dict, FloatLogical::None]
-        );
-    }
-
-    #[test]
-    fn both_flags_off_keeps_a_repetitive_column_raw() {
-        let bytes = column(&repeated_decimals(12)).encode(cfg_v2()).unwrap();
+    fn alp_off_keeps_a_decimal_column_raw() {
+        let values: Vec<f64> = (0..12).map(|i| f64::from(i) * 0.25).collect();
+        let bytes = column(&values).encode(cfg_v2()).unwrap();
         assert_eq!(float_encodings(&bytes), [FloatLogical::None]);
-    }
-
-    #[test]
-    #[expect(
-        clippy::wildcard_enum_match_arm,
-        reason = "only f64 values are expected"
-    )]
-    fn zero_and_negative_zero_stay_distinct_entries() {
-        const VALUES: &[f64] = &[0.0, -0.0, 0.0, -0.0, 0.0, -0.0];
-        let l = column(VALUES);
-        let tile = round_trip(&l, cfg_dict());
-        let signs: Vec<bool> = tile
-            .features()
-            .iter()
-            .map(|f| match f.properties()[0] {
-                PropValue::F64(Some(v)) => v.is_sign_negative(),
-                ref other => panic!("unexpected {other:?}"),
-            })
-            .collect();
-        assert_eq!(signs, [false, true, false, true, false, true]);
-    }
-
-    #[test]
-    #[expect(
-        clippy::wildcard_enum_match_arm,
-        reason = "only f64 values are expected"
-    )]
-    fn every_nan_with_the_same_bits_shares_one_entry() {
-        let values: Vec<f64> = (0..8)
-            .map(|i| if i % 2 == 0 { f64::NAN } else { 7.5 })
-            .collect();
-        let l = column(&values);
-        let tile = round_trip(&l, cfg_dict());
-        let nans: Vec<bool> = tile
-            .features()
-            .iter()
-            .map(|f| match f.properties()[0] {
-                PropValue::F64(Some(v)) => v.is_nan(),
-                ref other => panic!("unexpected {other:?}"),
-            })
-            .collect();
-        assert_eq!(nans, [true, false, true, false, true, false, true, false]);
     }
 
     #[test]
@@ -1616,33 +1513,15 @@ mod float_codecs {
             .map(|i| std::f64::consts::PI * f64::from(i + 1))
             .collect();
         let l = column(&values);
-        assert_eq!(l.encode(cfg_both()).unwrap(), l.encode(cfg_v2()).unwrap());
+        assert_eq!(l.encode(cfg_alp()).unwrap(), l.encode(cfg_v2()).unwrap());
     }
 
     #[test]
-    fn f32_columns_round_trip_through_a_dictionary() {
-        let values: Vec<f32> = (0..12).map(|i| [1.5_f32, 2.5, 3.5][i % 3]).collect();
-        let l = f32_column(&values);
-        assert_eq!(round_trip(&l, cfg_dict()), round_trip(&l, cfg_v2()));
-    }
-
-    #[test]
-    fn an_optional_dictionary_column_round_trips() {
-        let values: Vec<PropValue> = (0..12)
-            .map(|i| PropValue::F64((i % 3 != 0).then(|| f64::from(i % 2) + 0.5)))
-            .collect();
-        let l = layer(points(&"1".repeat(12)), None, &[("v", values)]);
-        assert_eq!(round_trip(&l, cfg_dict()), round_trip(&l, cfg_v2()));
-    }
-
-    #[rstest]
-    #[case::dict(cfg_v1().with_float_dict(true))]
-    #[case::alp(cfg_v1().with_float_alp(true))]
-    #[case::both(cfg_v1().with_float_dict(true).with_float_alp(true))]
-    fn v1_ignores_the_flags(#[case] config: EncoderConfig) {
+    fn v1_ignores_the_alp_flag() {
         const VALUES: &[f64] = &[1.5, 1.5, 1.5, 1.5];
         let l = column(VALUES);
-        assert_eq!(l.encode(config).unwrap(), l.encode(cfg_v1()).unwrap());
+        let alp = cfg_v1().with_float_alp(true);
+        assert_eq!(l.encode(alp).unwrap(), l.encode(cfg_v1()).unwrap());
     }
 }
 
@@ -1750,18 +1629,9 @@ mod alp {
     }
 
     #[test]
-    fn a_decimal_column_takes_alp_when_the_dictionary_is_off() {
+    fn a_decimal_column_takes_alp() {
         let values: Vec<f64> = (0..12).map(|i| f64::from(i) * 0.25).collect();
         let bytes = column(&values).encode(cfg_alp()).unwrap();
-        assert!(matches!(
-            float_encodings(&bytes)[..],
-            [FloatLogical::Alp(_)]
-        ));
-    }
-
-    #[test]
-    fn alp_beats_the_dictionary_on_a_repetitive_decimal_column() {
-        let bytes = column(&repeated_decimals(12)).encode(cfg_both()).unwrap();
         assert!(matches!(
             float_encodings(&bytes)[..],
             [FloatLogical::Alp(_)]
@@ -1878,13 +1748,8 @@ mod bit_packing {
     }
 }
 
-/// A presence field that is not a bitmap builds its bits instead of borrowing them, so a
-/// tile can name far more of them than the bytes it spent naming them. The bits are
-/// charged to the parse budget before they are allocated, which this holds to.
 #[test]
-fn a_run_coded_presence_is_charged_to_the_parse_budget() {
-    // One block of present features over enough of them that the mask costs runs, not a
-    // bitmap: three varints on the wire, 2000 bits once read.
+fn a_byte_rle_presence_is_charged_to_the_parse_budget() {
     let mask: String = (0..2000)
         .map(|i| if (500..1500).contains(&i) { 'x' } else { '-' })
         .collect();
@@ -1901,14 +1766,12 @@ fn a_run_coded_presence_is_charged_to_the_parse_budget() {
     let layer = layer(points(&mask), None, &[("v", values)]);
     let tile = layer.encode(cfg_v2()).unwrap();
 
-    // The field is tiny on the wire, so a budget that small still reads the header.
     assert!(
         tile.len() < 4096,
-        "the mask should cost runs, not a bitmap: {}",
+        "the mask should cost a handful of runs, not a bitmap: {}",
         tile.len()
     );
 
-    // A budget with room decodes it; one without fails rather than allocating the bits.
     assert!(Parser::default().parse_layers(&tile).is_ok());
     let err = Parser::with_max_size(64).parse_layers(&tile).unwrap_err();
     assert!(
@@ -1917,19 +1780,67 @@ fn a_run_coded_presence_is_charged_to_the_parse_budget() {
     );
 }
 
+fn byte_rle_presence_fields(bytes: &[u8]) -> usize {
+    annotate(bytes)
+        .regions
+        .iter()
+        .filter_map(|r| r.blob.as_ref())
+        .filter(|blob| matches!(blob.hint, mlt_core::dump::DecodeHint::PresenceCoded(_)))
+        .count()
+}
+
+#[rstest]
+#[case::byte_rle_allowed(cfg_v2(), 1)]
+#[case::byte_rle_not_allowed(cfg_v2().with_presence_rle(false), 0)]
+fn a_presence_field_over_one_block_is_byte_rle_only_when_the_config_allows(
+    #[case] cfg: EncoderConfig,
+    #[case] byte_rle_fields: usize,
+) {
+    let mask = "1".repeat(300) + &"0".repeat(1500);
+    let layer = layer(points(&mask), None, &[("v", opt_col(&mask))]);
+    let tile = layer.encode(cfg).unwrap();
+    assert_eq!(decode(&tile).1, layer);
+    assert_eq!(byte_rle_presence_fields(&tile), byte_rle_fields);
+}
+
+#[rstest]
+#[case::byte_rle_allowed(
+    cfg_v2(),
+    mlt_core::wire::LogicalEncoding::Bool(mlt_core::wire::BoolLogical::SelfDelimitedByteRle)
+)]
+#[case::byte_rle_not_allowed(
+    cfg_v2().with_presence_rle(false),
+    mlt_core::wire::LogicalEncoding::Bool(mlt_core::wire::BoolLogical::None)
+)]
+fn a_bool_column_over_long_runs_is_byte_rle_only_when_the_config_allows(
+    #[case] cfg: EncoderConfig,
+    #[case] expected: mlt_core::wire::LogicalEncoding,
+) {
+    use mlt_core::test_helpers::stream_logicals;
+    use mlt_core::wire::{DictionaryType, StreamType};
+
+    let geoms: Vec<_> = (0..2000).map(|i| pt(i, 0)).collect();
+    let values: Vec<PropValue> = (0..2000)
+        .map(|i| PropValue::Bool(Some(i >= 1000)))
+        .collect();
+    let layer = layer(geoms, None, &[("flag", values)]);
+    let tile = layer.encode(cfg).unwrap();
+    assert_eq!(decode(&tile).1, layer);
+    assert_eq!(
+        stream_logicals(&tile, StreamType::Data(DictionaryType::None)),
+        [expected]
+    );
+}
+
 mod delta2 {
     use mlt_core::test_helpers::stream_logicals;
-    use mlt_core::wire::{DictionaryType, IntLogical, LogicalEncoding, StreamType, VertexLogical};
+    use mlt_core::wire::{DictionaryType, IntLogical, LogicalEncoding, StreamType};
     use mlt_core::{MValue, PropKind};
 
     use super::*;
 
     fn cfg_delta2() -> EncoderConfig {
         cfg_v2().with_delta2(true)
-    }
-
-    fn vertex_logicals(bytes: &[u8]) -> Vec<LogicalEncoding> {
-        stream_logicals(bytes, StreamType::Data(DictionaryType::Vertex))
     }
 
     fn data_logicals(bytes: &[u8]) -> Vec<LogicalEncoding> {
@@ -1958,29 +1869,6 @@ mod delta2 {
             feature.finish().unwrap();
         }
         builder.finish()
-    }
-
-    #[test]
-    fn smooth_vertices_take_second_order_deltas_and_decode_unchanged() {
-        let l = layer(smooth_lines(), None, &[]);
-        let plain = l.encode(cfg_v2()).unwrap();
-        let delta2 = l.encode(cfg_delta2()).unwrap();
-        assert_eq!(
-            vertex_logicals(&plain),
-            [LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta)]
-        );
-        assert_eq!(
-            vertex_logicals(&delta2),
-            [LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta2)]
-        );
-        assert!(
-            delta2.len() < plain.len(),
-            "{} vs {}",
-            delta2.len(),
-            plain.len()
-        );
-        assert_eq!(decode(&delta2).1, decode(&plain).1);
-        assert_dump_covers(&delta2);
     }
 
     #[test]
@@ -2023,126 +1911,5 @@ mod delta2 {
         let l = layer(smooth_lines(), None, &[("v", values)]);
         let v1 = cfg_v1().with_delta2(true);
         assert_eq!(l.encode(v1).unwrap(), l.encode(cfg_v1()).unwrap());
-    }
-}
-
-mod rans_vertices {
-    use mlt_core::test_helpers::stream_logicals;
-    use mlt_core::wire::{DictionaryType, LogicalEncoding, StreamType, VertexLogical};
-
-    use super::*;
-
-    fn cfg_rans() -> EncoderConfig {
-        cfg_v2().with_rans_vertices(true)
-    }
-
-    fn vertex_logicals(bytes: &[u8]) -> Vec<LogicalEncoding> {
-        stream_logicals(bytes, StreamType::Data(DictionaryType::Vertex))
-    }
-
-    /// A deterministic walk of `n` vertices starting at `(x, y)`.
-    fn walk(x: i32, y: i32, n: i32) -> Vec<(i32, i32)> {
-        (0..n)
-            .map(|i| (x + i * 7 + (i * i) % 13, y + i * 3 - (i * 5) % 11))
-            .collect()
-    }
-
-    fn square_with_hole(x: i32, y: i32) -> Geometry<i32> {
-        Geometry::Polygon(Polygon::new(
-            ring(&[(x, y), (x + 90, y), (x + 90, y + 90), (x, y + 90)]),
-            vec![ring(&[
-                (x + 30, y + 30),
-                (x + 60, y + 30),
-                (x + 45, y + 60),
-            ])],
-        ))
-    }
-
-    fn lines() -> Vec<Geometry<i32>> {
-        (0..40).map(|i| line(&walk(i * 50, i * 20, 25))).collect()
-    }
-
-    fn polygons() -> Vec<Geometry<i32>> {
-        (0..60)
-            .map(|i| {
-                if i % 3 == 0 {
-                    Geometry::MultiPolygon(MultiPolygon(vec![
-                        Polygon::new(ring(&walk(i * 40, 0, 12)), vec![]),
-                        Polygon::new(ring(&walk(i * 40, 500, 9)), vec![]),
-                    ]))
-                } else {
-                    square_with_hole(i * 100, i * 30)
-                }
-            })
-            .collect()
-    }
-
-    fn mixed() -> Vec<Geometry<i32>> {
-        (0..90)
-            .map(|i| match i % 3 {
-                0 => pt(i * 11, i * 13),
-                1 => line(&walk(i * 30, 0, 15)),
-                _ => square_with_hole(i * 40, 900),
-            })
-            .collect()
-    }
-
-    #[rstest]
-    #[case::lines(lines())]
-    #[case::polygons(polygons())]
-    #[case::mixed(mixed())]
-    fn vertices_are_rans_coded_and_decode_unchanged(#[case] geoms: Vec<Geometry<i32>>) {
-        let l = layer(geoms, None, &[]);
-        let plain = l.encode(cfg_v2()).unwrap();
-        let rans = l.encode(cfg_rans()).unwrap();
-        assert_eq!(
-            vertex_logicals(&rans),
-            [LogicalEncoding::Vertex(VertexLogical::Rans)]
-        );
-        assert!(
-            rans.len() < plain.len(),
-            "{} vs {}",
-            rans.len(),
-            plain.len()
-        );
-        assert_eq!(decode(&rans).1, decode(&plain).1);
-        assert_dump_covers(&rans);
-    }
-
-    #[rstest]
-    fn a_tessellated_layer_codes_its_vertices(#[values(false, true)] triangles_only: bool) {
-        let l = layer(polygons(), None, &[]);
-        let cfg = cfg_rans()
-            .with_tessellation(Tessellation::Always)
-            .with_triangles_only(triangles_only);
-        let rans = l.encode(cfg).unwrap();
-        assert_eq!(
-            vertex_logicals(&rans),
-            [LogicalEncoding::Vertex(VertexLogical::Rans)]
-        );
-        assert_eq!(
-            decode(&rans).1,
-            decode(&l.encode(cfg.with_rans_vertices(false)).unwrap()).1
-        );
-    }
-
-    #[test]
-    fn a_few_vertices_stay_componentwise_delta() {
-        let rans = layer(vec![pt(1, 2), pt(3, 4)], None, &[])
-            .encode(cfg_rans())
-            .unwrap();
-        assert_eq!(
-            vertex_logicals(&rans),
-            [LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta)]
-        );
-    }
-
-    #[test]
-    fn v1_ignores_rans_vertices() {
-        let l = layer(lines(), None, &[]);
-        assert_eq!(
-            l.encode(cfg_v1().with_rans_vertices(true)).unwrap(),
-            l.encode(cfg_v1()).unwrap()
-        );
     }
 }

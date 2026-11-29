@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::decoder::RawStream;
 #[cfg(feature = "unstable-v2")]
-use crate::tile::ZStep;
+use crate::tile::ZAxis;
 use crate::utils::formatter::{opt_vec_seq, vec_seq};
 use crate::{DecodeState, Lazy};
 
@@ -68,7 +68,24 @@ pub struct GeometryValues {
     pub(crate) vertices: Option<Vec<i32>>,
     /// The grid of each vertex's third word, or [`None`] when the vertices are `(x, y)` pairs.
     #[cfg(feature = "unstable-v2")]
-    pub(crate) z_step: Option<ZStep>,
+    pub(crate) z_axis: Option<ZAxis>,
+    /// What the triangle columns hold, kept even when the layer holds zero features.
+    #[dbg(skip)]
+    pub(crate) layout: GeometryLayout,
+}
+
+/// What a layer's triangle columns hold, which tells apart the two uses of
+/// [`GeometryValues::index_buffer`] and [`GeometryValues::triangle_offsets`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum GeometryLayout {
+    /// No triangles: only outlines.
+    #[default]
+    Plain,
+    /// The triangles of each polygon feature, with or without its outlines.
+    Tessellated,
+    /// Every feature is a [`GeometryType::Mesh`], whose vertex run and triangles are all it has.
+    #[cfg(feature = "unstable-v2")]
+    Meshes,
 }
 
 /// Types of geometries supported in MLT
@@ -99,4 +116,10 @@ pub enum GeometryType {
     MultiPoint,
     MultiLineString,
     MultiPolygon,
+    /// `(x, y, z)` vertices and the triangles between them.
+    ///
+    /// Only a v2 layer with the `Meshes` layout holds one, and it names the type in its
+    /// header byte, so no types stream may carry it.
+    #[cfg(feature = "unstable-v2")]
+    Mesh,
 }

@@ -2,11 +2,10 @@
 
 use mlt_core::dump::{DumpTree, RenderOpts, annotate_tile, render};
 use mlt_core::encoder::{
-    Codecs, Encoder, EncoderConfig, ExplicitEncoder, FloatEncoding, IntEncoder, StagedId,
-    StagedLayer, StagedMValue, StagedValues, StrEncoding, Tessellation, VertexBufferType,
+    Codecs, Encoder, EncoderConfig, ExplicitEncoder, FloatEncoding, IntEncoder, Network, Profile,
+    StagedId, StagedLayer, StagedMValue, StagedValues, StrEncoding, Tessellation, VertexBufferType,
     WireVersion,
 };
-use mlt_core::encoder::{Network, Profile};
 use mlt_core::geo_types::{
     Coord, Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon,
 };
@@ -741,7 +740,7 @@ fn encode_dictionary_vertex_layer() -> Vec<u8> {
     )
     .expect("staged layer");
     let explicit = ExplicitEncoder {
-        vertex_buffer_type: VertexBufferType::Hilbert,
+        vertex_buffer_type: VertexBufferType::Morton,
         force_stream: Box::new(|_| false),
         get_int_encoder: Box::new(|_| IntEncoder::varint()),
         get_str_encoding: Box::new(|_| StrEncoding::Plain),

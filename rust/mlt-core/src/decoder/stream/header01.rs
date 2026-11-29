@@ -301,7 +301,7 @@ pub(crate) fn write_stream_meta<W: io::Write>(
         LE::Int(IL::DeltaRle(_)) => LC::DeltaRle,
         LE::Vertex(VL::ComponentwiseDelta) => LC::ComponentwiseDelta,
         LE::Vertex(VL::MortonDelta(_)) => LC::MortonDelta,
-        LE::Float(FL::Dict | FL::Alp(_)) => {
+        LE::Float(FL::Alp(_)) => {
             return Err(UnsupportedLogicalEncoding(
                 meta.encoding.logical,
                 "v1, whose float columns are stored raw",
@@ -314,22 +314,16 @@ pub(crate) fn write_stream_meta<W: io::Write>(
                 "v1, whose vertices are (x, y) pairs",
             ));
         }
-        LE::Int(IL::Delta2) | LE::Vertex(VL::ComponentwiseDelta2) => {
+        LE::Int(IL::Delta2) => {
             return Err(UnsupportedLogicalEncoding(
                 meta.encoding.logical,
                 "v1, which has no second-order deltas",
             ));
         }
-        LE::Vertex(VL::Rans) => {
+        LE::Bool(BL::SelfDelimitedByteRle) => {
             return Err(UnsupportedLogicalEncoding(
                 meta.encoding.logical,
-                "v1, which has no rANS vertex coding",
-            ));
-        }
-        LE::Bool(BL::Runs | BL::Sparse) => {
-            return Err(UnsupportedLogicalEncoding(
-                meta.encoding.logical,
-                "v1, whose bool streams are bitmaps or byte-RLE",
+                "v1, whose byte-RLE bool streams carry header counts",
             ));
         }
     };
@@ -380,8 +374,8 @@ pub(crate) fn write_stream_meta<W: io::Write>(
         // Rejected before the header is written.
         #[cfg(feature = "unstable-v2")]
         LE::Vertex(VL::Xyz(..)) => {}
-        LE::Int(IL::Delta2) | LE::Vertex(VL::ComponentwiseDelta2 | VL::Rans) => {}
-        LE::Bool(BL::Runs | BL::Sparse) => {}
+        LE::Int(IL::Delta2) => {}
+        LE::Bool(BL::SelfDelimitedByteRle) => {}
     }
     Ok(())
 }
@@ -685,38 +679,14 @@ mod tests {
         assert_eq!(combination as u8, logical_bits(primary, secondary));
     }
 
-    #[test]
-    fn write_rejects_a_float_dictionary() {
-        let meta = meta(
-            DATA,
-            LogicalEncoding::Float(FloatLogical::Dict),
-            PhysicalEncoding::VarInt,
-            5,
-        );
-        let err = write_stream_meta(&meta, &mut Vec::new(), false, 0).unwrap_err();
-        insta::assert_snapshot!(err, @"unsupported logical encoding Float(Dict) for v1, whose float columns are stored raw");
-    }
-
     #[rstest]
     #[case::delta2(
         LogicalEncoding::Int(IntLogical::Delta2),
         "unsupported logical encoding Int(Delta2) for v1, which has no second-order deltas"
     )]
-    #[case::componentwise_delta2(
-        LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta2),
-        "unsupported logical encoding Vertex(ComponentwiseDelta2) for v1, which has no second-order deltas"
-    )]
-    #[case::rans(
-        LogicalEncoding::Vertex(VertexLogical::Rans),
-        "unsupported logical encoding Vertex(Rans) for v1, which has no rANS vertex coding"
-    )]
-    #[case::runs(
-        LogicalEncoding::Bool(BoolLogical::Runs),
-        "unsupported logical encoding Bool(Runs) for v1, whose bool streams are bitmaps or byte-RLE"
-    )]
-    #[case::sparse(
-        LogicalEncoding::Bool(BoolLogical::Sparse),
-        "unsupported logical encoding Bool(Sparse) for v1, whose bool streams are bitmaps or byte-RLE"
+    #[case::self_delimited_byte_rle(
+        LogicalEncoding::Bool(BoolLogical::SelfDelimitedByteRle),
+        "unsupported logical encoding Bool(SelfDelimitedByteRle) for v1, whose byte-RLE bool streams carry header counts"
     )]
     fn write_rejects_a_v2_logical_encoding(
         #[case] logical: LogicalEncoding,
@@ -798,14 +768,14 @@ mod tests {
     #[cfg(feature = "unstable-v2")]
     #[test]
     fn write_rejects_xyz_vertices() {
-        let step = crate::tile::ZStep::new(0).unwrap();
+        let step = crate::tile::ZStep::new(0).unwrap().into();
         let logical = LogicalEncoding::Vertex(VertexLogical::Xyz(
             step,
             crate::decoder::XyzLogical::ComponentwiseDelta,
         ));
         let meta = meta(VERTEX, logical, PhysicalEncoding::VarInt, 3);
         let err = write_stream_meta(&meta, &mut Vec::new(), false, 4).unwrap_err();
-        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(Xyz(ZStep(0), ComponentwiseDelta)) for v1, whose vertices are (x, y) pairs");
+        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(Xyz(ZAxis { step: ZStep(0), mode: Absolute }, ComponentwiseDelta)) for v1, whose vertices are (x, y) pairs");
     }
 
     #[rstest]

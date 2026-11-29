@@ -60,7 +60,7 @@ internal interface MltEncoderOptionsLib : Library {
         enabled: Boolean,
     ): Unit
 
-    fun MltEncoderOptions_set_allow_float_dict(
+    fun MltEncoderOptions_set_allow_presence_rle(
         handle: Pointer,
         enabled: Boolean,
     ): Unit
@@ -71,11 +71,6 @@ internal interface MltEncoderOptionsLib : Library {
     ): Unit
 
     fun MltEncoderOptions_set_allow_packed_dict_codes(
-        handle: Pointer,
-        enabled: Boolean,
-    ): Unit
-
-    fun MltEncoderOptions_set_allow_rans_vertices(
         handle: Pointer,
         enabled: Boolean,
     ): Unit
@@ -204,17 +199,17 @@ class MltEncoderOptions internal constructor(
     }
 
     /**
-     * v2 only: allow integer and vertex streams to store the deltas of their deltas.
+     * v2 only: allow integer streams to store the deltas of their deltas.
      */
     fun setAllowDelta2(enabled: Boolean) {
         val returnVal = lib.MltEncoderOptions_set_allow_delta2(handle, enabled)
     }
 
     /**
-     * v2 only: allow float columns to store one code per value into a dictionary.
+     * v2 only: allow presence and bool bitfields to be stored as Boolean RLE.
      */
-    fun setAllowFloatDict(enabled: Boolean) {
-        val returnVal = lib.MltEncoderOptions_set_allow_float_dict(handle, enabled)
+    fun setAllowPresenceRle(enabled: Boolean) {
+        val returnVal = lib.MltEncoderOptions_set_allow_presence_rle(handle, enabled)
     }
 
     /**
@@ -229,13 +224,6 @@ class MltEncoderOptions internal constructor(
      */
     fun setAllowPackedDictCodes(enabled: Boolean) {
         val returnVal = lib.MltEncoderOptions_set_allow_packed_dict_codes(handle, enabled)
-    }
-
-    /**
-     * v2 only: allow plain vertex streams to be rANS-coded.
-     */
-    fun setAllowRansVertices(enabled: Boolean) {
-        val returnVal = lib.MltEncoderOptions_set_allow_rans_vertices(handle, enabled)
     }
 
     /**

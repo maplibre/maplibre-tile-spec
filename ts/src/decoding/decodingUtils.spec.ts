@@ -241,6 +241,22 @@ describe("decodingUtils", () => {
             expect(result).toBe(data);
         });
 
+        it("should keep a leading U+FEFF in a short string", () => {
+            const data = "\uFEFFab";
+            const encoded = encodeStrings([data]);
+            const result = decodeString(encoded, 0, encoded.length);
+
+            expect(result).toBe(data);
+        });
+
+        it("should keep a leading U+FEFF in a long string", () => {
+            const data = "\uFEFFSamduValleys";
+            const encoded = encodeStrings([data]);
+            const result = decodeString(encoded, 0, encoded.length);
+
+            expect(result).toBe(data);
+        });
+
         it("should handle string with offset", () => {
             const prefix = "Hello";
             const expectedText = "World";

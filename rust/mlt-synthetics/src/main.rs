@@ -42,9 +42,10 @@ use mlt_core::geo_types::{
     Coord, Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon, coord,
     line_string as line, wkt,
 };
+use mlt_core::{HeightMode, MValueScope};
 
 use crate::layer::{
-    Layer, SharedDict, geo_fastpfor, geo_varint, geo_varint_with_rle, morton_curve,
+    Layer, Mesh, SharedDict, geo_fastpfor, geo_varint, geo_varint_with_rle, morton_curve,
 };
 use crate::writer::SynthWriter;
 
@@ -112,7 +113,6 @@ fn main() {
     let mut writer = SynthWriter::new(&Args::parse());
 
     generate_geometry(&mut writer);
-    generate_rans_vertices(&mut writer);
     generate_mixed(&mut writer);
     generate_extent(&mut writer);
     generate_ids(&mut writer);
@@ -120,6 +120,7 @@ fn main() {
     generate_m_values(&mut writer);
     generate_nested(&mut writer);
     generate_z(&mut writer);
+    generate_meshes(&mut writer);
 
     writer.report_ungenerated();
 
@@ -389,59 +390,6 @@ fn generate_geometry(w: &mut SynthWriter) {
         .vertex_offsets(E::delta_rle_varint())
         .geo(MultiLineString(vec![mline1, mline2]))
         .write(w, "multiline_morton");
-}
-
-/// A line of `n` vertices whose steps vary enough for its rANS lanes to need refill words.
-fn wandering_line(n: usize) -> LineString<i32> {
-    const STEPS: [i32; 10] = [12, -12, 14, -14, 24, -28, 48, 12, 13, -15];
-    let (mut x, mut y) = (100, 100);
-    (0..n)
-        .map(|i| {
-            x += STEPS[i * 7 % 10];
-            y += STEPS[(i * 3 + 1) % 10];
-            c(x, y)
-        })
-        .collect()
-}
-
-fn generate_rans_vertices(w: &mut SynthWriter) {
-    p0().rans_vertices().write(w, "point_rans");
-    geo_varint()
-        .geo(line1())
-        .rans_vertices()
-        .write(w, "line_rans");
-    geo_varint()
-        .geo(LineString::new(morton_curve()))
-        .rans_vertices()
-        .write(w, "line_morton_curve_rans");
-    geo_varint()
-        .geo(wandering_line(24))
-        .rans_vertices()
-        .write(w, "line_wandering_rans");
-    geo_varint()
-        .geo(wkt!(LINESTRING(196 3904, 292 3808, 388 3712, 484 3616, 580 3520, 676 3424)))
-        .rans_vertices()
-        .write(w, "line_diagonal_rans");
-    geo_varint()
-        .geo(line1())
-        .geo(wkt!(MULTILINESTRING((24 10, 42 18),(30 36, 48 52, 35 62))))
-        .rans_vertices()
-        .write(w, "multiline_rans");
-    geo_varint()
-        .geo(poly1h())
-        .rans_vertices()
-        .write(w, "poly_hole_rans");
-    geo_varint()
-        .tessellate()
-        .geo(poly1h())
-        .rans_vertices()
-        .write(w, "poly_hole_tes_rans");
-    geo_varint()
-        .geo(P0)
-        .geo(line1())
-        .geo(poly1h())
-        .rans_vertices()
-        .write(w, "mix_pt_line_polyh_rans");
 }
 
 fn write_mix(w: &mut SynthWriter, current: &[usize]) {
@@ -1652,7 +1600,7 @@ fn generate_m_value_encodings(w: &mut SynthWriter) {
         )
         .write(w, "mvalues_fpf");
 
-    // The v2-only float encodings, which an m-value column reaches exactly as a property does.
+    // The v2-only float encoding, which an m-value column reaches exactly as a property does.
     m_lines()
         .no_v1()
         .add_m_value_float(
@@ -1665,18 +1613,6 @@ fn generate_m_value_encodings(w: &mut SynthWriter) {
             ),
         )
         .write(w, "mvalues_f64_alp");
-    m_lines()
-        .no_v1()
-        .add_m_value_float(
-            E::varint(),
-            FloatEncoding::Dict,
-            M::new(
-                "val",
-                None,
-                MV::F32(vec![1.5, 2.5, 1.5, 1.5, 2.5, 3.5, 1.5, 2.5]),
-            ),
-        )
-        .write(w, "mvalues_f32_dict");
 
     // The string layouts, which the leading stream's extension bits name.
     m_lines()
@@ -1771,39 +1707,32 @@ fn mask_of(len: usize, present: impl Fn(usize) -> bool) -> String {
 
 /// One fixture per presence coding, each over a mask that coding stores smallest.
 ///
-/// The three compete by size on every column, so a mask is what picks the coding:
-/// scattered bits over few features favor the bitmap, one block of present features
-/// favors runs, and scattered bytes of alternating bits among empty ones favor the
-/// sparse bitmap.
+/// The two compete by size on every column, so a mask is what picks the coding:
+/// scattered bits over few features favor the bitmap, and long blocks of absent or present features favor Boolean RLE.
 ///
 /// v2 only: v1 has one way of storing presence and nothing here would vary it.
 fn generate_presence_codings(w: &mut SynthWriter) {
     let e = E::varint();
 
-    // Eight features, every other one present. Runs would take a varint each,
-    // where the whole bitmap is one byte.
+    // Eight features, every other one present. Boolean RLE would take a literal run
+    // and its byte, where the whole bitmap is one byte.
     let scattered = mask_of(8, |i| i % 2 == 0);
     masked_points(&scattered)
         .no_v1()
         .add_prop(e, P::opt_u32("val", masked(&scattered)))
         .write(w, "presence_bitmap");
 
-    // One block of present features: three runs against a 25-byte bitmap.
+    // Long blocks of absent and present features, whose 0xFF bytes outlast one 130-byte run.
+    let long_block = mask_of(2000, |i| (100..1900).contains(&i));
+    masked_points(&long_block)
+        .no_v1()
+        .add_prop(e, P::opt_u32("val", masked(&long_block)))
+        .write(w, "presence_rle");
+
+    // One block of present features: a handful of runs against a 25-byte bitmap.
     let block = mask_of(200, |i| (50..150).contains(&i));
-    masked_points(&block)
-        .no_v1()
-        .add_prop(e, P::opt_u32("val", masked(&block)))
-        .write(w, "presence_runs");
 
-    // Twenty alternating bytes among two hundred and forty empty ones: a 30-byte summary
-    // and twenty bytes against a 240-byte bitmap, with runs far larger still.
-    let clustered = mask_of(1920, |i| (i / 8) % 12 == 5 && i % 2 == 0);
-    masked_points(&clustered)
-        .no_v1()
-        .add_prop(e, P::opt_u32("val", masked(&clustered)))
-        .write(w, "presence_sparse");
-
-    // All three in one layer, which is what a column-by-column choice is for:
+    // Both in one layer, which is what a column-by-column choice is for:
     // a layer's columns do not agree on how their nulls are shaped.
     masked_points(&block)
         .no_v1()
@@ -1811,14 +1740,7 @@ fn generate_presence_codings(w: &mut SynthWriter) {
             e,
             P::opt_u32("bitmap", masked(&mask_of(200, |i| i % 2 == 0))),
         )
-        .add_prop(e, P::opt_u32("runs", masked(&block)))
-        .add_prop(
-            e,
-            P::opt_u32(
-                "sparse",
-                masked(&mask_of(200, |i| (i / 8) % 12 == 5 && i % 2 == 0)),
-            ),
-        )
+        .add_prop(e, P::opt_u32("rle", masked(&block)))
         .add_prop(e, P::u32("always", vec![7; block.len()]))
         .write(w, "presence_mixed");
 
@@ -1827,18 +1749,13 @@ fn generate_presence_codings(w: &mut SynthWriter) {
     masked_points(&block)
         .no_v1()
         .add_prop(e, P::bool("flag", bools(&block)))
-        .write(w, "bool_runs");
-    masked_points(&clustered)
-        .no_v1()
-        .add_prop(e, P::bool("flag", bools(&clustered)))
-        .write(w, "bool_sparse");
+        .write(w, "bool_rle");
 
-    // The same three codings again, this time on shared fields, which name their
+    // The same two codings again, this time on shared fields, which name their
     // coding in a byte of their own rather than in a column's nibble.
     for (name, mask) in [
         ("presence_shared_bitmap", &scattered),
-        ("presence_shared_runs", &block),
-        ("presence_shared_sparse", &clustered),
+        ("presence_shared_rle", &block),
     ] {
         masked_points(mask)
             .no_v1()
@@ -2097,9 +2014,9 @@ fn generate_props_u64(w: &mut SynthWriter) {
         .write(w, "props_u64_delta_rle");
 }
 
-/// Float columns under the two v2-only float encodings, one fixture per pinned encoding.
+/// Raw v1 float columns, and the same kind of data under the v2-only ALP encoding, pinned.
 ///
-/// v1 can express neither, so its sibling holds the same values raw under a name describing the data.
+/// v1 cannot express ALP, so its sibling holds the same values raw under a name describing the data.
 /// The macro runs the same set for both float widths so neither can drift ahead of the other.
 fn generate_float_codecs(w: &mut SynthWriter) {
     let e = E::varint();
@@ -2107,63 +2024,48 @@ fn generate_float_codecs(w: &mut SynthWriter) {
     macro_rules! float_codec_fixtures {
         ($name:literal, $ty:ty, $val:path, $opt:path) => {
             points(6)
+                .no_v2()
                 .add_prop_float(
                     e,
-                    FloatEncoding::Dict,
+                    FloatEncoding::None,
                     $val("val", vec![1.5, 2.5, 1.5, 1.5, 2.5, 3.5]),
                 )
-                .write_per_version(
-                    w,
-                    concat!("prop_", $name, "_repeated_np-rust"),
-                    concat!("prop_", $name, "_dict_np"),
-                );
+                .write(w, concat!("prop_", $name, "_repeated_np-rust"));
             points(6)
+                .no_v2()
                 .add_prop_float(
                     e,
-                    FloatEncoding::Dict,
+                    FloatEncoding::None,
                     $opt(
                         "val",
                         vec![Some(1.5), None, Some(2.5), Some(1.5), None, Some(2.5)],
                     ),
                 )
-                .write_per_version(
-                    w,
-                    concat!("prop_", $name, "_repeated-rust"),
-                    concat!("prop_", $name, "_dict"),
-                );
+                .write(w, concat!("prop_", $name, "_repeated-rust"));
             points(4)
+                .no_v2()
                 .add_prop_float(
                     e,
-                    FloatEncoding::Dict,
+                    FloatEncoding::None,
                     $val("val", vec![0.0, -0.0, 0.0, -0.0]),
                 )
-                .write_per_version(
-                    w,
-                    concat!("prop_", $name, "_zeros_np-rust"),
-                    concat!("prop_", $name, "_dict_zeros_np"),
-                );
+                .write(w, concat!("prop_", $name, "_zeros_np-rust"));
             points(4)
+                .no_v2()
                 .add_prop_float(
                     e,
-                    FloatEncoding::Dict,
+                    FloatEncoding::None,
                     $val("val", vec![<$ty>::NAN, 7.5, <$ty>::NAN, 7.5]),
                 )
-                .write_per_version(
-                    w,
-                    concat!("prop_", $name, "_nan_repeated_np-rust"),
-                    concat!("prop_", $name, "_dict_nan_np"),
-                );
+                .write(w, concat!("prop_", $name, "_nan_repeated_np-rust"));
             points(6)
+                .no_v2()
                 .add_prop_float(
                     e,
-                    FloatEncoding::Dict,
+                    FloatEncoding::None,
                     $val("val", vec![1.5, 2.5, 3.5, 4.5, 5.5, 6.5]),
                 )
-                .write_per_version(
-                    w,
-                    concat!("prop_", $name, "_distinct_np-rust"),
-                    concat!("prop_", $name, "_dict_distinct_np"),
-                );
+                .write(w, concat!("prop_", $name, "_distinct_np-rust"));
 
             points(6)
                 .add_prop_float(
@@ -2649,11 +2551,9 @@ fn generate_shared_dictionaries(w: &mut SynthWriter) {
         .write_per_version(w, "props_shared_dict_codes-rust", "props_shared_dict_bp");
 }
 
-/// Elevations on Terrain-RGB's grid of 10^-1 m, whose `0` is its base of -10000 m.
-///
-/// `100_000` is sea level, so these read as heights of a few tens of metres.
+/// Elevations above mean sea level on a grid of 10^-1 m.
 fn decimetres(metres: &[i32]) -> Vec<i32> {
-    metres.iter().map(|m| (m + 10_000) * 10).collect()
+    metres.iter().map(|m| m * 10).collect()
 }
 
 /// Vertices of three coordinates, which only v2 can hold.
@@ -2682,7 +2582,7 @@ fn generate_z(w: &mut SynthWriter) {
     let mix: Vec<Geometry<i32>> = MIX_TYPES.iter().map(|(_, g)| g.clone()).collect();
     geo_varint()
         .geos(mix)
-        .z(0, (0..30).map(|i| 10_000 + i * 3).collect())
+        .z(0, (0..30).map(|i| i * 3).collect())
         .write(w, "z_mix");
     geo_varint()
         .tessellate()
@@ -2694,16 +2594,20 @@ fn generate_z(w: &mut SynthWriter) {
         .geo(poly1h())
         .z(-1, decimetres(&[40, 41, 42, 10, 11, 12]))
         .write(w, "z_poly_hole_tri");
-    // P0 repeats at the same height and P1 at two, so the dictionary holds four triples.
+    // The same line twice, its z read from sea level and from the terrain under each vertex.
     geo_varint()
-        .geos([P0, P1, P0, P1, P2])
-        .vertex_buffer_type(VertexBufferType::Hilbert)
-        .vertex_offsets(E::varint())
-        .z(-1, decimetres(&[5, 6, 5, 7, 8]))
-        .write(w, "z_points_hilbert");
+        .geo(line1())
+        .z(-1, decimetres(&[412, 415, 418]))
+        .height_mode(HeightMode::Absolute)
+        .write(w, "z_height_absolute");
+    geo_varint()
+        .geo(line1())
+        .z(-1, decimetres(&[12, 15, 18]))
+        .height_mode(HeightMode::RelativeToGround)
+        .write(w, "z_height_relative_to_ground");
     geo_varint()
         .geos([P0, P1])
-        .z(-3, vec![10_000_000, 10_000_001])
+        .z(-3, vec![0, 1])
         .write(w, "z_step_finest");
     geo_varint()
         .geos([P0, P1])
@@ -2717,4 +2621,77 @@ fn generate_z(w: &mut SynthWriter) {
             M::new("dist", None, MV::U32(vec![0, 10, 25])),
         )
         .write(w, "z_mvalues");
+}
+
+/// 3D triangle meshes, one per feature, which only v2 can hold.
+fn generate_meshes(w: &mut SynthWriter) {
+    geo_varint()
+        .meshes(
+            -2,
+            [Mesh::new(
+                &[[10, 10, 0], [10, 20, 0], [20, 10, 250]],
+                &[[0, 1, 2]],
+            )],
+        )
+        .write(w, "mesh_triangle");
+    geo_varint()
+        .meshes(0, [roof(), wall()])
+        .write(w, "mesh_roof_wall");
+    geo_varint()
+        .meshes(-1, [roof()])
+        .height_mode(HeightMode::RelativeToGround)
+        .write(w, "mesh_relative_to_ground");
+    // Null on the wall, which therefore stores no values at all.
+    geo_varint()
+        .meshes(0, [roof(), wall()])
+        .add_m_value(
+            E::varint(),
+            M::new(
+                "shade",
+                Some(vec![true, false]),
+                MV::U32(vec![10, 11, 12, 13, 14]),
+            ),
+        )
+        .write(w, "mesh_mvalues_vertex");
+    // Given in the order the meshes list their triangles, which the triangle trees reorder.
+    geo_varint()
+        .meshes(0, [roof(), wall()])
+        .add_m_value(
+            E::varint(),
+            M::new("part", None, MV::U8(vec![1, 2, 3, 4, 5, 6])).with_scope(MValueScope::Triangle),
+        )
+        .write(w, "mesh_mvalues_triangle");
+    // Both scopes in one layer, each null on a different feature.
+    geo_varint()
+        .meshes(0, [wall(), roof()])
+        .add_m_value(
+            E::varint(),
+            M::new("shade", Some(vec![true, false]), MV::U32(vec![7, 8, 9, 10])),
+        )
+        .add_m_value(
+            E::varint(),
+            M::new("part", Some(vec![false, true]), MV::U8(vec![1, 2, 3, 4]))
+                .with_scope(MValueScope::Triangle),
+        )
+        .write(w, "mesh_mvalues_both");
+}
+
+fn roof() -> Mesh {
+    Mesh::new(
+        &[
+            [10, 10, 0],
+            [30, 10, 0],
+            [30, 30, 0],
+            [10, 30, 0],
+            [20, 20, 15],
+        ],
+        &[[3, 2, 4], [2, 1, 4], [1, 0, 4], [0, 3, 4]],
+    )
+}
+
+fn wall() -> Mesh {
+    Mesh::new(
+        &[[50, 30, 0], [70, 30, 0], [70, 30, 10], [50, 30, 10]],
+        &[[0, 1, 2], [0, 2, 3]],
+    )
 }

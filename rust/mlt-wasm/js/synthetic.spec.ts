@@ -14,6 +14,7 @@ import { decodeTile, type MltFeature, type MltLayer } from "./vectorTile";
 const V2_GAPS: [RegExp, string][] = [
   [/^(z_)?mvalues(?!_all_null$)/, "the vector-tile API has no m-value columns"],
   [/^nested_/, "the vector-tile API has no nested columns"],
+  [/^mesh_/, "meshes.spec.ts reads the Meshes layers"],
   [
     /_tri$/,
     "a TessPolygons layer stores triangles, not the outlines loadGeometry reads",
@@ -85,6 +86,9 @@ function tileToFeatureCollection(
 
       if (feature.zStep !== undefined) {
         properties._z_step = feature.zStep;
+      }
+      if (mltLayer.heightMode === "relativeToGround") {
+        properties._height_mode = "relative_to_ground";
       }
 
       const geojsonFeature: GeoJSON.Feature = {

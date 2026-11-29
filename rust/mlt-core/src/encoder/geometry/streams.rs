@@ -11,7 +11,7 @@ use crate::MltResult;
 use crate::codecs::hilbert::hilbert_sort_key;
 use crate::codecs::zigzag::encode_componentwise_delta_vec2s;
 #[cfg(feature = "unstable-v2")]
-use crate::codecs::zigzag::{encode_componentwise_delta_vec3s, encode_componentwise_delta2_vec2s};
+use crate::codecs::zigzag::encode_componentwise_delta_vec3s;
 use crate::decoder::GeometryType::Point;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::XyzLogical;
@@ -24,7 +24,7 @@ use crate::decoder::{
 use crate::encoder::model::{CurveParams, StreamCtx};
 use crate::encoder::{Codecs, Encoder, PhysicalCodecs, write_stream_payload};
 #[cfg(feature = "unstable-v2")]
-use crate::tile::ZStep;
+use crate::tile::ZAxis;
 
 /// Compute `ZOrderCurve` parameters from the vertex value range.
 ///
@@ -349,7 +349,7 @@ pub(super) fn normalize_part_offsets_for_rings(
     normalized
 }
 
-/// Whether to race dictionary-based vertex layouts (Hilbert, Morton) against
+/// Whether to race the dictionary vertex layouts against
 /// the plain Vec2 layout for this geometry column.
 ///
 /// Profiling showed unconditional racing is ~2× slower overall: most layers
@@ -367,17 +367,6 @@ pub(super) fn dict_may_be_beneficial(vertices: &[i32], enc: &Encoder) -> bool {
                 .iter()
                 .map(|&[x, y]| u64::from(x.cast_unsigned()) | (u64::from(y.cast_unsigned()) << 32)),
         )
-}
-
-/// [`dict_may_be_beneficial`] for `(x, y, z)` triples, which a dictionary shares only when all three repeat.
-#[cfg(feature = "unstable-v2")]
-pub(super) fn xyz_dict_may_be_beneficial(vertices: &[i32], enc: &Encoder) -> bool {
-    enc.morton_cache.is_some()
-        && mostly_repeated(vertices.as_chunks::<3>().0.iter().map(|&[x, y, z]| {
-            u128::from(x.cast_unsigned())
-                | (u128::from(y.cast_unsigned()) << 32)
-                | (u128::from(z.cast_unsigned()) << 64)
-        }))
 }
 
 /// Whether fewer than 66% of the packed `vertices` are distinct.
@@ -450,36 +439,6 @@ pub(super) fn encode_vec2_vertex_stream02(
     codecs: &mut Codecs,
 ) -> MltResult<()> {
     vec2_vertex_stream(vertices, enc, codecs, false).map(|_| ())
-}
-
-/// The plain vertex layout as componentwise deltas of the componentwise deltas.
-#[cfg(feature = "unstable-v2")]
-pub(super) fn encode_vec2_delta2_vertex_stream02(
-    vertices: &[i32],
-    enc: &mut Encoder,
-    codecs: &mut Codecs,
-) -> MltResult<()> {
-    let delta2 = encode_componentwise_delta2_vec2s(vertices, &mut codecs.logical.u32_tmp);
-    let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Vertex), "vertex");
-    let logical = LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta2);
-    write_geo_precomputed_stream(delta2, ctx, logical, enc, &mut codecs.physical, false).map(|_| ())
-}
-
-/// The plain vertex layout rANS-coded over the layer's vertex runs, which start at `offsets`.
-#[cfg(feature = "unstable-v2")]
-pub(super) fn encode_rans_vertex_stream02(
-    vertices: &[i32],
-    offsets: Option<&[u32]>,
-    enc: &mut Encoder,
-) -> MltResult<()> {
-    let payload = crate::codecs::rans::encode_vertices(vertices, offsets)?;
-    let meta = StreamMeta::new2(
-        StreamType::Data(DictionaryType::Vertex),
-        LogicalEncoding::Vertex(VertexLogical::Rans),
-        PhysicalEncoding::None,
-        vertices.len(),
-    )?;
-    write_stream_payload(enc, meta, false, &payload)
 }
 
 fn vec2_vertex_stream(
@@ -581,108 +540,20 @@ pub(super) fn encode_morton_vertex_streams02(
     Ok(())
 }
 
-/// Encode a Hilbert-keyed vertex dictionary the way v2 orders it: the
-/// componentwise-delta-coded `[x, y, …]` dictionary in Hilbert order, then the
-/// per-vertex offsets into it.
-#[cfg(feature = "unstable-v2")]
-pub(super) fn encode_hilbert_vertex_streams02(
-    vertices: &[i32],
-    enc: &mut Encoder,
-    codecs: &mut Codecs,
-) -> MltResult<()> {
-    let params = get_hilbert_params(enc);
-
-    // Take scratch ownership locally: `write_geo_u32_stream` needs `&mut Codecs`,
-    // which would otherwise conflict with our `&[..]` views into these slots.
-    let mut offsets = mem::take(&mut codecs.logical.hilbert_offsets);
-    let mut indexed = mem::take(&mut codecs.logical.hilbert_indexed);
-    let mut dict_xy = mem::take(&mut codecs.logical.hilbert_dict_xy);
-    let mut delta = mem::take(&mut codecs.logical.u32_tmp);
-
-    build_hilbert_dict(vertices, params, &mut offsets, &mut indexed, &mut dict_xy);
-    codecs.logical.hilbert_indexed = indexed;
-
-    encode_componentwise_delta_vec2s(&dict_xy, &mut delta);
-    let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Vertex), "vertex");
-    let logical = LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta);
-    enc.family_context = Family::Vertex;
-    write_geo_precomputed_stream(&delta, ctx, logical, enc, &mut codecs.physical, true)?;
-    codecs.logical.u32_tmp = delta;
-    codecs.logical.hilbert_dict_xy = dict_xy;
-
-    let ctx = StreamCtx::geom(StreamType::Offset(OffsetType::Vertex), "vertex_offsets");
-    enc.family_context = Family::Int(WordWidth::W32);
-    write_geo_u32_stream(&offsets, ctx, enc, codecs)?;
-    codecs.logical.hilbert_offsets = offsets;
-    Ok(())
-}
-
 /// The plain `(x, y, z)` vertex layout v2 writes: componentwise delta over `[x0, y0, z0, …]`.
 ///
 /// Always a stream, even an empty one, as [`encode_vec2_vertex_stream02`] writes.
 #[cfg(feature = "unstable-v2")]
 pub(super) fn encode_vec3_vertex_stream02(
     vertices: &[i32],
-    step: ZStep,
+    axis: ZAxis,
     enc: &mut Encoder,
     codecs: &mut Codecs,
 ) -> MltResult<()> {
     let delta = encode_componentwise_delta_vec3s(vertices, &mut codecs.logical.u32_tmp);
     let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Vertex), "vertex");
-    let logical = LogicalEncoding::Vertex(VertexLogical::Xyz(step, XyzLogical::ComponentwiseDelta));
+    let logical = LogicalEncoding::Vertex(VertexLogical::Xyz(axis, XyzLogical::ComponentwiseDelta));
     write_geo_precomputed_stream(delta, ctx, logical, enc, &mut codecs.physical, false)?;
-    Ok(())
-}
-
-/// The distinct `(x, y, z)` triples of `vertices` in Hilbert order of their `(x, y)`, and the slot of each vertex.
-///
-/// A Hilbert key keeps only 16 bits per axis, so the triple itself breaks ties and decides what repeats.
-#[cfg(feature = "unstable-v2")]
-fn build_hilbert_xyz_dict(vertices: &[i32], params: CurveParams) -> (Vec<i32>, Vec<u32>) {
-    let triples = vertices.as_chunks::<3>().0;
-    let mut keyed: Vec<(u32, [i32; 3], usize)> = triples
-        .iter()
-        .enumerate()
-        .map(|(i, &[x, y, z])| (hilbert_sort_key(Coord { x, y }, params), [x, y, z], i))
-        .collect();
-    keyed.sort_unstable();
-
-    let mut dict = Vec::new();
-    let mut offsets = vec![0; triples.len()];
-    let mut last = None;
-    for (_, triple, i) in keyed {
-        if last != Some(triple) {
-            dict.extend_from_slice(&triple);
-            last = Some(triple);
-        }
-        offsets[i] = u32::try_from(dict.len() / 3 - 1).expect("vertex count fits a u32 index");
-    }
-    (dict, offsets)
-}
-
-/// The Hilbert-keyed `(x, y, z)` dictionary v2 writes: the componentwise-delta-coded triples, then the per-vertex offsets.
-///
-/// A Morton code spans only `x` and `y`, so this is the one dictionary an xyz layer has.
-#[cfg(feature = "unstable-v2")]
-pub(super) fn encode_hilbert_xyz_vertex_streams02(
-    vertices: &[i32],
-    step: ZStep,
-    enc: &mut Encoder,
-    codecs: &mut Codecs,
-) -> MltResult<()> {
-    let (dict, offsets) = build_hilbert_xyz_dict(vertices, get_hilbert_params(enc));
-
-    let mut delta = mem::take(&mut codecs.logical.u32_tmp);
-    encode_componentwise_delta_vec3s(&dict, &mut delta);
-    let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Vertex), "vertex");
-    let logical = LogicalEncoding::Vertex(VertexLogical::Xyz(step, XyzLogical::ComponentwiseDelta));
-    enc.family_context = Family::Vertex;
-    write_geo_precomputed_stream(&delta, ctx, logical, enc, &mut codecs.physical, true)?;
-    codecs.logical.u32_tmp = delta;
-
-    let ctx = StreamCtx::geom(StreamType::Offset(OffsetType::Vertex), "vertex_offsets");
-    enc.family_context = Family::Int(WordWidth::W32);
-    write_geo_u32_stream(&offsets, ctx, enc, codecs)?;
     Ok(())
 }
 

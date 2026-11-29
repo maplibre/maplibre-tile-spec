@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.7.0...rust-mlt-v0.8.0) - 2026-11-25
+
+### Added
+
+- *(v2)* [**breaking**] replace the Runs and Sparse presence codings with Boolean RLE ([#2123](https://github.com/maplibre/maplibre-tile-spec/pull/2123))
+- *(v2)* narrow 64-bit nested leaves to 32 bits when every value fits ([#2121](https://github.com/maplibre/maplibre-tile-spec/pull/2121))
+- *(v2)* [**breaking**] drop the float dictionary encoding ([#2115](https://github.com/maplibre/maplibre-tile-spec/pull/2115))
+- *(mlt)* tile CityJSON like CityGML through one city model ([#2089](https://github.com/maplibre/maplibre-tile-spec/pull/2089))
+- *(mlt)* tile CityGML 2.0/3.0 buildings into multi-zoom v2 Meshes layers ([#2087](https://github.com/maplibre/maplibre-tile-spec/pull/2087))
+
+## [0.7.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.6.2...rust-mlt-v0.7.0) - 2026-11-22
+
+### Added
+
+- *(mlt-wasm)* decode v2 Meshes layers and vertex/triangle m-value columns ([#2086](https://github.com/maplibre/maplibre-tile-spec/pull/2086))
+- *(rust)* opt-in vertex sort (--vertex-sort) ([#2064](https://github.com/maplibre/maplibre-tile-spec/pull/2064))
+- *(rust)* implement v2 Meshes layout, triangle-scoped m-values, and cycle-ordered mesh encoding ([#2079](https://github.com/maplibre/maplibre-tile-spec/pull/2079))
+- *(v2)* sea-level z and KML height modes ([#2053](https://github.com/maplibre/maplibre-tile-spec/pull/2053))
+
+### Other
+
+- *(hotpath)* judge Callgrind instruction counts alongside native timing ([#2096](https://github.com/maplibre/maplibre-tile-spec/pull/2096))
+- *(rust)* v2 mesh synthetics ([#2081](https://github.com/maplibre/maplibre-tile-spec/pull/2081))
+- *(rust)* bump pmtiles, fast-mvt, pyo3, hotpath to latest ([#2062](https://github.com/maplibre/maplibre-tile-spec/pull/2062))
+- *(rust)* pass the layer by reference in the convert_fields helpers ([#2054](https://github.com/maplibre/maplibre-tile-spec/pull/2054))
+
+## [0.6.2](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.6.1...rust-mlt-v0.6.2) - 2026-11-15
+
+### Other
+
+- *(deps)* bump mbtiles from 0.21.2 to 0.22.0 in /rust ([#2031](https://github.com/maplibre/maplibre-tile-spec/pull/2031))
+
 ## [0.6.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.6.0...rust-mlt-v0.6.1) - 2026-10-27
 
 ### Other

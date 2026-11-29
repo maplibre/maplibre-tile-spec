@@ -77,7 +77,7 @@ pub fn decode_to_json(bytes: &[u8]) -> FeatureCollection {
     let decoded = dec
         .decode_all(Parser::default().parse_layers(bytes).unwrap())
         .unwrap();
-    FeatureCollection::from_layers(decoded).unwrap()
+    FeatureCollection::from_layers(decoded, &mut dec).unwrap()
 }
 
 impl SynthWriter {
@@ -171,6 +171,8 @@ impl SynthWriter {
             };
             // FSST frequently generates binary-different but compatible data
             is_rust_specific |= name.contains("_fsst");
+            // Java's earcut4j 3.0 cuts other triangles than earcut 0.4.11+ (mapbox earcut 3.2).
+            is_rust_specific |= version == WireVersion::V01 && name.contains("_tes");
             let name_mlt = format!("{name}.mlt");
             let name_json = format!("{name}.json");
 

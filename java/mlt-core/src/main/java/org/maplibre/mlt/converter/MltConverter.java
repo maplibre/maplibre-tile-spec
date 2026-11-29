@@ -10,6 +10,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -106,10 +107,9 @@ public class MltConverter {
     tileset.featureTables =
         layerSource
             .getLayerStream()
-            .map(
-                layer ->
-                    createTilesetMetadata(
-                        layer, typeMismatchPolicy, columnMappingConfig, includeIdIfPresent))
+            .map(layer ->
+                createTilesetMetadata(
+                    layer, typeMismatchPolicy, columnMappingConfig, includeIdIfPresent))
             .toList();
     return tileset;
   }
@@ -127,22 +127,25 @@ public class MltConverter {
     var hasLongId = false;
     var hasNullId = false;
     var featureIndex = 0;
+    var propertyUsageCount = new HashMap<String, Integer>();
     for (var feature : layer.features()) {
       final var currentFeatureIndex = featureIndex;
 
       feature
           .getPropertyStream()
-          .forEach(
-              property -> {
-                resolveColumnType(
-                    property,
-                    layer.name(),
-                    currentFeatureIndex,
-                    columnMappingConfig,
-                    columnSchemas,
-                    complexPropertyColumnSchemas,
-                    typeMismatchPolicy);
-              });
+          .forEach(property -> {
+            if (property.getValue(feature.getIndex()) != null) {
+              propertyUsageCount.merge(property.getName(), 1, Integer::sum);
+            }
+            resolveColumnType(
+                property,
+                layer.name(),
+                currentFeatureIndex,
+                columnMappingConfig,
+                columnSchemas,
+                complexPropertyColumnSchemas,
+                typeMismatchPolicy);
+          });
 
       if (includeIdIfPresent) {
         if (feature.hasId()) {
@@ -163,6 +166,24 @@ public class MltConverter {
     // TODO: This should eventually be optional.
     //  The benefit would be in cases where we can decode just one map column and ignore the rest.
     mergeMapColumnSchemas(columnSchemas);
+
+    // Skip the present stream when every feature has a value for the property, except for ELIDE.
+    final var featureCount = featureIndex;
+    final var valuesMayBeDropped = typeMismatchPolicy == ConversionConfig.TypeMismatchPolicy.ELIDE;
+    columnSchemas.replaceAll((name, column) -> {
+      final var everyFeatureHasProperty = propertyUsageCount.getOrDefault(name, 0) == featureCount;
+      if (ConversionConfig.EXACT_ENCODINGS
+          || !column.isScalar()
+          || !everyFeatureHasProperty
+          || valuesMayBeDropped) {
+        return column;
+      }
+      return new MltMetadata.Column(
+          new MltMetadata.Field(
+              new MltMetadata.FieldType(column.field().type().scalarType(), false),
+              column.getName()),
+          column.columnScope());
+    });
 
     for (var complexPropertyColumnScheme : complexPropertyColumnSchemas.entrySet()) {
       final var schema = complexPropertyColumnScheme.getValue();
@@ -356,15 +377,13 @@ public class MltConverter {
       var children =
           column.children().stream()
               .filter(child -> child.name() != null)
-              .map(
-                  child -> {
-                    final var name = child.name();
-                    if (!name.startsWith(prefix)) {
-                      throw new RuntimeException(
-                          "Unexpected column mapping: prefix is not present");
-                    }
-                    return new MltMetadata.Field(child.type(), name.substring(prefix.length()));
-                  })
+              .map(child -> {
+                final var name = child.name();
+                if (!name.startsWith(prefix)) {
+                  throw new RuntimeException("Unexpected column mapping: prefix is not present");
+                }
+                return new MltMetadata.Field(child.type(), name.substring(prefix.length()));
+              })
               .sorted(Comparator.comparing(MltMetadata.Field::name))
               .toList();
       return Pair.of(
@@ -515,23 +534,30 @@ public class MltConverter {
     }
   }
 
-  /*
-   * Converts a collection of layers into an MLT tile
-   *
-   * @param sourceLayers The input layers
-   * @param tilesetMetadata Metadata of the tile
-   * @param config Settings for the conversion
-   * @param tessellateSource Optional URI of a tessellation service to use if polygon pre-tessellation is enabled
-   * @return Converted MapLibreTile as a byte array
-   * @throws IOException
-   */
+  /// Converts a collection of layers into an MLT tile.
+  ///
+  /// Use
+  /// {@link #encode(LayerSource, MltMetadata.TileSetMetadata, ConversionConfig, URI, IntegerCODEC)}
+  /// with one codec from {@link EncodingUtils#createFastPforCodec()} to encode many tiles from a
+  /// single thread.
+  ///
+  /// @param sourceLayers The input layers
+  /// @param tilesetMetadata Metadata of the tile
+  /// @param config Settings for the conversion
+  /// @param tessellateSource Optional URI of a tessellation service to use if polygon
+  /// pre-tessellation is enabled
+  /// @return Converted MapLibreTile as a byte array
+  /// @throws IOException If encoding fails
   public static byte[] encode(
       LayerSource sourceLayers,
       MltMetadata.TileSetMetadata tilesetMetadata,
       ConversionConfig config,
       @Nullable URI tessellateSource)
       throws IOException {
-    return encode(sourceLayers, tilesetMetadata, config, tessellateSource, (IntegerCODEC) null);
+    // One codec for the whole tile rather than one per stream: each allocates ~1 MB. Callers who
+    // encode many tiles should pass their own long-lived codec to the overload below.
+    final var fastPforCodec = config.useFastPFOR() ? EncodingUtils.createFastPforCodec() : null;
+    return encode(sourceLayers, tilesetMetadata, config, tessellateSource, fastPforCodec);
   }
 
   public static byte[] encode(
@@ -830,12 +856,11 @@ public class MltConverter {
     if (encodedGeometryColumn.geometryColumnSorted()) {
       sortedFeatures =
           ids.stream()
-              .map(
-                  id ->
-                      sourceFeatures.stream()
-                          .filter(fe -> Objects.equals(fe.idOrNull(), id))
-                          .findFirst()
-                          .orElseThrow())
+              .map(id ->
+                  sourceFeatures.stream()
+                      .filter(fe -> Objects.equals(fe.idOrNull(), id))
+                      .findFirst()
+                      .orElseThrow())
               .collect(Collectors.toList());
     }
 

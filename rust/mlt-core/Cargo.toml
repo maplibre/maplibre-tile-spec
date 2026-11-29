@@ -1,7 +1,7 @@
 [package]
 name = "mlt-core"
 description = "MapLibre Tile library code"
-version = "0.22.1"
+version = "0.24.0"
 authors.workspace = true
 categories.workspace = true
 edition.workspace = true
@@ -18,11 +18,6 @@ required-features = ["__private"]
 
 [[bench]]
 name = "decoding_v2_vertices"
-harness = false
-required-features = ["__private-v2"]
-
-[[bench]]
-name = "rans_isolated"
 harness = false
 required-features = ["__private-v2"]
 
@@ -60,11 +55,12 @@ bitvec.workspace = true
 bytemuck.workspace = true
 compact_str.workspace = true
 derive-debug.workspace = true
+earcut.workspace = true
 enum_dispatch.workspace = true
 fast-mvt.workspace = true
 fastpfor.workspace = true
 fsst-rs.workspace = true
-geo = { workspace = true, features = ["earcut"] }
+geo.workspace = true
 geo-types.workspace = true
 hex.workspace = true
 hilbert_2d.workspace = true
@@ -88,6 +84,7 @@ brotli.workspace = true
 criterion.workspace = true
 flate2.workspace = true
 geo-types = { workspace = true, features = ["arbitrary"] }
+hegeltest.workspace = true
 insta = { workspace = true, features = ["json"] }
 pretty_assertions.workspace = true
 proptest.workspace = true
@@ -116,7 +113,19 @@ name = "geojson02"
 required-features = ["__private-v2"]
 
 [[test]]
+name = "hegel_property_columns"
+required-features = ["unstable-v2"]
+
+[[test]]
 name = "layer_bytes"
+required-features = ["unstable-v2"]
+
+[[test]]
+name = "layer_writer_m_values"
+required-features = ["unstable-v2"]
+
+[[test]]
+name = "layer_writer_nested"
 required-features = ["unstable-v2"]
 
 [[test]]
@@ -128,7 +137,19 @@ name = "snapshots"
 required-features = ["__private"]
 
 [[test]]
+name = "string_copy_budget"
+required-features = ["__private-v2"]
+
+[[test]]
+name = "tag02_vertex_sort"
+required-features = ["unstable-v2"]
+
+[[test]]
 name = "tag02_fixtures"
+required-features = ["unstable-v2"]
+
+[[test]]
+name = "tag02_meshes"
 required-features = ["unstable-v2"]
 
 [[test]]

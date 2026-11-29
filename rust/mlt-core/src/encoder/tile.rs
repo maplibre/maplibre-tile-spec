@@ -8,9 +8,12 @@ use std::collections::BTreeMap;
 use compact_str::CompactString;
 
 use crate::PropValueRef;
+#[cfg(feature = "unstable-v2")]
+use crate::decoder::GeometryLayout;
 use crate::decoder::GeometryValues;
 #[cfg(any(test, feature = "__private"))]
 use crate::encoder::SortStrategy;
+use crate::encoder::geometry::GeometryStager;
 #[cfg(any(test, feature = "__private"))]
 use crate::encoder::model::CurveParams;
 use crate::encoder::model::StagedLayer;
@@ -24,11 +27,11 @@ use crate::encoder::{
     StagedInterior, StagedLeaf, StagedList, StagedMValue, StagedNested, StagedNode, StagedStruct,
     StagedValues,
 };
-use crate::tile::PropKind;
 #[cfg(any(test, feature = "__private"))]
 use crate::tile::TileLayer;
 #[cfg(feature = "unstable-v2")]
-use crate::tile::{MValue, NestedKind, NestedValue, PropValue};
+use crate::tile::{NestedKind, NestedValue, PropValue};
+use crate::tile::{PropKind, VertexMoves};
 
 #[cfg(any(test, feature = "__private"))]
 impl StagedLayer {
@@ -54,6 +57,7 @@ impl StagedLayer {
         let options = StageOptions {
             tessellate,
             widen_8bit: false,
+            vertex_sort: false,
         };
         stage_layer(source, &order, stats, options)
     }
@@ -66,6 +70,8 @@ pub(crate) struct StageOptions {
     pub(crate) tessellate: bool,
     /// Stage 8-bit integer columns as 32-bit ones, for encoders that lack them.
     pub(crate) widen_8bit: bool,
+    /// Start each feature's rings, lines and points near where the previous feature ended.
+    pub(crate) vertex_sort: bool,
 }
 
 impl StageOptions {
@@ -74,6 +80,7 @@ impl StageOptions {
         Self {
             tessellate,
             widen_8bit: !cfg.allow_8bit_ints(),
+            vertex_sort: cfg.vertex_sort(),
         }
     }
 }
@@ -86,32 +93,48 @@ pub(crate) fn stage_layer(
     stats: &LayerStats,
     options: StageOptions,
 ) -> StagedLayer {
-    let mut geometry = if options.tessellate {
-        GeometryValues::new_tessellated()
-    } else {
-        GeometryValues::default()
+    #[cfg(feature = "unstable-v2")]
+    let layout = source.v2_layout();
+    let mut geometry = match () {
+        // Its z is added below, with every other layer's.
+        #[cfg(feature = "unstable-v2")]
+        () if layout.meshes => GeometryValues {
+            layout: GeometryLayout::Meshes,
+            ..GeometryValues::default()
+        },
+        () if options.tessellate => GeometryValues::new_tessellated(),
+        () => GeometryValues::default(),
     };
     geometry.reserve(
         source.feature_count(),
         order.iter().map(|f| source.coord_count(f)).sum(),
     );
-    for f in order.iter() {
-        source.push_geometry(f, &mut geometry);
-    }
     #[cfg(feature = "unstable-v2")]
-    if let Some(step) = source.v2_layout().z_step {
+    let track = source.v2_layout().z_axis.is_some() || !source.m_value_kinds().is_empty();
+    #[cfg(not(feature = "unstable-v2"))]
+    let track = false;
+    let mut stager = GeometryStager::new(&mut geometry)
+        .vertex_sorted(options.vertex_sort)
+        .tracked(track);
+    #[cfg_attr(
+        not(feature = "unstable-v2"),
+        expect(unused_variables, reason = "only v2 holds values per vertex")
+    )]
+    let moves: Vec<VertexMoves> = order
+        .iter()
+        .map(|f| {
+            source.push_geometry(f, &mut stager);
+            stager.finish_feature()
+        })
+        .collect();
+    #[cfg(feature = "unstable-v2")]
+    if let Some(axis) = layout.z_axis {
         let mut z = Vec::new();
-        for f in order.iter() {
-            let feature_z = source.z(f);
-            match source.vertex_order(f) {
-                Some(moved) if moved.len() == feature_z.len() => {
-                    z.extend(moved.iter().map(|&i| feature_z[i]));
-                }
-                _ => z.extend_from_slice(feature_z),
-            }
+        for (f, moves) in order.iter().zip(&moves) {
+            moves.extend(&mut z, source.z(f), |&z| z);
         }
         geometry
-            .add_z(step, &z)
+            .add_z(axis, &z)
             .expect("the source holds one z per stored vertex");
     }
 
@@ -156,7 +179,7 @@ pub(crate) fn stage_layer(
         geometry,
         properties,
         #[cfg(feature = "unstable-v2")]
-        m_values: build_m_values(source, order),
+        m_values: build_m_values(source, order, &moves),
         #[cfg(feature = "unstable-v2")]
         nested: build_nested(source, order),
     }
@@ -167,79 +190,33 @@ pub(crate) fn stage_layer(
 /// A feature with no values for a column clears its presence bit and contributes
 /// nothing to the values, which is the whole of how m-values are null.
 #[cfg(feature = "unstable-v2")]
-fn build_m_values(source: &impl LayerSource, order: &Order) -> Vec<StagedMValue> {
-    /// Gather one column, naming the run and the staged column that hold its kind of values.
-    macro_rules! column {
-        ($index:expr, $variant:ident) => {{
-            let (presence, values) = take_column(source, order, $index, |m_value| match m_value {
-                MValue::$variant(run) => Some(run.as_deref()),
-                _ => None,
-            });
-            (presence, StagedValues::$variant(values))
-        }};
-    }
-
+fn build_m_values(
+    source: &impl LayerSource,
+    order: &Order,
+    moves: &[VertexMoves],
+) -> Vec<StagedMValue> {
+    let kinds = source.m_value_kinds();
     let layout = source.v2_layout();
-    let mut columns = Vec::with_capacity(layout.m_value_names.len());
-    for (index, (name, &kind)) in layout
-        .m_value_names
-        .iter()
-        .zip(layout.m_value_kinds)
-        .enumerate()
-    {
-        let (presence, values) = match kind {
-            PropKind::Bool => column!(index, Bool),
-            PropKind::I8 => column!(index, I8),
-            PropKind::U8 => column!(index, U8),
-            PropKind::I32 => column!(index, I32),
-            PropKind::U32 => column!(index, U32),
-            PropKind::I64 => column!(index, I64),
-            PropKind::U64 => column!(index, U64),
-            PropKind::F32 => column!(index, F32),
-            PropKind::F64 => column!(index, F64),
-            PropKind::Str => column!(index, Str),
-        };
+    let mut columns = Vec::with_capacity(kinds.len());
+    for (index, &kind) in kinds.iter().enumerate() {
+        let scope = layout.m_value_scope(index);
+        let mut values = StagedValues::empty(kind);
+        let presence: Vec<bool> = order
+            .iter()
+            .zip(moves)
+            .map(|(f, moves)| source.push_m_values(f, index, moves, &mut values))
+            .collect();
         // A column no feature is null on needs no mask at all.
         let presence = if presence.iter().all(|&p| p) {
             None
         } else {
             Some(presence)
         };
-        columns.push(StagedMValue::new(name.clone(), presence, values));
+        columns.push(
+            StagedMValue::new(source.m_value_name(index), presence, values).with_scope(scope),
+        );
     }
     columns
-}
-
-/// Column `index` of the features in staging order: which of them carry values, and the
-/// values themselves, flat.
-///
-/// `run` projects a feature's value to its run of `T`, and is [`None`] only for a
-/// value of another kind, which a source never holds.
-#[cfg(feature = "unstable-v2")]
-fn take_column<T: Clone>(
-    source: &impl LayerSource,
-    order: &Order,
-    index: usize,
-    run: fn(&MValue) -> Option<Option<&[T]>>,
-) -> (Vec<bool>, Vec<T>) {
-    let mut presence = Vec::with_capacity(source.feature_count());
-    let mut values = Vec::new();
-    for f in order.iter() {
-        let Some(m_value) = source.m_value(f, index) else {
-            presence.push(false);
-            continue;
-        };
-        let run = run(m_value).expect("m-value kind matches its column");
-        presence.push(run.is_some());
-        let run = run.unwrap_or_default();
-        match source.vertex_order(f) {
-            Some(moved) if moved.len() == run.len() => {
-                values.extend(moved.iter().map(|&i| run[i].clone()));
-            }
-            _ => values.extend_from_slice(run),
-        }
-    }
-    (presence, values)
 }
 
 /// Shred each nested column out of the features, in staging order.
@@ -286,9 +263,10 @@ fn shred(kind: &NestedKind, inputs: &[Option<&NestedValue>]) -> StagedNode {
         .collect();
 
     match kind {
-        NestedKind::Leaf(leaf) => {
-            StagedNode::Leaf(StagedLeaf::new(presence, leaf_values(*leaf, &dense)))
-        }
+        NestedKind::Leaf(leaf) => StagedNode::Leaf(StagedLeaf::new(
+            presence,
+            narrow_leaf(leaf_values(*leaf, &dense)),
+        )),
         NestedKind::List(element) => {
             let mut lengths = Vec::with_capacity(dense.len());
             let mut items: Vec<Option<&NestedValue>> = Vec::new();
@@ -356,6 +334,36 @@ fn leaf_values(kind: PropKind, dense: &[&NestedValue]) -> StagedValues {
         PropKind::F32 => leaf!(F32),
         PropKind::F64 => leaf!(F64),
         PropKind::Str => leaf!(Str),
+    }
+}
+
+/// Narrow a 64-bit leaf to 32 bits when every value fits, as [`build_scalar_column`] does.
+///
+/// An empty leaf keeps its declared type, since there are no values to narrow it by.
+#[cfg(feature = "unstable-v2")]
+fn narrow_leaf(values: StagedValues) -> StagedValues {
+    use StagedValues as V;
+
+    fn fit<S: Copy, D: TryFrom<S>>(values: &[S]) -> Option<Vec<D>> {
+        values.iter().map(|&v| D::try_from(v).ok()).collect()
+    }
+    match values {
+        // `u32` is tried before `i32`, matching `build_scalar_column`.
+        V::I64(v) if !v.is_empty() => fit(&v)
+            .map(V::U32)
+            .or_else(|| fit(&v).map(V::I32))
+            .unwrap_or(V::I64(v)),
+        V::U64(v) if !v.is_empty() => fit(&v).map_or(V::U64(v), V::U32),
+        values @ (V::Bool(_)
+        | V::I8(_)
+        | V::U8(_)
+        | V::I32(_)
+        | V::U32(_)
+        | V::I64(_)
+        | V::U64(_)
+        | V::F32(_)
+        | V::F64(_)
+        | V::Str(_)) => values,
     }
 }
 
@@ -458,12 +466,11 @@ fn build_shared_dict(
 
 #[cfg(test)]
 mod tests {
-    use crate::encoder::{EncoderConfig, Network, Profile};
     use geo_types::Point;
 
     use super::*;
     use crate::decoder::GeometryValues;
-    use crate::encoder::{Codecs, Encoder};
+    use crate::encoder::{Codecs, Encoder, EncoderConfig, Network, Profile};
     use crate::test_helpers::{dec, parser};
     use crate::{Layer, PropValue};
 

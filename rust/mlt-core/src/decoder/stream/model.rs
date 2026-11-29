@@ -5,7 +5,7 @@ use num_enum::TryFromPrimitive;
 
 use crate::errors::AsMltError as _;
 #[cfg(feature = "unstable-v2")]
-use crate::tile::ZStep;
+use crate::tile::ZAxis;
 use crate::utils::formatter::{bytes_dbg, compact_dbg};
 use crate::{MltError, MltResult};
 
@@ -232,13 +232,11 @@ pub enum IntLogical {
 pub enum BoolLogical {
     /// A raw packed bitmap, one bit per value.
     None,
-    /// Alternating run lengths, which only the tag `0x02` codec reads or writes.
-    Runs,
-    /// A bitmap of the bitmap's non-zero bytes and then those bytes, which only the tag `0x02` codec reads or writes.
-    Sparse,
     /// A byte-RLE compressed bitmap.
     /// Its run parameters come from the stream's context rather than from its header.
     ByteRle(RleMeta),
+    /// A byte-RLE compressed bitmap that ends as soon as it has produced every byte of the bitmap, which only the tag `0x02` codec reads or writes.
+    SelfDelimitedByteRle,
 }
 
 /// Logical encoding of a float column's data stream.
@@ -246,10 +244,6 @@ pub enum BoolLogical {
 pub enum FloatLogical {
     /// Fixed-width little-endian values, one per element.
     None,
-    /// A decimal split across two integer streams, which v1 can name but no decoder here implements.
-    /// One code per element, with the distinct values following as a second stream.
-    /// Only the tag `0x02` codec reads or writes it.
-    Dict,
     /// Integers scaled by these parameters.
     /// Only the tag `0x02` codec reads or writes it.
     Alp(Alp),
@@ -258,17 +252,15 @@ pub enum FloatLogical {
 /// Logical encoding of a geometry vertex stream, whose values are interleaved coordinate pairs.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum VertexLogical {
+    /// Only the tag `0x01` codec reads it.
     None,
+    /// Only the tag `0x01` codec reads it.
     Delta,
     ComponentwiseDelta,
-    /// Componentwise deltas of the componentwise deltas.
-    ComponentwiseDelta2,
     MortonDelta(Morton),
-    /// rANS over componentwise deltas, coded per run of the layer's topology.
-    Rans,
     /// Interleaved `(x, y, z)` triples, whose z lie on the grid of the step.
     #[cfg(feature = "unstable-v2")]
-    Xyz(ZStep, XyzLogical),
+    Xyz(ZAxis, XyzLogical),
 }
 
 impl VertexLogical {
@@ -276,11 +268,7 @@ impl VertexLogical {
     #[must_use]
     pub fn words_per_vertex(self) -> u32 {
         match self {
-            Self::None
-            | Self::Delta
-            | Self::ComponentwiseDelta
-            | Self::ComponentwiseDelta2
-            | Self::Rans => 2,
+            Self::None | Self::Delta | Self::ComponentwiseDelta => 2,
             Self::MortonDelta(_) => 1,
             #[cfg(feature = "unstable-v2")]
             Self::Xyz(..) => 3,
@@ -294,8 +282,6 @@ impl VertexLogical {
 #[cfg(feature = "unstable-v2")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum XyzLogical {
-    None,
-    Delta,
     ComponentwiseDelta,
 }
 
@@ -343,7 +329,6 @@ impl LogicalEncoding {
     }
 
     /// Whether the stream's own logical pass is a no-op, so the physical words are already the output.
-    /// True for a float dictionary's codes, which the column turns back into floats.
     /// Not true for Framed, Exception-Free ALP, whose offsets still need the frame of reference added back.
     #[must_use]
     pub(crate) fn is_identity(self) -> bool {
@@ -351,7 +336,7 @@ impl LogicalEncoding {
             self,
             Self::Int(IntLogical::None)
                 | Self::Bool(BoolLogical::None)
-                | Self::Float(FloatLogical::None | FloatLogical::Dict)
+                | Self::Float(FloatLogical::None)
                 | Self::Vertex(VertexLogical::None)
         )
     }
@@ -610,16 +595,13 @@ impl Display for LogicalEncoding {
                 "bool",
                 match b {
                     BoolLogical::None => "none",
-                    BoolLogical::Runs => "runs",
-                    BoolLogical::Sparse => "sparse",
-                    BoolLogical::ByteRle(_) => "byte-rle",
+                    BoolLogical::ByteRle(_) | BoolLogical::SelfDelimitedByteRle => "byte-rle",
                 },
             ),
             Self::Float(float) => (
                 "float",
                 match float {
                     FloatLogical::None => "none",
-                    FloatLogical::Dict => "dict",
                     FloatLogical::Alp(_) => "alp",
                 },
             ),
@@ -629,13 +611,7 @@ impl Display for LogicalEncoding {
                     VertexLogical::None => "none",
                     VertexLogical::Delta => "delta",
                     VertexLogical::ComponentwiseDelta => "componentwise-delta",
-                    VertexLogical::ComponentwiseDelta2 => "componentwise-delta2",
                     VertexLogical::MortonDelta(_) => "morton-delta",
-                    VertexLogical::Rans => "rans",
-                    #[cfg(feature = "unstable-v2")]
-                    VertexLogical::Xyz(_, XyzLogical::None) => "xyz-none",
-                    #[cfg(feature = "unstable-v2")]
-                    VertexLogical::Xyz(_, XyzLogical::Delta) => "xyz-delta",
                     #[cfg(feature = "unstable-v2")]
                     VertexLogical::Xyz(_, XyzLogical::ComponentwiseDelta) => {
                         "xyz-componentwise-delta"
@@ -673,6 +649,8 @@ mod tests {
     use usize_cast::IntoUsize as _;
 
     use super::*;
+    #[cfg(feature = "unstable-v2")]
+    use crate::tile::ZStep;
 
     fn morton() -> Morton {
         Morton { bits: 4, shift: 0 }
@@ -740,11 +718,12 @@ mod tests {
     #[case::int_delta_rle(LogicalEncoding::Int(IntLogical::DeltaRle(rle())), "int/delta-rle")]
     #[case::int_delta2(LogicalEncoding::Int(IntLogical::Delta2), "int/delta2")]
     #[case::bool_none(LogicalEncoding::Bool(BoolLogical::None), "bool/none")]
-    #[case::bool_runs(LogicalEncoding::Bool(BoolLogical::Runs), "bool/runs")]
-    #[case::bool_sparse(LogicalEncoding::Bool(BoolLogical::Sparse), "bool/sparse")]
     #[case::bool_byte_rle(LogicalEncoding::Bool(BoolLogical::ByteRle(rle())), "bool/byte-rle")]
+    #[case::bool_self_delimited_byte_rle(
+        LogicalEncoding::Bool(BoolLogical::SelfDelimitedByteRle),
+        "bool/byte-rle"
+    )]
     #[case::float_none(LogicalEncoding::Float(FloatLogical::None), "float/none")]
-    #[case::float_dict(LogicalEncoding::Float(FloatLogical::Dict), "float/dict")]
     #[case::float_alp(LogicalEncoding::Float(FloatLogical::Alp(alp())), "float/alp")]
     #[case::vertex_none(LogicalEncoding::Vertex(VertexLogical::None), "vertex/none")]
     #[case::vertex_delta(LogicalEncoding::Vertex(VertexLogical::Delta), "vertex/delta")]
@@ -752,11 +731,6 @@ mod tests {
         LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta),
         "vertex/componentwise-delta"
     )]
-    #[case::vertex_componentwise_delta2(
-        LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta2),
-        "vertex/componentwise-delta2"
-    )]
-    #[case::vertex_rans(LogicalEncoding::Vertex(VertexLogical::Rans), "vertex/rans")]
     #[case::vertex_morton_delta(
         LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton())),
         "vertex/morton-delta"
@@ -770,14 +744,12 @@ mod tests {
 
     #[cfg(feature = "unstable-v2")]
     #[rstest]
-    #[case::none(XyzLogical::None, "vertex/xyz-none")]
-    #[case::delta(XyzLogical::Delta, "vertex/xyz-delta")]
     #[case::componentwise_delta(XyzLogical::ComponentwiseDelta, "vertex/xyz-componentwise-delta")]
     fn every_xyz_encoding_renders_kind_then_encoding(
         #[case] xyz: XyzLogical,
         #[case] expected: &str,
     ) {
-        let step = ZStep::new(0).unwrap();
+        let step = ZStep::new(0).unwrap().into();
         assert_eq!(
             LogicalEncoding::Vertex(VertexLogical::Xyz(step, xyz)).to_string(),
             expected
@@ -817,7 +789,7 @@ mod tests {
     #[case::pairs(LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta), 6, 3)]
     #[case::morton_codes(LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton())), 6, 6)]
     #[cfg_attr(feature = "unstable-v2", case::triples(
-        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap(), XyzLogical::Delta)),
+        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap().into(), XyzLogical::ComponentwiseDelta)),
         6,
         2
     ))]
@@ -840,7 +812,7 @@ mod tests {
     #[rstest]
     #[case::pairs(LogicalEncoding::Vertex(VertexLogical::Delta), 5, 2)]
     #[cfg_attr(feature = "unstable-v2", case::triples(
-        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap(), XyzLogical::Delta)),
+        LogicalEncoding::Vertex(VertexLogical::Xyz(ZStep::new(0).unwrap().into(), XyzLogical::ComponentwiseDelta)),
         4,
         3
     ))]

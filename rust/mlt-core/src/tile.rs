@@ -13,6 +13,8 @@ use compact_str::{CompactString, ToCompactString as _};
 use geo_types::{Coord, Geometry, LineString};
 #[cfg(feature = "unstable-v2")]
 use num_traits::ToPrimitive as _;
+#[cfg(feature = "unstable-v2")]
+use usize_cast::IntoUsize as _;
 
 use crate::{MltError, MltResult};
 
@@ -46,9 +48,51 @@ impl From<Extent> for NonZeroU32 {
     }
 }
 
+/// What the features of a [`TileLayer`] are, which fixes whether they carry z coordinates and meshes.
+#[cfg(feature = "unstable-v2")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LayerKind {
+    Flat,
+    Z(ZAxis),
+    Meshes(ZAxis),
+}
+
+/// What an m-value column holds one value per, the scope byte of a `Meshes` layer's m-value column.
+#[cfg(feature = "unstable-v2")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum MValueScope {
+    /// One value per vertex, in the order of the layer's vertex sequence.
+    #[default]
+    Vertex,
+    /// One value per triangle of a mesh, which belongs to the whole triangle rather than
+    /// its corners. Only a `Meshes` layer holds such a column.
+    Triangle,
+}
+
+#[cfg(feature = "unstable-v2")]
+impl MValueScope {
+    /// The scope byte a `Meshes` layer writes after an m-value column's type byte.
+    #[must_use]
+    pub(crate) fn to_byte(self) -> u8 {
+        match self {
+            Self::Vertex => 0,
+            Self::Triangle => 1,
+        }
+    }
+
+    /// The scope a scope byte names, rejecting the reserved bytes `2`-`255`.
+    pub(crate) fn from_byte(byte: u8) -> MltResult<Self> {
+        match byte {
+            0 => Ok(Self::Vertex),
+            1 => Ok(Self::Triangle),
+            _ => Err(MltError::InvalidMValueScope(byte)),
+        }
+    }
+}
+
 /// The vertical grid a layer's z coordinates lie on, a power-of-ten step in metres.
 ///
-/// A z of `0` sits at Terrain-RGB's base of -10000 m, so a coordinate's elevation is `-10000 + z * step`.
+/// A coordinate's elevation is `z * step` metres above mean sea level.
 #[cfg(feature = "unstable-v2")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ZStep(i8);
@@ -59,8 +103,6 @@ impl ZStep {
     pub const MIN_EXPONENT: i8 = -3;
     /// The coarsest step, 10^4 m.
     pub const MAX_EXPONENT: i8 = 4;
-    /// The elevation of `z = 0`, in metres.
-    pub const BASE_METRES: f64 = -10_000.0;
 
     /// A step of `10^exponent` metres.
     pub fn new(exponent: i8) -> MltResult<Self> {
@@ -76,21 +118,9 @@ impl ZStep {
         self.0
     }
 
-    /// The byte a vertex stream stores this step as, `exponent + 3`.
-    pub(crate) fn code(self) -> u8 {
+    /// The low three bits of the z byte, `exponent + 3`.
+    fn code(self) -> u8 {
         (self.0 - Self::MIN_EXPONENT).cast_unsigned()
-    }
-
-    /// The step a vertex stream's byte names.
-    #[expect(
-        clippy::unnecessary_lazy_evaluations,
-        reason = "an eager error is dropped on every success"
-    )]
-    pub(crate) fn from_code(code: u8) -> MltResult<Self> {
-        i8::try_from(code)
-            .ok()
-            .and_then(|c| Self::new(c + Self::MIN_EXPONENT).ok())
-            .ok_or_else(|| MltError::InvalidZStepCode(code))
     }
 
     /// The step in metres.
@@ -103,16 +133,16 @@ impl ZStep {
         }
     }
 
-    /// The elevation of `z`, in metres.
+    /// The elevation of `z`, in metres above mean sea level.
     ///
-    /// A fine step moves the base onto the grid and divides by an exact integer last, so `1_001_234` at `10^-2` reads as `12.34`.
+    /// A fine step divides by an exact integer, so `1234` at `10^-2` reads as `12.34`.
     #[must_use]
     pub fn elevation(self, z: i32) -> f64 {
         let power = self.power();
         if self.0 < 0 {
-            (f64::from(z) + Self::BASE_METRES * power) / power
+            f64::from(z) / power
         } else {
-            Self::BASE_METRES + f64::from(z) * power
+            f64::from(z) * power
         }
     }
 
@@ -121,9 +151,9 @@ impl ZStep {
     pub fn z(self, elevation: f64) -> Option<i32> {
         let power = self.power();
         let z = if self.0 < 0 {
-            elevation * power - Self::BASE_METRES * power
+            elevation * power
         } else {
-            (elevation - Self::BASE_METRES) / power
+            elevation / power
         };
         z.round().to_i32()
     }
@@ -151,13 +181,87 @@ impl std::fmt::Display for ZStep {
     }
 }
 
+/// What a z of `0` stands for, after KML's `altitudeMode`.
+///
+/// A layer without z is clamped to the ground, so it needs no mode.
+#[cfg(feature = "unstable-v2")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, strum::Display)]
+pub enum HeightMode {
+    /// Heights above mean sea level.
+    #[default]
+    #[strum(serialize = "absolute")]
+    Absolute,
+    /// Heights above the terrain under each vertex.
+    #[strum(serialize = "relative to ground")]
+    RelativeToGround,
+}
+
+/// How a layer's z coordinates read as heights: their step and what `0` stands for.
+#[cfg(feature = "unstable-v2")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ZAxis {
+    pub step: ZStep,
+    pub mode: HeightMode,
+}
+
+#[cfg(feature = "unstable-v2")]
+impl ZAxis {
+    /// Bit 3 of the z byte.
+    const RELATIVE_TO_GROUND: u8 = 0b1000;
+
+    /// The byte a vertex stream stores this axis as, the step in bits 2-0 and the mode in bit 3.
+    pub(crate) fn code(self) -> u8 {
+        let mode = match self.mode {
+            HeightMode::Absolute => 0,
+            HeightMode::RelativeToGround => Self::RELATIVE_TO_GROUND,
+        };
+        self.step.code() | mode
+    }
+
+    /// The axis a vertex stream's z byte names.
+    pub(crate) fn from_code(code: u8) -> MltResult<Self> {
+        if code & !0b1111 != 0 {
+            return Err(MltError::InvalidZCode(code));
+        }
+        let mode = if code & Self::RELATIVE_TO_GROUND == 0 {
+            HeightMode::Absolute
+        } else {
+            HeightMode::RelativeToGround
+        };
+        let exponent = (code & 0b111).cast_signed() + ZStep::MIN_EXPONENT;
+        Ok(Self {
+            step: ZStep::new(exponent)?,
+            mode,
+        })
+    }
+}
+
+/// A step alone measures heights above mean sea level.
+#[cfg(feature = "unstable-v2")]
+impl From<ZStep> for ZAxis {
+    fn from(step: ZStep) -> Self {
+        Self {
+            step,
+            mode: HeightMode::Absolute,
+        }
+    }
+}
+
+/// The axis as a dump names it, e.g. `1 dm, relative to ground`.
+#[cfg(feature = "unstable-v2")]
+impl std::fmt::Display for ZAxis {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}, {}", self.step, self.mode)
+    }
+}
+
 /// The kind of column a name belongs to, which a layer's names are unique across.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display)]
 pub enum ColumnRole {
     /// An ordinary column of values, a shared dictionary's children included.
     #[strum(serialize = "property")]
     Property,
-    /// A vertex-scoped column of the m-value section.
+    /// A column of the m-value section, with a value per vertex or per mesh triangle.
     #[cfg(feature = "unstable-v2")]
     #[strum(serialize = "m-value")]
     MValue,
@@ -180,21 +284,24 @@ pub struct TileLayer {
     pub(crate) property_names: Vec<String>,
     /// Column types, parallel to `TileFeature::properties`.
     pub(crate) property_kinds: Vec<PropKind>,
-    /// Vertex-scoped column names, parallel to `TileFeature::m_values`.
+    /// M-value column names, parallel to `TileFeature::m_values`.
     #[cfg(feature = "unstable-v2")]
     pub(crate) m_value_names: Vec<String>,
-    /// Vertex-scoped column types, parallel to `TileFeature::m_values`.
+    /// M-value column types, parallel to `TileFeature::m_values`.
     #[cfg(feature = "unstable-v2")]
     pub(crate) m_value_kinds: Vec<PropKind>,
+    /// What each m-value column holds one value per, parallel to `TileFeature::m_values`.
+    #[cfg(feature = "unstable-v2")]
+    pub(crate) m_value_scopes: Vec<MValueScope>,
     /// Nested column names, parallel to `TileFeature::nested`.
     #[cfg(feature = "unstable-v2")]
     pub(crate) nested_names: Vec<String>,
     /// Nested column shapes, parallel to `TileFeature::nested`.
     #[cfg(feature = "unstable-v2")]
     pub(crate) nested_kinds: Vec<NestedKind>,
-    /// The grid of every feature's `TileFeature::z`, or [`None`] for a flat layer.
+    /// Whether the features are flat, carry z coordinates, or are meshes.
     #[cfg(feature = "unstable-v2")]
-    pub(crate) z_step: Option<ZStep>,
+    pub(crate) kind: LayerKind,
     pub(crate) features: Vec<TileFeature>,
 }
 
@@ -209,15 +316,23 @@ pub struct TileFeature {
     pub(crate) properties: Vec<PropValue>,
     /// One entry per m-value column, in the same order as
     /// [`TileLayer::m_value_names`], each holding one value per vertex of this
-    /// feature's geometry or none at all.
+    /// feature's geometry, or per triangle of its [`Self::triangles`] for a
+    /// [`MValueScope::Triangle`] column, or none at all.
     #[cfg(feature = "unstable-v2")]
     pub(crate) m_values: Vec<MValue>,
     /// One value per nested column, in the same order as [`TileLayer::nested_names`].
     #[cfg(feature = "unstable-v2")]
     pub(crate) nested: Vec<NestedValue>,
-    /// One z per vertex of the geometry on the layer's [`ZStep`] grid, or none in a flat layer.
+    /// One z per vertex of the geometry on the layer's [`ZAxis`], or none in a flat layer.
     #[cfg(feature = "unstable-v2")]
     pub(crate) z: Vec<i32>,
+    /// The triangles of a mesh, whose geometry is the [`MultiPoint`](geo_types::MultiPoint) of
+    /// its vertices, or [`None`] for any other feature.
+    ///
+    /// Each triangle names three of the feature's vertices by their index in it, and runs
+    /// counter-clockwise seen from its front in (east, north, up).
+    #[cfg(feature = "unstable-v2")]
+    pub(crate) triangles: Option<Vec<[u32; 3]>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -241,6 +356,10 @@ pub struct MValueKey(usize);
 
 #[cfg(feature = "unstable-v2")]
 impl MValueKey {
+    pub(crate) const fn new(index: usize) -> Self {
+        Self(index)
+    }
+
     #[must_use]
     pub fn index(self) -> usize {
         self.0
@@ -254,6 +373,10 @@ pub struct NestedKey(usize);
 
 #[cfg(feature = "unstable-v2")]
 impl NestedKey {
+    pub(crate) const fn new(index: usize) -> Self {
+        Self(index)
+    }
+
     #[must_use]
     pub fn index(self) -> usize {
         self.0
@@ -379,24 +502,9 @@ impl NestedValue {
         }
     }
 
-    /// The heap bytes this value holds, which the decoder charges its budget for.
-    #[must_use]
-    pub(crate) fn heap_bytes(&self) -> usize {
-        match self {
-            Self::Leaf(PropValue::Str(Some(value))) => value.len(),
-            Self::Leaf(_) => size_of::<PropValue>(),
-            Self::List(items) => items.iter().flatten().map(Self::heap_bytes).sum::<usize>(),
-            Self::Map(entries) => entries
-                .iter()
-                .flatten()
-                .map(|(key, value)| key.len() + value.heap_bytes())
-                .sum(),
-        }
-    }
-
     /// Whether the two are the same kind of value, which is all a feature can check
     /// without the column's shape.
-    fn same_shape(&self, other: &Self) -> bool {
+    pub(crate) fn same_shape(&self, other: &Self) -> bool {
         matches!(
             (self, other),
             (Self::Leaf(_), Self::Leaf(_))
@@ -425,11 +533,13 @@ impl TileLayer {
             #[cfg(feature = "unstable-v2")]
             m_value_kinds: Vec::new(),
             #[cfg(feature = "unstable-v2")]
+            m_value_scopes: Vec::new(),
+            #[cfg(feature = "unstable-v2")]
             nested_names: Vec::new(),
             #[cfg(feature = "unstable-v2")]
             nested_kinds: Vec::new(),
             #[cfg(feature = "unstable-v2")]
-            z_step: None,
+            kind: LayerKind::Flat,
             features: Vec::with_capacity(features),
         })
     }
@@ -455,11 +565,13 @@ impl TileLayer {
             #[cfg(feature = "unstable-v2")]
             m_value_kinds: Vec::new(),
             #[cfg(feature = "unstable-v2")]
+            m_value_scopes: Vec::new(),
+            #[cfg(feature = "unstable-v2")]
             nested_names: Vec::new(),
             #[cfg(feature = "unstable-v2")]
             nested_kinds: Vec::new(),
             #[cfg(feature = "unstable-v2")]
-            z_step: None,
+            kind: LayerKind::Flat,
             features,
         };
         Ok(layer)
@@ -543,29 +655,63 @@ impl TileLayer {
         &self.m_value_kinds
     }
 
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn m_value_scopes(&self) -> &[MValueScope] {
+        &self.m_value_scopes
+    }
+
     /// Declare a vertex-scoped column, whose values every feature then holds or does not.
     #[cfg(feature = "unstable-v2")]
     pub fn add_m_value(&mut self, name: impl Into<String>, kind: PropKind) -> MltResult<MValueKey> {
+        self.add_scoped_m_value(name, kind, MValueScope::Vertex)
+    }
+
+    /// Declare an m-value column of `scope`, whose values every feature then holds or does not.
+    /// Only a [Meshes layer](Self::set_meshes) takes a triangle-scoped column.
+    #[cfg(feature = "unstable-v2")]
+    pub fn add_scoped_m_value(
+        &mut self,
+        name: impl Into<String>,
+        kind: PropKind,
+        scope: MValueScope,
+    ) -> MltResult<MValueKey> {
         let name = name.into();
         self.reject_name_in_use(&name, ColumnRole::MValue)?;
+        if scope == MValueScope::Triangle && !self.is_meshes() {
+            return Err(MltError::TriangleMValueWithoutMesh(name));
+        }
         for feature in &mut self.features {
             feature.m_values.push(MValue::null(kind));
         }
         self.m_value_names.push(name);
         self.m_value_kinds.push(kind);
+        self.m_value_scopes.push(scope);
         Ok(MValueKey(self.m_value_names.len() - 1))
     }
 
-    /// Name the vertex-scoped columns the features already carry, as
+    /// Name the m-value columns the features already carry and give their scopes, as
     /// [`Self::from_parts`] names the property columns.
     #[cfg(feature = "unstable-v2")]
-    pub(crate) fn with_m_value_names(mut self, names: Vec<String>) -> MltResult<Self> {
+    pub(crate) fn with_m_value_names(
+        mut self,
+        names: Vec<String>,
+        scopes: Vec<MValueScope>,
+    ) -> MltResult<Self> {
         validate_unique_names(&names, ColumnRole::MValue)?;
         for name in &names {
             self.reject_name_in_use(name, ColumnRole::MValue)?;
         }
+        debug_assert_eq!(names.len(), scopes.len());
+        if let Some(index) = scopes
+            .iter()
+            .position(|&scope| scope == MValueScope::Triangle && !self.is_meshes())
+        {
+            return Err(MltError::TriangleMValueWithoutMesh(names[index].clone()));
+        }
         self.m_value_kinds = infer_kinds::<MValue>(&names, &self.features)?;
         self.m_value_names = names;
+        self.m_value_scopes = scopes;
         for feature in &self.features {
             self.validate_m_values(feature)?;
         }
@@ -584,33 +730,65 @@ impl TileLayer {
         &self.nested_kinds
     }
 
-    /// The grid the features' z coordinates lie on, or [`None`] for a flat layer.
+    /// How the features' z coordinates read as heights, or [`None`] for a flat layer.
     #[cfg(feature = "unstable-v2")]
     #[must_use]
-    pub fn z_step(&self) -> Option<ZStep> {
-        self.z_step
+    pub fn z_axis(&self) -> Option<ZAxis> {
+        match self.kind {
+            LayerKind::Flat => None,
+            LayerKind::Z(axis) | LayerKind::Meshes(axis) => Some(axis),
+        }
     }
 
-    /// Give the layer z coordinates on `step`, which every feature pushed after this must carry.
+    /// Give the layer z coordinates on `axis`, which every feature pushed after this must carry.
     ///
+    /// A bare [`ZStep`] measures from mean sea level.
     /// A layer that already holds features is rejected, since they carry none.
     #[cfg(feature = "unstable-v2")]
-    pub fn set_z_step(&mut self, step: ZStep) -> MltResult<()> {
+    pub fn set_z_axis(&mut self, axis: impl Into<ZAxis>) -> MltResult<()> {
         if !self.features.is_empty() {
             return Err(MltError::ZStepOnNonEmptyLayer(self.name.clone()));
         }
-        self.z_step = Some(step);
+        let axis = axis.into();
+        self.kind = match self.kind {
+            LayerKind::Meshes(_) => LayerKind::Meshes(axis),
+            LayerKind::Flat | LayerKind::Z(_) => LayerKind::Z(axis),
+        };
         Ok(())
     }
 
-    /// Put the features, which already carry their z coordinates, on `step`.
+    /// Give the features, which already carry their z coordinates and meshes, the kind of the layer.
     #[cfg(feature = "unstable-v2")]
-    pub(crate) fn with_z_step(mut self, step: Option<ZStep>) -> MltResult<Self> {
-        self.z_step = step;
+    pub(crate) fn with_kind(mut self, meshes: bool, axis: Option<ZAxis>) -> MltResult<Self> {
+        self.kind = match (meshes, axis) {
+            (true, Some(axis)) => LayerKind::Meshes(axis),
+            (true, None) => return Err(MltError::MeshWithoutZ),
+            (false, Some(axis)) => LayerKind::Z(axis),
+            (false, None) => LayerKind::Flat,
+        };
         for feature in &self.features {
             self.validate_z(feature)?;
+            self.validate_mesh(feature)?;
         }
         Ok(self)
+    }
+
+    /// Whether this is a Meshes layer, whose every feature is a mesh.
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn is_meshes(&self) -> bool {
+        matches!(self.kind, LayerKind::Meshes(_))
+    }
+
+    /// Make this a Meshes layer on `axis`, which then holds meshes and nothing else.
+    /// A layer that already holds features is rejected, since they are not meshes of it.
+    #[cfg(feature = "unstable-v2")]
+    pub fn set_meshes(&mut self, axis: impl Into<ZAxis>) -> MltResult<()> {
+        if !self.features.is_empty() {
+            return Err(MltError::MeshesOnNonEmptyLayer(self.name.clone()));
+        }
+        self.kind = LayerKind::Meshes(axis.into());
+        Ok(())
     }
 
     /// Declare a nested column of the given shape, which every feature then holds a value of.
@@ -668,7 +846,7 @@ impl TileLayer {
         })
     }
 
-    /// A builder for a layer with the name, extent and z step of this one, and no columns or features.
+    /// A builder for a layer with the name, extent, z step and kind of this one, and no columns or features.
     #[must_use]
     pub fn builder_like(&self) -> TileLayerBuilder {
         let layer = Self {
@@ -681,11 +859,13 @@ impl TileLayer {
             #[cfg(feature = "unstable-v2")]
             m_value_kinds: Vec::new(),
             #[cfg(feature = "unstable-v2")]
+            m_value_scopes: Vec::new(),
+            #[cfg(feature = "unstable-v2")]
             nested_names: Vec::new(),
             #[cfg(feature = "unstable-v2")]
             nested_kinds: Vec::new(),
             #[cfg(feature = "unstable-v2")]
-            z_step: self.z_step,
+            kind: self.kind,
             features: Vec::new(),
         };
         TileLayerBuilder { layer }
@@ -693,6 +873,8 @@ impl TileLayer {
 
     fn validate_feature(&self, feature: &TileFeature) -> MltResult<()> {
         validate_kinds::<PropValue>(&self.property_kinds, feature)?;
+        #[cfg(feature = "unstable-v2")]
+        self.validate_mesh(feature)?;
         #[cfg(feature = "unstable-v2")]
         self.validate_m_values(feature)?;
         #[cfg(feature = "unstable-v2")]
@@ -702,10 +884,20 @@ impl TileLayer {
         Ok(())
     }
 
+    /// Check a feature is a mesh exactly when the layer is a Meshes layer.
+    #[cfg(feature = "unstable-v2")]
+    fn validate_mesh(&self, feature: &TileFeature) -> MltResult<()> {
+        match (self.is_meshes(), feature.triangles.is_some()) {
+            (true, false) => Err(MltError::MixedMeshLayer),
+            (false, true) => Err(MltError::MeshOutsideMeshesLayer(self.name.clone())),
+            _ => Ok(()),
+        }
+    }
+
     /// Check a feature's z coordinates against the layer: one per vertex on a z layer, none on a flat one.
     #[cfg(feature = "unstable-v2")]
     fn validate_z(&self, feature: &TileFeature) -> MltResult<()> {
-        let expected = if self.z_step.is_some() {
+        let expected = if self.z_axis().is_some() {
             feature.vertex_count()
         } else {
             0
@@ -742,19 +934,33 @@ impl TileLayer {
     }
 
     /// Check a feature's m-values against the layer's columns: one entry per
-    /// column, of the column's kind, holding one value per vertex it has.
+    /// column, of the column's kind, holding one value per vertex it has, or per
+    /// triangle for a triangle-scoped column.
     #[cfg(feature = "unstable-v2")]
     fn validate_m_values(&self, feature: &TileFeature) -> MltResult<()> {
         validate_kinds::<MValue>(&self.m_value_kinds, feature)?;
-        let vertices = feature.vertex_count();
-        for (index, m_value) in feature.m_values.iter().enumerate() {
-            if let Some(len) = m_value.count()
-                && len != vertices
-            {
-                return Err(MltError::MValueVertexCountMismatch {
-                    index,
-                    expected: vertices,
-                    actual: len,
+        for ((index, m_value), &scope) in feature
+            .m_values
+            .iter()
+            .enumerate()
+            .zip(&self.m_value_scopes)
+        {
+            let Some(actual) = m_value.count() else {
+                continue;
+            };
+            let expected = feature.value_count(scope);
+            if actual != expected {
+                return Err(match scope {
+                    MValueScope::Vertex => MltError::MValueVertexCountMismatch {
+                        index,
+                        expected,
+                        actual,
+                    },
+                    MValueScope::Triangle => MltError::MValueTriangleCountMismatch {
+                        index,
+                        expected,
+                        actual,
+                    },
                 });
             }
         }
@@ -775,6 +981,8 @@ impl TileFeature {
             nested: Vec::new(),
             #[cfg(feature = "unstable-v2")]
             z: Vec::new(),
+            #[cfg(feature = "unstable-v2")]
+            triangles: None,
         }
     }
 
@@ -790,6 +998,8 @@ impl TileFeature {
             nested: Vec::new(),
             #[cfg(feature = "unstable-v2")]
             z: Vec::new(),
+            #[cfg(feature = "unstable-v2")]
+            triangles: None,
         }
     }
 
@@ -818,6 +1028,17 @@ impl TileFeature {
         stored_vertex_count(&self.geometry)
     }
 
+    /// How many values this feature owns in an m-value column of `scope`: one per vertex,
+    /// or one per triangle of a mesh.
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn value_count(&self, scope: MValueScope) -> usize {
+        match scope {
+            MValueScope::Vertex => self.vertex_count(),
+            MValueScope::Triangle => self.triangles.as_ref().map_or(0, Vec::len),
+        }
+    }
+
     #[cfg(feature = "unstable-v2")]
     #[must_use]
     pub fn m_values(&self) -> &[MValue] {
@@ -829,6 +1050,35 @@ impl TileFeature {
     #[must_use]
     pub fn z(&self) -> &[i32] {
         &self.z
+    }
+
+    /// The triangles of a mesh, see [`Self::set_triangles`], or [`None`] for any other feature.
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn triangles(&self) -> Option<&[[u32; 3]]> {
+        self.triangles.as_deref()
+    }
+
+    /// Make this feature a mesh of its vertices and `triangles`.
+    ///
+    /// The geometry must be the [`MultiPoint`](geo_types::MultiPoint) of the vertices, which
+    /// each triangle names by index, counter-clockwise seen from its front in (east, north, up).
+    /// Only a [Meshes layer](TileLayer::set_meshes) takes a mesh.
+    #[cfg(feature = "unstable-v2")]
+    pub fn set_triangles(&mut self, triangles: Vec<[u32; 3]>) -> MltResult<()> {
+        let Geometry::MultiPoint(points) = &self.geometry else {
+            return Err(MltError::MeshNotMultiPoint);
+        };
+        let count = points.0.len();
+        if let Some(&vertex) = triangles
+            .as_flattened()
+            .iter()
+            .find(|&&v| v.into_usize() >= count)
+        {
+            return Err(MltError::MeshVertexOutOfRange { vertex, count });
+        }
+        self.triangles = Some(triangles);
+        Ok(())
     }
 
     /// Set this feature's z coordinates, one per vertex it stores.
@@ -845,10 +1095,24 @@ impl TileFeature {
         Ok(())
     }
 
-    /// Set this feature's values for one m-value column, which must hold one
-    /// value per vertex unless the feature has none at all.
+    /// Set this feature's values for one vertex-scoped m-value column, which must
+    /// hold one value per vertex unless the feature has none at all.
     #[cfg(feature = "unstable-v2")]
     pub fn set_m_value(&mut self, key: MValueKey, value: MValue) -> MltResult<()> {
+        self.set_scoped_m_value(key, value, MValueScope::Vertex)
+    }
+
+    /// Set this feature's values for one m-value column of `scope`.
+    ///
+    /// A vertex-scoped value is counted against the vertices here. A triangle-scoped one is
+    /// counted against the triangles when the feature joins its layer, since they may be set after it.
+    #[cfg(feature = "unstable-v2")]
+    pub(crate) fn set_scoped_m_value(
+        &mut self,
+        key: MValueKey,
+        value: MValue,
+        scope: MValueScope,
+    ) -> MltResult<()> {
         let vertices = self.vertex_count();
         let Some(slot) = self.m_values.get_mut(key.index()) else {
             return Err(MltError::UnknownMValueKey {
@@ -865,7 +1129,8 @@ impl TileFeature {
                 actual,
             });
         }
-        if let Some(len) = value.count()
+        if scope == MValueScope::Vertex
+            && let Some(len) = value.count()
             && len != vertices
         {
             return Err(MltError::MValueVertexCountMismatch {
@@ -945,6 +1210,16 @@ impl TileLayerBuilder {
     }
 
     #[cfg(feature = "unstable-v2")]
+    pub fn add_scoped_m_value(
+        &mut self,
+        name: impl Into<String>,
+        kind: PropKind,
+        scope: MValueScope,
+    ) -> MltResult<MValueKey> {
+        self.layer.add_scoped_m_value(name, kind, scope)
+    }
+
+    #[cfg(feature = "unstable-v2")]
     pub fn add_nested(
         &mut self,
         name: impl Into<String>,
@@ -954,8 +1229,13 @@ impl TileLayerBuilder {
     }
 
     #[cfg(feature = "unstable-v2")]
-    pub fn set_z_step(&mut self, step: ZStep) -> MltResult<()> {
-        self.layer.set_z_step(step)
+    pub fn set_z_axis(&mut self, axis: impl Into<ZAxis>) -> MltResult<()> {
+        self.layer.set_z_axis(axis)
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    pub fn set_meshes(&mut self, axis: impl Into<ZAxis>) -> MltResult<()> {
+        self.layer.set_meshes(axis)
     }
 
     pub fn feature(&mut self, geometry: Geometry<i32>) -> TileFeatureBuilder<'_> {
@@ -993,6 +1273,8 @@ impl TileLayerBuilder {
                 nested,
                 #[cfg(feature = "unstable-v2")]
                 z: Vec::new(),
+                #[cfg(feature = "unstable-v2")]
+                triangles: None,
             },
         }
     }
@@ -1008,7 +1290,8 @@ impl TileLayerBuilder {
     #[cfg(feature = "unstable-v2")]
     pub fn add_m_values_like(&mut self, layer: &TileLayer) -> MltResult<Vec<MValueKey>> {
         (layer.m_value_names.iter().zip(&layer.m_value_kinds))
-            .map(|(name, &kind)| self.add_m_value(name, kind))
+            .zip(&layer.m_value_scopes)
+            .map(|((name, &kind), &scope)| self.add_scoped_m_value(name, kind, scope))
             .collect()
     }
 
@@ -1020,12 +1303,14 @@ impl TileLayerBuilder {
             .collect()
     }
 
-    /// A feature with the geometry, id and z of `feature`, and no values yet.
+    /// A feature with the geometry, id, z and triangles of `feature`, and no values yet.
     pub fn feature_like(&mut self, feature: &TileFeature) -> TileFeatureBuilder<'_> {
         let mut row = self.feature(feature.geometry.clone());
         row.feature.id = feature.id;
         #[cfg(feature = "unstable-v2")]
         row.feature.z.clone_from(&feature.z);
+        #[cfg(feature = "unstable-v2")]
+        row.feature.triangles.clone_from(&feature.triangles);
         row
     }
 
@@ -1057,7 +1342,13 @@ impl TileFeatureBuilder<'_> {
 
     #[cfg(feature = "unstable-v2")]
     pub fn m_value(&mut self, key: MValueKey, value: MValue) -> MltResult<&mut Self> {
-        self.feature.set_m_value(key, value)?;
+        let Some(&scope) = self.layer.layer.m_value_scopes.get(key.index()) else {
+            return Err(MltError::UnknownMValueKey {
+                index: key.index(),
+                columns: self.layer.layer.m_value_scopes.len(),
+            });
+        };
+        self.feature.set_scoped_m_value(key, value, scope)?;
         Ok(self)
     }
 
@@ -1070,6 +1361,12 @@ impl TileFeatureBuilder<'_> {
     #[cfg(feature = "unstable-v2")]
     pub fn z(&mut self, z: Vec<i32>) -> MltResult<&mut Self> {
         self.feature.set_z(z)?;
+        Ok(self)
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    pub fn triangles(&mut self, triangles: Vec<[u32; 3]>) -> MltResult<&mut Self> {
+        self.feature.set_triangles(triangles)?;
         Ok(self)
     }
 
@@ -1106,7 +1403,8 @@ impl PropValue {
     }
 }
 
-/// A feature's values for one vertex-scoped column: one per vertex, or none at all.
+/// A feature's values for one m-value column: one per vertex, or per triangle of a mesh
+/// for a [`MValueScope::Triangle`] column, or none at all.
 ///
 /// The option is around the whole vector because a null is a feature's, not a
 /// vertex's: a feature either measures every one of its vertices or none of them.
@@ -1303,18 +1601,16 @@ macro_rules! kind_mappings {
                 }
             }
 
-            /// Value `i` becomes the one at `order[i]`, unless the counts differ.
-            pub(crate) fn reorder(&mut self, order: &[usize]) {
-                fn run<T: Clone>(values: &mut Option<Vec<T>>, order: &[usize]) {
-                    if let Some(v) = values
-                        && v.len() == order.len()
-                    {
-                        *v = order.iter().map(|&i| v[i].clone()).collect();
+            /// Moves each value with its vertex.
+            pub(crate) fn reorder(&mut self, moves: &VertexMoves) {
+                fn run<T: Clone>(values: &mut Option<Vec<T>>, moves: &VertexMoves) {
+                    if let Some(v) = values {
+                        *v = moves.apply(v, T::clone);
                     }
                 }
                 match self {
-                    $(Self::$sv(v) => run(v, order),)*
-                    $(Self::$gv(v) => run(v, order),)*
+                    $(Self::$sv(v) => run(v, moves),)*
+                    $(Self::$gv(v) => run(v, moves),)*
                 }
             }
         }
@@ -1424,8 +1720,40 @@ impl PropValueRef<'_> {
 }
 
 /// How many of a ring's coordinates MLT stores, which is all of them but a closing one.
-pub(crate) fn stored_ring_len(ring: &LineString<i32>) -> usize {
+#[must_use]
+pub fn stored_ring_len(ring: &LineString<i32>) -> usize {
     stored_len(&ring.0)
+}
+
+/// Where each vertex a feature stores came from in its source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum VertexMoves {
+    /// Every vertex kept its place.
+    Kept,
+    /// Entry `i` is the source position of the vertex stored at `i`.
+    Moved(Vec<usize>),
+}
+
+impl VertexMoves {
+    /// Appends `run`, a value per source vertex, to `out` in stored order, each converted.
+    /// A run of another length than the moves is appended as it is.
+    #[cfg(feature = "unstable-v2")]
+    pub(crate) fn extend<S, T>(&self, out: &mut Vec<T>, run: &[S], convert: impl Fn(&S) -> T) {
+        match self {
+            Self::Moved(order) if order.len() == run.len() => {
+                out.extend(order.iter().map(|&i| convert(&run[i])));
+            }
+            Self::Kept | Self::Moved(_) => out.extend(run.iter().map(convert)),
+        }
+    }
+
+    /// `run`, a value per source vertex, in stored order, each converted.
+    #[cfg(feature = "unstable-v2")]
+    pub(crate) fn apply<S, T>(&self, run: &[S], convert: impl Fn(&S) -> T) -> Vec<T> {
+        let mut out = Vec::with_capacity(run.len());
+        self.extend(&mut out, run, convert);
+        out
+    }
 }
 
 /// [`stored_ring_len`] of a ring given as its coordinates.
@@ -1464,7 +1792,7 @@ pub(crate) fn stored_vertex_count(geom: &Geometry<i32>) -> usize {
 /// Check a nested column's shape: an interior root, no empty field set, and no
 /// more levels than the wire allows.
 #[cfg(feature = "unstable-v2")]
-fn validate_nested_kind(name: &str, kind: &NestedKind) -> MltResult<()> {
+pub(crate) fn validate_nested_kind(name: &str, kind: &NestedKind) -> MltResult<()> {
     if matches!(kind, NestedKind::Leaf(_)) {
         return Err(MltError::NestedRootIsLeaf(name.to_string()));
     }
@@ -1707,6 +2035,8 @@ mod tests {
             nested: Vec::new(),
             #[cfg(feature = "unstable-v2")]
             z: Vec::new(),
+            #[cfg(feature = "unstable-v2")]
+            triangles: None,
         }
     }
 
@@ -2058,6 +2388,28 @@ mod tests {
     #[case::ten_kilometres(4, "10 km")]
     fn a_z_step_reads_as_the_spec_names_it(#[case] exponent: i8, #[case] name: &str) {
         assert_eq!(ZStep::new(exponent).unwrap().to_string(), name);
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn set_triangles_needs_a_multi_point_of_the_vertices_it_names() {
+        let points = |n: i32| Geometry::MultiPoint((0..n).map(|i| Point::new(i, 0)).collect());
+        let mut mesh = TileFeature::new(points(3));
+        mesh.set_triangles(vec![[0, 1, 2]]).unwrap();
+        assert_eq!(mesh.triangles(), Some(&[[0, 1, 2]][..]));
+        assert!(matches!(
+            mesh.set_triangles(vec![[0, 1, 3]]),
+            Err(MltError::MeshVertexOutOfRange {
+                vertex: 3,
+                count: 3
+            })
+        ));
+        let mut line =
+            TileFeature::new(Geometry::LineString(LineString::from(vec![(0, 0), (1, 1)])));
+        assert!(matches!(
+            line.set_triangles(vec![]),
+            Err(MltError::MeshNotMultiPoint)
+        ));
     }
 
     #[cfg(feature = "unstable-v2")]

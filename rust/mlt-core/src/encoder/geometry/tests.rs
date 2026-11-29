@@ -7,8 +7,9 @@ use rstest::rstest;
 
 use crate::decoder::{GeoTypes, RawGeometry, RawStream};
 use crate::encoder::model::EncoderConfig;
-use crate::encoder::{Codecs, Encoder, ExplicitEncoder, IntEncoder, VertexBufferType};
-use crate::encoder::{Network, Profile};
+use crate::encoder::{
+    Codecs, Encoder, ExplicitEncoder, IntEncoder, Network, Profile, VertexBufferType,
+};
 use crate::test_helpers::{assert_empty, dec, parser};
 use crate::{Decode as _, DictionaryType, GeometryValues, LengthType, StreamType};
 
@@ -352,6 +353,24 @@ fn push_geoms_tessellated(geoms: &[Geometry<i32>]) -> GeometryValues {
     d
 }
 
+fn canonical_triangles(indices: &[u32]) -> Vec<[u32; 3]> {
+    assert_eq!(indices.len() % 3, 0);
+    let mut triangles = indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|&[a, b, c]| {
+            [(a, b, c), (b, c, a), (c, a, b)]
+                .into_iter()
+                .min()
+                .map(|(a, b, c)| [a, b, c])
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+    triangles.sort_unstable();
+    triangles
+}
+
 fn stage(geoms: &[Geometry<i32>], tessellate: bool) -> GeometryValues {
     if tessellate {
         push_geoms_tessellated(geoms)
@@ -470,9 +489,14 @@ fn squares_after_a_point_and_a_line() -> Vec<Geometry<i32>> {
 fn triangle_indices_count_from_the_layer_first_vertex() {
     let staged = push_geoms_tessellated(&two_squares());
     assert_eq!(staged.triangle_offsets(), Some(&[0, 2, 4][..]));
+    let index_buffer = staged.index_buffer().unwrap();
     assert_eq!(
-        staged.index_buffer(),
-        Some(&[2, 3, 0, 0, 1, 2, 6, 7, 4, 4, 5, 6][..])
+        canonical_triangles(&index_buffer[..6]),
+        canonical_triangles(&[2, 3, 0, 0, 1, 2])
+    );
+    assert_eq!(
+        canonical_triangles(&index_buffer[6..]),
+        canonical_triangles(&[6, 7, 4, 4, 5, 6])
     );
 }
 
@@ -520,10 +544,9 @@ mod v2 {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::decoder::{LogicalEncoding, VertexLogical};
     use crate::encoder::model::WireVersion;
     use crate::encoder::{StagedId, StagedLayer};
-    use crate::test_helpers::{into_layer01, stream_logicals};
+    use crate::test_helpers::into_layer01;
     use crate::{MltResult, TileLayer, ZStep};
 
     /// Encode `decoded` as a whole layer with the vertex layout pinned to `strategy`.
@@ -572,10 +595,9 @@ mod v2 {
     fn a_degenerate_geometry_survives_a_v2_roundtrip(
         #[case] geoms: Vec<Geometry<i32>>,
         #[values(false, true)] tessellate: bool,
-        #[values(VertexBufferType::Vec2, VertexBufferType::Rans)] strategy: VertexBufferType,
     ) {
         let decoded = stage(&geoms, tessellate);
-        let layer = forced_layer(&decoded, strategy, WireVersion::V02);
+        let layer = forced_layer(&decoded, VertexBufferType::Vec2, WireVersion::V02);
         let read_back: Vec<_> = layer.features.into_iter().map(|f| f.geometry).collect();
         assert_eq!(read_back, geoms);
     }
@@ -583,35 +605,10 @@ mod v2 {
     #[rstest]
     #[case::vec2(VertexBufferType::Vec2)]
     #[case::morton(VertexBufferType::Morton)]
-    #[case::hilbert(VertexBufferType::Hilbert)]
-    #[case::rans(VertexBufferType::Rans)]
     fn a_forced_vertex_layout_decodes_as_v1_does(#[case] strategy: VertexBufferType) {
         let decoded = repeated_multipoint();
         let v1 = forced_layer(&decoded, VertexBufferType::Vec2, WireVersion::V01);
         assert_eq!(v1, forced_layer(&decoded, strategy, WireVersion::V02));
-    }
-
-    #[rstest]
-    fn a_forced_rans_layout_writes_a_rans_stream(#[values(false, true)] tessellate: bool) {
-        let geoms = [wkt!(POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))).into()];
-        let decoded = stage(&geoms, tessellate);
-        let bytes = forced_layer_bytes(&decoded, VertexBufferType::Rans, WireVersion::V02)
-            .expect("encode failed");
-        assert_eq!(
-            stream_logicals(&bytes, StreamType::Data(DictionaryType::Vertex)),
-            [LogicalEncoding::Vertex(VertexLogical::Rans)]
-        );
-    }
-
-    #[test]
-    fn v1_refuses_a_forced_rans_layout() {
-        let err = forced_layer_bytes(
-            &repeated_multipoint(),
-            VertexBufferType::Rans,
-            WireVersion::V01,
-        )
-        .unwrap_err();
-        assert_snapshot!(err, @"unsupported logical encoding Vertex(Rans) for v1, which has no rANS vertex coding");
     }
 
     #[test]
@@ -626,13 +623,24 @@ mod v2 {
     }
 
     #[test]
-    fn a_forced_rans_layout_rejects_z() {
+    fn a_forced_hilbert_layout_is_rejected() {
+        let err = forced_layer_bytes(
+            &repeated_multipoint(),
+            VertexBufferType::Hilbert,
+            WireVersion::V02,
+        )
+        .unwrap_err();
+        assert_snapshot!(err, @"v2 has no Hilbert vertex dictionary, only a Morton one");
+    }
+
+    #[test]
+    fn a_forced_hilbert_layout_rejects_z() {
         let mut decoded = repeated_multipoint();
         decoded
             .add_z(ZStep::new(0).unwrap(), &[1, 2, 3, 4, 5, 6])
             .unwrap();
         let err =
-            forced_layer_bytes(&decoded, VertexBufferType::Rans, WireVersion::V02).unwrap_err();
-        assert_snapshot!(err, @"not implemented: rANS vertices with z coordinates, since its tables are defined over pairs");
+            forced_layer_bytes(&decoded, VertexBufferType::Hilbert, WireVersion::V02).unwrap_err();
+        assert_snapshot!(err, @"v2 has no Hilbert vertex dictionary, only a Morton one");
     }
 }

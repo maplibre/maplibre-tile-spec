@@ -123,7 +123,7 @@ export function decodeUint64sLE(encodedValues: Uint8Array, pos: IntWrapper, numV
 }
 
 const TEXT_DECODER_MIN_LENGTH = 12;
-const utf8TextDecoder = new TextDecoder();
+const utf8TextDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 // Source: https://github.com/mapbox/pbf/issues/106
 export function decodeString(buf: Uint8Array, pos: number, end: number): string {

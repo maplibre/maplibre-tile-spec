@@ -46,10 +46,10 @@ pub(crate) use errors::MltRefResult;
 
 pub use crate::convert::{InferredKind, geojson, mvt};
 pub use crate::decoder::{
-    ColNames, ColumnRef, Decoder, FeatureRef, GeometryType, GeometryValues, Layer, Layer01,
-    Layer01FeatureIter, LendingIterator, ParsedId, ParsedLayer, ParsedLayer01, ParsedProperty,
-    ParsedScalar, ParsedSharedDict, ParsedSharedDictItem, ParsedStrings, Parser, PropName,
-    PropNamesIter, PropValueRef, Unknown,
+    ColNames, ColumnRef, Decoder, FeatureRef, GeometryLayout, GeometryType, GeometryValues, Layer,
+    Layer01, Layer01FeatureIter, LendingIterator, ParsedId, ParsedLayer, ParsedLayer01,
+    ParsedProperty, ParsedScalar, ParsedSharedDict, ParsedSharedDictItem, ParsedStrings, Parser,
+    PropName, PropNamesIter, PropValueRef, Unknown,
 };
 // Crate-internal re-exports: allow internal modules to use `crate::Lazy` etc.
 // without exposing these implementation details to external users.
@@ -67,10 +67,12 @@ pub use crate::errors::{MltError, MltResult};
 pub use crate::layer_writer::{FeatureWriter, LayerWriter};
 pub use crate::tile::{
     ColumnRole, Extent, PropKind, PropValue, PropertyKey, TileFeature, TileFeatureBuilder,
-    TileLayer, TileLayerBuilder,
+    TileLayer, TileLayerBuilder, stored_ring_len,
 };
 #[cfg(feature = "unstable-v2")]
-pub use crate::tile::{MValue, MValueKey, NestedKey, NestedKind, NestedValue, ZStep};
+pub use crate::tile::{
+    HeightMode, MValue, MValueKey, MValueScope, NestedKey, NestedKind, NestedValue, ZAxis, ZStep,
+};
 pub(crate) use crate::utils::analyze::{Analyze, StatType};
 pub(crate) use crate::utils::lazy_state::{Decode, DecodeState, Lazy, LazyParsed, Parsed};
 pub use crate::utils::{PresenceOptIter, PresentValues};

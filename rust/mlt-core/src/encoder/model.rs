@@ -288,6 +288,13 @@ fn validate_m_values(
                 actual,
             });
         }
+        if column.scope == crate::MValueScope::Triangle
+            && geometry.layout() != crate::GeometryLayout::Meshes
+        {
+            return Err(MltError::TriangleMValueWithoutMesh(
+                column.name().to_string(),
+            ));
+        }
         let mut expected = 0;
         for index in 0..feature_count {
             let present = column
@@ -295,7 +302,7 @@ fn validate_m_values(
                 .as_ref()
                 .is_none_or(|mask| mask.get(index).copied().unwrap_or(false));
             if present {
-                expected += geometry.vertex_count(index)?;
+                expected += geometry.value_count(index, column.scope)?;
             }
         }
         if expected != column.values().count() {
@@ -441,13 +448,13 @@ pub enum Tessellation {
 /// Encoder defaults for one kind of tile consumer, which explicit settings override.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Profile {
-    /// `MapLibre GL JS`: no triangles, which it ignores, and no `FastPFOR` or `FSST` unless [`Network::Offline`], since they lose bytes after HTTP compression.
+    /// `MapLibre GL JS`: no triangles, which it ignores, and no `FastPFOR` or `FSST` unless [`Network::Offline`], since they lose bytes after HTTP compression, and under v2 no Boolean RLE presence.
     Web(Network),
     /// `MapLibre Native`: [`Tessellation::Auto`] on this network and every codec.
     Native(Network),
-    /// The fewest stored bytes: no triangles, Hilbert and feature-ID sort, and under v2 second-order deltas and rANS vertices.
+    /// The fewest stored bytes: no triangles, Hilbert and feature-ID sort, and under v2 ALP floats, second-order deltas and Boolean RLE presence.
     MinSize,
-    /// Small binary diffs between releases: no triangles, no `FSST` or shared dictionaries, and under v2 second-order deltas.
+    /// Small binary diffs between releases: no triangles, no `FSST`, `FastPFOR` or shared dictionaries, and under v2 second-order deltas but no Boolean RLE presence.
     Diffable,
     /// The quickest encode: no triangles, sorts or optional codecs, so tiles come out larger.
     FastEncoding,
@@ -502,15 +509,14 @@ pub struct EncoderConfig {
     attempt_spatial_hilbert_sort: bool,
     /// Try sorting features by their feature ID in ascending order.
     attempt_id_sort: bool,
+    /// Start each feature's rings, lines and points near where the previous feature ended.
+    vertex_sort: bool,
     /// Allow `FSST` string compression
     allow_fsst: bool,
     /// Allow `FastPFOR` integer compression
     allow_fastpfor: bool,
     /// Allow string grouping into shared dictionaries
     allow_shared_dict: bool,
-    /// Allow the v2-only float dictionary encoding
-    #[cfg(feature = "unstable-v2")]
-    allow_float_dict: bool,
     /// Allow the v2-only Framed, Exception-Free ALP float encoding
     #[cfg(feature = "unstable-v2")]
     allow_float_alp: bool,
@@ -523,18 +529,18 @@ pub struct EncoderConfig {
     /// Let a tessellated all-polygon layer store its triangles without the outlines.
     #[cfg(feature = "unstable-v2")]
     allow_triangles_only: bool,
-    /// Allow the v2-only second-order delta encodings of integer and vertex streams
+    /// Allow the v2-only second-order delta encodings of integer streams
     #[cfg(feature = "unstable-v2")]
     allow_delta2: bool,
-    /// Allow the v2-only rANS vertex encoding
+    /// Allow the v2-only Boolean RLE coding of presence and bool bitfields
     #[cfg(feature = "unstable-v2")]
-    allow_rans_vertices: bool,
+    allow_presence_rle: bool,
 }
 impl EncoderConfig {
     /// The settings `profile` picks, which the `with_*` methods override.
     #[must_use]
     pub fn from_profile(profile: Profile) -> Self {
-        // Float dictionaries and ALP stay off in every preset while they are still being measured.
+        // ALP is on only in `MinSize`.
         match profile {
             Profile::Native(network) => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -543,11 +549,10 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: false,
                 attempt_id_sort: false,
+                vertex_sort: false,
                 allow_fsst: true,
                 allow_fastpfor: true,
                 allow_shared_dict: true,
-                #[cfg(feature = "unstable-v2")]
-                allow_float_dict: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_float_alp: false,
                 #[cfg(feature = "unstable-v2")]
@@ -559,7 +564,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 allow_delta2: false,
                 #[cfg(feature = "unstable-v2")]
-                allow_rans_vertices: false,
+                allow_presence_rle: true,
             },
             Profile::Web(network) => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -568,11 +573,10 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: false,
                 attempt_id_sort: false,
+                vertex_sort: false,
                 allow_fsst: network == Network::Offline,
                 allow_fastpfor: network == Network::Offline,
                 allow_shared_dict: true,
-                #[cfg(feature = "unstable-v2")]
-                allow_float_dict: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_float_alp: false,
                 #[cfg(feature = "unstable-v2")]
@@ -584,7 +588,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 allow_delta2: false,
                 #[cfg(feature = "unstable-v2")]
-                allow_rans_vertices: false,
+                allow_presence_rle: false,
             },
             Profile::MinSize => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -593,13 +597,12 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: true,
                 attempt_id_sort: true,
+                vertex_sort: false,
                 allow_fsst: true,
                 allow_fastpfor: true,
                 allow_shared_dict: true,
                 #[cfg(feature = "unstable-v2")]
-                allow_float_dict: false,
-                #[cfg(feature = "unstable-v2")]
-                allow_float_alp: false,
+                allow_float_alp: true,
                 #[cfg(feature = "unstable-v2")]
                 allow_row_shapes: false,
                 #[cfg(feature = "unstable-v2")]
@@ -609,7 +612,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 allow_delta2: true,
                 #[cfg(feature = "unstable-v2")]
-                allow_rans_vertices: true,
+                allow_presence_rle: true,
             },
             Profile::Diffable => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -618,11 +621,10 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: false,
                 attempt_id_sort: false,
+                vertex_sort: false,
                 allow_fsst: false,
-                allow_fastpfor: true,
+                allow_fastpfor: false,
                 allow_shared_dict: false,
-                #[cfg(feature = "unstable-v2")]
-                allow_float_dict: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_float_alp: false,
                 #[cfg(feature = "unstable-v2")]
@@ -634,7 +636,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 allow_delta2: true,
                 #[cfg(feature = "unstable-v2")]
-                allow_rans_vertices: false,
+                allow_presence_rle: false,
             },
             Profile::FastEncoding => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -643,11 +645,10 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: false,
                 attempt_id_sort: false,
+                vertex_sort: false,
                 allow_fsst: false,
                 allow_fastpfor: false,
                 allow_shared_dict: false,
-                #[cfg(feature = "unstable-v2")]
-                allow_float_dict: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_float_alp: false,
                 #[cfg(feature = "unstable-v2")]
@@ -659,7 +660,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 allow_delta2: false,
                 #[cfg(feature = "unstable-v2")]
-                allow_rans_vertices: false,
+                allow_presence_rle: false,
             },
         }
     }
@@ -688,6 +689,11 @@ impl EncoderConfig {
     #[must_use]
     pub fn attempt_id_sort(self) -> bool {
         self.attempt_id_sort
+    }
+
+    #[must_use]
+    pub fn vertex_sort(self) -> bool {
+        self.vertex_sort
     }
 
     #[must_use]
@@ -740,13 +746,6 @@ impl EncoderConfig {
         return false;
     }
 
-    /// Whether float columns may use a dictionary, which only v2 can express.
-    #[cfg(feature = "unstable-v2")]
-    #[must_use]
-    pub fn allow_float_dict(self) -> bool {
-        self.allow_float_dict && self.wire_version != WireVersion::V01
-    }
-
     /// Whether float columns may use Framed, Exception-Free ALP, which only v2 can express.
     #[cfg(feature = "unstable-v2")]
     #[must_use]
@@ -783,18 +782,33 @@ impl EncoderConfig {
         self
     }
 
-    /// Whether integer and vertex streams may store the deltas of their deltas, which only v2 can express.
+    /// Whether integer streams may store the deltas of their deltas, which only v2 can express.
     #[cfg(feature = "unstable-v2")]
     #[must_use]
     pub fn allow_delta2(self) -> bool {
         self.allow_delta2 && self.wire_version != WireVersion::V01
     }
 
-    /// Allow integer and vertex streams to store the deltas of their deltas.
+    /// Allow integer streams to store the deltas of their deltas.
     #[cfg(feature = "unstable-v2")]
     #[must_use]
     pub fn with_delta2(mut self, enabled: bool) -> Self {
         self.allow_delta2 = enabled;
+        self
+    }
+
+    /// Whether presence and bool bitfields may be stored as Boolean RLE, which only v2 can express.
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn allow_presence_rle(self) -> bool {
+        self.allow_presence_rle && self.wire_version != WireVersion::V01
+    }
+
+    /// Allow presence and bool bitfields to be stored as Boolean RLE.
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn with_presence_rle(mut self, enabled: bool) -> Self {
+        self.allow_presence_rle = enabled;
         self
     }
 
@@ -816,6 +830,16 @@ impl EncoderConfig {
         self
     }
 
+    /// Reorder the vertices inside each feature, never the features, so each starts near where the previous one ended.
+    /// Rings are rotated without changing their winding, lines may be reversed, and the points of a `MultiPoint` are chained nearest first.
+    /// The z and m-values of each vertex move with it.
+    /// No profile turns it on, because line direction, ring start and point order can carry meaning the encoder cannot see.
+    #[must_use]
+    pub fn with_vertex_sort(mut self, enabled: bool) -> Self {
+        self.vertex_sort = enabled;
+        self
+    }
+
     #[must_use]
     pub fn with_fsst(mut self, enabled: bool) -> Self {
         self.allow_fsst = enabled;
@@ -831,16 +855,6 @@ impl EncoderConfig {
     #[must_use]
     pub fn with_shared_dict(mut self, enabled: bool) -> Self {
         self.allow_shared_dict = enabled;
-        self
-    }
-
-    /// Allow float columns to store one code per value into a dictionary of the distinct ones.
-    /// Off by default, and only v2 can express it.
-    /// A column takes it only when it comes out strictly smaller in stored bytes.
-    #[cfg(feature = "unstable-v2")]
-    #[must_use]
-    pub fn with_float_dict(mut self, enabled: bool) -> Self {
-        self.allow_float_dict = enabled;
         self
     }
 
@@ -867,21 +881,6 @@ impl EncoderConfig {
         self.allow_packed_dict_codes = enabled;
         self
     }
-
-    /// Whether vertex streams may be rANS-coded.
-    #[cfg(feature = "unstable-v2")]
-    #[must_use]
-    pub fn allow_rans_vertices(self) -> bool {
-        self.allow_rans_vertices && self.wire_version != WireVersion::V01
-    }
-
-    /// Allow plain vertex streams to be rANS-coded over the layer's vertex runs.
-    #[cfg(feature = "unstable-v2")]
-    #[must_use]
-    pub fn with_rans_vertices(mut self, enabled: bool) -> Self {
-        self.allow_rans_vertices = enabled;
-        self
-    }
 }
 
 /// How to encode a string column.
@@ -899,8 +898,6 @@ pub enum StrEncoding {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FloatEncoding {
     None,
-    #[cfg(feature = "unstable-v2")]
-    Dict,
     #[cfg(feature = "unstable-v2")]
     Alp,
 }
