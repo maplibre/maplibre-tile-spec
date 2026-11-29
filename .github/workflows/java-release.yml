@@ -27,8 +27,10 @@ jobs:
 
       - name: Get version from tag
         id: get_version
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          version="$(just ci-extract-version java ${{ github.ref_name }})"
+          version="$(just ci-extract-version java "$REF_NAME")"
           echo version="$version" >> "$GITHUB_ENV"
 
       - name: Make gradlew executable
@@ -36,7 +38,7 @@ jobs:
 
       - name: Publish to Maven Central
         working-directory: java
-        run: ./gradlew publishToMavenCentral -Pversion=${{ env.version }}
+        run: ./gradlew publishToMavenCentral -Pversion="$version"
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

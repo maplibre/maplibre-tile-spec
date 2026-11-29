@@ -1,10 +1,13 @@
 name: mlt-setup-jextract
-description: Install the pinned jextract release through SDKMAN and put it on the PATH
+description: Install the pinned jextract release and put it on the PATH
 
 inputs:
-  version:
-    description: SDKMAN jextract version
-    default: 22.ea.6
+  url:
+    description: jextract build to download, from https://jdk.java.net/jextract/
+    default: https://download.java.net/java/early_access/jextract/22/6/openjdk-22-jextract+6-47_linux-x64_bin.tar.gz
+  sha256:
+    description: SHA-256 of that build, from the `.sha256` file published next to it
+    default: a6a42d5b5f4bff119455daadd1ccec9389b2554aea3342f391577843769cc7ec
 
 runs:
   using: 'composite'
@@ -13,12 +16,13 @@ runs:
     - name: Install jextract
       shell: bash
       env:
-        JEXTRACT_VERSION: ${{ inputs.version }}
-        SDKMAN_DIR: ${{ runner.temp }}/sdkman
-      run: |
-        set -eo pipefail
-        curl --fail --silent --show-error --location "https://get.sdkman.io?rcupdate=false" | bash
-        # sdkman-init.sh reads unset variables, so it cannot run under `set -u`
-        source "${SDKMAN_DIR}/bin/sdkman-init.sh"
-        sdk install jextract "$JEXTRACT_VERSION"
-        echo "${SDKMAN_DIR}/candidates/jextract/current/bin" >> "$GITHUB_PATH"
+        JEXTRACT_URL: ${{ inputs.url }}
+        JEXTRACT_SHA256: ${{ inputs.sha256 }}
+        JEXTRACT_DIR: ${{ runner.temp }}/jextract
+      run: |  # zizmor: ignore[github-env] the path is a fixed directory under RUNNER_TEMP
+        set -euo pipefail
+        curl --fail --silent --show-error --location --output "$RUNNER_TEMP/jextract.tar.gz" "$JEXTRACT_URL"
+        echo "$JEXTRACT_SHA256  $RUNNER_TEMP/jextract.tar.gz" | sha256sum --check --strict
+        mkdir -p "$JEXTRACT_DIR"
+        tar -xzf "$RUNNER_TEMP/jextract.tar.gz" -C "$JEXTRACT_DIR" --strip-components=1
+        echo "$JEXTRACT_DIR/bin" >> "$GITHUB_PATH"
