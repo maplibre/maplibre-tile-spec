@@ -22775,7 +22775,41 @@
   {
     "name": "line_diagonal_predicted.mlt",
     "directory": "0x02",
-    "bytes": 34,
+    "bytes": 30,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "line_junction_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 75,
     "facets": {
       "extent": [
         "64"
@@ -22879,7 +22913,7 @@
   {
     "name": "line_morton_curve_predicted.mlt",
     "directory": "0x02",
-    "bytes": 52,
+    "bytes": 43,
     "facets": {
       "extent": [
         "64"
@@ -22913,7 +22947,7 @@
   {
     "name": "line_predicted.mlt",
     "directory": "0x02",
-    "bytes": 26,
+    "bytes": 29,
     "facets": {
       "extent": [
         "64"
@@ -22947,7 +22981,7 @@
   {
     "name": "line_wandering_predicted.mlt",
     "directory": "0x02",
-    "bytes": 70,
+    "bytes": 63,
     "facets": {
       "extent": [
         "64"
@@ -23214,6 +23248,45 @@
       ],
       "logical": [
         "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "mesh_roof_wall_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 69,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "mesh"
+      ],
+      "geomLayout": [
+        "meshes"
+      ],
+      "zStep": [
+        "1m"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -32142,9 +32215,49 @@
     }
   },
   {
+    "name": "mix_line_mpt_polyh_pt_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 67,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-point",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "mix_pt_line_polyh_predicted.mlt",
     "directory": "0x02",
-    "bytes": 51,
+    "bytes": 54,
     "facets": {
       "extent": [
         "64"
@@ -32254,7 +32367,7 @@
   {
     "name": "multiline_predicted.mlt",
     "directory": "0x02",
-    "bytes": 47,
+    "bytes": 48,
     "facets": {
       "extent": [
         "64"
@@ -33976,7 +34089,7 @@
   {
     "name": "point_predicted.mlt",
     "directory": "0x02",
-    "bytes": 18,
+    "bytes": 19,
     "facets": {
       "extent": [
         "64"
@@ -34295,7 +34408,7 @@
   {
     "name": "poly_hole_predicted.mlt",
     "directory": "0x02",
-    "bytes": 37,
+    "bytes": 38,
     "facets": {
       "extent": [
         "64"
@@ -34369,7 +34482,7 @@
   {
     "name": "poly_hole_tes_predicted.mlt",
     "directory": "0x02",
-    "bytes": 63,
+    "bytes": 64,
     "facets": {
       "extent": [
         "64"
@@ -35181,6 +35294,41 @@
       ],
       "logical": [
         "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "poly_shared_wall_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 56,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -43863,6 +44011,42 @@
     }
   },
   {
+    "name": "z_line_flat_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 35,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [
+        "1dm"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "z_line_fpf.mlt",
     "directory": "0x02",
     "bytes": 43,
@@ -43895,6 +44079,42 @@
       ],
       "logical": [
         "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "z_line_junction_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 97,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [
+        "1dm"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -44086,6 +44306,43 @@
       ],
       "logical": [
         "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "z_poly_hole_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 47,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [
+        "1dm"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -54932,7 +55189,7 @@
   {
     "name": "10_518_352.mlt",
     "directory": "0x02-amazon",
-    "bytes": 84253,
+    "bytes": 71416,
     "facets": {
       "extent": [
         "4096"
@@ -54947,7 +55204,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -54988,8 +55244,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55001,7 +55256,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55009,7 +55264,7 @@
   {
     "name": "11_1037_704.mlt",
     "directory": "0x02-amazon",
-    "bytes": 61794,
+    "bytes": 54226,
     "facets": {
       "extent": [
         "4096"
@@ -55024,7 +55279,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -55062,8 +55316,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55074,7 +55327,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55082,7 +55335,7 @@
   {
     "name": "5_16_11.mlt",
     "directory": "0x02-amazon",
-    "bytes": 265351,
+    "bytes": 212821,
     "facets": {
       "extent": [
         "4096"
@@ -55097,7 +55350,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "points",
         "polygons",
         "tess-polygons-with-outlines"
@@ -55136,8 +55388,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55149,7 +55400,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55157,7 +55408,7 @@
   {
     "name": "5_5_11.mlt",
     "directory": "0x02-amazon",
-    "bytes": 248721,
+    "bytes": 196849,
     "facets": {
       "extent": [
         "4096"
@@ -55172,7 +55423,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -55211,8 +55461,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55224,7 +55473,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55232,7 +55481,7 @@
   {
     "name": "5_6_21.mlt",
     "directory": "0x02-amazon",
-    "bytes": 261988,
+    "bytes": 205762,
     "facets": {
       "extent": [
         "4096"
@@ -55247,7 +55496,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -55287,8 +55535,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55300,7 +55547,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55308,7 +55555,7 @@
   {
     "name": "5_8_12.mlt",
     "directory": "0x02-amazon",
-    "bytes": 259766,
+    "bytes": 202042,
     "facets": {
       "extent": [
         "4096"
@@ -55323,7 +55570,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -55362,8 +55608,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55375,7 +55620,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55383,7 +55628,7 @@
   {
     "name": "6_33_21.mlt",
     "directory": "0x02-amazon",
-    "bytes": 214911,
+    "bytes": 156070,
     "facets": {
       "extent": [
         "4096"
@@ -55398,9 +55643,7 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
-        "multi-polygons-dict",
         "points",
         "tess-polygons-with-outlines"
       ],
@@ -55438,8 +55681,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55451,7 +55693,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55459,7 +55701,7 @@
   {
     "name": "6_33_22.mlt",
     "directory": "0x02-amazon",
-    "bytes": 239804,
+    "bytes": 183923,
     "facets": {
       "extent": [
         "4096"
@@ -55474,7 +55716,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "tess-polygons-with-outlines"
@@ -55513,8 +55754,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55526,7 +55766,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55534,7 +55774,7 @@
   {
     "name": "7_68_44.mlt",
     "directory": "0x02-amazon",
-    "bytes": 109040,
+    "bytes": 79058,
     "facets": {
       "extent": [
         "4096"
@@ -55549,7 +55789,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -55589,8 +55828,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55602,7 +55840,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55610,7 +55848,7 @@
   {
     "name": "8_136_89.mlt",
     "directory": "0x02-amazon",
-    "bytes": 74708,
+    "bytes": 53561,
     "facets": {
       "extent": [
         "4096"
@@ -55625,9 +55863,7 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
-        "multi-polygons-dict",
         "points",
         "polygons",
         "tess-polygons-with-outlines"
@@ -55667,8 +55903,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55680,7 +55915,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55688,7 +55923,7 @@
   {
     "name": "9_259_176.mlt",
     "directory": "0x02-amazon",
-    "bytes": 131050,
+    "bytes": 108891,
     "facets": {
       "extent": [
         "4096"
@@ -55702,9 +55937,7 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
-        "multi-polygons-dict",
         "points",
         "polygons",
         "tess-polygons-with-outlines"
@@ -55744,8 +55977,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -55756,7 +55988,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55764,7 +55996,7 @@
   {
     "name": "4_8_5.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 163843,
+    "bytes": 151016,
     "facets": {
       "extent": [
         "4096"
@@ -55779,7 +56011,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "points-dict",
@@ -55835,11 +56066,11 @@
       ],
       "logical": [
         "alp",
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55847,7 +56078,7 @@
   {
     "name": "4_9_4.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 108224,
+    "bytes": 100111,
     "facets": {
       "extent": [
         "4096"
@@ -55914,10 +56145,10 @@
       ],
       "logical": [
         "alp",
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -55925,7 +56156,7 @@
   {
     "name": "5_16_10.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 89333,
+    "bytes": 83225,
     "facets": {
       "extent": [
         "4096"
@@ -55939,7 +56170,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "points",
         "points-dict",
         "tess-polygons-with-outlines"
@@ -55994,10 +56224,10 @@
       ],
       "logical": [
         "alp",
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56005,7 +56235,7 @@
   {
     "name": "6_33_22.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 144915,
+    "bytes": 132631,
     "facets": {
       "extent": [
         "4096"
@@ -56076,11 +56306,11 @@
       ],
       "logical": [
         "alp",
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56088,7 +56318,7 @@
   {
     "name": "8_132_85.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 95346,
+    "bytes": 87304,
     "facets": {
       "extent": [
         "4096"
@@ -56154,10 +56384,10 @@
       ],
       "logical": [
         "alp",
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -56165,7 +56395,7 @@
   {
     "name": "4-12-6.mlt",
     "directory": "0x02-bing",
-    "bytes": 160298,
+    "bytes": 149217,
     "facets": {
       "extent": [
         "4096"
@@ -56179,7 +56409,6 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -56218,8 +56447,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -56231,7 +56459,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56239,7 +56467,7 @@
   {
     "name": "4-13-6.mlt",
     "directory": "0x02-bing",
-    "bytes": 160974,
+    "bytes": 147364,
     "facets": {
       "extent": [
         "4096"
@@ -56254,7 +56482,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -56297,8 +56524,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -56310,7 +56536,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56318,7 +56544,7 @@
   {
     "name": "4-8-5.mlt",
     "directory": "0x02-bing",
-    "bytes": 162548,
+    "bytes": 145724,
     "facets": {
       "extent": [
         "4096"
@@ -56332,7 +56558,6 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -56376,8 +56601,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -56389,7 +56613,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56397,7 +56621,7 @@
   {
     "name": "4-9-5.mlt",
     "directory": "0x02-bing",
-    "bytes": 55076,
+    "bytes": 49961,
     "facets": {
       "extent": [
         "4096"
@@ -56411,7 +56635,6 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -56455,8 +56678,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -56468,7 +56690,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56476,7 +56698,7 @@
   {
     "name": "5-15-10.mlt",
     "directory": "0x02-bing",
-    "bytes": 70469,
+    "bytes": 66066,
     "facets": {
       "extent": [
         "4096"
@@ -56491,7 +56713,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -56535,8 +56756,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -56549,7 +56769,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56557,7 +56777,7 @@
   {
     "name": "5-16-11.mlt",
     "directory": "0x02-bing",
-    "bytes": 126989,
+    "bytes": 117137,
     "facets": {
       "extent": [
         "4096"
@@ -56571,7 +56791,6 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -56614,8 +56833,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -56627,7 +56845,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56635,7 +56853,7 @@
   {
     "name": "5-16-9.mlt",
     "directory": "0x02-bing",
-    "bytes": 48205,
+    "bytes": 43686,
     "facets": {
       "extent": [
         "4096"
@@ -56649,7 +56867,7 @@
       ],
       "geomLayout": [
         "lines",
-        "multi-lines-dict",
+        "multi-lines",
         "multi-polygons",
         "points",
         "polygons",
@@ -56689,8 +56907,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -56702,7 +56919,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56710,7 +56927,7 @@
   {
     "name": "5-17-10.mlt",
     "directory": "0x02-bing",
-    "bytes": 81406,
+    "bytes": 77272,
     "facets": {
       "extent": [
         "4096"
@@ -56782,6 +56999,7 @@
         "delta",
         "delta-rle",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56789,7 +57007,7 @@
   {
     "name": "5-17-11.mlt",
     "directory": "0x02-bing",
-    "bytes": 93192,
+    "bytes": 89321,
     "facets": {
       "extent": [
         "4096"
@@ -56861,6 +57079,7 @@
         "delta",
         "delta-rle",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56868,7 +57087,7 @@
   {
     "name": "6-32-21.mlt",
     "directory": "0x02-bing",
-    "bytes": 40013,
+    "bytes": 38138,
     "facets": {
       "extent": [
         "4096"
@@ -56938,6 +57157,7 @@
         "delta-rle",
         "delta2",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -56945,7 +57165,7 @@
   {
     "name": "6-32-22.mlt",
     "directory": "0x02-bing",
-    "bytes": 46221,
+    "bytes": 43446,
     "facets": {
       "extent": [
         "4096"
@@ -57014,6 +57234,7 @@
         "delta",
         "delta-rle",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57021,7 +57242,7 @@
   {
     "name": "6-32-23.mlt",
     "directory": "0x02-bing",
-    "bytes": 41051,
+    "bytes": 38419,
     "facets": {
       "extent": [
         "4096"
@@ -57091,6 +57312,7 @@
         "delta-rle",
         "delta2",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57098,7 +57320,7 @@
   {
     "name": "6-33-22.mlt",
     "directory": "0x02-bing",
-    "bytes": 55485,
+    "bytes": 52703,
     "facets": {
       "extent": [
         "4096"
@@ -57168,6 +57390,7 @@
         "delta",
         "delta-rle",
         "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57175,7 +57398,7 @@
   {
     "name": "7-65-42.mlt",
     "directory": "0x02-bing",
-    "bytes": 94819,
+    "bytes": 87466,
     "facets": {
       "extent": [
         "4096"
@@ -57189,7 +57412,6 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -57234,8 +57456,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -57247,7 +57468,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57255,7 +57476,7 @@
   {
     "name": "7-66-42.mlt",
     "directory": "0x02-bing",
-    "bytes": 97206,
+    "bytes": 89993,
     "facets": {
       "extent": [
         "4096"
@@ -57269,7 +57490,6 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -57313,8 +57533,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -57326,7 +57545,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57334,7 +57553,7 @@
   {
     "name": "7-66-43.mlt",
     "directory": "0x02-bing",
-    "bytes": 92576,
+    "bytes": 85028,
     "facets": {
       "extent": [
         "4096"
@@ -57348,7 +57567,6 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -57393,8 +57611,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -57407,7 +57624,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57415,7 +57632,7 @@
   {
     "name": "7-66-44.mlt",
     "directory": "0x02-bing",
-    "bytes": 90320,
+    "bytes": 83187,
     "facets": {
       "extent": [
         "4096"
@@ -57429,7 +57646,6 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -57474,8 +57690,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -57487,7 +57702,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57495,7 +57710,7 @@
   {
     "name": "0_0_0.mlt",
     "directory": "0x02-omt",
-    "bytes": 46999,
+    "bytes": 38448,
     "facets": {
       "extent": [
         "4096"
@@ -57507,8 +57722,8 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "points-dict",
+        "lines",
+        "points",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -57546,8 +57761,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -57555,10 +57769,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57566,7 +57779,7 @@
   {
     "name": "10_530_682.mlt",
     "directory": "0x02-omt",
-    "bytes": 48042,
+    "bytes": 44571,
     "facets": {
       "extent": [
         "4096"
@@ -57579,7 +57792,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -57619,8 +57831,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -57628,10 +57839,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57639,7 +57849,7 @@
   {
     "name": "10_530_683.mlt",
     "directory": "0x02-omt",
-    "bytes": 43259,
+    "bytes": 38987,
     "facets": {
       "extent": [
         "4096"
@@ -57654,7 +57864,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -57694,8 +57903,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -57706,7 +57914,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57714,7 +57922,7 @@
   {
     "name": "10_530_684.mlt",
     "directory": "0x02-omt",
-    "bytes": 40644,
+    "bytes": 36608,
     "facets": {
       "extent": [
         "4096"
@@ -57727,7 +57935,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -57767,8 +57974,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -57779,7 +57985,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57787,7 +57993,7 @@
   {
     "name": "10_531_682.mlt",
     "directory": "0x02-omt",
-    "bytes": 74278,
+    "bytes": 68537,
     "facets": {
       "extent": [
         "4096"
@@ -57801,7 +58007,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points",
@@ -57842,8 +58047,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -57851,10 +58055,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57862,7 +58065,7 @@
   {
     "name": "10_531_683.mlt",
     "directory": "0x02-omt",
-    "bytes": 77432,
+    "bytes": 71976,
     "facets": {
       "extent": [
         "4096"
@@ -57875,7 +58078,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -57915,8 +58117,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -57927,7 +58128,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -57935,7 +58136,7 @@
   {
     "name": "10_531_684.mlt",
     "directory": "0x02-omt",
-    "bytes": 39047,
+    "bytes": 35204,
     "facets": {
       "extent": [
         "4096"
@@ -57948,7 +58149,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -57991,8 +58191,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -58003,7 +58202,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58011,7 +58210,7 @@
   {
     "name": "10_532_682.mlt",
     "directory": "0x02-omt",
-    "bytes": 68370,
+    "bytes": 61931,
     "facets": {
       "extent": [
         "4096"
@@ -58025,7 +58224,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points",
@@ -58066,8 +58264,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58079,7 +58276,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58087,7 +58284,7 @@
   {
     "name": "10_532_683.mlt",
     "directory": "0x02-omt",
-    "bytes": 79731,
+    "bytes": 73555,
     "facets": {
       "extent": [
         "4096"
@@ -58101,7 +58298,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points"
@@ -58141,8 +58337,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58154,7 +58349,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58162,7 +58357,7 @@
   {
     "name": "10_532_684.mlt",
     "directory": "0x02-omt",
-    "bytes": 41894,
+    "bytes": 37212,
     "facets": {
       "extent": [
         "4096"
@@ -58175,7 +58370,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -58219,8 +58413,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -58231,7 +58424,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58239,7 +58432,7 @@
   {
     "name": "10_533_682.mlt",
     "directory": "0x02-omt",
-    "bytes": 54676,
+    "bytes": 49403,
     "facets": {
       "extent": [
         "4096"
@@ -58252,7 +58445,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -58292,8 +58484,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58301,10 +58492,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58312,7 +58502,7 @@
   {
     "name": "10_533_683.mlt",
     "directory": "0x02-omt",
-    "bytes": 68365,
+    "bytes": 62826,
     "facets": {
       "extent": [
         "4096"
@@ -58326,7 +58516,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points",
@@ -58367,8 +58556,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58376,11 +58564,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58388,7 +58575,7 @@
   {
     "name": "10_533_684.mlt",
     "directory": "0x02-omt",
-    "bytes": 37017,
+    "bytes": 32905,
     "facets": {
       "extent": [
         "4096"
@@ -58402,7 +58589,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points",
@@ -58443,8 +58629,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58452,10 +58637,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58463,7 +58647,7 @@
   {
     "name": "11_1062_1366.mlt",
     "directory": "0x02-omt",
-    "bytes": 46003,
+    "bytes": 42608,
     "facets": {
       "extent": [
         "4096"
@@ -58476,7 +58660,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -58516,8 +58699,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58528,7 +58710,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58536,7 +58718,7 @@
   {
     "name": "11_1062_1367.mlt",
     "directory": "0x02-omt",
-    "bytes": 28629,
+    "bytes": 25762,
     "facets": {
       "extent": [
         "4096"
@@ -58551,7 +58733,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -58588,8 +58769,7 @@
         "length[parts]",
         "length[rings]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58600,7 +58780,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58608,7 +58788,7 @@
   {
     "name": "11_1062_1368.mlt",
     "directory": "0x02-omt",
-    "bytes": 18839,
+    "bytes": 16837,
     "facets": {
       "extent": [
         "4096"
@@ -58622,7 +58802,7 @@
       ],
       "geomLayout": [
         "lines",
-        "multi-lines-dict",
+        "multi-lines",
         "multi-polygons",
         "points",
         "polygons"
@@ -58661,8 +58841,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58673,7 +58852,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58681,7 +58860,7 @@
   {
     "name": "11_1063_1366.mlt",
     "directory": "0x02-omt",
-    "bytes": 54022,
+    "bytes": 50347,
     "facets": {
       "extent": [
         "4096"
@@ -58694,7 +58873,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -58734,8 +58912,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58746,7 +58923,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58754,7 +58931,7 @@
   {
     "name": "11_1063_1367.mlt",
     "directory": "0x02-omt",
-    "bytes": 32546,
+    "bytes": 29599,
     "facets": {
       "extent": [
         "4096"
@@ -58768,7 +58945,7 @@
       ],
       "geomLayout": [
         "lines",
-        "multi-lines-dict",
+        "multi-lines",
         "multi-polygons",
         "points",
         "polygons"
@@ -58808,8 +58985,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58820,7 +58996,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58828,7 +59004,7 @@
   {
     "name": "11_1063_1368.mlt",
     "directory": "0x02-omt",
-    "bytes": 22022,
+    "bytes": 19824,
     "facets": {
       "extent": [
         "4096"
@@ -58841,7 +59017,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -58882,8 +59057,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -58894,7 +59068,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58902,7 +59076,7 @@
   {
     "name": "11_1064_1366.mlt",
     "directory": "0x02-omt",
-    "bytes": 45669,
+    "bytes": 41444,
     "facets": {
       "extent": [
         "4096"
@@ -58915,7 +59089,7 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
+        "lines",
         "multi-lines",
         "multi-polygons",
         "points"
@@ -58955,8 +59129,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -58964,10 +59137,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -58975,7 +59147,7 @@
   {
     "name": "11_1064_1367.mlt",
     "directory": "0x02-omt",
-    "bytes": 41360,
+    "bytes": 38101,
     "facets": {
       "extent": [
         "4096"
@@ -58989,7 +59161,7 @@
       ],
       "geomLayout": [
         "lines",
-        "multi-lines-dict",
+        "multi-lines",
         "multi-polygons",
         "points",
         "polygons"
@@ -59029,8 +59201,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -59038,10 +59209,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -59049,7 +59219,7 @@
   {
     "name": "11_1064_1368.mlt",
     "directory": "0x02-omt",
-    "bytes": 26376,
+    "bytes": 23628,
     "facets": {
       "extent": [
         "4096"
@@ -59063,7 +59233,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points",
@@ -59101,8 +59270,7 @@
         "length[parts]",
         "length[rings]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -59113,7 +59281,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -59121,7 +59289,7 @@
   {
     "name": "11_1065_1366.mlt",
     "directory": "0x02-omt",
-    "bytes": 50166,
+    "bytes": 45502,
     "facets": {
       "extent": [
         "4096"
@@ -59135,7 +59303,7 @@
       ],
       "geomLayout": [
         "lines",
-        "multi-lines-dict",
+        "multi-lines",
         "multi-polygons",
         "points"
       ],
@@ -59174,8 +59342,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -59183,10 +59350,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -59194,7 +59360,7 @@
   {
     "name": "11_1065_1367.mlt",
     "directory": "0x02-omt",
-    "bytes": 35583,
+    "bytes": 32285,
     "facets": {
       "extent": [
         "4096"
@@ -59208,7 +59374,7 @@
       ],
       "geomLayout": [
         "lines",
-        "multi-lines-dict",
+        "multi-lines",
         "multi-polygons",
         "points"
       ],
@@ -59247,8 +59413,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -59259,7 +59424,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -59267,7 +59432,7 @@
   {
     "name": "11_1065_1368.mlt",
     "directory": "0x02-omt",
-    "bytes": 20285,
+    "bytes": 18176,
     "facets": {
       "extent": [
         "4096"
@@ -59280,7 +59445,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -59316,8 +59480,7 @@
         "length[parts]",
         "length[rings]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -59328,7 +59491,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -59336,7 +59499,7 @@
   {
     "name": "12_2130_2733.mlt",
     "directory": "0x02-omt",
-    "bytes": 87318,
+    "bytes": 75235,
     "facets": {
       "extent": [
         "4096"
@@ -59402,6 +59565,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -59409,7 +59573,7 @@
   {
     "name": "12_2130_2734.mlt",
     "directory": "0x02-omt",
-    "bytes": 56900,
+    "bytes": 48621,
     "facets": {
       "extent": [
         "4096"
@@ -59466,9 +59630,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -59476,7 +59640,7 @@
   {
     "name": "12_2131_2733.mlt",
     "directory": "0x02-omt",
-    "bytes": 63763,
+    "bytes": 55007,
     "facets": {
       "extent": [
         "4096"
@@ -59538,10 +59702,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -59549,7 +59713,7 @@
   {
     "name": "12_2131_2734.mlt",
     "directory": "0x02-omt",
-    "bytes": 44019,
+    "bytes": 37617,
     "facets": {
       "extent": [
         "4096"
@@ -59612,6 +59776,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -59619,7 +59784,7 @@
   {
     "name": "12_2132_2733.mlt",
     "directory": "0x02-omt",
-    "bytes": 62853,
+    "bytes": 54439,
     "facets": {
       "extent": [
         "4096"
@@ -59682,6 +59847,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -59689,7 +59855,7 @@
   {
     "name": "12_2132_2734.mlt",
     "directory": "0x02-omt",
-    "bytes": 61791,
+    "bytes": 53628,
     "facets": {
       "extent": [
         "4096"
@@ -59755,6 +59921,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -59762,7 +59929,7 @@
   {
     "name": "12_2133_2733.mlt",
     "directory": "0x02-omt",
-    "bytes": 59505,
+    "bytes": 51754,
     "facets": {
       "extent": [
         "4096"
@@ -59826,6 +59993,7 @@
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -59833,7 +60001,7 @@
   {
     "name": "12_2133_2734.mlt",
     "directory": "0x02-omt",
-    "bytes": 55478,
+    "bytes": 47969,
     "facets": {
       "extent": [
         "4096"
@@ -59899,6 +60067,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -59906,7 +60075,7 @@
   {
     "name": "12_2134_2733.mlt",
     "directory": "0x02-omt",
-    "bytes": 34090,
+    "bytes": 29156,
     "facets": {
       "extent": [
         "4096"
@@ -59969,6 +60138,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -59976,7 +60146,7 @@
   {
     "name": "12_2134_2734.mlt",
     "directory": "0x02-omt",
-    "bytes": 34731,
+    "bytes": 30221,
     "facets": {
       "extent": [
         "4096"
@@ -60036,6 +60206,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60043,7 +60214,7 @@
   {
     "name": "12_3229_2032_big_transportation.mlt",
     "directory": "0x02-omt",
-    "bytes": 147188,
+    "bytes": 140048,
     "facets": {
       "extent": [
         "4096"
@@ -60058,7 +60229,6 @@
       "geomLayout": [
         "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons",
@@ -60102,8 +60272,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -60115,7 +60284,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -60123,7 +60292,7 @@
   {
     "name": "12_3415_1774_big_water.mlt",
     "directory": "0x02-omt",
-    "bytes": 69999,
+    "bytes": 62434,
     "facets": {
       "extent": [
         "4096"
@@ -60190,6 +60359,7 @@
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -60197,7 +60367,7 @@
   {
     "name": "13_1369_3194_big_landuse_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 113638,
+    "bytes": 96443,
     "facets": {
       "extent": [
         "4096"
@@ -60211,7 +60381,7 @@
       ],
       "geomLayout": [
         "multi-lines",
-        "multi-polygons-dict",
+        "multi-polygons",
         "points",
         "polygons"
       ],
@@ -60249,8 +60419,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -60262,7 +60431,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -60270,7 +60439,7 @@
   {
     "name": "13_1369_3194_big_landuse_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 91986,
+    "bytes": 78140,
     "facets": {
       "extent": [
         "4096"
@@ -60285,7 +60454,6 @@
       "geomLayout": [
         "multi-lines",
         "multi-polygons",
-        "multi-polygons-dict",
         "points",
         "polygons"
       ],
@@ -60323,8 +60491,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -60335,7 +60502,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -60343,7 +60510,7 @@
   {
     "name": "13_1596_3157_big_mountain_peak.mlt",
     "directory": "0x02-omt",
-    "bytes": 203170,
+    "bytes": 179881,
     "facets": {
       "extent": [
         "4096"
@@ -60394,9 +60561,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60404,7 +60571,7 @@
   {
     "name": "13_4264_5467.mlt",
     "directory": "0x02-omt",
-    "bytes": 43802,
+    "bytes": 36955,
     "facets": {
       "extent": [
         "4096"
@@ -60463,9 +60630,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60473,7 +60640,7 @@
   {
     "name": "13_4264_5468.mlt",
     "directory": "0x02-omt",
-    "bytes": 38916,
+    "bytes": 32680,
     "facets": {
       "extent": [
         "4096"
@@ -60533,9 +60700,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60543,7 +60710,7 @@
   {
     "name": "13_4265_5467.mlt",
     "directory": "0x02-omt",
-    "bytes": 46236,
+    "bytes": 38784,
     "facets": {
       "extent": [
         "4096"
@@ -60602,9 +60769,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60612,7 +60779,7 @@
   {
     "name": "13_4265_5468.mlt",
     "directory": "0x02-omt",
-    "bytes": 55034,
+    "bytes": 46047,
     "facets": {
       "extent": [
         "4096"
@@ -60672,9 +60839,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60682,7 +60849,7 @@
   {
     "name": "13_4266_5467.mlt",
     "directory": "0x02-omt",
-    "bytes": 50121,
+    "bytes": 42018,
     "facets": {
       "extent": [
         "4096"
@@ -60744,6 +60911,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60751,7 +60919,7 @@
   {
     "name": "13_4266_5468.mlt",
     "directory": "0x02-omt",
-    "bytes": 42780,
+    "bytes": 35938,
     "facets": {
       "extent": [
         "4096"
@@ -60813,6 +60981,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60820,7 +60989,7 @@
   {
     "name": "13_4267_5467.mlt",
     "directory": "0x02-omt",
-    "bytes": 44667,
+    "bytes": 37689,
     "facets": {
       "extent": [
         "4096"
@@ -60881,6 +61050,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60888,7 +61058,7 @@
   {
     "name": "13_4267_5468.mlt",
     "directory": "0x02-omt",
-    "bytes": 37464,
+    "bytes": 31471,
     "facets": {
       "extent": [
         "4096"
@@ -60946,9 +61116,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -60956,7 +61126,7 @@
   {
     "name": "14_13668_7135_big_housenumber_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 387913,
+    "bytes": 379538,
     "facets": {
       "extent": [
         "4096"
@@ -61016,9 +61186,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61026,7 +61196,7 @@
   {
     "name": "14_13668_7135_big_housenumber_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 196767,
+    "bytes": 180430,
     "facets": {
       "extent": [
         "4096"
@@ -61089,9 +61259,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61099,7 +61269,7 @@
   {
     "name": "14_14553_6450_big_poi_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 700980,
+    "bytes": 646392,
     "facets": {
       "extent": [
         "4096"
@@ -61165,6 +61335,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61172,7 +61343,7 @@
   {
     "name": "14_14553_6450_big_poi_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 654064,
+    "bytes": 615939,
     "facets": {
       "extent": [
         "4096"
@@ -61240,6 +61411,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61247,7 +61419,7 @@
   {
     "name": "14_3411_6216_big_landcover_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 343394,
+    "bytes": 294206,
     "facets": {
       "extent": [
         "4096"
@@ -61309,10 +61481,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -61320,7 +61492,7 @@
   {
     "name": "14_3411_6216_big_landcover_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 314644,
+    "bytes": 264527,
     "facets": {
       "extent": [
         "4096"
@@ -61384,10 +61556,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -61395,7 +61567,7 @@
   {
     "name": "14_6435_8361_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 843505,
+    "bytes": 645295,
     "facets": {
       "extent": [
         "4096"
@@ -61456,10 +61628,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -61467,7 +61639,7 @@
   {
     "name": "14_6435_8361_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 578207,
+    "bytes": 467807,
     "facets": {
       "extent": [
         "4096"
@@ -61530,9 +61702,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61540,7 +61712,7 @@
   {
     "name": "14_6435_8363_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 717335,
+    "bytes": 571619,
     "facets": {
       "extent": [
         "4096"
@@ -61602,9 +61774,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61612,7 +61784,7 @@
   {
     "name": "14_6435_8363_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 535578,
+    "bytes": 439867,
     "facets": {
       "extent": [
         "4096"
@@ -61676,9 +61848,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61686,7 +61858,7 @@
   {
     "name": "14_6435_8364_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 702757,
+    "bytes": 573820,
     "facets": {
       "extent": [
         "4096"
@@ -61748,9 +61920,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61758,7 +61930,7 @@
   {
     "name": "14_6435_8364_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 549909,
+    "bytes": 452457,
     "facets": {
       "extent": [
         "4096"
@@ -61822,9 +61994,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -61832,7 +62004,7 @@
   {
     "name": "14_6436_8361_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 724931,
+    "bytes": 587394,
     "facets": {
       "extent": [
         "4096"
@@ -61893,10 +62065,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -61904,7 +62076,7 @@
   {
     "name": "14_6436_8361_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 540478,
+    "bytes": 445506,
     "facets": {
       "extent": [
         "4096"
@@ -61967,10 +62139,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -61978,7 +62150,7 @@
   {
     "name": "14_6437_8362_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 748024,
+    "bytes": 612140,
     "facets": {
       "extent": [
         "4096"
@@ -62040,10 +62212,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -62051,7 +62223,7 @@
   {
     "name": "14_6437_8362_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 581243,
+    "bytes": 482243,
     "facets": {
       "extent": [
         "4096"
@@ -62115,10 +62287,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -62126,7 +62298,7 @@
   {
     "name": "14_8290_6118_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 694870,
+    "bytes": 622686,
     "facets": {
       "extent": [
         "4096"
@@ -62142,7 +62314,6 @@
         "lines",
         "multi-lines",
         "multi-polygons",
-        "multi-polygons-dict",
         "points",
         "polygons"
       ],
@@ -62181,8 +62352,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -62190,11 +62360,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -62202,7 +62371,7 @@
   {
     "name": "14_8290_6118_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 615362,
+    "bytes": 544297,
     "facets": {
       "extent": [
         "4096"
@@ -62266,10 +62435,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -62277,7 +62446,7 @@
   {
     "name": "14_8296_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 222301,
+    "bytes": 202680,
     "facets": {
       "extent": [
         "4096"
@@ -62338,9 +62507,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62348,7 +62517,7 @@
   {
     "name": "14_8296_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 202819,
+    "bytes": 182113,
     "facets": {
       "extent": [
         "4096"
@@ -62409,9 +62578,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62419,7 +62588,7 @@
   {
     "name": "14_8297_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 257233,
+    "bytes": 237836,
     "facets": {
       "extent": [
         "4096"
@@ -62482,9 +62651,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62492,7 +62661,7 @@
   {
     "name": "14_8297_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 271393,
+    "bytes": 246264,
     "facets": {
       "extent": [
         "4096"
@@ -62553,9 +62722,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62563,7 +62732,7 @@
   {
     "name": "14_8298_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 385226,
+    "bytes": 359513,
     "facets": {
       "extent": [
         "4096"
@@ -62625,9 +62794,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62635,7 +62804,7 @@
   {
     "name": "14_8298_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 342684,
+    "bytes": 312269,
     "facets": {
       "extent": [
         "4096"
@@ -62700,6 +62869,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62707,7 +62877,7 @@
   {
     "name": "14_8299_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 375568,
+    "bytes": 350189,
     "facets": {
       "extent": [
         "4096"
@@ -62771,9 +62941,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62781,7 +62951,7 @@
   {
     "name": "14_8299_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 258126,
+    "bytes": 236781,
     "facets": {
       "extent": [
         "4096"
@@ -62847,6 +63017,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62854,7 +63025,7 @@
   {
     "name": "14_8300_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 283795,
+    "bytes": 258084,
     "facets": {
       "extent": [
         "4096"
@@ -62919,6 +63090,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62926,7 +63098,7 @@
   {
     "name": "14_8300_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 177554,
+    "bytes": 161217,
     "facets": {
       "extent": [
         "4096"
@@ -62989,9 +63161,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -62999,7 +63171,7 @@
   {
     "name": "14_8414_5384_big_housenumber_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 516455,
+    "bytes": 473919,
     "facets": {
       "extent": [
         "4096"
@@ -63061,10 +63233,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -63072,7 +63244,7 @@
   {
     "name": "14_8414_5384_big_housenumber_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 406038,
+    "bytes": 370753,
     "facets": {
       "extent": [
         "4096"
@@ -63136,10 +63308,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -63147,7 +63319,7 @@
   {
     "name": "14_9618_6751_big_housenumber_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 239748,
+    "bytes": 231688,
     "facets": {
       "extent": [
         "4096"
@@ -63161,8 +63333,7 @@
       "geomLayout": [
         "multi-lines",
         "points",
-        "polygons",
-        "polygons-dict"
+        "polygons"
       ],
       "zStep": [],
       "heightMode": [
@@ -63199,8 +63370,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -63211,7 +63381,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63219,7 +63389,7 @@
   {
     "name": "14_9618_6751_big_housenumber_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 128886,
+    "bytes": 122444,
     "facets": {
       "extent": [
         "4096"
@@ -63237,8 +63407,7 @@
         "multi-points",
         "multi-polygons",
         "points",
-        "polygons",
-        "polygons-dict"
+        "polygons"
       ],
       "zStep": [],
       "heightMode": [
@@ -63275,8 +63444,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -63287,7 +63455,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63295,7 +63463,7 @@
   {
     "name": "14_9618_6751_big_transportation_name_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 239748,
+    "bytes": 231688,
     "facets": {
       "extent": [
         "4096"
@@ -63309,8 +63477,7 @@
       "geomLayout": [
         "multi-lines",
         "points",
-        "polygons",
-        "polygons-dict"
+        "polygons"
       ],
       "zStep": [],
       "heightMode": [
@@ -63347,8 +63514,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -63359,7 +63525,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63367,7 +63533,7 @@
   {
     "name": "14_9618_6751_big_transportation_name_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 128886,
+    "bytes": 122444,
     "facets": {
       "extent": [
         "4096"
@@ -63385,8 +63551,7 @@
         "multi-points",
         "multi-polygons",
         "points",
-        "polygons",
-        "polygons-dict"
+        "polygons"
       ],
       "zStep": [],
       "heightMode": [
@@ -63423,8 +63588,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -63435,7 +63599,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63443,7 +63607,7 @@
   {
     "name": "1_1_1.mlt",
     "directory": "0x02-omt",
-    "bytes": 160066,
+    "bytes": 120381,
     "facets": {
       "extent": [
         "4096"
@@ -63456,7 +63620,7 @@
         "polygon"
       ],
       "geomLayout": [
-        "multi-lines-dict",
+        "multi-lines",
         "points",
         "tess-polygons-with-outlines"
       ],
@@ -63497,8 +63661,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -63506,11 +63669,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63518,7 +63680,7 @@
   {
     "name": "2_2_1_big_place.mlt",
     "directory": "0x02-omt",
-    "bytes": 525457,
+    "bytes": 518690,
     "facets": {
       "extent": [
         "4096"
@@ -63581,9 +63743,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -63591,7 +63753,7 @@
   {
     "name": "2_2_2.mlt",
     "directory": "0x02-omt",
-    "bytes": 236970,
+    "bytes": 197126,
     "facets": {
       "extent": [
         "4096"
@@ -63604,9 +63766,9 @@
         "polygon"
       ],
       "geomLayout": [
-        "multi-lines-dict",
-        "points-dict",
-        "polygons-dict",
+        "multi-lines",
+        "points",
+        "polygons",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -63645,8 +63807,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -63654,11 +63815,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63666,7 +63826,7 @@
   {
     "name": "3_4_5.mlt",
     "directory": "0x02-omt",
-    "bytes": 173167,
+    "bytes": 152935,
     "facets": {
       "extent": [
         "4096"
@@ -63679,10 +63839,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "points-dict",
-        "polygons-dict",
+        "lines",
+        "multi-lines",
+        "points",
+        "polygons",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -63721,8 +63881,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -63730,11 +63889,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63742,7 +63900,7 @@
   {
     "name": "4_3_9.mlt",
     "directory": "0x02-omt",
-    "bytes": 90710,
+    "bytes": 86190,
     "facets": {
       "extent": [
         "4096"
@@ -63755,9 +63913,8 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
+        "lines",
         "multi-lines",
-        "multi-lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -63797,8 +63954,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -63809,7 +63965,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63817,7 +63973,7 @@
   {
     "name": "4_8_10.mlt",
     "directory": "0x02-omt",
-    "bytes": 300342,
+    "bytes": 194097,
     "facets": {
       "extent": [
         "4096"
@@ -63830,12 +63986,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict",
-        "polygons",
-        "polygons-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points",
+        "polygons"
       ],
       "zStep": [],
       "heightMode": [
@@ -63870,8 +64025,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -63879,11 +64033,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63891,7 +64044,7 @@
   {
     "name": "5_16_11.mlt",
     "directory": "0x02-omt",
-    "bytes": 176282,
+    "bytes": 117612,
     "facets": {
       "extent": [
         "4096"
@@ -63904,12 +64057,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
+        "lines",
+        "multi-lines",
+        "multi-polygons",
         "points",
-        "points-dict",
-        "polygons-dict",
+        "polygons",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -63949,8 +64101,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -63958,10 +64109,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -63969,7 +64119,7 @@
   {
     "name": "5_16_20.mlt",
     "directory": "0x02-omt",
-    "bytes": 176282,
+    "bytes": 117612,
     "facets": {
       "extent": [
         "4096"
@@ -63982,12 +64132,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
+        "lines",
+        "multi-lines",
+        "multi-polygons",
         "points",
-        "points-dict",
-        "polygons-dict",
+        "polygons",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -64027,8 +64176,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64036,10 +64184,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64047,7 +64194,7 @@
   {
     "name": "5_16_21.mlt",
     "directory": "0x02-omt",
-    "bytes": 207605,
+    "bytes": 128738,
     "facets": {
       "extent": [
         "4096"
@@ -64060,10 +64207,9 @@
         "polygon"
       ],
       "geomLayout": [
-        "multi-lines-dict",
-        "multi-polygons-dict",
+        "multi-lines",
+        "multi-polygons",
         "points",
-        "points-dict",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -64102,8 +64248,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64111,10 +64256,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64122,7 +64266,7 @@
   {
     "name": "5_17_20.mlt",
     "directory": "0x02-omt",
-    "bytes": 166446,
+    "bytes": 114649,
     "facets": {
       "extent": [
         "4096"
@@ -64135,11 +64279,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
+        "lines",
+        "multi-lines",
+        "multi-polygons",
         "points",
-        "points-dict",
         "polygons",
         "tess-polygons-with-outlines"
       ],
@@ -64179,8 +64322,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64188,10 +64330,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64199,7 +64340,7 @@
   {
     "name": "5_17_21.mlt",
     "directory": "0x02-omt",
-    "bytes": 119672,
+    "bytes": 90203,
     "facets": {
       "extent": [
         "4096"
@@ -64212,11 +64353,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
+        "lines",
+        "multi-lines",
+        "multi-polygons",
         "points",
-        "points-dict",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -64255,8 +64395,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64264,10 +64403,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64275,7 +64413,7 @@
   {
     "name": "5_5_11_big_park.mlt",
     "directory": "0x02-omt",
-    "bytes": 182282,
+    "bytes": 165564,
     "facets": {
       "extent": [
         "4096"
@@ -64344,6 +64482,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
+        "predicted",
         "rle"
       ]
     }
@@ -64351,7 +64490,7 @@
   {
     "name": "6_32_41.mlt",
     "directory": "0x02-omt",
-    "bytes": 95985,
+    "bytes": 72133,
     "facets": {
       "extent": [
         "4096"
@@ -64364,11 +64503,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
+        "lines",
+        "multi-lines",
+        "multi-polygons",
         "points",
-        "points-dict",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -64408,8 +64546,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64420,7 +64557,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64428,7 +64565,7 @@
   {
     "name": "6_32_42.mlt",
     "directory": "0x02-omt",
-    "bytes": 151722,
+    "bytes": 108641,
     "facets": {
       "extent": [
         "4096"
@@ -64441,10 +64578,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points",
+        "tess-polygons-with-outlines"
       ],
       "zStep": [],
       "heightMode": [
@@ -64478,9 +64616,11 @@
         "length[parts]",
         "length[rings]",
         "length[symbol]",
+        "length[triangles]",
         "length[var-binary]",
         "offset[string]",
-        "offset[vertex]"
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64491,7 +64631,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64499,7 +64639,7 @@
   {
     "name": "6_33_41.mlt",
     "directory": "0x02-omt",
-    "bytes": 166353,
+    "bytes": 116304,
     "facets": {
       "extent": [
         "4096"
@@ -64512,12 +64652,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
+        "lines",
+        "multi-lines",
+        "multi-polygons",
         "points",
-        "points-dict",
-        "polygons-dict",
+        "polygons",
         "tess-polygons-with-outlines"
       ],
       "zStep": [],
@@ -64557,8 +64696,7 @@
         "length[var-binary]",
         "offset[string]",
         "offset[tree-cycles]",
-        "offset[tree-symbols]",
-        "offset[vertex]"
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64569,7 +64707,7 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64577,7 +64715,7 @@
   {
     "name": "6_33_42.mlt",
     "directory": "0x02-omt",
-    "bytes": 187822,
+    "bytes": 128752,
     "facets": {
       "extent": [
         "4096"
@@ -64590,10 +64728,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points",
+        "tess-polygons-with-outlines"
       ],
       "zStep": [],
       "heightMode": [
@@ -64627,9 +64766,11 @@
         "length[parts]",
         "length[rings]",
         "length[symbol]",
+        "length[triangles]",
         "length[var-binary]",
         "offset[string]",
-        "offset[vertex]"
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64639,7 +64780,7 @@
       "logical": [
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64647,7 +64788,7 @@
   {
     "name": "6_34_41.mlt",
     "directory": "0x02-omt",
-    "bytes": 133393,
+    "bytes": 101746,
     "facets": {
       "extent": [
         "4096"
@@ -64660,11 +64801,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
+        "lines",
+        "multi-lines",
+        "multi-polygons",
         "points",
-        "points-dict"
+        "tess-polygons-with-outlines"
       ],
       "zStep": [],
       "heightMode": [
@@ -64699,9 +64840,11 @@
         "length[parts]",
         "length[rings]",
         "length[symbol]",
+        "length[triangles]",
         "length[var-binary]",
         "offset[string]",
-        "offset[vertex]"
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64712,7 +64855,8 @@
         "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -64720,7 +64864,7 @@
   {
     "name": "6_34_42.mlt",
     "directory": "0x02-omt",
-    "bytes": 114484,
+    "bytes": 89797,
     "facets": {
       "extent": [
         "4096"
@@ -64733,10 +64877,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points",
+        "tess-polygons-with-outlines"
       ],
       "zStep": [],
       "heightMode": [
@@ -64770,9 +64915,11 @@
         "length[parts]",
         "length[rings]",
         "length[symbol]",
+        "length[triangles]",
         "length[var-binary]",
         "offset[string]",
-        "offset[vertex]"
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -64782,7 +64929,7 @@
       "logical": [
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64790,7 +64937,7 @@
   {
     "name": "7_66_83.mlt",
     "directory": "0x02-omt",
-    "bytes": 158130,
+    "bytes": 108890,
     "facets": {
       "extent": [
         "4096"
@@ -64803,10 +64950,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
       ],
       "zStep": [],
       "heightMode": [
@@ -64841,8 +64988,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -64853,7 +64999,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64861,7 +65007,7 @@
   {
     "name": "7_66_84.mlt",
     "directory": "0x02-omt",
-    "bytes": 176616,
+    "bytes": 120646,
     "facets": {
       "extent": [
         "4096"
@@ -64874,10 +65020,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
       ],
       "zStep": [],
       "heightMode": [
@@ -64912,8 +65058,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -64924,7 +65069,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -64932,7 +65077,7 @@
   {
     "name": "7_66_85.mlt",
     "directory": "0x02-omt",
-    "bytes": 198163,
+    "bytes": 131794,
     "facets": {
       "extent": [
         "4096"
@@ -64945,10 +65090,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
       ],
       "zStep": [],
       "heightMode": [
@@ -64983,8 +65128,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -64995,7 +65139,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -65003,7 +65147,7 @@
   {
     "name": "7_67_83.mlt",
     "directory": "0x02-omt",
-    "bytes": 137730,
+    "bytes": 96134,
     "facets": {
       "extent": [
         "4096"
@@ -65016,10 +65160,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
       ],
       "zStep": [],
       "heightMode": [
@@ -65054,8 +65198,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -65066,7 +65209,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -65074,7 +65217,7 @@
   {
     "name": "7_67_84.mlt",
     "directory": "0x02-omt",
-    "bytes": 133530,
+    "bytes": 94790,
     "facets": {
       "extent": [
         "4096"
@@ -65087,10 +65230,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points",
+        "tess-polygons-with-outlines"
       ],
       "zStep": [],
       "heightMode": [
@@ -65124,9 +65268,11 @@
         "length[parts]",
         "length[rings]",
         "length[symbol]",
+        "length[triangles]",
         "length[var-binary]",
         "offset[string]",
-        "offset[vertex]"
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -65137,7 +65283,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -65145,7 +65291,7 @@
   {
     "name": "7_67_85.mlt",
     "directory": "0x02-omt",
-    "bytes": 128393,
+    "bytes": 89930,
     "facets": {
       "extent": [
         "4096"
@@ -65157,9 +65303,9 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-polygons",
+        "points"
       ],
       "zStep": [],
       "heightMode": [
@@ -65195,8 +65341,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -65207,512 +65352,13 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
   },
   {
     "name": "7_68_83.mlt",
-    "directory": "0x02-omt",
-    "bytes": 123683,
-    "facets": {
-      "extent": [
-        "4096"
-      ],
-      "geometry": [
-        "line-string",
-        "multi-line-string",
-        "multi-polygon",
-        "point",
-        "polygon"
-      ],
-      "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict",
-        "polygons-dict"
-      ],
-      "zStep": [],
-      "heightMode": [
-        "clamp-to-ground"
-      ],
-      "dataType": [
-        "id!",
-        "id64!",
-        "str!",
-        "str?",
-        "u32!",
-        "u32?"
-      ],
-      "mValue": [],
-      "strLayout": [
-        "dict",
-        "fsst-dict"
-      ],
-      "dictLayout": [
-        "front-coded",
-        "plain"
-      ],
-      "streamType": [
-        "data",
-        "data[fsst]",
-        "data[shared]",
-        "data[single]",
-        "data[vertex]",
-        "length[dictionary]",
-        "length[geometries]",
-        "length[parts]",
-        "length[rings]",
-        "length[symbol]",
-        "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
-      ],
-      "physical": [
-        "bit-packed",
-        "fastpfor[128le]",
-        "varint"
-      ],
-      "logical": [
-        "delta",
-        "delta-rle",
-        "delta2",
-        "morton-delta",
-        "rle"
-      ]
-    }
-  },
-  {
-    "name": "7_68_84.mlt",
-    "directory": "0x02-omt",
-    "bytes": 108785,
-    "facets": {
-      "extent": [
-        "4096"
-      ],
-      "geometry": [
-        "line-string",
-        "multi-line-string",
-        "multi-polygon",
-        "point",
-        "polygon"
-      ],
-      "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
-      ],
-      "zStep": [],
-      "heightMode": [
-        "clamp-to-ground"
-      ],
-      "dataType": [
-        "id!",
-        "id64!",
-        "str!",
-        "str?",
-        "u32!",
-        "u32?"
-      ],
-      "mValue": [],
-      "strLayout": [
-        "dict",
-        "fsst-dict"
-      ],
-      "dictLayout": [
-        "front-coded",
-        "plain"
-      ],
-      "streamType": [
-        "data",
-        "data[fsst]",
-        "data[shared]",
-        "data[single]",
-        "data[vertex]",
-        "length[dictionary]",
-        "length[geometries]",
-        "length[parts]",
-        "length[rings]",
-        "length[symbol]",
-        "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
-      ],
-      "physical": [
-        "bit-packed",
-        "fastpfor[128le]",
-        "varint"
-      ],
-      "logical": [
-        "delta",
-        "delta-rle",
-        "delta2",
-        "morton-delta",
-        "rle"
-      ]
-    }
-  },
-  {
-    "name": "7_68_85.mlt",
-    "directory": "0x02-omt",
-    "bytes": 109744,
-    "facets": {
-      "extent": [
-        "4096"
-      ],
-      "geometry": [
-        "line-string",
-        "multi-line-string",
-        "multi-polygon",
-        "point",
-        "polygon"
-      ],
-      "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
-      ],
-      "zStep": [],
-      "heightMode": [
-        "clamp-to-ground"
-      ],
-      "dataType": [
-        "id!",
-        "id64!",
-        "str!",
-        "str?",
-        "u32!",
-        "u32?"
-      ],
-      "mValue": [],
-      "strLayout": [
-        "dict",
-        "fsst-dict",
-        "plain"
-      ],
-      "dictLayout": [
-        "front-coded",
-        "plain"
-      ],
-      "streamType": [
-        "data",
-        "data[fsst]",
-        "data[shared]",
-        "data[single]",
-        "data[vertex]",
-        "length[dictionary]",
-        "length[geometries]",
-        "length[parts]",
-        "length[rings]",
-        "length[symbol]",
-        "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
-      ],
-      "physical": [
-        "bit-packed",
-        "fastpfor[128le]",
-        "varint"
-      ],
-      "logical": [
-        "delta",
-        "delta-rle",
-        "delta2",
-        "morton-delta",
-        "rle"
-      ]
-    }
-  },
-  {
-    "name": "8_132_170.mlt",
-    "directory": "0x02-omt",
-    "bytes": 171037,
-    "facets": {
-      "extent": [
-        "4096"
-      ],
-      "geometry": [
-        "line-string",
-        "multi-polygon",
-        "point",
-        "polygon"
-      ],
-      "geomLayout": [
-        "lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
-      ],
-      "zStep": [],
-      "heightMode": [
-        "clamp-to-ground"
-      ],
-      "dataType": [
-        "id!",
-        "id64!",
-        "str!",
-        "str?",
-        "u32!",
-        "u32?"
-      ],
-      "mValue": [],
-      "strLayout": [
-        "dict",
-        "fsst-dict",
-        "plain"
-      ],
-      "dictLayout": [
-        "front-coded",
-        "plain"
-      ],
-      "streamType": [
-        "data",
-        "data[fsst]",
-        "data[shared]",
-        "data[single]",
-        "data[vertex]",
-        "length[dictionary]",
-        "length[geometries]",
-        "length[parts]",
-        "length[rings]",
-        "length[symbol]",
-        "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
-      ],
-      "physical": [
-        "bit-packed",
-        "fastpfor[128le]",
-        "varint"
-      ],
-      "logical": [
-        "delta",
-        "delta-rle",
-        "delta2",
-        "morton-delta",
-        "rle"
-      ]
-    }
-  },
-  {
-    "name": "8_132_171.mlt",
-    "directory": "0x02-omt",
-    "bytes": 108194,
-    "facets": {
-      "extent": [
-        "4096"
-      ],
-      "geometry": [
-        "line-string",
-        "multi-polygon",
-        "point",
-        "polygon"
-      ],
-      "geomLayout": [
-        "lines-dict",
-        "multi-polygons-dict",
-        "points-dict",
-        "polygons-dict"
-      ],
-      "zStep": [],
-      "heightMode": [
-        "clamp-to-ground"
-      ],
-      "dataType": [
-        "id!",
-        "id64!",
-        "str!",
-        "str?",
-        "u32!",
-        "u32?"
-      ],
-      "mValue": [],
-      "strLayout": [
-        "dict",
-        "fsst-dict",
-        "plain"
-      ],
-      "dictLayout": [
-        "front-coded",
-        "plain"
-      ],
-      "streamType": [
-        "data",
-        "data[fsst]",
-        "data[shared]",
-        "data[single]",
-        "data[vertex]",
-        "length[dictionary]",
-        "length[geometries]",
-        "length[parts]",
-        "length[rings]",
-        "length[symbol]",
-        "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
-      ],
-      "physical": [
-        "bit-packed",
-        "fastpfor[128le]",
-        "varint"
-      ],
-      "logical": [
-        "delta",
-        "delta-rle",
-        "delta2",
-        "morton-delta",
-        "rle"
-      ]
-    }
-  },
-  {
-    "name": "8_133_170.mlt",
-    "directory": "0x02-omt",
-    "bytes": 149644,
-    "facets": {
-      "extent": [
-        "4096"
-      ],
-      "geometry": [
-        "line-string",
-        "multi-line-string",
-        "multi-polygon",
-        "point",
-        "polygon"
-      ],
-      "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
-      ],
-      "zStep": [],
-      "heightMode": [
-        "clamp-to-ground"
-      ],
-      "dataType": [
-        "id!",
-        "id64!",
-        "str!",
-        "str?",
-        "u32!",
-        "u32?"
-      ],
-      "mValue": [],
-      "strLayout": [
-        "dict",
-        "fsst-dict"
-      ],
-      "dictLayout": [
-        "front-coded",
-        "plain"
-      ],
-      "streamType": [
-        "data",
-        "data[fsst]",
-        "data[shared]",
-        "data[single]",
-        "data[vertex]",
-        "length[dictionary]",
-        "length[geometries]",
-        "length[parts]",
-        "length[rings]",
-        "length[symbol]",
-        "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
-      ],
-      "physical": [
-        "bit-packed",
-        "fastpfor[128le]",
-        "varint"
-      ],
-      "logical": [
-        "delta",
-        "delta-rle",
-        "delta2",
-        "morton-delta",
-        "rle"
-      ]
-    }
-  },
-  {
-    "name": "8_133_171.mlt",
-    "directory": "0x02-omt",
-    "bytes": 75435,
-    "facets": {
-      "extent": [
-        "4096"
-      ],
-      "geometry": [
-        "line-string",
-        "multi-line-string",
-        "multi-polygon",
-        "point",
-        "polygon"
-      ],
-      "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
-      ],
-      "zStep": [],
-      "heightMode": [
-        "clamp-to-ground"
-      ],
-      "dataType": [
-        "id!",
-        "id64!",
-        "str!",
-        "str?",
-        "u32!",
-        "u32?"
-      ],
-      "mValue": [],
-      "strLayout": [
-        "dict",
-        "fsst-dict",
-        "plain"
-      ],
-      "dictLayout": [
-        "front-coded",
-        "plain"
-      ],
-      "streamType": [
-        "data",
-        "data[fsst]",
-        "data[shared]",
-        "data[single]",
-        "data[vertex]",
-        "length[dictionary]",
-        "length[geometries]",
-        "length[parts]",
-        "length[rings]",
-        "length[symbol]",
-        "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
-      ],
-      "physical": [
-        "bit-packed",
-        "fastpfor[128le]",
-        "varint"
-      ],
-      "logical": [
-        "delta",
-        "delta-rle",
-        "delta2",
-        "morton-delta",
-        "rle"
-      ]
-    }
-  },
-  {
-    "name": "8_134_170.mlt",
     "directory": "0x02-omt",
     "bytes": 87724,
     "facets": {
@@ -65727,10 +65373,151 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points",
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [
+        "id!",
+        "id64!",
+        "str!",
+        "str?",
+        "u32!",
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "fsst-dict"
+      ],
+      "dictLayout": [
+        "front-coded",
+        "plain"
+      ],
+      "streamType": [
+        "data",
+        "data[fsst]",
+        "data[shared]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "bit-packed",
+        "fastpfor[128le]",
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "delta-rle",
+        "delta2",
+        "predicted",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "7_68_84.mlt",
+    "directory": "0x02-omt",
+    "bytes": 80031,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [
+        "id!",
+        "id64!",
+        "str!",
+        "str?",
+        "u32!",
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "fsst-dict"
+      ],
+      "dictLayout": [
+        "front-coded",
+        "plain"
+      ],
+      "streamType": [
+        "data",
+        "data[fsst]",
+        "data[shared]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "bit-packed",
+        "fastpfor[128le]",
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "delta-rle",
+        "delta2",
+        "predicted",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "7_68_85.mlt",
+    "directory": "0x02-omt",
+    "bytes": 80240,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
       ],
       "zStep": [],
       "heightMode": [
@@ -65766,8 +65553,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -65778,7 +65564,358 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "8_132_170.mlt",
+    "directory": "0x02-omt",
+    "bytes": 119569,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "lines",
+        "multi-polygons",
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [
+        "id!",
+        "id64!",
+        "str!",
+        "str?",
+        "u32!",
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "fsst-dict",
+        "plain"
+      ],
+      "dictLayout": [
+        "front-coded",
+        "plain"
+      ],
+      "streamType": [
+        "data",
+        "data[fsst]",
+        "data[shared]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "bit-packed",
+        "fastpfor[128le]",
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "delta-rle",
+        "delta2",
+        "predicted",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "8_132_171.mlt",
+    "directory": "0x02-omt",
+    "bytes": 78396,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "lines",
+        "multi-polygons",
+        "points",
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [
+        "id!",
+        "id64!",
+        "str!",
+        "str?",
+        "u32!",
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "fsst-dict",
+        "plain"
+      ],
+      "dictLayout": [
+        "front-coded",
+        "plain"
+      ],
+      "streamType": [
+        "data",
+        "data[fsst]",
+        "data[shared]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "bit-packed",
+        "fastpfor[128le]",
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "delta-rle",
+        "delta2",
+        "predicted",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "8_133_170.mlt",
+    "directory": "0x02-omt",
+    "bytes": 100979,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [
+        "id!",
+        "id64!",
+        "str!",
+        "str?",
+        "u32!",
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "fsst-dict"
+      ],
+      "dictLayout": [
+        "front-coded",
+        "plain"
+      ],
+      "streamType": [
+        "data",
+        "data[fsst]",
+        "data[shared]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "bit-packed",
+        "fastpfor[128le]",
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "delta-rle",
+        "delta2",
+        "predicted",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "8_133_171.mlt",
+    "directory": "0x02-omt",
+    "bytes": 55030,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [
+        "id!",
+        "id64!",
+        "str!",
+        "str?",
+        "u32!",
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "fsst-dict",
+        "plain"
+      ],
+      "dictLayout": [
+        "front-coded",
+        "plain"
+      ],
+      "streamType": [
+        "data",
+        "data[fsst]",
+        "data[shared]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "bit-packed",
+        "fastpfor[128le]",
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "delta-rle",
+        "delta2",
+        "predicted",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "8_134_170.mlt",
+    "directory": "0x02-omt",
+    "bytes": 60044,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [
+        "id!",
+        "id64!",
+        "str!",
+        "str?",
+        "u32!",
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "fsst-dict",
+        "plain"
+      ],
+      "dictLayout": [
+        "front-coded",
+        "plain"
+      ],
+      "streamType": [
+        "data",
+        "data[fsst]",
+        "data[shared]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "bit-packed",
+        "fastpfor[128le]",
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "delta-rle",
+        "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -65786,7 +65923,7 @@
   {
     "name": "8_134_171.mlt",
     "directory": "0x02-omt",
-    "bytes": 96484,
+    "bytes": 67365,
     "facets": {
       "extent": [
         "4096"
@@ -65799,10 +65936,10 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points"
       ],
       "zStep": [],
       "heightMode": [
@@ -65838,8 +65975,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -65850,7 +65986,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -65858,7 +65994,7 @@
   {
     "name": "8_135_170.mlt",
     "directory": "0x02-omt",
-    "bytes": 79751,
+    "bytes": 56136,
     "facets": {
       "extent": [
         "4096"
@@ -65871,11 +66007,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict",
-        "polygons-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points",
+        "polygons"
       ],
       "zStep": [],
       "heightMode": [
@@ -65911,8 +66047,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -65923,7 +66058,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -65931,7 +66066,7 @@
   {
     "name": "8_135_171.mlt",
     "directory": "0x02-omt",
-    "bytes": 94585,
+    "bytes": 72922,
     "facets": {
       "extent": [
         "4096"
@@ -65944,10 +66079,11 @@
         "polygon"
       ],
       "geomLayout": [
-        "lines-dict",
-        "multi-lines-dict",
-        "multi-polygons-dict",
-        "points-dict"
+        "lines",
+        "multi-lines",
+        "multi-polygons",
+        "points",
+        "tess-polygons-with-outlines"
       ],
       "zStep": [],
       "heightMode": [
@@ -65982,9 +66118,11 @@
         "length[parts]",
         "length[rings]",
         "length[symbol]",
+        "length[triangles]",
         "length[var-binary]",
         "offset[string]",
-        "offset[vertex]"
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
       ],
       "physical": [
         "bit-packed",
@@ -65995,7 +66133,7 @@
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66003,7 +66141,7 @@
   {
     "name": "8_69_107_big_landuse.mlt",
     "directory": "0x02-omt",
-    "bytes": 237155,
+    "bytes": 210791,
     "facets": {
       "extent": [
         "4096"
@@ -66070,6 +66208,7 @@
         "delta",
         "delta-rle",
         "delta2",
+        "predicted",
         "rle"
       ]
     }
@@ -66077,7 +66216,7 @@
   {
     "name": "9_264_340.mlt",
     "directory": "0x02-omt",
-    "bytes": 86610,
+    "bytes": 81591,
     "facets": {
       "extent": [
         "4096"
@@ -66091,7 +66230,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points"
@@ -66131,8 +66269,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66140,10 +66277,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66151,7 +66287,7 @@
   {
     "name": "9_264_341.mlt",
     "directory": "0x02-omt",
-    "bytes": 58596,
+    "bytes": 55400,
     "facets": {
       "extent": [
         "4096"
@@ -66164,7 +66300,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points"
       ],
@@ -66203,8 +66338,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66212,10 +66346,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66223,7 +66356,7 @@
   {
     "name": "9_264_342.mlt",
     "directory": "0x02-omt",
-    "bytes": 69798,
+    "bytes": 66151,
     "facets": {
       "extent": [
         "4096"
@@ -66236,7 +66369,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-polygons",
         "points",
         "polygons"
@@ -66276,8 +66408,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66285,10 +66416,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66296,7 +66426,7 @@
   {
     "name": "9_265_340.mlt",
     "directory": "0x02-omt",
-    "bytes": 111793,
+    "bytes": 106268,
     "facets": {
       "extent": [
         "4096"
@@ -66310,7 +66440,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points"
@@ -66350,8 +66479,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66359,10 +66487,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66370,7 +66497,7 @@
   {
     "name": "9_265_341.mlt",
     "directory": "0x02-omt",
-    "bytes": 137871,
+    "bytes": 131499,
     "facets": {
       "extent": [
         "4096"
@@ -66384,7 +66511,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points"
@@ -66424,8 +66550,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66433,10 +66558,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66444,7 +66568,7 @@
   {
     "name": "9_265_342.mlt",
     "directory": "0x02-omt",
-    "bytes": 53786,
+    "bytes": 50111,
     "facets": {
       "extent": [
         "4096"
@@ -66458,7 +66582,7 @@
       ],
       "geomLayout": [
         "lines",
-        "multi-lines-dict",
+        "multi-lines",
         "multi-polygons",
         "points"
       ],
@@ -66497,8 +66621,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66506,10 +66629,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66517,7 +66639,7 @@
   {
     "name": "9_266_340.mlt",
     "directory": "0x02-omt",
-    "bytes": 90433,
+    "bytes": 83863,
     "facets": {
       "extent": [
         "4096"
@@ -66531,7 +66653,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points"
@@ -66571,8 +66692,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66580,11 +66700,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66592,7 +66711,7 @@
   {
     "name": "9_266_341.mlt",
     "directory": "0x02-omt",
-    "bytes": 148887,
+    "bytes": 140115,
     "facets": {
       "extent": [
         "4096"
@@ -66606,7 +66725,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points"
@@ -66646,8 +66764,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66655,11 +66772,10 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
         "delta2",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66667,7 +66783,7 @@
   {
     "name": "9_266_342.mlt",
     "directory": "0x02-omt",
-    "bytes": 64458,
+    "bytes": 60419,
     "facets": {
       "extent": [
         "4096"
@@ -66681,7 +66797,6 @@
       ],
       "geomLayout": [
         "lines",
-        "lines-dict",
         "multi-lines",
         "multi-polygons",
         "points",
@@ -66722,8 +66837,7 @@
         "length[rings]",
         "length[symbol]",
         "length[var-binary]",
-        "offset[string]",
-        "offset[vertex]"
+        "offset[string]"
       ],
       "physical": [
         "bit-packed",
@@ -66731,10 +66845,9 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
         "delta-rle",
-        "morton-delta",
+        "predicted",
         "rle"
       ]
     }
@@ -66780,7 +66893,7 @@
   {
     "name": "multiline-boolean.mlt",
     "directory": "0x02-simple",
-    "bytes": 44,
+    "bytes": 43,
     "facets": {
       "extent": [
         "4096"
@@ -66812,8 +66925,8 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
-        "delta"
+        "delta",
+        "predicted"
       ]
     }
   },
@@ -66858,7 +66971,7 @@
   {
     "name": "multipolygon-boolean.mlt",
     "directory": "0x02-simple",
-    "bytes": 63,
+    "bytes": 55,
     "facets": {
       "extent": [
         "4096"
@@ -66891,8 +67004,8 @@
         "varint"
       ],
       "logical": [
-        "componentwise-delta",
         "delta",
+        "predicted",
         "rle"
       ]
     }

@@ -20,7 +20,7 @@ v2 extends v1's [data model](<https://maplibre.org/maplibre-tile-spec/overview/i
 - **Uniform geometry type.** A layer where every feature has the same geometry type stores that type in the header and no geometry type stream. See [uniform geometry type](<#uniform-geometry-type>).
 - **Cheaper nulls.** The presence of a column is stored as a bitmap or byte RLE and can be shared between columns. See [presence encodings](<#presence-encodings>).
 - **Smaller triangles.** A tessellated layer stores about two bits per triangle and one index per outline vertex, instead of three indices per triangle. See [triangle trees](<#triangle-trees>).
-- **More encodings.** Bit packing, `Int8` and `UInt8` columns, [ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>) for floats, [front coding](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>) for strings and optional [predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>).
+- **More encodings.** Bit packing, `Int8` and `UInt8` columns, [ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>) for floats, [front coding](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>) for strings and [predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>).
 
 Over whole planets, an uncompressed v2 tile is 9-10% smaller than v1 and 4-8% smaller than gzipped MVT. Gzipped v2 is 10-18% smaller than gzipped MVT. See [benchmarks](<https://maplibre.org/maplibre-tile-spec/benchmarks/index.md>).
 
@@ -418,7 +418,7 @@ The stream holds `3 * num_values` words for `num_values` vertices, with `x`, `y`
 
 `z_mvalues` at a `z_step` of 1 dm:
 
-Logical `Componentwise Delta` reads as it does over pairs, over three components. A Morton code spans only `x` and `y`, so a vertex stream with bit 0 set and logical `Morton` MUST be rejected. A layer with z coordinates therefore has no dictionary layout. [Predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>) are defined only over pairs, so a vertex stream with bit 0 set and logical `Predicted` MUST be rejected. Bit 1 of the extension field MUST be `0` on every vertex stream.
+Logical `Componentwise Delta` reads as it does over pairs, over three components. [Predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-triples>) guess `z` from the same vertices as `x` and `y`. A Morton code spans only `x` and `y`, so a vertex stream with bit 0 set and logical `Morton` MUST be rejected. A layer with z coordinates therefore has no dictionary layout. Bit 1 of the extension field MUST be `0` on every vertex stream.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fz_mix.mlt&at=vertices>) - all six non-mesh geometry types, each vertex an interleaved triple.
 

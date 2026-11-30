@@ -29,6 +29,11 @@ SIMD-FastPFOR usually gives smaller output and faster decoding than Varint. Vari
 
 Choosing which column to sort features by can shrink a layer considerably, since sorting lengthens runs and shrinks deltas. Testing every column of every layer is too costly, so the same sampling applies.
 
+Vertices are delta-coded against preceding vertices in the buffer, including across feature boundaries. Ordering features spatially shortens transitions between consecutive features. There are two approaches for doing this:
+
+- A **curve order** sorts features by the Hilbert or Morton index of their first vertex.
+- A **chain order** starts at `(0, 0)` and repeatedly takes the feature whose first vertex is nearest the last vertex of the feature before it, the earliest feature on a tie.
+
 ## In-Memory Format
 
 The record-oriented, array-of-structures in-memory model used by libraries that process Mapbox Vector Tiles incurs considerable overhead. It comes from creating many small objects, which increases memory allocation load and strains garbage collectors in browsers.

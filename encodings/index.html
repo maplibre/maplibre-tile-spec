@@ -2786,13 +2786,13 @@ The dictionary is sorted ascending by code, so every difference is non-negative.
 </span></code></pre></div>
 <h3 id="predicted-vertices">Predicted Vertices <span class="experimental"></span><a class="headerlink" href="#predicted-vertices" title="Link to this section">&para;</a></h3>
 <p>Each vertex is stored as its residual against a guess made from the vertices decoded before it.
-The residuals are split into six streams by the class of their vertex.
-It applies only to <code>(x, y)</code> pairs, not to <a href="../specification/v2/#z-coordinates">triples</a> or a <a href="#vertex-dictionary">vertex dictionary</a>.</p>
+The residuals are Rice coded with parameters per class of vertex.
+It applies to <code>(x, y)</code> pairs and to <a href="#predicted-triples"><code>(x, y, z)</code> triples</a>, not to a <a href="#vertex-dictionary">vertex dictionary</a>.</p>
 <p>The stream's physical field is <code>0</code>, and <code>byte_length</code> covers the whole payload.</p>
 <p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fpoly_hole_predicted.mlt&amp;at=vertices" target="_blank">View example</a> - a polygon with a hole, its vertices stored as predicted residuals.</p>
 <h4 id="header">Header<a class="headerlink" href="#header" title="Link to this section">&para;</a></h4>
 <p>Bit 0 is the least significant bit of the header byte.</p>
-<p><svg class="mlt-diagram" viewBox="0 0 710 128" role="img" aria-label="The header byte 05 drawn bit 7 first: bits 3-7 reserved 0, bits 1-2 line guess 2, bit 0 start guess 1" xmlns="http://www.w3.org/2000/svg">
+<p><svg class="mlt-diagram" viewBox="0 0 710 128" role="img" aria-label="The header byte 05 drawn bit 7 first: bits 6-7 reserved 0, bit 5 run-aligned 0, bit 4 line references 0, bit 3 copies 0, bits 1-2 line guess 2, bit 0 start guess 1" xmlns="http://www.w3.org/2000/svg">
 <text class="row" x="0" y="48">05</text>
 <text class="muted small mid" x="162" y="14">b7</text>
 <rect class="plain" x="130" y="28" width="64" height="40" rx="3"/>
@@ -2801,13 +2801,13 @@ It applies only to <code>(x, y)</code> pairs, not to <a href="../specification/v
 <rect class="plain" x="198" y="28" width="64" height="40" rx="3"/>
 <text class="cell" x="230" y="48">0</text>
 <text class="muted small mid" x="298" y="14">b5</text>
-<rect class="plain" x="266" y="28" width="64" height="40" rx="3"/>
+<rect class="f0" x="266" y="28" width="64" height="40" rx="3"/>
 <text class="cell" x="298" y="48">0</text>
 <text class="muted small mid" x="366" y="14">b4</text>
-<rect class="plain" x="334" y="28" width="64" height="40" rx="3"/>
+<rect class="f1" x="334" y="28" width="64" height="40" rx="3"/>
 <text class="cell" x="366" y="48">0</text>
 <text class="muted small mid" x="434" y="14">b3</text>
-<rect class="plain" x="402" y="28" width="64" height="40" rx="3"/>
+<rect class="f0" x="402" y="28" width="64" height="40" rx="3"/>
 <text class="cell" x="434" y="48">0</text>
 <text class="muted small mid" x="502" y="14">b2</text>
 <rect class="f1" x="470" y="28" width="64" height="40" rx="3"/>
@@ -2818,9 +2818,18 @@ It applies only to <code>(x, y)</code> pairs, not to <a href="../specification/v
 <text class="muted small mid" x="638" y="14">b0</text>
 <rect class="f0" x="606" y="28" width="64" height="40" rx="3"/>
 <text class="cell" x="638" y="48">1</text>
-<path class="bracket" d="M130 76V82H466V76"/>
-<text class="small mid" x="298" y="98">reserved</text>
+<path class="bracket" d="M130 76V82H262V76"/>
+<text class="small mid" x="196" y="98">reserved</text>
+<text class="muted small mid" x="196" y="114">0</text>
+<path class="bracket" d="M266 76V82H330V76"/>
+<text class="small mid" x="298" y="98">aligned</text>
 <text class="muted small mid" x="298" y="114">0</text>
+<path class="bracket" d="M334 76V82H398V76"/>
+<text class="small mid" x="366" y="98">line refs</text>
+<text class="muted small mid" x="366" y="114">0</text>
+<path class="bracket" d="M402 76V82H466V76"/>
+<text class="small mid" x="434" y="98">copies</text>
+<text class="muted small mid" x="434" y="114">0</text>
 <path class="bracket" d="M470 76V82H602V76"/>
 <text class="small mid" x="536" y="98">line guess</text>
 <text class="muted small mid" x="536" y="114">2</text>
@@ -2848,7 +2857,22 @@ It applies only to <code>(x, y)</code> pairs, not to <a href="../specification/v
 <td><code>0</code> to <code>2</code>, the <a href="#guesses">line guess</a>, <code>3</code> reserved</td>
 </tr>
 <tr>
-<td>3-7</td>
+<td>3</td>
+<td>copies</td>
+<td><code>1</code> the payload holds <a href="#vertex-copies">vertex copies</a></td>
+</tr>
+<tr>
+<td>4</td>
+<td>line references</td>
+<td><code>1</code> the payload holds <a href="#line-endpoint-references">line endpoint references</a></td>
+</tr>
+<tr>
+<td>5</td>
+<td>run-aligned</td>
+<td><code>1</code> the bit data is <a href="#run-alignment">run-aligned</a></td>
+</tr>
+<tr>
+<td>6-7</td>
 <td>reserved</td>
 <td><code>0</code></td>
 </tr>
@@ -2856,36 +2880,60 @@ It applies only to <code>(x, y)</code> pairs, not to <a href="../specification/v
 </table>
 <p>A header with a line guess of <code>3</code> or a reserved bit set MUST be rejected.</p>
 <h4 id="payload">Payload<a class="headerlink" href="#payload" title="Link to this section">&para;</a></h4>
-<p><svg class="mlt-diagram" viewBox="0 0 710 112" role="img" aria-label="Payload sections in order: the header, then class streams 0 to 5, each when it holds a residual" xmlns="http://www.w3.org/2000/svg">
-<rect class="plain" x="209" y="34" width="64" height="34" rx="3"/>
-<text class="cell" x="241" y="51">header</text>
-<rect class="f1" x="277" y="34" width="34" height="34" rx="3"/>
-<text class="cell" x="294" y="51">0</text>
-<rect class="f1" x="315" y="34" width="34" height="34" rx="3"/>
-<text class="cell" x="332" y="51">1</text>
-<rect class="f1" x="353" y="34" width="34" height="34" rx="3"/>
-<text class="cell" x="370" y="51">2</text>
-<rect class="f1" x="391" y="34" width="34" height="34" rx="3"/>
-<text class="cell" x="408" y="51">3</text>
-<rect class="f1" x="429" y="34" width="34" height="34" rx="3"/>
-<text class="cell" x="446" y="51">4</text>
-<rect class="f1" x="467" y="34" width="34" height="34" rx="3"/>
-<text class="cell" x="484" y="51">5</text>
-<path class="bracket" d="M277 28V22H501V28"/>
-<text class="small mid" x="389" y="10">class streams</text>
-<text class="muted small mid" x="389" y="86">each when it holds a residual</text>
+<p><svg class="mlt-diagram" viewBox="0 0 710 112" role="img" aria-label="Payload sections in order: header, always; counts, with copies or line references; ops_len, with copies and line references; parameters, one byte per class that holds a residual; byte_len, with copies or line references; bit data, always; copy ops, with copies, ops_len bytes long when ops_len is present; reference bits, with line references" xmlns="http://www.w3.org/2000/svg">
+<rect class="plain" x="6" y="34" width="64" height="34" rx="3"/>
+<text class="cell" x="38" y="51">header</text>
+<text class="muted small mid" x="38" y="86">always</text>
+<rect class="f0" x="74" y="34" width="70" height="34" rx="3"/>
+<text class="cell" x="109" y="51">counts</text>
+<text class="muted small mid" x="109" y="86">copies or</text>
+<text class="muted small mid" x="109" y="100">line refs</text>
+<rect class="f0" x="148" y="34" width="76" height="34" rx="3"/>
+<text class="cell" x="186" y="51">ops_len</text>
+<text class="muted small mid" x="186" y="86">copies and</text>
+<text class="muted small mid" x="186" y="100">line refs</text>
+<rect class="f1" x="228" y="34" width="100" height="34" rx="3"/>
+<text class="cell" x="278" y="51">parameters</text>
+<text class="muted small mid" x="278" y="86">per class with</text>
+<text class="muted small mid" x="278" y="100">a residual</text>
+<rect class="f0" x="332" y="34" width="76" height="34" rx="3"/>
+<text class="cell" x="370" y="51">byte_len</text>
+<text class="muted small mid" x="370" y="86">copies or</text>
+<text class="muted small mid" x="370" y="100">line refs</text>
+<rect class="f1" x="412" y="34" width="84" height="34" rx="3"/>
+<text class="cell" x="454" y="51">bit data</text>
+<text class="muted small mid" x="454" y="86">always</text>
+<rect class="f0" x="500" y="34" width="84" height="34" rx="3"/>
+<text class="cell" x="542" y="51">copy ops</text>
+<text class="muted small mid" x="542" y="86">copies</text>
+<rect class="f0" x="588" y="34" width="116" height="34" rx="3"/>
+<text class="cell" x="646" y="51">reference bits</text>
+<text class="muted small mid" x="646" y="86">line refs</text>
+<path class="bracket" d="M500 28V22H584V28"/>
+<text class="small mid" x="542" y="10">ops_len bytes</text>
 </svg></p>
-<p>The header byte is followed by the class streams in stream order.
-The payload MUST be consumed exactly.</p>
+<p>A section is present when the <a href="#header">header</a> fields named under it are set.</p>
+<ul>
+<li>The counts hold the number of <a href="#shared-vertices">shared vertices</a> of each class, so the decoder knows how many residuals each class holds.</li>
+<li>The parameters and the bit data hold the residuals, see <a href="#rice-layout">Rice layout</a>.</li>
+<li>Without copies and line refs, the bit data runs to the end of the payload.
+  With either, <code>byte_len</code> is a varint that holds the byte length of the bit data.</li>
+<li>The copy ops hold the <a href="#vertex-copies">vertex copies</a>, and the reference bits the <a href="#line-endpoint-references">line endpoint references</a>.</li>
+<li>With copies alone, the copy ops run to the end of the payload.
+  With line refs alone, the reference bits do.</li>
+<li>With both, <code>ops_len</code> is a varint that holds the byte length of the copy ops.
+  The reference bits start after them and run to the end of the payload.</li>
+</ul>
+<p>The payload MUST be consumed exactly.</p>
 <h4 id="runs-and-classes">Runs and classes<a class="headerlink" href="#runs-and-classes" title="Link to this section">&para;</a></h4>
 <p>A run is one polygon ring or one line part, taken from the deepest topology level of the layer.
 A run with no vertex is skipped.
 Points belong to no run.</p>
-<p>Each vertex has one class, and each class has one stream:</p>
+<p>Each vertex has one of six classes:</p>
 <table>
 <thead>
 <tr>
-<th>Stream</th>
+<th>Index</th>
 <th>Class</th>
 <th>Vertices</th>
 <th>Guess</th>
@@ -2934,12 +2982,13 @@ Points belong to no run.</p>
 The class of every vertex and the vertex count of every class follow from the runs, so neither is stored.</p>
 <h4 id="guesses">Guesses<a class="headerlink" href="#guesses" title="Link to this section">&para;</a></h4>
 <p><code>p[i]</code> is vertex <code>i</code> of the buffer.
-<code>p[i-1]</code> is the vertex before it in the buffer, even across runs and features, and <code>(0, 0)</code> for vertex <code>0</code>.
+<code>p[i-1]</code> is the vertex before it in the buffer, even across runs and features, and the origin for vertex <code>0</code>.
+A guess reads decoded vertices, shared vertices included.
 Every sum, difference and product wraps at 32 bits, per component.</p>
 <p>The start guess, set by header bit 0, is the guess for a <code>start</code> vertex:</p>
 <ul>
 <li><code>0</code>: <code>p[i-1]</code>.</li>
-<li><code>1</code>: the first vertex of the run before this one, or <code>(0, 0)</code> for the first run.
+<li><code>1</code>: the first vertex of the run before this one, or the origin for the first run.
   Points between the runs do not change it.</li>
 </ul>
 <p>The line guess, set by header bits 1-2, is the guess for a <code>line</code> vertex:</p>
@@ -3041,131 +3090,333 @@ It is exact for evenly spaced vertices on a straight line.</p>
 </div>
 <h4 id="residuals">Residuals<a class="headerlink" href="#residuals" title="Link to this section">&para;</a></h4>
 <p>The residual of a vertex is <code>p[i] - guess</code> per component, then <a href="#zigzag">zigzag</a>-encoded to an unsigned 32-bit value.
-A class stream holds the residuals of its vertices in buffer order, <code>x</code> then <code>y</code> per vertex.
-A class stream with no residual takes no bytes.</p>
-<h4 id="byte-layout">Byte layout<a class="headerlink" href="#byte-layout" title="Link to this section">&para;</a></h4>
-<p>Each class stream holds <code>x</code> and <code>y</code> interleaved, two values per vertex.
-The <code>start</code> and <code>point</code> streams are split varints, the other four are two planes.</p>
-<h5 id="split-varint">Split varint<a class="headerlink" href="#split-varint" title="Link to this section">&para;</a></h5>
-<p>The bytes of a <a href="#varint">varint</a> stream in a different order: the head byte of every value, then the tail, which is the remaining bytes of every value that has them.
-A head byte with its top bit set continues in the tail.
-A varint MUST be minimal and fit 32 bits.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="15:2"><input checked="checked" id="__tabbed_15_1" name="__tabbed_15" type="radio" /><input id="__tabbed_15_2" name="__tabbed_15" type="radio" /><div class="tabbed-labels"><label for="__tabbed_15_1">Bytes</label><label for="__tabbed_15_2">Values</label></div>
+Every vertex that is not <a href="#shared-vertices">shared</a> has a residual, <code>x</code> then <code>y</code>, and then <code>z</code> on <a href="#predicted-triples">triples</a>.</p>
+<h4 id="rice-layout">Rice layout<a class="headerlink" href="#rice-layout" title="Link to this section">&para;</a></h4>
+<p>Every class that holds a residual has a parameter byte, <code>k_x</code> in bits 0-3 and <code>k_y</code> in bits 4-7.
+The parameter bytes follow each other in class order, and a class with no residual has none.
+<code>k_x</code> and <code>k_y</code> may each be any value from <code>0</code> to <code>15</code>.</p>
+<p>The bit data holds one codeword per residual in buffer order, <code>x</code> with the <code>k_x</code> of its vertex's class and <code>y</code> with its <code>k_y</code>.
+On triples, each class also has a <a href="#predicted-triples">z parameter byte</a>.
+<code>byte_len</code>, where present, MUST be minimal.</p>
+<h5 id="codewords">Codewords<a class="headerlink" href="#codewords" title="Link to this section">&para;</a></h5>
+<p>A codeword stores the value <code>v</code> with the parameter <code>k</code>, and <code>q = v &gt;&gt; k</code>.
+With <code>q &lt; 16</code>, the codeword is <code>q</code> zero bits, one <code>1</code> bit, then the low <code>k</code> bits of <code>v</code>.
+With <code>q &gt;= 16</code>, the codeword is an escape: 16 zero bits, then <code>n</code> in 6 bits, then the <code>n</code> bits of <code>e = v - (16 &lt;&lt; k)</code>.
+<code>n</code> is the bit width of <code>e</code>, and <code>0</code> for <code>e = 0</code>.</p>
+<p><svg class="mlt-diagram" viewBox="0 0 710 206" role="img" aria-label="Two Rice codewords, bit 0 first. 200 with k 6: three zero bits for the quotient 3, a 1 bit, then the 6 low bits of 200. 80 with k 1: 16 zero bits, the 6-bit width 6, then the 6 bits of 48, which is 80 less 16 shifted left by 1" xmlns="http://www.w3.org/2000/svg">
+<text class="row" x="0" y="54">200, k 6</text>
+<rect class="plain" x="130" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="139" y="54">0</text>
+<rect class="plain" x="150" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="159" y="54">0</text>
+<rect class="plain" x="170" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="179" y="54">0</text>
+<text class="muted small mid" x="159" y="14">q = 3</text>
+<path class="bracket" d="M130 34V28H188V34"/>
+<rect class="plain" x="190" y="40" width="18" height="28" rx="3"/>
+<text class="cell bold" x="199" y="54">1</text>
+<rect class="f0" x="210" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="219" y="54">0</text>
+<rect class="f0" x="230" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="239" y="54">0</text>
+<rect class="f0" x="250" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="259" y="54">0</text>
+<rect class="f0" x="270" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="279" y="54">1</text>
+<rect class="f0" x="290" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="299" y="54">0</text>
+<rect class="f0" x="310" y="40" width="18" height="28" rx="3"/>
+<text class="cell" x="319" y="54">0</text>
+<text class="muted small mid" x="269" y="14">low k bits = 8</text>
+<path class="bracket" d="M210 34V28H328V34"/>
+<text class="muted small mid" x="219" y="82">b0</text>
+<text class="row" x="0" y="152">80, k 1</text>
+<rect class="plain" x="130" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="139" y="152">0</text>
+<rect class="plain" x="150" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="159" y="152">0</text>
+<rect class="plain" x="170" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="179" y="152">0</text>
+<rect class="plain" x="190" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="199" y="152">0</text>
+<rect class="plain" x="210" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="219" y="152">0</text>
+<rect class="plain" x="230" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="239" y="152">0</text>
+<rect class="plain" x="250" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="259" y="152">0</text>
+<rect class="plain" x="270" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="279" y="152">0</text>
+<rect class="plain" x="290" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="299" y="152">0</text>
+<rect class="plain" x="310" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="319" y="152">0</text>
+<rect class="plain" x="330" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="339" y="152">0</text>
+<rect class="plain" x="350" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="359" y="152">0</text>
+<rect class="plain" x="370" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="379" y="152">0</text>
+<rect class="plain" x="390" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="399" y="152">0</text>
+<rect class="plain" x="410" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="419" y="152">0</text>
+<rect class="plain" x="430" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="439" y="152">0</text>
+<text class="muted small mid" x="289" y="112">16 zeros</text>
+<path class="bracket" d="M130 132V126H448V132"/>
+<rect class="f1" x="450" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="459" y="152">0</text>
+<rect class="f1" x="470" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="479" y="152">1</text>
+<rect class="f1" x="490" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="499" y="152">1</text>
+<rect class="f1" x="510" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="519" y="152">0</text>
+<rect class="f1" x="530" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="539" y="152">0</text>
+<rect class="f1" x="550" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="559" y="152">0</text>
+<text class="muted small mid" x="509" y="112">n = 6</text>
+<path class="bracket" d="M450 132V126H568V132"/>
+<text class="muted small mid" x="459" y="180">b0</text>
+<rect class="f0" x="570" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="579" y="152">0</text>
+<rect class="f0" x="590" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="599" y="152">0</text>
+<rect class="f0" x="610" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="619" y="152">0</text>
+<rect class="f0" x="630" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="639" y="152">0</text>
+<rect class="f0" x="650" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="659" y="152">1</text>
+<rect class="f0" x="670" y="138" width="18" height="28" rx="3"/>
+<text class="cell" x="679" y="152">1</text>
+<text class="muted small mid" x="629" y="112">e = 48</text>
+<path class="bracket" d="M570 132V126H688V132"/>
+<text class="muted small mid" x="579" y="180">b0</text>
+</svg></p>
+<h5 id="bit-order">Bit order<a class="headerlink" href="#bit-order" title="Link to this section">&para;</a></h5>
+<p>The bit data fills each byte from bit 0, its least significant bit, to bit 7, then the next byte.
+Each field of a codeword is written from its least significant bit.
+Codewords follow each other with no alignment, so a codeword may span several bytes, unless the payload is <a href="#run-alignment">run-aligned</a>.
+The bits after the last codeword fill its byte with zeros.</p>
+<p>A decoder counts zero bits, up to 16, at the start of each codeword:</p>
+<ul>
+<li>On a <code>1</code> bit after fewer than 16 zeros, <code>q</code> is the count of zeros, <code>r</code> is the next <code>k</code> bits, and <code>v = (q &lt;&lt; k) + r</code>.</li>
+<li>After 16 zeros, <code>n</code> is the next 6 bits, <code>e</code> is the next <code>n</code> bits, and <code>v = (16 &lt;&lt; k) + e</code>.</li>
+</ul>
+<p>A payload MUST be rejected when:</p>
+<ul>
+<li>a parameter byte is missing,</li>
+<li><code>byte_len</code> runs past the payload,</li>
+<li>the bit data ends inside a codeword,</li>
+<li>a whole byte of the bit data follows the last codeword,</li>
+<li>a padding bit is set,</li>
+<li>an escape has <code>n &gt; 32</code>, or</li>
+<li>an escape decodes to <code>v &gt; 2^32 - 1</code>.</li>
+</ul>
+<div class="tabbed-set tabbed-alternate" data-tabs="15:2"><input checked="checked" id="__tabbed_15_1" name="__tabbed_15" type="radio" /><input id="__tabbed_15_2" name="__tabbed_15" type="radio" /><div class="tabbed-labels"><label for="__tabbed_15_1">Bits</label><label for="__tabbed_15_2">Values</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p><svg class="mlt-diagram" viewBox="0 0 710 210" role="img" aria-label="5, 300 and 7 as varints 05, AC 02, 07, and as a split varint: the head bytes 05 AC 07, then the tail byte 02" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="sv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
-<text class="row" x="0" y="14">values</text>
-<text class="row" x="0" y="74">varint</text>
-<text class="row" x="0" y="164">split varint</text>
-<rect class="f0" x="130" y="0" width="44" height="28" rx="3"/>
-<text class="cell" x="152" y="14">5</text>
-<rect class="f1" x="178" y="0" width="92" height="28" rx="3"/>
-<text class="cell" x="224" y="14">300</text>
-<rect class="f0" x="274" y="0" width="44" height="28" rx="3"/>
-<text class="cell" x="296" y="14">7</text>
-<rect class="f0" x="130" y="60" width="44" height="28" rx="3"/>
-<text class="cell" x="152" y="74">05</text>
-<rect class="f1" x="178" y="60" width="44" height="28" rx="3"/>
-<text class="cell" x="200" y="74">AC</text>
-<rect class="f1" x="226" y="60" width="44" height="28" rx="3"/>
-<text class="cell" x="248" y="74">02</text>
-<rect class="f0" x="274" y="60" width="44" height="28" rx="3"/>
-<text class="cell" x="296" y="74">07</text>
-<path class="link" d="M152 88V146" marker-end="url(#sv)"/>
-<path class="link" d="M200 88V146" marker-end="url(#sv)"/>
-<path class="link" d="M248 88C248 118 312 118 312 146" marker-end="url(#sv)"/>
-<path class="link" d="M296 88C296 118 248 118 248 146" marker-end="url(#sv)"/>
-<rect class="f0" x="130" y="150" width="44" height="28" rx="3"/>
-<text class="cell" x="152" y="164">05</text>
-<rect class="f1" x="178" y="150" width="44" height="28" rx="3"/>
-<text class="cell" x="200" y="164">AC</text>
-<rect class="f0" x="226" y="150" width="44" height="28" rx="3"/>
-<text class="cell" x="248" y="164">07</text>
-<rect class="f1" x="290" y="150" width="44" height="28" rx="3"/>
-<text class="cell" x="312" y="164">02</text>
-<path class="bracket" d="M130 184V190H270V184"/>
-<text class="muted small mid" x="200" y="202">heads</text>
-<path class="bracket" d="M290 184V190H334V184"/>
-<text class="muted small mid" x="312" y="202">tail</text>
+<p><svg class="mlt-diagram" viewBox="0 0 710 268" role="img" aria-label="The payload of the example: the header 05, the parameter bytes 76 for start, 54 for ring, 00 for corner, 03 for line second and 10 for line, each with k_x in the low nibble and k_y in the high nibble, then the bit data 88 20 04 39 08 and five more bytes. The first five bytes are unpacked bit 0 first: the codewords of the start vertex 200 and 400 with k 6 and 7, then the first ring vertex 60 and 0 with k 4 and 5, then the x of the second ring vertex, 0, run across the byte boundaries in vertex order" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="rs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="row" x="0" y="54">payload</text>
+<text class="row" x="0" y="170">bits</text>
+<rect class="plain" x="130" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="147" y="54">05</text>
+<text class="muted small mid" x="147" y="14">header</text>
+<path class="bracket" d="M130 34V28H164V34"/>
+<rect class="plain" x="176" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="193" y="54">76</text>
+<rect class="plain" x="214" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="231" y="54">54</text>
+<rect class="plain" x="252" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="269" y="54">00</text>
+<rect class="plain" x="290" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="307" y="54">03</text>
+<rect class="plain" x="328" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="345" y="54">10</text>
+<text class="muted small mid" x="269" y="14">parameters</text>
+<path class="bracket" d="M176 34V28H362V34"/>
+<rect class="plain" x="378" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="400" y="54">88</text>
+<path class="link" d="M400 68C400 104 181 108 181 152" marker-end="url(#rs)"/>
+<rect class="plain" x="426" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="448" y="54">20</text>
+<path class="link" d="M448 68C448 104 293 108 293 152" marker-end="url(#rs)"/>
+<rect class="plain" x="474" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="496" y="54">04</text>
+<path class="link" d="M496 68C496 104 405 108 405 152" marker-end="url(#rs)"/>
+<rect class="plain" x="522" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="544" y="54">39</text>
+<path class="link" d="M544 68C544 104 517 108 517 152" marker-end="url(#rs)"/>
+<rect class="plain" x="570" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="592" y="54">08</text>
+<path class="link" d="M592 68C592 104 629 108 629 152" marker-end="url(#rs)"/>
+<text class="muted cell" x="632" y="54">...</text>
+<text class="muted small mid" x="512" y="14">bit data</text>
+<path class="bracket" d="M378 34V28H646V34"/>
+<text class="muted small mid" x="136" y="142">b0</text>
+<text class="muted small mid" x="227" y="142">b7</text>
+<rect class="f0" x="130" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="136.0" y="170">0</text>
+<rect class="f0" x="143" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="149.0" y="170">0</text>
+<rect class="f0" x="156" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="162.0" y="170">0</text>
+<rect class="f0" x="169" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="175.0" y="170">1</text>
+<rect class="f0" x="182" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="188.0" y="170">0</text>
+<rect class="f0" x="195" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="201.0" y="170">0</text>
+<rect class="f0" x="208" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="214.0" y="170">0</text>
+<rect class="f0" x="221" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="227.0" y="170">1</text>
+<rect class="f0" x="242" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="248.0" y="170">0</text>
+<rect class="f0" x="255" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="261.0" y="170">0</text>
+<rect class="f1" x="268" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="274.0" y="170">0</text>
+<rect class="f1" x="281" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="287.0" y="170">0</text>
+<rect class="f1" x="294" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="300.0" y="170">0</text>
+<rect class="f1" x="307" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="313.0" y="170">1</text>
+<rect class="f1" x="320" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="326.0" y="170">0</text>
+<rect class="f1" x="333" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="339.0" y="170">0</text>
+<rect class="f1" x="354" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="360.0" y="170">0</text>
+<rect class="f1" x="367" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="373.0" y="170">0</text>
+<rect class="f1" x="380" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="386.0" y="170">1</text>
+<rect class="f1" x="393" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="399.0" y="170">0</text>
+<rect class="f1" x="406" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="412.0" y="170">0</text>
+<rect class="f0" x="419" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="425.0" y="170">0</text>
+<rect class="f0" x="432" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="438.0" y="170">0</text>
+<rect class="f0" x="445" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="451.0" y="170">0</text>
+<rect class="f0" x="466" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="472.0" y="170">1</text>
+<rect class="f0" x="479" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="485.0" y="170">0</text>
+<rect class="f0" x="492" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="498.0" y="170">0</text>
+<rect class="f0" x="505" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="511.0" y="170">1</text>
+<rect class="f0" x="518" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="524.0" y="170">1</text>
+<rect class="f1" x="531" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="537.0" y="170">1</text>
+<rect class="f1" x="544" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="550.0" y="170">0</text>
+<rect class="f1" x="557" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="563.0" y="170">0</text>
+<rect class="f1" x="578" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="584.0" y="170">0</text>
+<rect class="f1" x="591" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="597.0" y="170">0</text>
+<rect class="f1" x="604" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="610.0" y="170">0</text>
+<rect class="f0" x="617" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="623.0" y="170">1</text>
+<rect class="f0" x="630" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="636.0" y="170">0</text>
+<rect class="f0" x="643" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="649.0" y="170">0</text>
+<rect class="f0" x="656" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="662.0" y="170">0</text>
+<rect class="f0" x="669" y="156" width="12" height="28" rx="3"/>
+<text class="cell small" x="675.0" y="170">0</text>
+<path class="bracket" d="M130 190V196H267V190"/>
+<text class="muted small mid" x="198" y="210">x 200</text>
+<path class="bracket" d="M268 190V196H418V190"/>
+<text class="muted small mid" x="343" y="210">y 400</text>
+<path class="bracket" d="M419 190V196H530V190"/>
+<text class="muted small mid" x="474" y="210">x 60</text>
+<path class="bracket" d="M531 190V196H616V190"/>
+<text class="muted small mid" x="573" y="210">y 0</text>
+<path class="bracket" d="M617 190V196H681V190"/>
+<text class="muted small mid" x="649" y="210">x 0</text>
+<path class="bracket" d="M130 228V234H418V228"/>
+<text class="muted small mid" x="274" y="248">start</text>
+<path class="bracket" d="M419 228V234H616V228"/>
+<text class="muted small mid" x="517" y="248">ring</text>
+<path class="bracket" d="M617 228V234H681V228"/>
+<text class="muted small mid" x="649" y="248">ring</text>
 </svg></p>
 </div>
 <div class="tabbed-block">
-<div class="language-text highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>values:        5   300   7
-</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>varint:        05 | AC 02 | 07
-</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>split varint:  05 AC 07 | 02
+<div class="language-text highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>parameters:   76 54 00 03 10           start, ring, corner, line second, line
+</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>start:        (200, 400) with k 6, 7   000 1 000100 | 000 1 0000100
+</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>ring:         (60, 0) with k 4, 5      000 1 0011 | 1 00000
+</span><span id="__span-33-4"><a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a>ring:         (0, 80) with k 4, 5      1 0000 | 00 1 00001
+</span><span id="__span-33-5"><a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>corner:       (0, 0) with k 0, 0       1 | 1
+</span><span id="__span-33-6"><a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>start:        (10, 10) with k 6, 7     1 010100 | 1 0101000
+</span><span id="__span-33-7"><a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a>line second:  (20, 0) with k 3, 0      00 1 001 | 1
+</span><span id="__span-33-8"><a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>line:         (0, 4) with k 0, 1       1 | 00 1 0
+</span><span id="__span-33-9"><a id="__codelineno-33-9" name="__codelineno-33-9" href="#__codelineno-33-9"></a>bit data:     88 20 04 39 08 84 57 2A C8 09
 </span></code></pre></div>
 </div>
 </div>
 </div>
-<h5 id="two-planes">Two planes<a class="headerlink" href="#two-planes" title="Link to this section">&para;</a></h5>
-<p>One byte per value, then the values that do not fit in it.
-A value below <code>255</code> is its own byte, and a value of <code>255</code> or more is <code>0xFF</code>.
-After the low bytes, every escaped value follows in order as the <a href="#varint">varint</a> of <code>value - 255</code>.
-That varint MUST be minimal, and the value MUST fit 32 bits.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="16:2"><input checked="checked" id="__tabbed_16_1" name="__tabbed_16" type="radio" /><input id="__tabbed_16_2" name="__tabbed_16" type="radio" /><div class="tabbed-labels"><label for="__tabbed_16_1">Bytes</label><label for="__tabbed_16_2">Values</label></div>
+<details class="note">
+<summary>Choosing k</summary>
+<p>The Rust encoder picks <code>k_x</code> and <code>k_y</code> separately for each class.
+For each axis, it adds up the codeword bits of the class's residuals for every <code>k</code> from <code>0</code> to <code>15</code>.
+It keeps the <code>k</code> with the fewest bits, and the lowest <code>k</code> on a tie.
+On triples, it picks <code>k_z</code> the same way, and sets the zero flag when every <code>z</code> residual of the class is <code>0</code>.</p>
+</details>
+<h4 id="run-alignment">Run alignment<a class="headerlink" href="#run-alignment" title="Link to this section">&para;</a></h4>
+<p>With header bit 5 set, the bit data pads with zero bits to the next byte boundary before the first vertex of every run and of every point feature.
+A point feature is a feature of type <code>Point</code>, <code>MultiPoint</code> or <code>Mesh</code>, and its first vertex is the first vertex its topology names.
+In a layer without offset streams, feature <code>i</code> is vertex <code>i</code>.
+A <code>TessPolygons</code> layer names no run and no point feature, so its bit data pads only at the end.</p>
+<p>The padding comes before the vertex whether or not the vertex has a codeword, so a <a href="#shared-vertices">shared vertex</a> pads too.
+Padding at a byte boundary adds no bit, so the first vertex never pads, and boundaries with no codeword between them pad once.
+Every padding bit MUST be <code>0</code>.
+<code>byte_len</code>, where present, counts the padding bits.
+The counts, the parameter bytes, the copy ops and the reference bits are the same as without bit 5.</p>
+<p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fmix_line_mpt_polyh_pt_run_aligned.mlt&amp;at=vertices" target="_blank">View example</a> - a line, a multipoint, a polygon with a hole and a point, each starting on a byte.</p>
+<p>A line part of three vertices, a <code>MultiPoint</code> of two points and a <code>Point</code>, with the previous-vertex guesses:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="16:2"><input checked="checked" id="__tabbed_16_1" name="__tabbed_16" type="radio" /><input id="__tabbed_16_2" name="__tabbed_16" type="radio" /><div class="tabbed-labels"><label for="__tabbed_16_1">Values</label><label for="__tabbed_16_2">Payload</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p><svg class="mlt-diagram" viewBox="0 0 710 150" role="img" aria-label="5, 300, 7, 255 and 70000 as two planes: the low bytes 05 FF 07 FF FF, then the varints of 300, 255 and 70000 less 255: 2D, 00 and F1 A0 04" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="tp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker><marker id="tp-t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
-<text class="row" x="0" y="14">values</text>
-<text class="row" x="0" y="104">bytes</text>
-<rect class="f0" x="130" y="0" width="44" height="28" rx="3"/>
-<text class="cell" x="152" y="14">5</text>
-<rect class="f1" x="178" y="0" width="44" height="28" rx="3"/>
-<text class="cell" x="200" y="14">300</text>
-<rect class="f0" x="226" y="0" width="44" height="28" rx="3"/>
-<text class="cell" x="248" y="14">7</text>
-<rect class="f1" x="274" y="0" width="44" height="28" rx="3"/>
-<text class="cell" x="296" y="14">255</text>
-<rect class="f1" x="322" y="0" width="44" height="28" rx="3"/>
-<text class="cell" x="344" y="14">70000</text>
-<path class="link" d="M152 28V86" marker-end="url(#tp)"/>
-<path class="link" d="M200 28V86" marker-end="url(#tp)"/>
-<path class="link" d="M248 28V86" marker-end="url(#tp)"/>
-<path class="link" d="M296 28V86" marker-end="url(#tp)"/>
-<path class="link" d="M344 28V86" marker-end="url(#tp)"/>
-<path class="link t1" d="M200 28C200 60 406 54 406 86" marker-end="url(#tp-t1)"/>
-<path class="link t1" d="M296 28C296 60 454 54 454 86" marker-end="url(#tp-t1)"/>
-<path class="link t1" d="M344 28C344 60 550 54 550 86" marker-end="url(#tp-t1)"/>
-<rect class="f0" x="130" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="152" y="104">05</text>
-<rect class="f1" x="178" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="200" y="104">FF</text>
-<rect class="f0" x="226" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="248" y="104">07</text>
-<rect class="f1" x="274" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="296" y="104">FF</text>
-<rect class="f1" x="322" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="344" y="104">FF</text>
-<rect class="f1" x="384" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="406" y="104">2D</text>
-<rect class="f1" x="432" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="454" y="104">00</text>
-<rect class="f1" x="480" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="502" y="104">F1</text>
-<rect class="f1" x="528" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="550" y="104">A0</text>
-<rect class="f1" x="576" y="90" width="44" height="28" rx="3"/>
-<text class="cell" x="598" y="104">04</text>
-<path class="bracket" d="M130 124V130H366V124"/>
-<text class="muted small mid" x="248" y="142">low bytes</text>
-<path class="bracket" d="M384 124V130H428V124"/>
-<text class="muted small mid" x="406" y="142">45</text>
-<path class="bracket" d="M432 124V130H476V124"/>
-<text class="muted small mid" x="454" y="142">0</text>
-<path class="bracket" d="M480 124V130H620V124"/>
-<text class="muted small mid" x="550" y="142">69745</text>
-</svg></p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>vertices:     (10, 10)  (12, 11)     (15, 13)  (40, 40)  (41, 42)  (39, 41)
+</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>class:        start     line second  line      point     point     point
+</span><span id="__span-34-3"><a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>feature:      line                             multipoint          point
+</span><span id="__span-34-4"><a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a>zigzag:       (20, 20)  (4, 2)       (6, 4)    (50, 54)  (2, 4)    (3, 1)
+</span></code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="language-text highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>values:     5   300   7   255   70000
-</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>low bytes:  05 FF 07 FF FF
-</span><span id="__span-34-3"><a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>varints:    2D | 00 | F1 A0 04
+<div class="language-text highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>header:       20
+</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>parameters:   33 33 01 12           start, point, line second, line
+</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>bit data:     24 49 54 02           line part: 27 bits, 5 padding bits
+</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>              40 01 5D 09           multipoint: 28 bits, 4 padding bits
+</span><span id="__span-35-5"><a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>              37                    point: 8 bits
+</span><span id="__span-35-6"><a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>payload:      20 33 33 01 12 24 49 54 02 40 01 5D 09 37
 </span></code></pre></div>
 </div>
 </div>
 </div>
+<p>Without bit 5, the bit data of the same vertices is <code>24 49 54 02 0A E8 CA 1B</code>.</p>
+<details class="note">
+<summary>Why run alignment</summary>
+<p>A changed residual changes its codeword length, which shifts every later bit of unaligned bit data.
+A binary diff between two versions of a tile then grows with the bytes after the edit.
+With bit 5, the shift ends at the next run or point feature.</p>
+</details>
 <h4 id="predicted-example">Example<a class="headerlink" href="#predicted-example" title="Link to this section">&para;</a></h4>
 <p>A rectangle, then a line part of three vertices, with the run-start guess and the line guess <code>2</code>:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="17:3"><input checked="checked" id="__tabbed_17_1" name="__tabbed_17" type="radio" /><input id="__tabbed_17_2" name="__tabbed_17" type="radio" /><input id="__tabbed_17_3" name="__tabbed_17" type="radio" /><div class="tabbed-labels"><label for="__tabbed_17_1">Vertices</label><label for="__tabbed_17_2">Values</label><label for="__tabbed_17_3">Payload</label></div>
@@ -3192,21 +3443,325 @@ That varint MUST be minimal, and the value MUST fit 32 bits.</p>
 </svg></p>
 </div>
 <div class="tabbed-block">
-<div class="language-text highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>vertices:     (100, 200)  (130, 200)  (130, 240)  (100, 240)  (105, 205)  (115, 205)    (125, 207)
-</span><span id="__span-35-2"><a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>class:        start       ring        ring        corner      start       line second   line
-</span><span id="__span-35-3"><a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>guess:        (0, 0)      (100, 200)  (130, 200)  (100, 240)  (100, 200)  (105, 205)    (125, 205)
-</span><span id="__span-35-4"><a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>residual:     (100, 200)  (30, 0)     (0, 40)     (0, 0)      (5, 5)      (10, 0)       (0, 2)
-</span><span id="__span-35-5"><a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>zigzag:       (200, 400)  (60, 0)     (0, 80)     (0, 0)      (10, 10)    (20, 0)       (0, 4)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>vertices:     (100, 200)  (130, 200)  (130, 240)  (100, 240)  (105, 205)  (115, 205)    (125, 207)
+</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>class:        start       ring        ring        corner      start       line second   line
+</span><span id="__span-36-3"><a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a>guess:        (0, 0)      (100, 200)  (130, 200)  (100, 240)  (100, 200)  (105, 205)    (125, 205)
+</span><span id="__span-36-4"><a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>residual:     (100, 200)  (30, 0)     (0, 40)     (0, 0)      (5, 5)      (10, 0)       (0, 2)
+</span><span id="__span-36-5"><a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>zigzag:       (200, 400)  (60, 0)     (0, 80)     (0, 0)      (10, 10)    (20, 0)       (0, 4)
 </span></code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="language-text highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>header:       05
-</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>start:        C8 90 0A 0A | 01 03
-</span><span id="__span-36-3"><a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a>ring:         3C 00 00 50
-</span><span id="__span-36-4"><a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>corner:       00 00
-</span><span id="__span-36-5"><a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>line second:  14 00
-</span><span id="__span-36-6"><a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>line:         00 04
-</span><span id="__span-36-7"><a id="__codelineno-36-7" name="__codelineno-36-7" href="#__codelineno-36-7"></a>payload:      05 C8 90 0A 0A 01 03 3C 00 00 50 00 00 14 00 00 04
+<div class="language-text highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>header:       05
+</span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>parameters:   76 54 00 03 10
+</span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>bit data:     88 20 04 39 08 84 57 2A C8 09
+</span><span id="__span-37-4"><a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a>payload:      05 76 54 00 03 10 88 20 04 39 08 84 57 2A C8 09
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<h4 id="predicted-triples">Triples<a class="headerlink" href="#predicted-triples" title="Link to this section">&para;</a></h4>
+<p>On <a href="../specification/v2/#z-coordinates"><code>(x, y, z)</code> triples</a>, every guess takes <code>z</code> from the same vertices as <code>x</code> and <code>y</code>, component by component.
+The z axis byte precedes the payload, and the payload does not read it.</p>
+<p>Each class that holds a residual has a z parameter byte right after its parameter byte:</p>
+<table>
+<thead>
+<tr>
+<th>Bits</th>
+<th>Field</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0-3</td>
+<td><code>k_z</code></td>
+<td><code>0</code> to <code>15</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>zero flag</td>
+<td><code>1</code> every <code>z</code> residual of the class is <code>0</code> and has no codeword</td>
+</tr>
+<tr>
+<td>5-7</td>
+<td>reserved</td>
+<td><code>0</code></td>
+</tr>
+</tbody>
+</table>
+<p>A z parameter byte with a reserved bit set, or with the zero flag set and a nonzero <code>k_z</code>, MUST be rejected.</p>
+<p>The codewords of a vertex are <code>x</code>, <code>y</code>, then <code>z</code> with the <code>k_z</code> of its class, unless the class has the zero flag.
+A <a href="#vertex-copies">copy</a> or a <a href="#line-endpoint-references">line endpoint reference</a> writes the whole vertex, <code>z</code> included.</p>
+<p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fz_line_flat_predicted.mlt&amp;at=vertices" target="_blank">View example</a> - a contour line at 25 m, whose classes after <code>start</code> have the zero flag.</p>
+<p>A line at 25 m on a 1 dm grid, with the previous-vertex guesses:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="18:2"><input checked="checked" id="__tabbed_18_1" name="__tabbed_18" type="radio" /><input id="__tabbed_18_2" name="__tabbed_18" type="radio" /><div class="tabbed-labels"><label for="__tabbed_18_1">Values</label><label for="__tabbed_18_2">Payload</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="language-text highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>vertices:     (100, 200, 250)  (110, 205, 250)  (120, 210, 250)  (135, 212, 250)
+</span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a>class:        start            line second      line             line
+</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>guess:        (0, 0, 0)        (100, 200, 250)  (110, 205, 250)  (120, 210, 250)
+</span><span id="__span-38-4"><a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a>residual:     (100, 200, 250)  (10, 5, 0)       (10, 5, 0)       (15, 2, 0)
+</span><span id="__span-38-5"><a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a>zigzag:       (200, 400, 500)  (20, 10, 0)      (20, 10, 0)      (30, 4, 0)
+</span></code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="language-text highlight"><pre><span></span><code><span id="__span-39-1"><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>header:       00
+</span><span id="__span-39-2"><a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a>parameters:   87 08 23 10 24 10                 start, line second, line
+</span><span id="__span-39-3"><a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a>start:        (200, 400, 500) with k 7, 8, 8    0 1 0001001 | 0 1 00001001 | 0 1 00101111
+</span><span id="__span-39-4"><a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a>line second:  (20, 10) with k 3, 2, zero flag   00 1 001 | 00 1 01
+</span><span id="__span-39-5"><a id="__codelineno-39-5" name="__codelineno-39-5" href="#__codelineno-39-5"></a>line:         (20, 10) with k 4, 2, zero flag   0 1 0010 | 00 1 01
+</span><span id="__span-39-6"><a id="__codelineno-39-6" name="__codelineno-39-6" href="#__codelineno-39-6"></a>line:         (30, 4) with k 4, 2, zero flag    0 1 0111 | 0 1 00
+</span><span id="__span-39-7"><a id="__codelineno-39-7" name="__codelineno-39-7" href="#__codelineno-39-7"></a>bit data:     22 85 94 9E A4 12 D5 05
+</span><span id="__span-39-8"><a id="__codelineno-39-8" name="__codelineno-39-8" href="#__codelineno-39-8"></a>payload:      00 87 08 23 10 24 10 22 85 94 9E A4 12 D5 05
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<h4 id="shared-vertices">Shared vertices<a class="headerlink" href="#shared-vertices" title="Link to this section">&para;</a></h4>
+<p>A shared vertex is copied from, or refers to, a vertex decoded before it, and has no residual.</p>
+<p>With header bit 3 or 4 set, the counts hold one varint for each class that has a vertex, in class order.
+Each count is the number of shared vertices of its class.
+A class with no vertex has no count.</p>
+<p>Every varint of the counts, <code>ops_len</code> and the copy ops MUST be minimal.
+A count larger than the vertex count of its class MUST be rejected.</p>
+<h5 id="vertex-copies">Vertex copies<a class="headerlink" href="#vertex-copies" title="Link to this section">&para;</a></h5>
+<p>A copy writes <code>n</code> consecutive vertices of the buffer from vertices decoded before them.
+Each op is three varints:</p>
+<table>
+<thead>
+<tr>
+<th>Varint</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gap</code></td>
+<td>the vertices between the end of the previous copy, or vertex <code>0</code>, and the first vertex <code>d</code> of this copy</td>
+</tr>
+<tr>
+<td><code>dist &lt;&lt; 1 \| backward</code></td>
+<td>the source starts at vertex <code>d - dist</code>, and steps backwards when <code>backward</code> is <code>1</code></td>
+</tr>
+<tr>
+<td><code>n - 1</code></td>
+<td>the number of vertices copied, less one</td>
+</tr>
+</tbody>
+</table>
+<p>Copy vertex <code>k</code> is written to <code>d + k</code> from source vertex <code>s[k]</code>, with <code>s[0] = d - dist</code>.
+When <code>s[0]</code> is in a ring, <code>s[k + 1]</code> is the next vertex of that ring after <code>s[k]</code>, and the last vertex wraps to the first.
+Backwards it is the vertex before <code>s[k]</code>, and the first vertex wraps to the last.
+When <code>s[0]</code> is in no ring, <code>s[k + 1]</code> is <code>s[k] + 1</code>, or <code>s[k] - 1</code> backwards.
+The destination may cross runs and features.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="19:2"><input checked="checked" id="__tabbed_19_1" name="__tabbed_19" type="radio" /><input id="__tabbed_19_2" name="__tabbed_19" type="radio" /><div class="tabbed-labels"><label for="__tabbed_19_1">Copies</label><label for="__tabbed_19_2">Values</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p><svg class="mlt-diagram" viewBox="0 0 710 510" role="img" aria-label="Three copy ops over a vertex buffer: a line repeated after a point, copied forwards; a wall shared by two squares, copied backwards; and a forward copy that wraps from the last vertex of its source ring to the first" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="vc-t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="row" x="0" y="68">forward</text>
+<rect class="f0" x="92" y="54" width="72" height="28" rx="3"/>
+<text class="cell" x="128" y="68">(0, 0)</text>
+<text class="muted small mid" x="128" y="94">0</text>
+<rect class="f0" x="168" y="54" width="72" height="28" rx="3"/>
+<text class="cell" x="204" y="68">(7, 3)</text>
+<text class="muted small mid" x="204" y="94">1</text>
+<rect class="f0" x="244" y="54" width="72" height="28" rx="3"/>
+<text class="cell" x="280" y="68">(9, 8)</text>
+<text class="muted small mid" x="280" y="94">2</text>
+<rect class="plain" x="320" y="54" width="72" height="28" rx="3"/>
+<text class="cell" x="356" y="68">(50, 50)</text>
+<text class="muted small mid" x="356" y="94">3</text>
+<rect class="f1" x="396" y="54" width="72" height="28" rx="3"/>
+<text class="cell" x="432" y="68">(0, 0)</text>
+<text class="muted small mid" x="432" y="94">4</text>
+<rect class="f1" x="472" y="54" width="72" height="28" rx="3"/>
+<text class="cell" x="508" y="68">(7, 3)</text>
+<text class="muted small mid" x="508" y="94">5</text>
+<rect class="f1" x="548" y="54" width="72" height="28" rx="3"/>
+<text class="cell" x="584" y="68">(9, 8)</text>
+<text class="muted small mid" x="584" y="94">6</text>
+<path class="link t1" d="M134 54C134 22 426 22 426 50" marker-end="url(#vc-t1)"/>
+<path class="link t1" d="M210 54C210 16 502 16 502 50" marker-end="url(#vc-t1)"/>
+<path class="link t1" d="M286 54C286 10 578 10 578 50" marker-end="url(#vc-t1)"/>
+<path class="bracket" d="M92 104V110H316V104"/>
+<text class="muted small mid" x="204" y="122">line</text>
+<path class="bracket" d="M320 104V110H392V104"/>
+<text class="muted small mid" x="356" y="122">point</text>
+<path class="bracket" d="M396 104V110H620V104"/>
+<text class="muted small mid" x="508" y="122">line</text>
+<rect class="plain" x="92" y="140" width="32" height="24" rx="3"/>
+<text class="cell" x="108" y="152">04</text>
+<rect class="plain" x="128" y="140" width="32" height="24" rx="3"/>
+<text class="cell" x="144" y="152">08</text>
+<rect class="plain" x="164" y="140" width="32" height="24" rx="3"/>
+<text class="cell" x="180" y="152">02</text>
+<text class="muted" x="208" y="152">gap 4, dist 4, n 3</text>
+<text class="muted small" x="0" y="152">op</text>
+<text class="row" x="0" y="240">backward</text>
+<rect class="plain" x="92" y="226" width="72" height="28" rx="3"/>
+<text class="cell" x="128" y="240">(0, 0)</text>
+<text class="muted small mid" x="128" y="266">0</text>
+<rect class="f0" x="168" y="226" width="72" height="28" rx="3"/>
+<text class="cell" x="204" y="240">(10, 0)</text>
+<text class="muted small mid" x="204" y="266">1</text>
+<rect class="f0" x="244" y="226" width="72" height="28" rx="3"/>
+<text class="cell" x="280" y="240">(10, 10)</text>
+<text class="muted small mid" x="280" y="266">2</text>
+<rect class="plain" x="320" y="226" width="72" height="28" rx="3"/>
+<text class="cell" x="356" y="240">(0, 10)</text>
+<text class="muted small mid" x="356" y="266">3</text>
+<rect class="f1" x="396" y="226" width="72" height="28" rx="3"/>
+<text class="cell" x="432" y="240">(10, 10)</text>
+<text class="muted small mid" x="432" y="266">4</text>
+<rect class="f1" x="472" y="226" width="72" height="28" rx="3"/>
+<text class="cell" x="508" y="240">(10, 0)</text>
+<text class="muted small mid" x="508" y="266">5</text>
+<rect class="plain" x="548" y="226" width="72" height="28" rx="3"/>
+<text class="cell" x="584" y="240">(20, 0)</text>
+<text class="muted small mid" x="584" y="266">6</text>
+<rect class="plain" x="624" y="226" width="72" height="28" rx="3"/>
+<text class="cell" x="660" y="240">(20, 10)</text>
+<text class="muted small mid" x="660" y="266">7</text>
+<path class="link t1" d="M286 226C286 206 426 206 426 222" marker-end="url(#vc-t1)"/>
+<path class="link t1" d="M210 226C210 188 502 188 502 222" marker-end="url(#vc-t1)"/>
+<path class="bracket" d="M92 276V282H392V276"/>
+<text class="muted small mid" x="242" y="294">ring</text>
+<path class="bracket" d="M396 276V282H696V276"/>
+<text class="muted small mid" x="546" y="294">ring</text>
+<rect class="plain" x="92" y="312" width="32" height="24" rx="3"/>
+<text class="cell" x="108" y="324">04</text>
+<rect class="plain" x="128" y="312" width="32" height="24" rx="3"/>
+<text class="cell" x="144" y="324">05</text>
+<rect class="plain" x="164" y="312" width="32" height="24" rx="3"/>
+<text class="cell" x="180" y="324">01</text>
+<text class="muted" x="208" y="324">gap 4, dist 2, n 2</text>
+<text class="muted small" x="0" y="324">op</text>
+<text class="row" x="0" y="412">wrap</text>
+<rect class="f0" x="92" y="398" width="72" height="28" rx="3"/>
+<text class="cell" x="128" y="412">(0, 0)</text>
+<text class="muted small mid" x="128" y="438">0</text>
+<rect class="f0" x="168" y="398" width="72" height="28" rx="3"/>
+<text class="cell" x="204" y="412">(10, 0)</text>
+<text class="muted small mid" x="204" y="438">1</text>
+<rect class="plain" x="244" y="398" width="72" height="28" rx="3"/>
+<text class="cell" x="280" y="412">(10, 10)</text>
+<text class="muted small mid" x="280" y="438">2</text>
+<rect class="f0" x="320" y="398" width="72" height="28" rx="3"/>
+<text class="cell" x="356" y="412">(0, 10)</text>
+<text class="muted small mid" x="356" y="438">3</text>
+<rect class="f1" x="396" y="398" width="72" height="28" rx="3"/>
+<text class="cell" x="432" y="412">(0, 10)</text>
+<text class="muted small mid" x="432" y="438">4</text>
+<rect class="f1" x="472" y="398" width="72" height="28" rx="3"/>
+<text class="cell" x="508" y="412">(0, 0)</text>
+<text class="muted small mid" x="508" y="438">5</text>
+<rect class="f1" x="548" y="398" width="72" height="28" rx="3"/>
+<text class="cell" x="584" y="412">(10, 0)</text>
+<text class="muted small mid" x="584" y="438">6</text>
+<rect class="plain" x="624" y="398" width="72" height="28" rx="3"/>
+<text class="cell" x="660" y="412">(5, -20)</text>
+<text class="muted small mid" x="660" y="438">7</text>
+<path class="link t1" d="M362 398C362 384 426 384 426 394" marker-end="url(#vc-t1)"/>
+<path class="link t1" d="M134 398C134 354 502 354 502 394" marker-end="url(#vc-t1)"/>
+<path class="link t1" d="M210 398C210 348 578 348 578 394" marker-end="url(#vc-t1)"/>
+<path class="bracket" d="M92 448V454H392V448"/>
+<text class="muted small mid" x="242" y="466">ring</text>
+<path class="bracket" d="M396 448V454H696V448"/>
+<text class="muted small mid" x="546" y="466">ring</text>
+<rect class="plain" x="92" y="484" width="32" height="24" rx="3"/>
+<text class="cell" x="108" y="496">04</text>
+<rect class="plain" x="128" y="484" width="32" height="24" rx="3"/>
+<text class="cell" x="144" y="496">02</text>
+<rect class="plain" x="164" y="484" width="32" height="24" rx="3"/>
+<text class="cell" x="180" y="496">02</text>
+<text class="muted" x="208" y="496">gap 4, dist 1, n 3</text>
+<text class="muted small" x="0" y="496">op</text>
+</svg></p>
+</div>
+<div class="tabbed-block">
+<div class="language-text highlight"><pre><span></span><code><span id="__span-40-1"><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>forward:   (0, 0) (7, 3) (9, 8) (50, 50) (0, 0) (7, 3) (9, 8)
+</span><span id="__span-40-2"><a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a>           op 04 08 02     gap 4, dist 4, n 3: vertices 0 1 2 to 4 5 6
+</span><span id="__span-40-3"><a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a>backward:  (0, 0) (10, 0) (10, 10) (0, 10) (10, 10) (10, 0) (20, 0) (20, 10)
+</span><span id="__span-40-4"><a id="__codelineno-40-4" name="__codelineno-40-4" href="#__codelineno-40-4"></a>           op 04 05 01     gap 4, dist 2, n 2: vertices 2 1 to 4 5
+</span><span id="__span-40-5"><a id="__codelineno-40-5" name="__codelineno-40-5" href="#__codelineno-40-5"></a>wrap:      (0, 0) (10, 0) (10, 10) (0, 10) (0, 10) (0, 0) (10, 0) (5, -20)
+</span><span id="__span-40-6"><a id="__codelineno-40-6" name="__codelineno-40-6" href="#__codelineno-40-6"></a>           op 04 02 02     gap 4, dist 1, n 3: vertices 3 0 1 to 4 5 6
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<p>A copy MUST be rejected when:</p>
+<ul>
+<li><code>dist</code> is <code>0</code> or larger than <code>d</code>,</li>
+<li>it ends past the last vertex,</li>
+<li>a source vertex lies before vertex <code>0</code> or is not decoded before the vertex it writes, or</li>
+<li><code>n</code> is <code>1</code> and <code>backward</code> is <code>1</code>.</li>
+</ul>
+<h5 id="line-endpoint-references">Line endpoint references<a class="headerlink" href="#line-endpoint-references" title="Link to this section">&para;</a></h5>
+<p>The first vertex of every line part, and its last when the part has two or more vertices, may refer to a vertex of an earlier line part.
+The line slots are the vertices of all earlier line parts in buffer order.
+Ring and point vertices take no slot.</p>
+<p>Such an endpoint takes a flag when the line slots hold a vertex and no copy writes it.
+On a flag of <code>1</code>, an index follows, and the vertex is the slot it names.
+An index into <code>n</code> slots takes <code>ceil(log2 n)</code> bits, and none for one slot.
+Any slot that holds the position is valid.</p>
+<p>The flags and indexes are written most significant bit first, in decoding order, and the last byte is padded with zeros.
+An index past the slots, a missing bit, a set padding bit or a byte left over MUST be rejected.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="20:2"><input checked="checked" id="__tabbed_20_1" name="__tabbed_20" type="radio" /><input id="__tabbed_20_2" name="__tabbed_20" type="radio" /><div class="tabbed-labels"><label for="__tabbed_20_1">Bits</label><label for="__tabbed_20_2">Values</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p><svg class="mlt-diagram" viewBox="0 0 710 224" role="img" aria-label="Line part C (200, 100) (300, 100) fills slots 0 and 1, and line part D starts with a reference to slot 1, written as flag 1 and index 1, then flag 0 for its last vertex: reference byte C0" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="lr-t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="row" x="0" y="50">vertices</text>
+<rect class="f0" x="130" y="36" width="88" height="28" rx="3"/>
+<text class="cell" x="174" y="50">(200, 100)</text>
+<rect class="f0" x="222" y="36" width="88" height="28" rx="3"/>
+<text class="cell" x="266" y="50">(300, 100)</text>
+<rect class="f1" x="314" y="36" width="88" height="28" rx="3"/>
+<text class="cell" x="358" y="50">(300, 100)</text>
+<rect class="plain" x="406" y="36" width="88" height="28" rx="3"/>
+<text class="cell" x="450" y="50">(300, 200)</text>
+<path class="link t1" d="M272 36C272 14 352 14 352 32" marker-end="url(#lr-t1)"/>
+<text class="muted small mid" x="174" y="78">slot 0</text>
+<text class="muted small mid" x="266" y="78">slot 1</text>
+<path class="bracket" d="M130 88V94H310V88"/>
+<text class="muted small mid" x="220" y="108">part C</text>
+<path class="bracket" d="M314 88V94H494V88"/>
+<text class="muted small mid" x="404" y="108">part D</text>
+<text class="row" x="0" y="174">bits</text>
+<text class="muted small mid" x="154" y="134">D0 flag</text>
+<path class="bracket" d="M130 154V148H178V154"/>
+<text class="muted small mid" x="206" y="134">index</text>
+<path class="bracket" d="M182 154V148H230V154"/>
+<text class="muted small mid" x="258" y="134">D1 flag</text>
+<path class="bracket" d="M234 154V148H282V154"/>
+<text class="muted small mid" x="388" y="134">padding</text>
+<path class="bracket" d="M286 154V148H542V154"/>
+<rect class="f1" x="130" y="160" width="48" height="28" rx="3"/>
+<text class="cell" x="154" y="174">1</text>
+<rect class="f1" x="182" y="160" width="48" height="28" rx="3"/>
+<text class="cell" x="206" y="174">1</text>
+<rect class="plain" x="234" y="160" width="48" height="28" rx="3"/>
+<text class="cell" x="258" y="174">0</text>
+<rect class="plain" x="286" y="160" width="48" height="28" rx="3"/>
+<text class="cell muted" x="310" y="174">0</text>
+<rect class="plain" x="338" y="160" width="48" height="28" rx="3"/>
+<text class="cell muted" x="362" y="174">0</text>
+<rect class="plain" x="390" y="160" width="48" height="28" rx="3"/>
+<text class="cell muted" x="414" y="174">0</text>
+<rect class="plain" x="442" y="160" width="48" height="28" rx="3"/>
+<text class="cell muted" x="466" y="174">0</text>
+<rect class="plain" x="494" y="160" width="48" height="28" rx="3"/>
+<text class="cell muted" x="518" y="174">0</text>
+<path class="bracket" d="M130 194V200H542V194"/>
+<text class="bold mid" x="336" y="214">C0</text>
+</svg></p>
+</div>
+<div class="tabbed-block">
+<div class="language-text highlight"><pre><span></span><code><span id="__span-41-1"><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>part C:      (200, 100) (300, 100)     slots 0 and 1
+</span><span id="__span-41-2"><a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a>part D:      (300, 100) (300, 200)
+</span><span id="__span-41-3"><a id="__codelineno-41-3" name="__codelineno-41-3" href="#__codelineno-41-3"></a>bits:        1 1 0 00000               D0: flag 1, index 1 of 2 slots | D1: flag 0
+</span><span id="__span-41-4"><a id="__codelineno-41-4" name="__codelineno-41-4" href="#__codelineno-41-4"></a>references:  C0
 </span></code></pre></div>
 </div>
 </div>
@@ -3215,19 +3770,51 @@ That varint MUST be minimal, and the value MUST fit 32 bits.</p>
 <ol>
 <li>Read the header byte.</li>
 <li>Derive the runs from the topology, then the class of every vertex and the vertex count of every class.</li>
-<li>Read the class streams that hold a residual, in stream order.</li>
-<li>Decode the vertices in buffer order: each vertex is its guess plus the next residual of its class stream, with the zigzag undone.</li>
-<li>Check that every class stream is consumed exactly.</li>
+<li>With copies or line refs (bit 3 or 4), read the counts.
+   The residual count of a class is its vertex count less its count.</li>
+<li>With copies and line refs (bits 3 and 4), read <code>ops_len</code>.</li>
+<li>Read the parameter byte of every class that holds a residual, in class order, each followed by its z parameter byte on triples.</li>
+<li>With copies or line refs, read <code>byte_len</code>.</li>
+<li>Take the bit data, then the copy ops and the reference bits from the rest of the payload.</li>
+<li>Decode the vertices in buffer order:<ol>
+<li>With bit 5, at the first vertex of a run or a point feature, skip the bit data to the next byte boundary.</li>
+<li>A vertex an op covers is the next vertex of its source.</li>
+<li>Otherwise, a line part endpoint with a flag of <code>1</code> is the slot its index names.</li>
+<li>Otherwise, the vertex is its guess plus the next residual in the bit data, read with the parameters of its class, with the zigzag undone.</li>
 </ol>
-<p>A class stream with a residual left over, or too few, MUST be rejected.</p>
+</li>
+<li>Check that the bit data, the copy ops and the reference bits are consumed exactly.</li>
+</ol>
+<p>Two squares that share a wall, then two line parts that meet, with the run-start guess, copies and line references:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-42-1"><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>vertices:    (0, 0) (100, 0) (100, 100) (0, 100)        ring A
+</span><span id="__span-42-2"><a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a>             (100, 100) (100, 0) (200, 0) (200, 100)    ring B
+</span><span id="__span-42-3"><a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a>             (200, 100) (300, 100)                      line part C
+</span><span id="__span-42-4"><a id="__codelineno-42-4" name="__codelineno-42-4" href="#__codelineno-42-4"></a>             (300, 100) (300, 200)                      line part D
+</span><span id="__span-42-5"><a id="__codelineno-42-5" name="__codelineno-42-5" href="#__codelineno-42-5"></a>
+</span><span id="__span-42-6"><a id="__codelineno-42-6" name="__codelineno-42-6" href="#__codelineno-42-6"></a>header:      19
+</span><span id="__span-42-7"><a id="__codelineno-42-7" name="__codelineno-42-7" href="#__codelineno-42-7"></a>counts:      02 01 00 00                  start (B0, D0), ring (B1), corner, line second
+</span><span id="__span-42-8"><a id="__codelineno-42-8" name="__codelineno-42-8" href="#__codelineno-42-8"></a>ops_len:     03
+</span><span id="__span-42-9"><a id="__codelineno-42-9" name="__codelineno-42-9" href="#__codelineno-42-9"></a>parameters:  06 57 00 66                  start, ring, corner, line second
+</span><span id="__span-42-10"><a id="__codelineno-42-10" name="__codelineno-42-10" href="#__codelineno-42-10"></a>byte_len:    0E
+</span><span id="__span-42-11"><a id="__codelineno-42-11" name="__codelineno-42-11" href="#__codelineno-42-11"></a>bit data:    81 22 83 00 20 5A 64 30 22 11 09 04 10 01
+</span><span id="__span-42-12"><a id="__codelineno-42-12" name="__codelineno-42-12" href="#__codelineno-42-12"></a>                                          A0 A1 A2 A3, B2 B3, C0 C1, D1
+</span><span id="__span-42-13"><a id="__codelineno-42-13" name="__codelineno-42-13" href="#__codelineno-42-13"></a>copy op:     04 05 01                     gap 4, dist 2 backward, n 2: A2 A1 to B0 B1
+</span><span id="__span-42-14"><a id="__codelineno-42-14" name="__codelineno-42-14" href="#__codelineno-42-14"></a>references:  C0                           D0: flag 1, index 1 of 2 slots | D1: flag 0
+</span></code></pre></div>
+<p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fpoly_shared_wall_predicted.mlt&amp;at=vertices" target="_blank">View example</a> - three polygons, two of which share a wall of seven vertices.</p>
 <details class="note">
 <summary>Rust encoder</summary>
-<p><code>mlt convert --predicted-vertices</code>, and <code>--profile min_size</code> under v2, let the encoder race predicted vertices against the other vertex encodings.
-It chooses the start and line guess per layer: it measures every pair by its stored bytes and keeps the smallest, with the lowest header byte on a tie.</p>
+<p>Under v2, every profile races predicted vertices against the other vertex encodings.
+<code>--profile fast_encoding</code> writes them with start guess <code>1</code> and line guess <code>1</code>, and shares no vertex.
+<code>--profile diffable</code> sets bit 5.
+The other profiles plan copies greedily: from each vertex it tries the latest 32 earlier vertices at the same position, both ways, and keeps the copy of two or more vertices that saves the most residual bytes over its op.
+A line endpoint refers to the first slot that holds its position.
+It prices each of the six guess pairs with no sharing, copies, line references and both.
+It writes the shortest, with the lowest header byte on a tie.</p>
 </details>
 <details class="note">
 <summary>Sources</summary>
-<p>The streams follow the vertex-buffer pipeline of <a href="https://turtelll.github.io/Thesis/">Turtelll's thesis</a>, and the classes follow <a href="https://github.com/maplibre/maplibre-tile-spec/discussions/1921#discussioncomment-19862670">mactrem's proposal</a>.</p>
+<p>The streams follow the vertex-buffer pipeline of <a href="https://turtelll.github.io/Thesis/">Turtelll's thesis</a>, and the classes and <a href="#vertex-copies">vertex copies</a> follow <a href="https://github.com/maplibre/maplibre-tile-spec/discussions/1921#discussioncomment-19862670">mactrem's proposal</a>.</p>
 </details>
 
 
