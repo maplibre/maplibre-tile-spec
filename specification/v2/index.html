@@ -1001,7 +1001,7 @@ It also changes the byte layout to make tiles smaller.</p>
 <li><strong>Uniform geometry type.</strong> A layer where every feature has the same geometry type stores that type in the header and no geometry type stream. See <a href="#uniform-geometry-type">uniform geometry type</a>.</li>
 <li><strong>Cheaper nulls.</strong> The presence of a column is stored as a bitmap or byte RLE and can be shared between columns. See <a href="#presence-encodings">presence encodings</a>.</li>
 <li><strong>Smaller triangles.</strong> A tessellated layer stores about two bits per triangle and one index per outline vertex, instead of three indices per triangle. See <a href="#triangle-trees">triangle trees</a>.</li>
-<li><strong>More encodings.</strong> Bit packing, <code>Int8</code> and <code>UInt8</code> columns, <a href="../../encodings/#alp">ALP</a> for floats and <a href="../../encodings/#front-coding">front coding</a> for strings.</li>
+<li><strong>More encodings.</strong> Bit packing, <code>Int8</code> and <code>UInt8</code> columns, <a href="../../encodings/#alp">ALP</a> for floats, <a href="../../encodings/#front-coding">front coding</a> for strings and optional <a href="../../encodings/#predicted-vertices">predicted vertices</a>.</li>
 </ul>
 <p>Over whole planets, an uncompressed v2 tile is 9-10% smaller than v1 and 4-8% smaller than gzipped MVT.
 Gzipped v2 is 10-18% smaller than gzipped MVT.
@@ -3028,6 +3028,7 @@ At the finest step the grid spans about 2147 km either side of the base.</p>
 <p>Logical <code>Componentwise Delta</code> reads as it does over pairs, over three components.
 A Morton code spans only <code>x</code> and <code>y</code>, so a vertex stream with bit 0 set and logical <code>Morton</code> MUST be rejected.
 A layer with z coordinates therefore has no dictionary layout.
+<a href="../../encodings/#predicted-vertices">Predicted vertices</a> are defined only over pairs, so a vertex stream with bit 0 set and logical <code>Predicted</code> MUST be rejected.
 Bit 1 of the extension field MUST be <code>0</code> on every vertex stream.</p>
 <p><a class="inspector-example" href="../../inspector/app/?fixture=0x02%2Fz_mix.mlt&amp;at=vertices" target="_blank">View example</a> - all six non-mesh geometry types, each vertex an interleaved triple.</p>
 <p>The vertex stream is indexed, so (<span class="arithmatex">\(x_1, y_1, z_1, x_2, y_2, z_2, ..., x_i, y_i, z_i\)</span>) has index <span class="arithmatex">\(i\)</span>:</p>
@@ -4995,7 +4996,7 @@ On logical <code>None</code> the payload is the raw elements, so with that patte
 </table>
 <p>A byte blob takes its count from <code>byte_length</code>, so it MUST NOT use the pattern.
 Every other logical encoding that reads the physical field MUST reject it.
-<code>RLE</code>, <code>DeltaRLE</code> and <code>BitPacked</code> reserve the field as <code>0</code> and still write <code>byte_length</code>.
+<code>RLE</code>, <code>DeltaRLE</code>, <code>BitPacked</code> and <code>Predicted</code> reserve the field as <code>0</code> and still write <code>byte_length</code>.
 An encoder SHOULD use it wherever it is allowed, since it is one varint shorter.</p>
 <h3 id="families">Families<a class="headerlink" href="#families" title="Link to this section">&para;</a></h3>
 <p>The logical encodings available to a stream depend on what it holds.
@@ -5059,7 +5060,7 @@ Each family numbers its own members from <code>0</code>, with no unassigned code
 <td>The geometry vertex stream, of pairs or <a href="#z-coordinates">triples</a></td>
 <td>Componentwise Delta</td>
 <td>Morton</td>
-<td></td>
+<td><a href="../../encodings/#predicted-vertices">Predicted</a></td>
 <td></td>
 <td></td>
 <td></td>
@@ -5135,7 +5136,7 @@ It has no <code>byte_length</code>.</p>
 </tr>
 </tbody>
 </table>
-<p><code>RLE</code>, <code>DeltaRLE</code>, <code>BitPacked</code> and every <code>Bool</code> encoding define their own physical layout.
+<p><code>RLE</code>, <code>DeltaRLE</code>, <code>BitPacked</code>, <code>Predicted</code> and every <code>Bool</code> encoding define their own physical layout.
 The physical field MUST be <code>0</code> for them.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>

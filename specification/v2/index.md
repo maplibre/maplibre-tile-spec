@@ -20,7 +20,7 @@ v2 extends v1's [data model](<https://maplibre.org/maplibre-tile-spec/overview/i
 - **Uniform geometry type.** A layer where every feature has the same geometry type stores that type in the header and no geometry type stream. See [uniform geometry type](<#uniform-geometry-type>).
 - **Cheaper nulls.** The presence of a column is stored as a bitmap or byte RLE and can be shared between columns. See [presence encodings](<#presence-encodings>).
 - **Smaller triangles.** A tessellated layer stores about two bits per triangle and one index per outline vertex, instead of three indices per triangle. See [triangle trees](<#triangle-trees>).
-- **More encodings.** Bit packing, `Int8` and `UInt8` columns, [ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>) for floats and [front coding](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>) for strings.
+- **More encodings.** Bit packing, `Int8` and `UInt8` columns, [ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>) for floats, [front coding](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>) for strings and optional [predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>).
 
 Over whole planets, an uncompressed v2 tile is 9-10% smaller than v1 and 4-8% smaller than gzipped MVT. Gzipped v2 is 10-18% smaller than gzipped MVT. See [benchmarks](<https://maplibre.org/maplibre-tile-spec/benchmarks/index.md>).
 
@@ -418,7 +418,7 @@ The stream holds `3 * num_values` words for `num_values` vertices, with `x`, `y`
 
 `z_mvalues` at a `z_step` of 1 dm:
 
-Logical `Componentwise Delta` reads as it does over pairs, over three components. A Morton code spans only `x` and `y`, so a vertex stream with bit 0 set and logical `Morton` MUST be rejected. A layer with z coordinates therefore has no dictionary layout. Bit 1 of the extension field MUST be `0` on every vertex stream.
+Logical `Componentwise Delta` reads as it does over pairs, over three components. A Morton code spans only `x` and `y`, so a vertex stream with bit 0 set and logical `Morton` MUST be rejected. A layer with z coordinates therefore has no dictionary layout. [Predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>) are defined only over pairs, so a vertex stream with bit 0 set and logical `Predicted` MUST be rejected. Bit 1 of the extension field MUST be `0` on every vertex stream.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fz_mix.mlt&at=vertices>) - all six non-mesh geometry types, each vertex an interleaved triple.
 
@@ -889,7 +889,7 @@ For an RLE stream the value count is the decoded element count. The number of `(
 | A `Float` column's values | `num_values * 4` |
 | A `Double` column's values | `num_values * 8` |
 
-A byte blob takes its count from `byte_length`, so it MUST NOT use the pattern. Every other logical encoding that reads the physical field MUST reject it. `RLE`, `DeltaRLE` and `BitPacked` reserve the field as `0` and still write `byte_length`. An encoder SHOULD use it wherever it is allowed, since it is one varint shorter.
+A byte blob takes its count from `byte_length`, so it MUST NOT use the pattern. Every other logical encoding that reads the physical field MUST reject it. `RLE`, `DeltaRLE`, `BitPacked` and `Predicted` reserve the field as `0` and still write `byte_length`. An encoder SHOULD use it wherever it is allowed, since it is one varint shorter.
 
 ### Families
 
@@ -901,7 +901,7 @@ The logical encodings available to a stream depend on what it holds. Each family
 | **Str** | A string column's leading stream | None | Delta | RLE | DeltaRLE | BitPacked | [Delta2](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#delta2>) |
 | **Bool** | A boolean column's data stream, a nested node's presence stream | Bitmap | [Boolean RLE](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#boolean-rle>) |  |  |  |  |
 | **Float** | A float or double column's data stream | None | [Framed, Exception-Free ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>) |  |  |  |  |
-| **Vertex** | The geometry vertex stream, of pairs or [triples](<#z-coordinates>) | Componentwise Delta | Morton |  |  |  |  |
+| **Vertex** | The geometry vertex stream, of pairs or [triples](<#z-coordinates>) | Componentwise Delta | Morton | [Predicted](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>) |  |  |  |
 | **Bytes** | Byte blobs: string values, dictionaries, FSST symbol tables | None | [FrontCoded](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>) |  |  |  |  |
 
 The `Str` family has the same members as `Int`. It differs only in the use of the extension bits. A code not listed for the stream's family MUST be rejected.
@@ -929,7 +929,7 @@ For a stream of opaque fixed-width elements, meaning raw `Float` values or a `By
 | `01` | Elements as they are |
 | `10`, `11` | Unassigned, MUST be rejected |
 
-`RLE`, `DeltaRLE`, `BitPacked` and every `Bool` encoding define their own physical layout. The physical field MUST be `0` for them.
+`RLE`, `DeltaRLE`, `BitPacked`, `Predicted` and every `Bool` encoding define their own physical layout. The physical field MUST be `0` for them.
 
 > [!NOTE]
 >

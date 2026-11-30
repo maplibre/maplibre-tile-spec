@@ -22773,6 +22773,40 @@
     }
   },
   {
+    "name": "line_diagonal_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "line_morton_curve_morton.mlt",
     "directory": "0x02",
     "bytes": 44,
@@ -22839,6 +22873,108 @@
       ],
       "logical": [
         "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "line_morton_curve_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 52,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "line_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 26,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "line_wandering_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 70,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -32006,6 +32142,44 @@
     }
   },
   {
+    "name": "mix_pt_line_polyh_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 51,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "multiline.mlt",
     "directory": "0x02",
     "bytes": 36,
@@ -32074,6 +32248,43 @@
       "logical": [
         "delta-rle",
         "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "multiline_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 47,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -33763,6 +33974,37 @@
     }
   },
   {
+    "name": "point_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 18,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]"
+      ],
+      "physical": [],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "poly.mlt",
     "directory": "0x02",
     "bytes": 28,
@@ -34051,6 +34293,41 @@
     }
   },
   {
+    "name": "poly_hole_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 37,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "poly_hole_tes.mlt",
     "directory": "0x02",
     "bytes": 62,
@@ -34086,6 +34363,45 @@
       ],
       "logical": [
         "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "poly_hole_tes_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 63,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "clamp-to-ground"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
