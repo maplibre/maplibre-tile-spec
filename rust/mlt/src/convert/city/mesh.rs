@@ -99,6 +99,130 @@ pub fn drop_ground_caps(mesh: &mut Mesh, z_step: ZStep) {
         .unzip();
 }
 
+/// Clips `mesh` to the `z >= 0` half-space, slicing triangles that cross `z = 0` and dropping those below it.
+/// `None` if the added `z = 0` vertices take the count past `u32::MAX`.
+pub fn clip_below_ground(mesh: &mut Mesh) -> Option<()> {
+    let (min_z, max_z) = mesh
+        .xyz
+        .iter()
+        .map(|p| p[2])
+        .fold((i32::MAX, i32::MIN), |(lo, hi), z| (lo.min(z), hi.max(z)));
+    if min_z >= 0 {
+        return Some(());
+    }
+    if max_z <= 0 {
+        mesh.xyz.clear();
+        mesh.triangles.clear();
+        mesh.parts.clear();
+        return Some(());
+    }
+    let mut edge_at_zero: FxHashMap<(u32, u32), u32> = FxHashMap::default();
+    let mut zero_ids: FxHashMap<[i32; 2], u32> = FxHashMap::default();
+    for (i, &[x, y, z]) in mesh.xyz.iter().enumerate() {
+        if z == 0
+            && let Ok(idx) = u32::try_from(i)
+        {
+            zero_ids.entry([x, y]).or_insert(idx);
+        }
+    }
+    let mut cross = |xyz: &mut Vec<[i32; 3]>, u: u32, v: u32| -> Option<u32> {
+        let key = (u.min(v), u.max(v));
+        if let Some(&idx) = edge_at_zero.get(&key) {
+            return Some(idx);
+        }
+        let a = xyz[key.0 as usize];
+        let b = xyz[key.1 as usize];
+        let za = i128::from(a[2]).abs();
+        let zb = i128::from(b[2]).abs();
+        let den = za + zb;
+        let interp = |ca: i32, cb: i32| -> i32 {
+            let num = i128::from(ca) * zb + i128::from(cb) * za;
+            let rounded = if num >= 0 {
+                (num + den / 2) / den
+            } else {
+                (num - den / 2) / den
+            };
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "convex combination of two i32 coordinates fits in i32"
+            )]
+            let out = rounded as i32;
+            out
+        };
+        let xy = [interp(a[0], b[0]), interp(a[1], b[1])];
+        let idx = if let Some(&existing) = zero_ids.get(&xy) {
+            existing
+        } else {
+            let next = u32::try_from(xyz.len()).ok()?;
+            xyz.push([xy[0], xy[1], 0]);
+            zero_ids.insert(xy, next);
+            next
+        };
+        edge_at_zero.insert(key, idx);
+        Some(idx)
+    };
+
+    let mut clipped_tris = Vec::with_capacity(mesh.triangles.len());
+    let mut clipped_parts = Vec::with_capacity(mesh.parts.len());
+    let mut seen = FxHashSet::default();
+    let mut push_tri = |tri: [u32; 3], part: Part| {
+        let [a, b, c] = tri;
+        if a != b && b != c && c != a && seen.insert((rotated(tri), part)) {
+            clipped_tris.push(tri);
+            clipped_parts.push(part);
+        }
+    };
+
+    for (&[a, b, c], &part) in mesh.triangles.iter().zip(&mesh.parts) {
+        let [za, zb, zc] = [a, b, c].map(|v| mesh.xyz[v as usize][2]);
+        if za >= 0 && zb >= 0 && zc >= 0 {
+            push_tri([a, b, c], part);
+            continue;
+        }
+        if za <= 0 && zb <= 0 && zc <= 0 {
+            continue;
+        }
+        let mut poly = [0_u32; 4];
+        let mut len = 0_usize;
+        for (p, q, zp, zq) in [(a, b, za, zb), (b, c, zb, zc), (c, a, zc, za)] {
+            if zp >= 0 {
+                poly[len] = p;
+                len += 1;
+            }
+            if (zp > 0 && zq < 0) || (zp < 0 && zq > 0) {
+                poly[len] = cross(&mut mesh.xyz, p, q)?;
+                len += 1;
+            }
+        }
+        if len >= 3 {
+            push_tri([poly[0], poly[1], poly[2]], part);
+        }
+        if len == 4 {
+            push_tri([poly[0], poly[2], poly[3]], part);
+        }
+    }
+
+    let mut used = vec![false; mesh.xyz.len()];
+    for &v in clipped_tris.iter().flatten() {
+        used[v as usize] = true;
+    }
+    let mut renumbered = vec![0_u32; mesh.xyz.len()];
+    let mut xyz = Vec::with_capacity(mesh.xyz.len());
+    for (i, p) in std::mem::take(&mut mesh.xyz).into_iter().enumerate() {
+        if used[i] {
+            renumbered[i] = u32::try_from(xyz.len()).ok()?;
+            xyz.push(p);
+        }
+    }
+    for t in &mut clipped_tris {
+        *t = t.map(|v| renumbered[v as usize]);
+    }
+    mesh.xyz = xyz;
+    mesh.triangles = clipped_tris;
+    mesh.parts = clipped_parts;
+    Some(())
+}
+
 /// The triangle turned to start at its least vertex, alike for the triangles that wind alike through the same vertices.
 fn rotated([a, b, c]: [u32; 3]) -> [u32; 3] {
     if b < a && b < c {
@@ -113,7 +237,12 @@ fn rotated([a, b, c]: [u32; 3]) -> [u32; 3] {
 /// The block of `surfaces` at `points`: the outline of their ground or, without one, their bounding box, raised from 0 to their top.
 /// Its walls and roof face out, and it has no bottom.
 /// `None` if it has no height, or if its vertices are more than a `u32` indexes.
-pub fn block(surfaces: &[&Surface], points: &[Vec<[i32; 3]>], z_step: ZStep) -> Option<Mesh> {
+pub fn block(
+    surfaces: &[&Surface],
+    points: &[Vec<[i32; 3]>],
+    z_step: ZStep,
+    flat_ground: bool,
+) -> Option<Mesh> {
     let (min, max) =
         points
             .iter()
@@ -124,8 +253,8 @@ pub fn block(surfaces: &[&Surface], points: &[Vec<[i32; 3]>], z_step: ZStep) -> 
                     [0, 1, 2].map(|i| max[i].max(p[i])),
                 )
             });
-    // Foundations below the ground at the centre reach down to it.
-    let base = min[2].min(0);
+    // Foundations below the ground at the centre reach down to it unless `--flat-ground` clamps at `z = 0`.
+    let base = if flat_ground { 0 } else { min[2].min(0) };
     if max[2] <= base {
         return None;
     }

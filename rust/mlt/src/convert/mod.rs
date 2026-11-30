@@ -435,6 +435,9 @@ pub struct ConvertArgs {
     /// `CityJSON` attribute holding each building's ground height in metres, which its heights are measured from
     #[clap(long, value_name = "NAME", help_heading = "CityGML and CityJSON input")]
     ground_attribute: Option<String>,
+    /// Place each building on its lowest ground contact and clip geometry below `z = 0`, for renderers without terrain
+    #[clap(long, help_heading = "CityGML and CityJSON input")]
+    flat_ground: bool,
     #[command(flatten)]
     v2: V2EncoderArgs,
 }
@@ -623,6 +626,7 @@ pub fn convert(args: &ConvertArgs) -> AnyResult<()> {
         ("--fix-mislabelled-crs", args.fix_mislabelled_crs),
         ("--lod", args.lod.is_some()),
         ("--ground-attribute", args.ground_attribute.is_some()),
+        ("--flat-ground", args.flat_ground),
     ];
     if city_input.is_none()
         && let Some((flag, _)) = city_only.iter().find(|(_, given)| *given)

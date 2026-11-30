@@ -36,33 +36,61 @@ impl Footprint {
         surfaces: &[&Surface],
         points: &[Vec<[i32; 3]>],
         ground: i32,
+        flat_ground: bool,
     ) -> Option<Self> {
         let top = points.iter().flatten().map(|p| p[2]).max()?;
-        let base = points.iter().flatten().map(|p| p[2]).min()?;
+        let raw_base = points.iter().flatten().map(|p| p[2]).min()?;
+        let base = if flat_ground {
+            raw_base.max(ground)
+        } else {
+            raw_base
+        };
+        if top <= base {
+            return None;
+        }
         let mut triangles: Vec<[[i32; 2]; 3]> = surfaces
             .iter()
             .zip(points)
             .filter(|(s, _)| matches!(s.part, Part::Ground | Part::Roof))
             .flat_map(|(s, p)| {
-                s.triangles
-                    .iter()
-                    .map(|t| t.map(|i| [p[i as usize][0], p[i as usize][1]]))
+                s.triangles.iter().filter_map(move |t| {
+                    if flat_ground && t.iter().all(|&i| p[i as usize][2] < ground) {
+                        return None;
+                    }
+                    Some(t.map(|i| [p[i as usize][0], p[i as usize][1]]))
+                })
             })
             .filter(|&t| doubled_area(t) != 0)
             .collect();
         if triangles.is_empty() {
             let [mut min, mut max] = [[i32::MAX; 2], [i32::MIN; 2]];
-            for p in points.iter().flatten() {
-                min = [min[0].min(p[0]), min[1].min(p[1])];
-                max = [max[0].max(p[0]), max[1].max(p[1])];
+            if flat_ground {
+                for (s, p) in surfaces.iter().zip(points) {
+                    for t in &s.triangles {
+                        if t.iter().any(|&i| p[i as usize][2] > ground) {
+                            for &i in t {
+                                let v = p[i as usize];
+                                min = [min[0].min(v[0]), min[1].min(v[1])];
+                                max = [max[0].max(v[0]), max[1].max(v[1])];
+                            }
+                        }
+                    }
+                }
+            } else {
+                for p in points.iter().flatten() {
+                    min = [min[0].min(p[0]), min[1].min(p[1])];
+                    max = [max[0].max(p[0]), max[1].max(p[1])];
+                }
             }
-            let [nw, ne, se, sw] = [min, [max[0], min[1]], max, [min[0], max[1]]];
-            triangles = [[nw, ne, se], [nw, se, sw]]
-                .into_iter()
-                .filter(|&t| doubled_area(t) != 0)
-                .collect();
+            if min[0] <= max[0] && min[1] <= max[1] {
+                let [nw, ne, se, sw] = [min, [max[0], min[1]], max, [min[0], max[1]]];
+                triangles = [[nw, ne, se], [nw, se, sw]]
+                    .into_iter()
+                    .filter(|&t| doubled_area(t) != 0)
+                    .collect();
+            }
         }
-        (top > base && !triangles.is_empty()).then_some(Self {
+        (!triangles.is_empty()).then_some(Self {
             triangles,
             top,
             base,

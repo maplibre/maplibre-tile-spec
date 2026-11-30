@@ -1809,3 +1809,199 @@ fn a_shed_inside_a_taller_building_counts_towards_its_block() {
       id=0 buildings=2 x=132096..135680 y=146432..148480 z=0..800 vertices=8 wall=8 roof=2 open roof_area=7340032 outward
     ");
 }
+
+#[test]
+fn an_elevated_terrain_intersection_does_not_bury_a_building_below_its_ground_surface() {
+    let dir = TempDir::new();
+    let overpass_terrain = format!(
+        "<bldg:lod2TerrainIntersection><gml:MultiCurve><gml:curveMember><gml:LineString>\
+         <gml:posList srsDimension=\"3\">{} 35.0 {} 35.0</gml:posList></gml:LineString>\
+         </gml:curveMember></gml:MultiCurve></bldg:lod2TerrainIntersection>",
+        format_args!("{E} {N}"),
+        format_args!("{} {N}", E + 20.0),
+    );
+    let input = dir.write(
+        "overpass.gml",
+        &city_model(
+            "EPSG:25832",
+            &[building(
+                "house",
+                &[
+                    cuboid(2, [E, N, 6.0], [E + 20.0, N + 20.0, 16.0]),
+                    overpass_terrain,
+                ],
+            )],
+        ),
+    );
+    let output = dir.0.join("out");
+    convert(
+        &input,
+        &output,
+        &["--mlt-version", "2", "--max-zoom", "16", "--verify"],
+    );
+    assert!(tiles(&output, 16).contains("id=0 gml_id=house"));
+    assert!(tiles(&output, 16).contains("z=0..1000"));
+}
+
+#[test]
+fn flat_ground_clips_basements_at_zero_and_drops_purely_subterranean_structures() {
+    let dir = TempDir::new();
+    let house_terrain = format!(
+        "<bldg:lod2TerrainIntersection><gml:MultiCurve><gml:curveMember><gml:LineString>\
+         <gml:posList srsDimension=\"3\">{} 5 {} 5</gml:posList></gml:LineString>\
+         </gml:curveMember></gml:MultiCurve></bldg:lod2TerrainIntersection>",
+        format_args!("{E} {N}"),
+        format_args!("{} {N}", E + 10.0),
+    );
+    let bunker_terrain = format!(
+        "<bldg:lod2TerrainIntersection><gml:MultiCurve><gml:curveMember><gml:LineString>\
+         <gml:posList srsDimension=\"3\">{} 5 {} 5</gml:posList></gml:LineString>\
+         </gml:curveMember></gml:MultiCurve></bldg:lod2TerrainIntersection>",
+        format_args!("{} {N}", E + 40.0),
+        format_args!("{} {N}", E + 60.0),
+    );
+    let input = dir.write(
+        "flat_basement.gml",
+        &city_model(
+            "EPSG:25832",
+            &[
+                building(
+                    "house",
+                    &[
+                        cuboid(2, [E, N, 0.0], [E + 10.0, N + 10.0, 15.0]),
+                        house_terrain,
+                    ],
+                ),
+                building(
+                    "bunker",
+                    &[
+                        cuboid(2, [E + 40.0, N, 0.0], [E + 60.0, N + 20.0, 5.0]),
+                        bunker_terrain,
+                    ],
+                ),
+            ],
+        ),
+    );
+    let output = dir.0.join("out");
+    convert(
+        &input,
+        &output,
+        &[
+            "--mlt-version",
+            "2",
+            "--min-zoom",
+            "13",
+            "--max-zoom",
+            "16",
+            "--flat-ground",
+            "--verify",
+        ],
+    );
+    for zoom in 13..=16 {
+        let dump = tiles(&output, zoom);
+        assert!(
+            dump.contains("z=0..1000"),
+            "expected z=0..1000 at z{zoom}, got:\n{dump}"
+        );
+        assert!(
+            !dump.contains("bunker"),
+            "subterranean bunker must be dropped at z{zoom}, got:\n{dump}"
+        );
+        assert!(
+            !dump.contains("inward"),
+            "clipped shell must stay outward at z{zoom}, got:\n{dump}"
+        );
+    }
+}
+
+#[test]
+fn flat_ground_places_a_sloped_building_on_its_lowest_ground_contact() {
+    let dir = TempDir::new();
+    let sloped_terrain = format!(
+        "<bldg:lod2TerrainIntersection><gml:MultiCurve><gml:curveMember><gml:LineString>\
+         <gml:posList srsDimension=\"3\">{} 4.0 {} 10.0</gml:posList></gml:LineString>\
+         </gml:curveMember></gml:MultiCurve></bldg:lod2TerrainIntersection>",
+        format_args!("{E} {N}"),
+        format_args!("{} {}", E + 20.0, N + 10.0),
+    );
+    let input = dir.write(
+        "warft.gml",
+        &city_model(
+            "EPSG:25832",
+            &[building(
+                "warft_house",
+                &[
+                    cuboid(2, [E, N, 4.0], [E + 40.0, N + 20.0, 20.0]),
+                    sloped_terrain,
+                ],
+            )],
+        ),
+    );
+    let default_out = dir.0.join("default_out");
+    convert(
+        &input,
+        &default_out,
+        &["--mlt-version", "2", "--max-zoom", "16", "--verify"],
+    );
+    assert!(tiles(&default_out, 16).contains("z=-600..1000"));
+
+    let flat_out = dir.0.join("flat_out");
+    convert(
+        &input,
+        &flat_out,
+        &[
+            "--mlt-version",
+            "2",
+            "--max-zoom",
+            "16",
+            "--flat-ground",
+            "--verify",
+        ],
+    );
+    let dump = tiles(&flat_out, 16);
+    assert!(
+        dump.contains("z=0..1600") && dump.contains("closed") && dump.contains("outward"),
+        "expected closed outward z=0..1600 under --flat-ground, got:\n{dump}"
+    );
+}
+
+#[test]
+fn flat_ground_keeps_hillside_merged_blocks_at_or_above_zero() {
+    let dir = TempDir::new();
+    let input = dir.write(
+        "hillside_flat.gml",
+        &city_model(
+            "EPSG:25832",
+            &[
+                building(
+                    "uphill",
+                    &[cuboid(2, [E, N, 15.0], [E + 40.0, N + 20.0, 27.0])],
+                ),
+                building(
+                    "downhill",
+                    &[cuboid(2, [E + 40.0, N, 0.0], [E + 80.0, N + 20.0, 12.0])],
+                ),
+            ],
+        ),
+    );
+    let output = dir.0.join("out");
+    convert(
+        &input,
+        &output,
+        &[
+            "--mlt-version",
+            "2",
+            "--min-zoom",
+            "13",
+            "--max-zoom",
+            "16",
+            "--flat-ground",
+            "--verify",
+        ],
+    );
+    let dump = tiles(&output, 13);
+    assert!(
+        dump.contains("z=0..1200") && !dump.contains("z=-"),
+        "expected merged blocks at z=0..1200 without negative z, got:\n{dump}"
+    );
+}
