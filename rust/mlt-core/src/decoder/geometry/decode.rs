@@ -342,6 +342,28 @@ pub(crate) fn decode_topology(
     })
 }
 
+/// The offset levels a layer has, outermost first.
+#[cfg(feature = "unstable-v2")]
+fn present_levels(levels: &Levels) -> Vec<&[u32]> {
+    [
+        levels.geometries.as_deref(),
+        levels.parts.as_deref(),
+        levels.rings.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The value of `level` at `idx`.
+#[cfg(feature = "unstable-v2")]
+fn level_at(level: &[u32], idx: usize) -> MltResult<u32> {
+    match level.get(idx) {
+        Some(&value) => Ok(value),
+        None => Err(MltError::GeometryIndexOutOfBounds(idx)),
+    }
+}
+
 /// The rings and line parts of a layer, in vertex order, which predicted vertices are guessed over.
 /// Points belong to no run.
 #[cfg(feature = "unstable-v2")]
@@ -350,22 +372,11 @@ pub(crate) fn vertex_runs(
     levels: &Levels,
     dec: &mut Decoder,
 ) -> MltResult<Vec<Run>> {
-    let present: Vec<&[u32]> = [
-        levels.geometries.as_deref(),
-        levels.parts.as_deref(),
-        levels.rings.as_deref(),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
+    let present = present_levels(levels);
     let Some((deepest, above)) = present.split_last() else {
         return Ok(Vec::new());
     };
     let mut runs = dec.alloc(deepest.len().saturating_sub(1))?;
-    let at = |level: &[u32], idx: usize| match level.get(idx) {
-        Some(&value) => Ok(value),
-        None => Err(MltError::GeometryIndexOutOfBounds(idx)),
-    };
     for (index, geometry_type) in types.iter().enumerate() {
         let kind = if geometry_type.is_linestring() {
             RunKind::Line
@@ -376,11 +387,14 @@ pub(crate) fn vertex_runs(
         };
         let mut range = index..index + 1;
         for level in above {
-            range = at(level, range.start)?.into_usize()..at(level, range.end)?.into_usize();
+            range = level_at(level, range.start)?.into_usize()
+                ..level_at(level, range.end)?.into_usize();
         }
         for run in range {
-            let start = at(deepest, run)?;
-            let len = at(deepest, run + 1)?.checked_sub(start).or_overflow()?;
+            let start = level_at(deepest, run)?;
+            let len = level_at(deepest, run + 1)?
+                .checked_sub(start)
+                .or_overflow()?;
             if runs.len() == runs.capacity() {
                 return Err(MltError::GeometryIndexOutOfBounds(run));
             }
@@ -388,6 +402,38 @@ pub(crate) fn vertex_runs(
         }
     }
     Ok(runs)
+}
+
+/// The first vertex of every feature that is neither a line nor a polygon, in order, where a run-aligned predicted payload pads.
+/// A layer without offset levels holds one vertex per feature.
+#[cfg(feature = "unstable-v2")]
+pub(crate) fn point_features(
+    types: &[GeometryType],
+    levels: &Levels,
+    dec: &mut Decoder,
+) -> MltResult<Vec<u32>> {
+    let points = || {
+        types
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| !t.is_linestring() && !t.is_polygon())
+    };
+    let mut starts = dec.alloc(points().count())?;
+    let present = present_levels(levels);
+    let Some((deepest, above)) = present.split_last() else {
+        for (index, _) in points() {
+            starts.push(u32::try_from(index)?);
+        }
+        return Ok(starts);
+    };
+    for (index, _) in points() {
+        let mut first = index;
+        for level in above {
+            first = level_at(level, first)?.into_usize();
+        }
+        starts.push(level_at(deepest, first)?);
+    }
+    Ok(starts)
 }
 
 /// Turn one triangle count per polygon feature into offsets, starting at `0`.
@@ -495,11 +541,16 @@ fn decode_vertex_stream(
                 }));
             }
             let runs = vertex_runs(types, levels, dec)?;
+            let point_features = if predicted::header(stream.data)?.run_aligned {
+                point_features(types, levels, dec)?
+            } else {
+                Vec::new()
+            };
             let count = words / components;
             return if components == 2 {
-                predicted::decode::<2>(stream.data, &runs, count, dec)
+                predicted::decode::<2>(stream.data, &runs, &point_features, count, dec)
             } else {
-                predicted::decode::<3>(stream.data, &runs, count, dec)
+                predicted::decode::<3>(stream.data, &runs, &point_features, count, dec)
             };
         }
     }

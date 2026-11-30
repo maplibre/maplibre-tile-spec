@@ -2096,6 +2096,31 @@ mod predicted_vertices {
         );
     }
 
+    #[rstest]
+    #[case::lines(lines())]
+    #[case::curved_lines(curved_lines())]
+    #[case::polygons(polygons())]
+    #[case::mixed(mixed())]
+    fn run_aligned_vertices_decode_unchanged_and_never_shrink_the_layer(
+        #[case] geoms: Vec<Geometry<i32>>,
+    ) {
+        let l = layer(geoms, None, &[]);
+        let smallest = l
+            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
+            .unwrap();
+        let run_aligned = l
+            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::RunAligned))
+            .unwrap();
+        assert!(
+            run_aligned.len() >= smallest.len(),
+            "{} vs {}",
+            run_aligned.len(),
+            smallest.len()
+        );
+        assert_eq!(decode(&run_aligned).1, decode(&smallest).1);
+        assert_dump_covers(&run_aligned);
+    }
+
     #[test]
     fn v1_ignores_predicted_vertices() {
         let l = layer(lines(), None, &[]);

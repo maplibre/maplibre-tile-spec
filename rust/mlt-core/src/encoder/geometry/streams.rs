@@ -450,9 +450,10 @@ pub(super) fn encode_vec2_vertex_stream02(
 pub(super) fn encode_predicted_vertex_stream02(
     vertices: &[i32],
     runs: &[Run],
+    point_features: &[u32],
     enc: &mut Encoder,
 ) -> MltResult<()> {
-    let payload = predicted_payload::<2>(vertices, runs, enc)?;
+    let payload = predicted_payload::<2>(vertices, runs, point_features, enc)?;
     let meta = StreamMeta::new2(
         StreamType::Data(DictionaryType::Vertex),
         LogicalEncoding::Vertex(VertexLogical::Predicted),
@@ -467,10 +468,11 @@ pub(super) fn encode_predicted_vertex_stream02(
 pub(super) fn encode_predicted_xyz_vertex_stream02(
     vertices: &[i32],
     runs: &[Run],
+    point_features: &[u32],
     axis: ZAxis,
     enc: &mut Encoder,
 ) -> MltResult<()> {
-    let payload = predicted_payload::<3>(vertices, runs, enc)?;
+    let payload = predicted_payload::<3>(vertices, runs, point_features, enc)?;
     let meta = StreamMeta::new2(
         StreamType::Data(DictionaryType::Vertex),
         LogicalEncoding::Vertex(VertexLogical::Xyz(axis, XyzLogical::Predicted)),
@@ -480,17 +482,22 @@ pub(super) fn encode_predicted_xyz_vertex_stream02(
     write_stream_payload(enc, meta, false, &payload)
 }
 
-/// The predicted payload of `D`-component `vertices`, from one fixed pair of guesses under [`PredictedVertices::Fast`].
+/// The predicted payload of `D`-component `vertices`, written the way the config's [`PredictedVertices`] says, or the full search when it says off.
 #[cfg(feature = "unstable-v2")]
 fn predicted_payload<const D: usize>(
     vertices: &[i32],
     runs: &[Run],
+    point_features: &[u32],
     enc: &Encoder,
 ) -> MltResult<Vec<u8>> {
-    if enc.config().predicted_vertices() == PredictedVertices::Fast {
-        predicted::encode_fast::<D>(vertices, runs)
-    } else {
-        predicted::encode::<D>(vertices, runs)
+    match enc.config().predicted_vertices() {
+        PredictedVertices::Fast => predicted::encode_fast::<D>(vertices, runs),
+        PredictedVertices::Off | PredictedVertices::Smallest => {
+            predicted::encode::<D>(vertices, runs)
+        }
+        PredictedVertices::RunAligned => {
+            predicted::encode_run_aligned::<D>(vertices, runs, point_features)
+        }
     }
 }
 

@@ -249,7 +249,7 @@ fn decode_blob(info: BlobInfo, data: &[u8], dec: &mut Decoder) -> String {
     }
 }
 
-/// The header of a predicted vertex payload, e.g. `starts from the previous run, lines continued from six, copies, 812 B`.
+/// The header of a predicted vertex payload, e.g. `starts from the previous run, lines continued from six, copies, run-aligned, 812 B`.
 #[cfg(feature = "unstable-v2")]
 fn fmt_predicted(header: crate::codecs::predicted::Header, len: usize) -> String {
     use crate::codecs::predicted::{LineGuess, StartGuess};
@@ -272,7 +272,12 @@ fn fmt_predicted(header: crate::codecs::predicted::Header, len: usize) -> String
     } else {
         ""
     };
-    format!("{start}, {line}{copies}{line_references}, {len} B")
+    let run_aligned = if header.run_aligned {
+        ", run-aligned"
+    } else {
+        ""
+    };
+    format!("{start}, {line}{copies}{line_references}{run_aligned}, {len} B")
 }
 
 /// Render the first 96 of `n` presence bits as a `0`/`1` string.

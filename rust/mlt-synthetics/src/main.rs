@@ -410,6 +410,13 @@ fn generate_predicted_vertices(w: &mut SynthWriter) {
     p0().predicted_vertices().write(w, "point_predicted");
     geo_varint()
         .geo(line1())
+        .geo(wkt!(MULTIPOINT(6 25, 21 41, 23 69)))
+        .geo(poly1h())
+        .geo(P0)
+        .run_aligned()
+        .write(w, "mix_line_mpt_polyh_pt_run_aligned");
+    geo_varint()
+        .geo(line1())
         .predicted_vertices()
         .write(w, "line_predicted");
     geo_varint()
