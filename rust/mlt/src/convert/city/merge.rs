@@ -53,11 +53,13 @@ impl Footprint {
             .zip(points)
             .filter(|(s, _)| matches!(s.part, Part::Ground | Part::Roof))
             .flat_map(|(s, p)| {
-                s.triangles.iter().filter_map(move |t| {
-                    if flat_ground && t.iter().all(|&i| p[i as usize][2] < ground) {
-                        return None;
+                s.triangles.iter().flat_map(move |t| {
+                    let t = t.map(|i| p[i as usize]);
+                    if flat_ground {
+                        above_ground(t, ground)
+                    } else {
+                        vec![t.map(|[x, y, _]| [x, y])]
                     }
-                    Some(t.map(|i| [p[i as usize][0], p[i as usize][1]]))
                 })
             })
             .filter(|&t| doubled_area(t) != 0)
@@ -67,9 +69,9 @@ impl Footprint {
             if flat_ground {
                 for (s, p) in surfaces.iter().zip(points) {
                     for t in &s.triangles {
-                        if t.iter().any(|&i| p[i as usize][2] > ground) {
-                            for &i in t {
-                                let v = p[i as usize];
+                        let t = t.map(|i| p[i as usize]);
+                        if t.iter().any(|v| v[2] > ground) {
+                            for v in above_ground(t, ground).into_iter().flatten() {
                                 min = [min[0].min(v[0]), min[1].min(v[1])];
                                 max = [max[0].max(v[0]), max[1].max(v[1])];
                             }
@@ -97,6 +99,35 @@ impl Footprint {
             ground,
         })
     }
+}
+
+/// The part of the triangle `t` at or above `ground`, seen from above as up to two triangles on the grid.
+fn above_ground(t: [[i32; 3]; 3], ground: i32) -> Vec<[[i32; 2]; 3]> {
+    let mut polygon: Vec<[i32; 2]> = Vec::with_capacity(4);
+    for k in 0..3 {
+        let (a, b) = (t[k], t[(k + 1) % 3]);
+        if a[2] >= ground {
+            polygon.push([a[0], a[1]]);
+        }
+        if (a[2] < ground) != (b[2] < ground) {
+            polygon.push(crossing(a, b, ground));
+        }
+    }
+    (1..polygon.len().saturating_sub(1))
+        .map(|k| [polygon[0], polygon[k], polygon[k + 1]])
+        .collect()
+}
+
+/// Where the edge from `a` to `b`, one below `ground` and one not, meets `ground`, rounded to the grid.
+fn crossing(a: [i32; 3], b: [i32; 3], ground: i32) -> [i32; 2] {
+    let f = (f64::from(ground) - f64::from(a[2])) / (f64::from(b[2]) - f64::from(a[2]));
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a point between two i32 grid coordinates"
+    )]
+    let lerp =
+        |ca: i32, cb: i32| (f64::from(ca) + (f64::from(cb) - f64::from(ca)) * f).round() as i32;
+    [lerp(a[0], b[0]), lerp(a[1], b[1])]
 }
 
 /// Twice the signed area of a triangle on the grid.
@@ -764,4 +795,47 @@ fn weld(walls: &[[[i32; 3]; 3]], roof: &[[[i32; 3]; 3]]) -> Option<Mesh> {
     let (wall, wall_points) = surface(Part::Wall, walls)?;
     let (roof, roof_points) = surface(Part::Roof, roof)?;
     Mesh::weld(&[wall, roof], &[wall_points, roof_points])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn area(triangles: &[[[i32; 2]; 3]]) -> i128 {
+        triangles.iter().map(|&t| doubled_area(t).abs()).sum()
+    }
+
+    #[test]
+    fn above_ground_keeps_a_triangle_wholly_above() {
+        let t = [[0, 0, 5], [10, 0, 5], [0, 10, 5]];
+        assert_eq!(above_ground(t, 0), vec![[[0, 0], [10, 0], [0, 10]]]);
+    }
+
+    #[test]
+    fn above_ground_drops_a_triangle_wholly_below() {
+        assert!(above_ground([[0, 0, -5], [10, 0, -5], [0, 10, -1]], 0).is_empty());
+    }
+
+    #[test]
+    fn above_ground_clips_a_roof_sloping_into_the_ground() {
+        // Slopes from z = 10 at x = 0 to z = -10 at x = 20: only x <= 10 stands above the ground.
+        let t = [[0, 0, 10], [20, 0, -10], [0, 20, 10]];
+        let clipped = above_ground(t, 0);
+        assert!(clipped.iter().flatten().all(|&[x, _]| x <= 10));
+        assert_eq!(area(&clipped), 300);
+    }
+
+    #[test]
+    fn footprint_leaves_out_the_buried_part_of_a_roof() {
+        let roof = Surface {
+            part: Part::Roof,
+            lods: Lods::Both,
+            positions: Vec::new(),
+            triangles: vec![[0, 1, 2]],
+        };
+        let points = vec![vec![[0, 0, 10], [20, 0, -10], [0, 20, 10]]];
+        let footprint = Footprint::new(&[&roof], &points, 0, true).unwrap();
+        assert!(footprint.triangles.iter().flatten().all(|&[x, _]| x <= 10));
+        assert_eq!(area(&footprint.triangles), 300);
+    }
 }
