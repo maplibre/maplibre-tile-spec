@@ -813,7 +813,7 @@ mod tests {
 
     #[test]
     fn above_ground_drops_a_triangle_wholly_below() {
-        assert!(above_ground([[0, 0, -5], [10, 0, -5], [0, 10, -1]], 0).is_empty());
+        assert_eq!(above_ground([[0, 0, -5], [10, 0, -5], [0, 10, -1]], 0), [] as [[[i32; 2]; 3]; 0]);
     }
 
     #[test]
