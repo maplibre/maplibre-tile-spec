@@ -1,5 +1,6 @@
 //! A building's mesh on a tile's grid, welded from its surfaces or raised as a block.
 
+use geo::{Coord, LineString, Polygon, unary_union};
 use mlt_core::ZStep;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -341,7 +342,9 @@ pub fn block(
         };
         let grounds = outline(Part::Ground)?;
         if grounds.1.is_empty() {
-            outline(Part::Roof)?
+            // Roofs may overlap, such as a canopy below an upper roof, so their areas are joined before their edges count.
+            let (xyz, roofs) = outline(Part::Roof)?;
+            joined(&xyz, &roofs, base)?
         } else {
             grounds
         }
@@ -398,6 +401,84 @@ pub fn block(
         ],
         &[raised.clone(), raised],
     )
+}
+
+/// The area the flat `triangles` between `xyz` cover together, cut into triangles at `z` that face down.
+/// `None` if its points are more than a `u32` indexes.
+fn joined(xyz: &[[i32; 3]], triangles: &[[u32; 3]], z: i32) -> Option<Triangulated> {
+    let pieces: Vec<Polygon<f64>> = triangles
+        .iter()
+        .map(|t| {
+            let [a, b, c] = t.map(|i| {
+                let [x, y, _] = xyz[i as usize];
+                Coord {
+                    x: f64::from(x),
+                    y: f64::from(y),
+                }
+            });
+            // The union reads its fill rule off the winding of the first ring, so every piece winds alike.
+            let turn = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            let ring = if turn < 0.0 { [a, c, b] } else { [a, b, c] };
+            Polygon::new(LineString::from(ring.to_vec()), Vec::new())
+        })
+        .collect();
+    let mut points: Vec<[i32; 3]> = Vec::new();
+    let mut corners: Vec<[u32; 3]> = Vec::new();
+    let mut earcut = earcut::Earcut::new();
+    let mut indices: Vec<u32> = Vec::new();
+    for polygon in &unary_union(&pieces) {
+        let outer = on_grid(polygon.exterior());
+        if outer.len() < 3 {
+            continue;
+        }
+        let mut rings = outer;
+        let mut starts = Vec::new();
+        for hole in polygon.interiors().iter().map(on_grid) {
+            if hole.len() >= 3 {
+                starts.push(u32::try_from(rings.len()).ok()?);
+                rings.extend(hole);
+            }
+        }
+        let first = u32::try_from(points.len()).ok()?;
+        let [x0, y0] = rings[0].map(f64::from);
+        let flat = rings
+            .iter()
+            .map(|&[x, y]| [f64::from(x) - x0, f64::from(y) - y0]);
+        earcut.earcut(flat, &starts, &mut indices);
+        for t in indices.as_chunks::<3>().0 {
+            corners.push([0, 1, 2].map(|k| first + t[k]));
+        }
+        points.extend(rings.iter().map(|&[x, y]| [x, y, z]));
+    }
+    u32::try_from(points.len()).ok()?;
+    let area = Surface {
+        part: Part::Roof,
+        lods: Lods::Both,
+        positions: Vec::new(),
+        triangles: corners,
+    };
+    let mesh = Mesh::weld([&area], &[points])?;
+    let triangles = facing_down(&mesh.xyz, &mesh.triangles);
+    Some((mesh.xyz, triangles))
+}
+
+/// The corners of `ring` rounded to the grid, without repeats and without the closing corner.
+fn on_grid(ring: &LineString<f64>) -> Vec<[i32; 2]> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the union of grid triangles lies within their i32 bounds"
+    )]
+    let round = |c: &Coord<f64>| [c.x.round() as i32, c.y.round() as i32];
+    let mut corners: Vec<[i32; 2]> = Vec::with_capacity(ring.0.len());
+    for p in ring.coords().map(round) {
+        if corners.last() != Some(&p) {
+            corners.push(p);
+        }
+    }
+    while corners.len() > 1 && corners.first() == corners.last() {
+        corners.pop();
+    }
+    corners
 }
 
 /// The `(x, y)` bounds of the parts of `surfaces` at `points` above `z = 0`, or `None` if none rises above it.

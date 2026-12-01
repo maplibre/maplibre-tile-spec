@@ -1961,6 +1961,59 @@ fn flat_ground_leaves_a_buried_wing_out_of_a_block() {
 }
 
 #[test]
+fn flat_ground_joins_overlapping_roofs_into_one_block_outline() {
+    let dir = TempDir::new();
+    let terrain = format!(
+        "<bldg:lod2TerrainIntersection><gml:MultiCurve><gml:curveMember><gml:LineString>\
+         <gml:posList srsDimension=\"3\">{} 5 {} 5</gml:posList></gml:LineString>\
+         </gml:curveMember></gml:MultiCurve></bldg:lod2TerrainIntersection>",
+        format_args!("{E} {N}"),
+        format_args!("{} {N}", E + 10.0),
+    );
+    let canopy = [
+        [E + 5.0, N, 8.0],
+        [E + 14.0, N, 8.0],
+        [E + 14.0, N + 10.0, 8.0],
+        [E + 5.0, N + 10.0, 8.0],
+    ];
+    let input = dir.write(
+        "canopy.gml",
+        &city_model(
+            "EPSG:25832",
+            &[building(
+                "house",
+                &[
+                    cuboid(2, [E, N, 4.0], [E + 10.0, N + 10.0, 15.0]),
+                    surface("RoofSurface", 2, &[polygon(&canopy, &[])]),
+                    terrain,
+                ],
+            )],
+        ),
+    );
+    let output = dir.0.join("out");
+    convert(
+        &input,
+        &output,
+        &[
+            "--mlt-version",
+            "2",
+            "--min-zoom",
+            "14",
+            "--max-zoom",
+            "16",
+            "--flat-ground",
+            "--verify",
+        ],
+    );
+    let dump = tiles(&output, 14);
+    // On the grid the canopy's corners stay just off the house's edges, so one of them survives simplification.
+    assert!(
+        dump.contains("x=974..2247 y=16554..17474 z=0..1000 vertices=10 wall=10 roof=2"),
+        "expected one block over the house and its canopy, without inner walls, got:\n{dump}"
+    );
+}
+
+#[test]
 fn flat_ground_places_a_sloped_building_on_its_lowest_ground_contact() {
     let dir = TempDir::new();
     let sloped_terrain = format!(
