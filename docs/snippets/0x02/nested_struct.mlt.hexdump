@@ -1,5 +1,5 @@
-00000000                                                                     | layer[0] "layer1" (58 B)
-00000000  39                                                9                |   size: 57 (varint) - tag + body
+00000000                                                                     | layer[0] "layer1" (60 B)
+00000000  3b                                                ;                |   size: 59 (varint) - tag + body
 00000001  02                                                .                |   tag: 0x02 -> Tag02
 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 00000009  10                                                .                |   header: extent = 64, every feature is a Point
@@ -11,65 +11,65 @@
                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
                                                                              |     └ bits 3-0 = 0000 -> geometry layout = Points
-0000000c                                                                     |   geometry (8 B)
-0000000c                                                                     |     vertices (8 B)
-0000000c  08                                                .                |       encoding: 0x08 logical=CwDelta physical=VarInt
+0000000c                                                                     |   geometry (10 B)
+0000000c                                                                     |     vertices (10 B)
+0000000c  10                                                .                |       encoding: 0x10 logical=Predicted physical=implied
                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 3 values from context
-                                                                             |         └ bits 6-4 = 000 -> logical = CwDelta, numbered for vertex stream
-                                                                             |         └ bits 3-2 = 10 -> physical = VarInt
+                                                                             |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
+                                                                             |         └ bits 3-2 = 00 -> physical = implied
                                                                              |         └ bits 1-0 = 00 -> extension = 0
-0000000d  06                                                .                |       byte_length: 6
-0000000e  16 68 78 28 13 63                                 .hx(.c           |       data [Data(Vertex) Vertex(ComponentwiseDelta)/VarInt, 3 values, 6 B]
-                                                                             |         decoded: [11, 52, 71, 72, 61, 22]
-00000014  01                                                .                |   column_count: 1
-00000015                                                                     |   column[0] Struct "obj" (37 B)
-00000015  0c                                                .                |     type: 0x0C AllPresent Struct
+0000000d  08                                                .                |       byte_length: 8
+0000000e  00 65 ad 28 e2 e8 e9 08                           .e.(....         |       data [Data(Vertex) Vertex(Predicted)/None, 3 values, 8 B]
+                                                                             |         decoded: starts from the previous vertex, lines from the previous vertex, 8 B
+00000016  01                                                .                |   column_count: 1
+00000017                                                                     |   column[0] Struct "obj" (37 B)
+00000017  0c                                                .                |     type: 0x0C AllPresent Struct
                                                                              |       └ bits 7-4 = 0000 -> presence = AllPresent
                                                                              |       └ bits 3-0 = 1100 -> data type = Struct
-00000016  03 6f 62 6a                                       .obj             |     name: "obj"
-0000001a  02                                                .                |     field_count: 2
-0000001b                                                                     |     field[0] Str "name" (19 B)
-0000001b  0b                                                .                |       type: 0x0B AllPresent Str
+00000018  03 6f 62 6a                                       .obj             |     name: "obj"
+0000001c  02                                                .                |     field_count: 2
+0000001d                                                                     |     field[0] Str "name" (19 B)
+0000001d  0b                                                .                |       type: 0x0B AllPresent Str
                                                                              |         └ bits 7-4 = 0000 -> node presence = AllPresent
                                                                              |         └ bits 3-0 = 1011 -> data type = Str
-0000001c  04 6e 61 6d 65                                    .name            |       name: "name"
-00000021                                                                     |       lengths (5 B)
-00000021  08                                                .                |         encoding: 0x08 logical=None physical=VarInt
+0000001e  04 6e 61 6d 65                                    .name            |       name: "name"
+00000023                                                                     |       lengths (5 B)
+00000023  08                                                .                |         encoding: 0x08 logical=None physical=VarInt
                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> 3 values from context
                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for string column
                                                                              |           └ bits 3-2 = 10 -> physical = VarInt
                                                                              |           └ bits 1-0 = 00 -> string layout = Plain
-00000022  03                                                .                |         byte_length: 3
-00000023  02 02 02                                          ...              |         data [Length(VarBinary) Int(None)/VarInt, 3 values, 3 B]
+00000024  03                                                .                |         byte_length: 3
+00000025  02 02 02                                          ...              |         data [Length(VarBinary) Int(None)/VarInt, 3 values, 3 B]
                                                                              |           decoded: [2, 2, 2]
-00000026                                                                     |       values (8 B)
-00000026  04                                                .                |         encoding: 0x04 logical=None physical=WithLen
+00000028                                                                     |       values (8 B)
+00000028  04                                                .                |         encoding: 0x04 logical=None physical=WithLen
                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> a blob's byte length is its value count
                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for byte blob
                                                                              |           └ bits 3-2 = 01 -> physical = WithLen
                                                                              |           └ bits 1-0 = 00 -> extension = 0
-00000027  06                                                .                |         byte_length: 6
-00000028  61 62 63 64 65 66                                 abcdef           |         data [Data(None) Int(None)/None, 6 values, 6 B]
+00000029  06                                                .                |         byte_length: 6
+0000002a  61 62 63 64 65 66                                 abcdef           |         data [Data(None) Int(None)/None, 6 values, 6 B]
                                                                              |           decoded: utf-8 "abcdef"
-0000002e                                                                     |     field[1] I32 "rank" (12 B)
-0000002e  15                                                .                |       type: 0x15 Stream I32
+00000030                                                                     |     field[1] I32 "rank" (12 B)
+00000030  15                                                .                |       type: 0x15 Stream I32
                                                                              |         └ bits 7-4 = 0001 -> node presence = Stream
                                                                              |         └ bits 3-0 = 0101 -> data type = I32
-0000002f  04 72 61 6e 6b                                    .rank            |       name: "rank"
-00000034                                                                     |       present (2 B)
-00000034  00                                                .                |         encoding: 0x00 logical=None physical=implied
+00000031  04 72 61 6e 6b                                    .rank            |       name: "rank"
+00000036                                                                     |       present (2 B)
+00000036  00                                                .                |         encoding: 0x00 logical=None physical=implied
                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> 3 values from context
                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for bool column
                                                                              |           └ bits 3-2 = 00 -> physical = implied
                                                                              |           └ bits 1-0 = 00 -> extension = 0
-00000035  05                                                .                |         data [Present Bool(None)/None, 3 values, 1 B]
+00000037  05                                                .                |         data [Present Bool(None)/None, 3 values, 1 B]
                                                                              |           decoded: 3 present-bits: 101
-00000036                                                                     |       data (4 B)
-00000036  08                                                .                |         encoding: 0x08 logical=None physical=VarInt
+00000038                                                                     |       data (4 B)
+00000038  08                                                .                |         encoding: 0x08 logical=None physical=VarInt
                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for integer stream
                                                                              |           └ bits 3-2 = 10 -> physical = VarInt
                                                                              |           └ bits 1-0 = 00 -> extension = 0
-00000037  02                                                .                |         byte_length: 2
-00000038  0e 12                                             ..               |         data [Data(None) Int(None)/VarInt, 2 values, 2 B]
+00000039  02                                                .                |         byte_length: 2
+0000003a  0e 12                                             ..               |         data [Data(None) Int(None)/VarInt, 2 values, 2 B]
                                                                              |           decoded: [7, 9]

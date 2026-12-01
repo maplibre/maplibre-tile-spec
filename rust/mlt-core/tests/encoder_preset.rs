@@ -216,13 +216,6 @@ fn a_preset_predicts_vertices_under_v2_as_documented(
     assert_eq!(v2.predicted_vertices(), predicted);
 }
 
-#[test]
-fn the_min_size_preset_predicts_no_vertices_under_v1() {
-    let min_size_v1 =
-        EncoderConfig::from_profile(Profile::MinSize).with_wire_version(WireVersion::V01);
-    assert_eq!(min_size_v1.predicted_vertices(), PredictedVertices::Off);
-}
-
 #[rstest::rstest]
 #[case::native(Profile::Native(Network::Cellular4G), true)]
 #[case::web(Profile::Web(Network::Cellular4G), false)]

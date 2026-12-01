@@ -445,13 +445,11 @@ pub enum Tessellation {
     Always,
 }
 
-/// How the encoder writes a plain vertex stream as predicted residuals, raced against componentwise delta.
+/// How the encoder writes a plain v2 vertex stream as predicted residuals.
 #[cfg(feature = "unstable-v2")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(all(not(test), feature = "arbitrary"), derive(arbitrary::Arbitrary))]
 pub enum PredictedVertices {
-    /// Never, so plain vertex streams stay componentwise delta.
-    Off,
     /// With one fixed pair of guesses and no shared vertices.
     Fast,
     /// With the guesses, copies and line part endpoint references that store the fewest bytes.
@@ -552,7 +550,7 @@ pub struct EncoderConfig {
     /// Allow the v2-only Boolean RLE coding of presence and bool bitfields
     #[cfg(feature = "unstable-v2")]
     allow_presence_rle: bool,
-    /// How plain vertex streams may be written as v2-only predicted residuals
+    /// How plain v2 vertex streams are written as predicted residuals
     #[cfg(feature = "unstable-v2")]
     predicted_vertices: PredictedVertices,
 }
@@ -929,18 +927,14 @@ impl EncoderConfig {
         self
     }
 
-    /// How plain vertex streams may be written as predicted residuals, which only v2 can express.
+    /// How plain v2 vertex streams are written as predicted residuals.
     #[cfg(feature = "unstable-v2")]
     #[must_use]
     pub fn predicted_vertices(self) -> PredictedVertices {
-        if self.wire_version == WireVersion::V01 {
-            PredictedVertices::Off
-        } else {
-            self.predicted_vertices
-        }
+        self.predicted_vertices
     }
 
-    /// Race plain vertex streams as residuals against a guess from the layer's vertex runs.
+    /// Write plain v2 vertex streams as residuals against a guess from the layer's vertex runs this way.
     #[cfg(feature = "unstable-v2")]
     #[must_use]
     pub fn with_predicted_vertices(mut self, predicted: PredictedVertices) -> Self {

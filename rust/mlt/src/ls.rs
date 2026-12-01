@@ -17,7 +17,7 @@ use mlt_core::wire::StatType::{DecodedDataSize, DecodedMetaSize, FeatureCount};
 use mlt_core::wire::{
     Analyze as _, BoolLogical, ColumnDecl, ColumnStorage, DictLayout, DictionaryType, FastPForKind,
     FloatLogical, IntLogical, LengthType, LogicalEncoding, OffsetType, PhysicalEncoding,
-    StreamMeta, StreamType, StringLayout, VertexLogical, XyzLogical,
+    StreamMeta, StreamType, StringLayout, VertexLogical,
 };
 use mlt_core::{Decoder, GeometryType, HeightMode, Layer, ParsedLayer, Parser, PropKind, ZStep};
 use rayon::iter::{IntoParallelRefIterator as _, ParallelIterator as _};
@@ -432,7 +432,7 @@ impl Facets {
     }
 
     fn add_z(&mut self, logical: LogicalEncoding) {
-        if let LogicalEncoding::Vertex(VertexLogical::Xyz(axis, _)) = logical {
+        if let LogicalEncoding::Vertex(VertexLogical::PredictedXyz(axis)) = logical {
             self.z_step.insert(z_step_token(axis.step));
             self.height_mode.insert(height_mode_token(Some(axis.mode)));
         }
@@ -986,13 +986,10 @@ impl From<LogicalEncoding> for StatLogicalCodec {
             LE::Vertex(VertexLogical::MortonDelta(_)) => Self::MortonDelta,
             LE::Float(FloatLogical::Alp(_)) => Self::Alp,
             LE::Int(IntLogical::Delta2) => Self::Delta2,
-            LE::Vertex(VertexLogical::Predicted) => Self::Predicted,
-            // z is the extension bit, not a codec: report the codec the triples use,
-            // and leave the step to the `zStep` facet.
-            LE::Vertex(VertexLogical::Xyz(_, xyz)) => match xyz {
-                XyzLogical::ComponentwiseDelta => Self::ComponentwiseDelta,
-                XyzLogical::Predicted => Self::Predicted,
-            },
+            // z is the extension bit, not a codec: the step is the `zStep` facet.
+            LE::Vertex(VertexLogical::Predicted | VertexLogical::PredictedXyz(_)) => {
+                Self::Predicted
+            }
         }
     }
 }
@@ -1356,7 +1353,7 @@ mod tests {
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/synthetic/0x02/z_line.mlt");
         let buffer = fs::read(&path).expect("fixture");
         let info = analyze_mlt_buffer(&buffer, &path, ALGORITHMS).expect("analyze");
-        insta::assert_snapshot!(info.algorithms_display(), @"data[vertex]/varint/componentwise-delta,length[parts]/varint");
+        insta::assert_snapshot!(info.algorithms_display(), @"data[vertex]/predicted,length[parts]/varint");
         // the step moves to its own facet rather than vanishing with the codec rename
         assert_eq!(info.facets.z_step, BTreeSet::from(["1dm"]));
         assert_eq!(info.facets.height_mode, BTreeSet::from(["absolute"]));

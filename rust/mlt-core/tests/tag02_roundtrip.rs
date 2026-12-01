@@ -1990,29 +1990,24 @@ mod predicted_vertices {
     }
 
     #[rstest]
-    #[case::curved_lines(curved_lines())]
-    #[case::polygons(polygons())]
-    #[case::mixed(mixed())]
-    fn predicted_vertices_shrink_the_layer_and_decode_unchanged(#[case] geoms: Vec<Geometry<i32>>) {
+    fn every_predicted_vertices_mode_decodes_like_v1(
+        #[values(lines(), curved_lines(), polygons(), mixed())] geoms: Vec<Geometry<i32>>,
+        #[values(
+            PredictedVertices::Fast,
+            PredictedVertices::Smallest,
+            PredictedVertices::RunAligned
+        )]
+        mode: PredictedVertices,
+    ) {
         let l = layer(geoms, None, &[]);
-        let componentwise = l
-            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Off))
-            .unwrap();
-        let predicted = l
-            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
-            .unwrap();
+        let v2 = l.encode(cfg_v2().with_predicted_vertices(mode)).unwrap();
+        let v1 = l.encode(cfg_v1()).unwrap();
         assert_eq!(
-            vertex_logicals(&predicted),
+            vertex_logicals(&v2),
             [LogicalEncoding::Vertex(VertexLogical::Predicted)]
         );
-        assert!(
-            predicted.len() < componentwise.len(),
-            "{} vs {}",
-            predicted.len(),
-            componentwise.len()
-        );
-        assert_eq!(decode(&predicted).1, decode(&componentwise).1);
-        assert_dump_covers(&predicted);
+        assert_eq!(decode(&v2).1, decode(&v1).1);
+        assert_dump_covers(&v2);
     }
 
     #[rstest]
@@ -2020,79 +2015,19 @@ mod predicted_vertices {
     #[case::curved_lines(curved_lines())]
     #[case::polygons(polygons())]
     #[case::mixed(mixed())]
-    fn the_race_never_grows_the_layer(#[case] geoms: Vec<Geometry<i32>>) {
+    fn the_full_search_never_grows_the_layer_over_fixed_guesses(#[case] geoms: Vec<Geometry<i32>>) {
         let l = layer(geoms, None, &[]);
-        let componentwise = l
-            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Off))
+        let fast = l
+            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Fast))
             .unwrap();
-        let raced = l
+        let smallest = l
             .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
             .unwrap();
         assert!(
-            raced.len() <= componentwise.len(),
+            smallest.len() <= fast.len(),
             "{} vs {}",
-            raced.len(),
-            componentwise.len()
-        );
-        assert_eq!(decode(&raced).1, decode(&componentwise).1);
-    }
-
-    #[rstest]
-    #[case::outlines(false, VertexLogical::Predicted)]
-    #[case::triangles_only(true, VertexLogical::Predicted)]
-    fn a_tessellated_layer_races_its_vertices(
-        #[case] triangles_only: bool,
-        #[case] expected: VertexLogical,
-    ) {
-        let l = layer(polygons(), None, &[]);
-        let tessellated = cfg_v2()
-            .with_tessellation(Tessellation::Always)
-            .with_triangles_only(triangles_only);
-        let predicted = l
-            .encode(tessellated.with_predicted_vertices(PredictedVertices::Smallest))
-            .unwrap();
-        let componentwise = l
-            .encode(tessellated.with_predicted_vertices(PredictedVertices::Off))
-            .unwrap();
-        assert_eq!(
-            vertex_logicals(&predicted),
-            [LogicalEncoding::Vertex(expected)]
-        );
-        assert_eq!(decode(&predicted).1, decode(&componentwise).1);
-    }
-
-    #[test]
-    fn a_few_vertices_stay_componentwise_delta() {
-        let predicted = layer(vec![pt(1, 2), pt(3, 4)], None, &[])
-            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
-            .unwrap();
-        assert_eq!(
-            vertex_logicals(&predicted),
-            [LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta)]
-        );
-    }
-
-    #[rstest]
-    #[case::curved_lines(curved_lines())]
-    #[case::polygons(polygons())]
-    #[case::mixed(mixed())]
-    fn the_fast_encoding_profile_predicts_vertices_and_decodes_unchanged(
-        #[case] geoms: Vec<Geometry<i32>>,
-    ) {
-        let l = layer(geoms, None, &[]);
-        let fast =
-            EncoderConfig::from_profile(Profile::FastEncoding).with_wire_version(WireVersion::V02);
-        let componentwise = EncoderConfig::from_profile(Profile::FastEncoding)
-            .with_wire_version(WireVersion::V02)
-            .with_predicted_vertices(PredictedVertices::Off);
-        let predicted = l.encode(fast).unwrap();
-        assert_eq!(
-            vertex_logicals(&predicted),
-            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
-        );
-        assert_eq!(
-            decode(&predicted).1,
-            decode(&l.encode(componentwise).unwrap()).1
+            smallest.len(),
+            fast.len()
         );
     }
 
@@ -2101,9 +2036,7 @@ mod predicted_vertices {
     #[case::curved_lines(curved_lines())]
     #[case::polygons(polygons())]
     #[case::mixed(mixed())]
-    fn run_aligned_vertices_decode_unchanged_and_never_shrink_the_layer(
-        #[case] geoms: Vec<Geometry<i32>>,
-    ) {
+    fn run_alignment_never_shrinks_the_layer(#[case] geoms: Vec<Geometry<i32>>) {
         let l = layer(geoms, None, &[]);
         let smallest = l
             .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
@@ -2117,8 +2050,60 @@ mod predicted_vertices {
             run_aligned.len(),
             smallest.len()
         );
-        assert_eq!(decode(&run_aligned).1, decode(&smallest).1);
-        assert_dump_covers(&run_aligned);
+    }
+
+    #[rstest]
+    fn a_tessellated_layer_predicts_its_vertices(
+        #[values(false, true)] triangles_only: bool,
+        #[values(
+            PredictedVertices::Fast,
+            PredictedVertices::Smallest,
+            PredictedVertices::RunAligned
+        )]
+        mode: PredictedVertices,
+    ) {
+        let l = layer(polygons(), None, &[]);
+        let tessellated = cfg_v2()
+            .with_tessellation(Tessellation::Always)
+            .with_triangles_only(triangles_only);
+        let predicted = l.encode(tessellated.with_predicted_vertices(mode)).unwrap();
+        let fast = l
+            .encode(tessellated.with_predicted_vertices(PredictedVertices::Fast))
+            .unwrap();
+        assert_eq!(
+            vertex_logicals(&predicted),
+            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
+        );
+        assert_eq!(decode(&predicted).1, decode(&fast).1);
+    }
+
+    #[test]
+    fn two_points_are_predicted() {
+        let predicted = layer(vec![pt(1, 2), pt(3, 4)], None, &[])
+            .encode(cfg_v2())
+            .unwrap();
+        assert_eq!(
+            vertex_logicals(&predicted),
+            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
+        );
+    }
+
+    #[rstest]
+    #[case::curved_lines(curved_lines())]
+    #[case::polygons(polygons())]
+    #[case::mixed(mixed())]
+    fn the_fast_encoding_profile_predicts_vertices_and_decodes_unchanged(
+        #[case] geoms: Vec<Geometry<i32>>,
+    ) {
+        let l = layer(geoms, None, &[]);
+        let fast =
+            EncoderConfig::from_profile(Profile::FastEncoding).with_wire_version(WireVersion::V02);
+        let predicted = l.encode(fast).unwrap();
+        assert_eq!(
+            vertex_logicals(&predicted),
+            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
+        );
+        assert_eq!(decode(&predicted).1, decode(&l.encode(cfg_v2()).unwrap()).1);
     }
 
     #[test]
@@ -2127,7 +2112,7 @@ mod predicted_vertices {
         assert_eq!(
             l.encode(cfg_v1().with_predicted_vertices(PredictedVertices::Smallest))
                 .unwrap(),
-            l.encode(cfg_v1().with_predicted_vertices(PredictedVertices::Off))
+            l.encode(cfg_v1().with_predicted_vertices(PredictedVertices::Fast))
                 .unwrap()
         );
     }

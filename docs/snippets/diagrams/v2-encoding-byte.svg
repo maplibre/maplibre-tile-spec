@@ -1,6 +1,6 @@
-<svg class="mlt-diagram" viewBox="0 0 710 92" role="img" aria-label="The encoding byte A9 of a vertex stream: an explicit count, Componentwise Delta over VarInt, of x, y, z triples" xmlns="http://www.w3.org/2000/svg">
+<svg class="mlt-diagram" viewBox="0 0 710 92" role="img" aria-label="The encoding byte 91 of a vertex stream: an explicit count, Predicted with the physical field 0, of x, y, z triples" xmlns="http://www.w3.org/2000/svg">
 <text class="muted small" x="0" y="82">bit</text>
-<text class="row" x="0" y="54">A9</text>
+<text class="row" x="0" y="54">91</text>
 <rect class="f0" x="130" y="40" width="56" height="28" rx="3"/>
 <text class="cell" x="158" y="54">1</text>
 <text class="small mid t0" x="158" y="14">num_values</text>
@@ -8,16 +8,16 @@
 <rect class="f1" x="192" y="40" width="56" height="28" rx="3"/>
 <text class="cell" x="220" y="54">0</text>
 <rect class="f1" x="254" y="40" width="56" height="28" rx="3"/>
-<text class="cell" x="282" y="54">1</text>
+<text class="cell" x="282" y="54">0</text>
 <rect class="f1" x="316" y="40" width="56" height="28" rx="3"/>
-<text class="cell" x="344" y="54">0</text>
-<text class="small mid t1" x="282" y="14">Componentwise Delta</text>
+<text class="cell" x="344" y="54">1</text>
+<text class="small mid t1" x="282" y="14">Predicted</text>
 <path class="bracket t1" d="M192 34V28H372V34"/>
 <rect class="f0" x="378" y="40" width="56" height="28" rx="3"/>
-<text class="cell" x="406" y="54">1</text>
+<text class="cell" x="406" y="54">0</text>
 <rect class="f0" x="440" y="40" width="56" height="28" rx="3"/>
 <text class="cell" x="468" y="54">0</text>
-<text class="small mid t0" x="437" y="14">VarInt</text>
+<text class="small mid t0" x="437" y="14">physical 0</text>
 <path class="bracket t0" d="M378 34V28H496V34"/>
 <rect class="f1" x="502" y="40" width="56" height="28" rx="3"/>
 <text class="cell" x="530" y="54">0</text>

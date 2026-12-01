@@ -225,7 +225,7 @@ impl Layer {
         Self {
             default_geo_enc: default_enc,
             geo_stream_overrides: HashMap::new(),
-            vertex_buffer_type: VertexBufferType::Vec2,
+            vertex_buffer_type: VertexBufferType::Plain,
             tessellate: false,
             triangles_only: false,
             predicted_vertices: PredictedVertices::Smallest,
@@ -323,20 +323,12 @@ impl Layer {
         self.no_v1()
     }
 
-    /// Write the vertices as residuals against a guess over the layer's runs, which only v2 can do.
-    #[must_use]
-    #[track_caller]
-    pub fn predicted_vertices(mut self) -> Self {
-        self.vertex_buffer_type = VertexBufferType::Predicted;
-        self.no_v1()
-    }
-
     /// Write predicted vertices whose bit stream pads to a byte before every run and point feature, which only v2 can do.
     #[must_use]
     #[track_caller]
     pub fn run_aligned(mut self) -> Self {
         self.predicted_vertices = PredictedVertices::RunAligned;
-        self.predicted_vertices()
+        self.no_v1()
     }
 
     /// Force a geometry stream to be written even when its data is empty.

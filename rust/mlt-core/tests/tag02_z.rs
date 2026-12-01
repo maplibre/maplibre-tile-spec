@@ -215,12 +215,12 @@ fn vertex_header_fields(bytes: &[u8]) -> String {
 fn the_vertex_stream_header_names_its_axis() {
     let bytes = z_layer(vec![pt(1, 2)]).encode(cfg_v2()).unwrap();
     assert_snapshot!(vertex_header_fields(&bytes), @"
-    encoding = 0x09 logical=CwDelta physical=VarInt
+    encoding = 0x11 logical=Predicted physical=implied
       has_explicit_count = false -> 1 values from context
-      logical = CwDelta, numbered for vertex stream
-      physical = VarInt
+      logical = Predicted, numbered for vertex stream
+      physical = implied
       xyz = true -> (x, y, z) triples, a z axis byte follows
-    byte_length = 3
+    byte_length = 5
     z_axis = 1 dm, absolute
     ");
 }
@@ -241,12 +241,12 @@ fn a_relative_to_ground_layer_sets_bit_3_of_the_z_axis_byte() {
     let bytes = assert_round_trips(&layer, cfg_v2());
     assert_eq!(decode(&bytes).z_axis(), Some(axis));
     assert_snapshot!(vertex_header_fields(&bytes), @"
-    encoding = 0x09 logical=CwDelta physical=VarInt
+    encoding = 0x11 logical=Predicted physical=implied
       has_explicit_count = false -> 1 values from context
-      logical = CwDelta, numbered for vertex stream
-      physical = VarInt
+      logical = Predicted, numbered for vertex stream
+      physical = implied
       xyz = true -> (x, y, z) triples, a z axis byte follows
-    byte_length = 4
+    byte_length = 5
     z_axis = 1 dm, relative to ground
     ");
 }
@@ -305,33 +305,28 @@ fn vertex_encoding(bytes: &[u8]) -> String {
 } else {
     Geometry::Polygon(square(i * 20, 900))
 }).collect()))]
-fn predicted_vertices_shrink_a_z_layer_and_decode_unchanged(#[case] layer: TileLayer) {
-    let componentwise = assert_round_trips(
-        &layer,
-        cfg_v2().with_predicted_vertices(PredictedVertices::Off),
-    );
-    let predicted = assert_round_trips(
-        &layer,
-        cfg_v2().with_predicted_vertices(PredictedVertices::Smallest),
-    );
-    assert_snapshot!(vertex_encoding(&predicted), @"0xA1 logical=Predicted physical=implied");
-    assert!(
-        predicted.len() < componentwise.len(),
-        "{} vs {}",
-        predicted.len(),
-        componentwise.len()
-    );
+fn every_predicted_vertices_mode_round_trips_a_z_layer(
+    #[case] layer: TileLayer,
+    #[values(
+        PredictedVertices::Fast,
+        PredictedVertices::Smallest,
+        PredictedVertices::RunAligned
+    )]
+    mode: PredictedVertices,
+) {
+    let predicted = assert_round_trips(&layer, cfg_v2().with_predicted_vertices(mode));
+    assert_snapshot!(vertex_encoding(&predicted), @"0x91 logical=Predicted physical=implied");
 }
 
 #[test]
-fn a_tessellated_z_layer_races_predicted_vertices() {
+fn a_tessellated_z_layer_predicts_its_vertices() {
     let layer = z_features(slopes());
     let tessellated = cfg_v2().with_tessellation(Tessellation::Always);
     let predicted = assert_round_trips(
         &layer,
         tessellated.with_predicted_vertices(PredictedVertices::Smallest),
     );
-    assert_snapshot!(vertex_encoding(&predicted), @"0xA1 logical=Predicted physical=implied");
+    assert_snapshot!(vertex_encoding(&predicted), @"0x91 logical=Predicted physical=implied");
 }
 
 #[test]
@@ -340,7 +335,7 @@ fn a_predicted_vertex_stream_header_names_its_axis() {
         .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
         .unwrap();
     assert_snapshot!(vertex_header_fields(&bytes), @"
-    encoding = 0xA1 logical=Predicted physical=implied
+    encoding = 0x91 logical=Predicted physical=implied
       has_explicit_count = true -> a num_values varint follows
       logical = Predicted, numbered for vertex stream
       physical = implied
@@ -481,9 +476,9 @@ fn an_elevation_lands_on_its_nearest_grid_value(
 }
 
 #[test]
-fn a_dictionary_layout_over_componentwise_delta_triples_is_rejected() {
+fn a_dictionary_layout_over_predicted_triples_is_rejected() {
     let bytes =
-        hex::decode("2302066c617965723110050189040c021a54640314140000147828140805000100020300")
+        hex::decode("2302066c617965723110050191040c021a54640314140000147828140805000100020300")
             .unwrap();
     let err = Parser::default().parse_layers(&bytes).unwrap_err();
     assert_snapshot!(err, @"the vertex stream of a PointsDict layout must be Morton coded");
