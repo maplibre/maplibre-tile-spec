@@ -1,5 +1,5 @@
-00000000                                                                     | layer[0] "layer1" (36 B)
-00000000  23                                                #                |   size: 35 (varint) - tag + body
+00000000                                                                     | layer[0] "layer1" (38 B)
+00000000  25                                                %                |   size: 37 (varint) - tag + body
 00000001  02                                                .                |   tag: 0x02 -> Tag02
 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 00000009  30                                                0                |   header: extent = 64, every feature is a Polygon
@@ -11,7 +11,7 @@
                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
                                                                              |     └ bits 3-0 = 1000 -> geometry layout = Polygons
-0000000c                                                                     |   geometry (23 B)
+0000000c                                                                     |   geometry (25 B)
 0000000c                                                                     |     part_lengths (3 B)
 0000000c  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 1 values from context
@@ -31,14 +31,14 @@
 00000011  02                                                .                |       byte_length: 2
 00000012  03 03                                             ..               |       data [Length(Rings) Int(None)/VarInt, 2 values, 2 B]
                                                                              |         decoded: [3, 3]
-00000014                                                                     |     vertices (15 B)
-00000014  88                                                .                |       encoding: 0x88 logical=CwDelta physical=VarInt
+00000014                                                                     |     vertices (17 B)
+00000014  90                                                .                |       encoding: 0x90 logical=Predicted physical=implied
                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
-                                                                             |         └ bits 6-4 = 000 -> logical = CwDelta, numbered for vertex stream
-                                                                             |         └ bits 3-2 = 10 -> physical = VarInt
+                                                                             |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
+                                                                             |         └ bits 3-2 = 00 -> physical = implied
                                                                              |         └ bits 1-0 = 00 -> extension = 0
 00000015  06                                                .                |       num_values: 6
-00000016  0c                                                .                |       byte_length: 12
-00000017  16 68 64 3b 14 64 0b 0b 13 3b 27 28               .hd;.d...;'(     |       data [Data(Vertex) Vertex(ComponentwiseDelta)/VarInt, 6 values, 12 B]
-                                                                             |         decoded: [11, 52, 61, 22, 71, 72, 65, 66, 55, 36, 35, 56]
-00000023  00                                                .                |   column_count: 0
+00000016  0e                                                .                |       byte_length: 14
+00000017  00 53 65 34 22 24 f7 54 d2 5d e7 dd 13 05         .Se4"$.T.]....   |       data [Data(Vertex) Vertex(Predicted)/None, 6 values, 14 B]
+                                                                             |         decoded: starts from the previous vertex, lines from the previous vertex, 14 B
+00000025  00                                                .                |   column_count: 0

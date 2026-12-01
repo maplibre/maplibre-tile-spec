@@ -518,9 +518,9 @@ The vertex buffer holds \\(x\\) and \\(y\\) interleaved: \\(\[x\_0, y\_0, x\_1, 
 
 ### Componentwise Delta
 
-Each coordinate is a delta to the same coordinate of the previous vertex. `x` and `y` keep separate predecessors, both starting at `0`. Each delta is [zigzag](<#zigzag>)-encoded.
+Only v1 uses it. Each coordinate is a delta to the same coordinate of the previous vertex. `x` and `y` keep separate predecessors, both starting at `0`. Each delta is [zigzag](<#zigzag>)-encoded.
 
-[View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fline.mlt&at=vertices>) - three vertices, each stored as its step from the one before.
+[View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x01%2Fline.mlt&at=stream%5B1%5D>) - three vertices, each stored as its step from the one before.
 
 ```text
 dx[i] = x[i] - x[i - 1]        x[-1] = 0
@@ -647,11 +647,11 @@ words:      [27, 3, 15]
 
 ### Predicted Vertices
 
-Each vertex is stored as its residual against a guess made from the vertices decoded before it. The residuals are Rice coded with parameters per class of vertex. It applies to `(x, y)` pairs and to [`(x, y, z)` triples](<#predicted-triples>), not to a [vertex dictionary](<#vertex-dictionary>).
+Each vertex is stored as its residual against a guess made from the vertices decoded before it. It is the only encoding of a v2 vertex stream outside a [vertex dictionary](<#vertex-dictionary>). The residuals are Rice coded with parameters per class of vertex. It applies to `(x, y)` pairs and to [`(x, y, z)` triples](<#predicted-triples>), not to a [vertex dictionary](<#vertex-dictionary>).
 
 The stream's physical field is `0`, and `byte_length` covers the whole payload.
 
-[View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fpoly_hole_predicted.mlt&at=vertices>) - a polygon with a hole, its vertices stored as predicted residuals.
+[View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fpoly_hole.mlt&at=vertices>) - a polygon with a hole, its vertices stored as predicted residuals.
 
 #### Header
 
@@ -959,7 +959,7 @@ references:  C0                           D0: flag 1, index 1 of 2 slots | D1: f
 >
 > **Rust encoder**
 >
-> Under v2, every profile races predicted vertices against the other vertex encodings. `--profile fast_encoding` writes them with start guess `1` and line guess `1`, and shares no vertex. `--profile diffable` sets bit 5. The other profiles plan copies greedily: from each vertex it tries the latest 32 earlier vertices at the same position, both ways, and keeps the copy of two or more vertices that saves the most residual bytes over its op. A line endpoint refers to the first slot that holds its position. It prices each of the six guess pairs with no sharing, copies, line references and both. It writes the shortest, with the lowest header byte on a tie.
+> Under v2, every profile writes plain vertex streams as predicted vertices, raced against a Morton dictionary when fewer than two thirds of the vertices are distinct. `--profile fast_encoding` writes them with start guess `1` and line guess `1`, and shares no vertex. `--profile diffable` sets bit 5. The other profiles plan copies greedily: from each vertex it tries the latest 32 earlier vertices at the same position, both ways, and keeps the copy of two or more vertices that saves the most residual bytes over its op. A line endpoint refers to the first slot that holds its position. It prices each of the six guess pairs with no sharing, copies, line references and both. It writes the shortest, with the lowest header byte on a tie.
 
 > [!NOTE]
 >

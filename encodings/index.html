@@ -2565,10 +2565,11 @@ See <a href="../specification/v1/#shared-dictionary-columns">v1</a> and <a href=
 <p>The vertex buffer holds <span class="arithmatex">\(x\)</span> and <span class="arithmatex">\(y\)</span> interleaved: <span class="arithmatex">\([x_0, y_0, x_1, y_1, \ldots]\)</span>.
 Its words are 32-bit and signed.</p>
 <h3 id="componentwise-delta">Componentwise Delta<a class="headerlink" href="#componentwise-delta" title="Link to this section">&para;</a></h3>
-<p>Each coordinate is a delta to the same coordinate of the previous vertex.
+<p>Only v1 uses it.
+Each coordinate is a delta to the same coordinate of the previous vertex.
 <code>x</code> and <code>y</code> keep separate predecessors, both starting at <code>0</code>.
 Each delta is <a href="#zigzag">zigzag</a>-encoded.</p>
-<p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fline.mlt&amp;at=vertices" target="_blank">View example</a> - three vertices, each stored as its step from the one before.</p>
+<p><a class="inspector-example" href="../inspector/app/?fixture=0x01%2Fline.mlt&amp;at=stream%5B1%5D" target="_blank">View example</a> - three vertices, each stored as its step from the one before.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>dx[i] = x[i] - x[i - 1]        x[-1] = 0
 </span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>dy[i] = y[i] - y[i - 1]        y[-1] = 0
 </span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>words = [zigzag(dx[0]), zigzag(dy[0]), zigzag(dx[1]), zigzag(dy[1]), ...]
@@ -2786,10 +2787,11 @@ The dictionary is sorted ascending by code, so every difference is non-negative.
 </span></code></pre></div>
 <h3 id="predicted-vertices">Predicted Vertices <span class="experimental"></span><a class="headerlink" href="#predicted-vertices" title="Link to this section">&para;</a></h3>
 <p>Each vertex is stored as its residual against a guess made from the vertices decoded before it.
+It is the only encoding of a v2 vertex stream outside a <a href="#vertex-dictionary">vertex dictionary</a>.
 The residuals are Rice coded with parameters per class of vertex.
 It applies to <code>(x, y)</code> pairs and to <a href="#predicted-triples"><code>(x, y, z)</code> triples</a>, not to a <a href="#vertex-dictionary">vertex dictionary</a>.</p>
 <p>The stream's physical field is <code>0</code>, and <code>byte_length</code> covers the whole payload.</p>
-<p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fpoly_hole_predicted.mlt&amp;at=vertices" target="_blank">View example</a> - a polygon with a hole, its vertices stored as predicted residuals.</p>
+<p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fpoly_hole.mlt&amp;at=vertices" target="_blank">View example</a> - a polygon with a hole, its vertices stored as predicted residuals.</p>
 <h4 id="header">Header<a class="headerlink" href="#header" title="Link to this section">&para;</a></h4>
 <p>Bit 0 is the least significant bit of the header byte.</p>
 <p><svg class="mlt-diagram" viewBox="0 0 710 128" role="img" aria-label="The header byte 05 drawn bit 7 first: bits 6-7 reserved 0, bit 5 run-aligned 0, bit 4 line references 0, bit 3 copies 0, bits 1-2 line guess 2, bit 0 start guess 1" xmlns="http://www.w3.org/2000/svg">
@@ -3804,7 +3806,7 @@ An index past the slots, a missing bit, a set padding bit or a byte left over MU
 <p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fpoly_shared_wall_predicted.mlt&amp;at=vertices" target="_blank">View example</a> - three polygons, two of which share a wall of seven vertices.</p>
 <details class="note">
 <summary>Rust encoder</summary>
-<p>Under v2, every profile races predicted vertices against the other vertex encodings.
+<p>Under v2, every profile writes plain vertex streams as predicted vertices, raced against a Morton dictionary when fewer than two thirds of the vertices are distinct.
 <code>--profile fast_encoding</code> writes them with start guess <code>1</code> and line guess <code>1</code>, and shares no vertex.
 <code>--profile diffable</code> sets bit 5.
 The other profiles plan copies greedily: from each vertex it tries the latest 32 earlier vertices at the same position, both ways, and keeps the copy of two or more vertices that saves the most residual bytes over its op.
