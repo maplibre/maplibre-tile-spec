@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.8.0...rust-mlt-v0.9.0) - 2026-12-01
+
+### Added
+
+- *(v2)* [**breaking**] drop componentwise delta vertices from v2 ([#2148](https://github.com/maplibre/maplibre-tile-spec/pull/2148))
+- *(v2)* predicted vertices in every encoder profile but diffable ([#2144](https://github.com/maplibre/maplibre-tile-spec/pull/2144))
+- *(v2)* predicted vertices over (x, y, z) triples ([#2135](https://github.com/maplibre/maplibre-tile-spec/pull/2135))
+- *(v2)* chain feature sort ([#2110](https://github.com/maplibre/maplibre-tile-spec/pull/2110))
+- *(v2)* predicted vertex coding ([#2060](https://github.com/maplibre/maplibre-tile-spec/pull/2060))
+- *(v2)* [**breaking**] drop vertex None and Delta, renumber the vertex family ([#2138](https://github.com/maplibre/maplibre-tile-spec/pull/2138))
+- *(v2)* [**breaking**] drop componentwise delta2 vertex coding ([#2116](https://github.com/maplibre/maplibre-tile-spec/pull/2116))
+- *(v2)* [**breaking**] drop rANS vertex coding ([#2058](https://github.com/maplibre/maplibre-tile-spec/pull/2058))
+
+### Fixed
+
+- *(rust)* keep FastPFOR out of the diffable profile ([#2126](https://github.com/maplibre/maplibre-tile-spec/pull/2126))
+
 ## [0.8.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.7.0...rust-mlt-v0.8.0) - 2026-11-25
 
 ### Added
