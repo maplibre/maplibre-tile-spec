@@ -102,7 +102,7 @@ fn a_plain_fsst_string_column_walks_and_decodes() {
     )
     .unwrap();
     let explicit = ExplicitEncoder {
-        vertex_buffer_type: VertexBufferType::Vec2,
+        vertex_buffer_type: VertexBufferType::Plain,
         force_stream: Box::new(|_| false),
         get_int_encoder: Box::new(|_| IntEncoder::varint()),
         get_str_encoding: Box::new(|_| StrEncoding::Fsst),
@@ -230,7 +230,7 @@ fn a_v2_layer_walks_the_streams_of_its_m_values_and_nested_leaves() {
     insta::assert_debug_snapshot!(stream_labels(&layers[0]), @r#"
     [
         "length[parts] int/delta",
-        "data[vertex] vertex/componentwise-delta",
+        "data[vertex] vertex/predicted",
         "data int/delta",
         "data int/delta",
         "data bool/none",

@@ -6,9 +6,9 @@ use std::path::Path;
 
 use mlt_core::encoder::{
     Codecs, ColumnKind, Encoder, EncoderConfig, ExplicitEncoder, FloatEncoding, IntEncoder,
-    Network, Presence, Profile, StagedId, StagedLayer, StagedMValue, StagedNested, StagedProperty,
-    StagedSharedDict, StrEncoding, StreamCtx, Tessellation, VertexBufferType, WireVersion,
-    wound_geometry,
+    Network, PredictedVertices, Presence, Profile, StagedId, StagedLayer, StagedMValue,
+    StagedNested, StagedProperty, StagedSharedDict, StrEncoding, StreamCtx, Tessellation,
+    VertexBufferType, WireVersion, wound_geometry,
 };
 use mlt_core::geo_types::{Coord, Geometry};
 use mlt_core::wire::{LengthType, OffsetType, StreamType};
@@ -178,6 +178,8 @@ pub struct Layer {
     tessellate: bool,
     /// Whether the tessellated polygons drop their outlines, which only v2 can do.
     triangles_only: bool,
+    /// How v2 writes predicted vertices.
+    predicted_vertices: PredictedVertices,
     /// Geometry stream names that must be written even when their data is empty.
     /// See [`ExplicitEncoder::force_stream`] for details.
     force_empty_streams: HashSet<&'static str>,
@@ -223,9 +225,10 @@ impl Layer {
         Self {
             default_geo_enc: default_enc,
             geo_stream_overrides: HashMap::new(),
-            vertex_buffer_type: VertexBufferType::Vec2,
+            vertex_buffer_type: VertexBufferType::Plain,
             tessellate: false,
             triangles_only: false,
+            predicted_vertices: PredictedVertices::Smallest,
             force_empty_streams: HashSet::new(),
             geometry_items: vec![],
             props: vec![],
@@ -317,6 +320,14 @@ impl Layer {
     pub fn triangles_only(mut self) -> Self {
         self.tessellate = true;
         self.triangles_only = true;
+        self.no_v1()
+    }
+
+    /// Write predicted vertices whose bit stream pads to a byte before every run and point feature, which only v2 can do.
+    #[must_use]
+    #[track_caller]
+    pub fn run_aligned(mut self) -> Self {
+        self.predicted_vertices = PredictedVertices::RunAligned;
         self.no_v1()
     }
 
@@ -746,6 +757,7 @@ impl Layer {
             vertex_buffer_type,
             tessellate,
             triangles_only,
+            predicted_vertices,
             force_empty_streams,
             geometry_items,
             props,
@@ -768,6 +780,7 @@ impl Layer {
             })
             .with_triangles_only(triangles_only)
             .with_row_shapes(row_shapes)
+            .with_predicted_vertices(predicted_vertices)
             .with_wire_version(wire_version);
 
         let mut geometry = if !meshes.is_empty() {

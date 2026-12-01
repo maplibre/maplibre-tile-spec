@@ -445,6 +445,19 @@ pub enum Tessellation {
     Always,
 }
 
+/// How the encoder writes a plain v2 vertex stream as predicted residuals.
+#[cfg(feature = "unstable-v2")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(all(not(test), feature = "arbitrary"), derive(arbitrary::Arbitrary))]
+pub enum PredictedVertices {
+    /// With one fixed pair of guesses and no shared vertices.
+    Fast,
+    /// With the guesses, copies and line part endpoint references that store the fewest bytes.
+    Smallest,
+    /// As [`Self::Smallest`], with the bit stream padded to a byte before every run and point feature, so an edit stays local in a binary diff.
+    RunAligned,
+}
+
 /// Encoder defaults for one kind of tile consumer, which explicit settings override.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Profile {
@@ -454,9 +467,9 @@ pub enum Profile {
     Native(Network),
     /// The fewest stored bytes: no triangles, Hilbert and feature-ID sort, and under v2 ALP floats, second-order deltas and Boolean RLE presence.
     MinSize,
-    /// Small binary diffs between releases: no triangles, no `FSST`, `FastPFOR` or shared dictionaries, and under v2 second-order deltas but no Boolean RLE presence.
+    /// Small binary diffs between releases: no triangles, no `FSST`, `FastPFOR` or shared dictionaries, and under v2 second-order deltas and run-aligned predicted vertices but no Boolean RLE presence.
     Diffable,
-    /// The quickest encode: no triangles, sorts or optional codecs, so tiles come out larger.
+    /// The quickest encode: no triangles, sorts or optional codecs, so tiles come out larger, and under v2 predicted vertices from one fixed pair of guesses.
     FastEncoding,
 }
 
@@ -509,6 +522,8 @@ pub struct EncoderConfig {
     attempt_spatial_hilbert_sort: bool,
     /// Try sorting features by their feature ID in ascending order.
     attempt_id_sort: bool,
+    /// Try chaining features, each starting nearest where the previous one ended.
+    attempt_chain_sort: bool,
     /// Start each feature's rings, lines and points near where the previous feature ended.
     vertex_sort: bool,
     /// Allow `FSST` string compression
@@ -535,6 +550,9 @@ pub struct EncoderConfig {
     /// Allow the v2-only Boolean RLE coding of presence and bool bitfields
     #[cfg(feature = "unstable-v2")]
     allow_presence_rle: bool,
+    /// How plain v2 vertex streams are written as predicted residuals
+    #[cfg(feature = "unstable-v2")]
+    predicted_vertices: PredictedVertices,
 }
 impl EncoderConfig {
     /// The settings `profile` picks, which the `with_*` methods override.
@@ -549,6 +567,7 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: false,
                 attempt_id_sort: false,
+                attempt_chain_sort: false,
                 vertex_sort: false,
                 allow_fsst: true,
                 allow_fastpfor: true,
@@ -565,6 +584,8 @@ impl EncoderConfig {
                 allow_delta2: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_presence_rle: true,
+                #[cfg(feature = "unstable-v2")]
+                predicted_vertices: PredictedVertices::Smallest,
             },
             Profile::Web(network) => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -573,6 +594,7 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: false,
                 attempt_id_sort: false,
+                attempt_chain_sort: false,
                 vertex_sort: false,
                 allow_fsst: network == Network::Offline,
                 allow_fastpfor: network == Network::Offline,
@@ -589,6 +611,8 @@ impl EncoderConfig {
                 allow_delta2: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_presence_rle: false,
+                #[cfg(feature = "unstable-v2")]
+                predicted_vertices: PredictedVertices::Smallest,
             },
             Profile::MinSize => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -597,6 +621,7 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: true,
                 attempt_id_sort: true,
+                attempt_chain_sort: false,
                 vertex_sort: false,
                 allow_fsst: true,
                 allow_fastpfor: true,
@@ -613,6 +638,8 @@ impl EncoderConfig {
                 allow_delta2: true,
                 #[cfg(feature = "unstable-v2")]
                 allow_presence_rle: true,
+                #[cfg(feature = "unstable-v2")]
+                predicted_vertices: PredictedVertices::Smallest,
             },
             Profile::Diffable => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -621,6 +648,7 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: false,
                 attempt_id_sort: false,
+                attempt_chain_sort: false,
                 vertex_sort: false,
                 allow_fsst: false,
                 allow_fastpfor: false,
@@ -637,6 +665,8 @@ impl EncoderConfig {
                 allow_delta2: true,
                 #[cfg(feature = "unstable-v2")]
                 allow_presence_rle: false,
+                #[cfg(feature = "unstable-v2")]
+                predicted_vertices: PredictedVertices::RunAligned,
             },
             Profile::FastEncoding => Self {
                 #[cfg(feature = "unstable-v2")]
@@ -645,6 +675,7 @@ impl EncoderConfig {
                 attempt_spatial_morton_sort: false,
                 attempt_spatial_hilbert_sort: false,
                 attempt_id_sort: false,
+                attempt_chain_sort: false,
                 vertex_sort: false,
                 allow_fsst: false,
                 allow_fastpfor: false,
@@ -661,6 +692,8 @@ impl EncoderConfig {
                 allow_delta2: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_presence_rle: false,
+                #[cfg(feature = "unstable-v2")]
+                predicted_vertices: PredictedVertices::Fast,
             },
         }
     }
@@ -689,6 +722,11 @@ impl EncoderConfig {
     #[must_use]
     pub fn attempt_id_sort(self) -> bool {
         self.attempt_id_sort
+    }
+
+    #[must_use]
+    pub fn attempt_chain_sort(self) -> bool {
+        self.attempt_chain_sort
     }
 
     #[must_use]
@@ -830,6 +868,13 @@ impl EncoderConfig {
         self
     }
 
+    /// Order features greedily, each the one whose first vertex is nearest where the previous one ended.
+    #[must_use]
+    pub fn with_chain_sort(mut self, enabled: bool) -> Self {
+        self.attempt_chain_sort = enabled;
+        self
+    }
+
     /// Reorder the vertices inside each feature, never the features, so each starts near where the previous one ended.
     /// Rings are rotated without changing their winding, lines may be reversed, and the points of a `MultiPoint` are chained nearest first.
     /// The z and m-values of each vertex move with it.
@@ -879,6 +924,21 @@ impl EncoderConfig {
     #[must_use]
     pub fn with_packed_dict_codes(mut self, enabled: bool) -> Self {
         self.allow_packed_dict_codes = enabled;
+        self
+    }
+
+    /// How plain v2 vertex streams are written as predicted residuals.
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn predicted_vertices(self) -> PredictedVertices {
+        self.predicted_vertices
+    }
+
+    /// Write plain v2 vertex streams as residuals against a guess from the layer's vertex runs this way.
+    #[cfg(feature = "unstable-v2")]
+    #[must_use]
+    pub fn with_predicted_vertices(mut self, predicted: PredictedVertices) -> Self {
+        self.predicted_vertices = predicted;
         self
     }
 }

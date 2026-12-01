@@ -1,5 +1,7 @@
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "unstable-v2")]
+use crate::codecs::predicted::{Run, RunKind};
 use crate::codecs::varint::parse_varint;
 use crate::decoder::stream::header01;
 use crate::decoder::{
@@ -340,6 +342,100 @@ pub(crate) fn decode_topology(
     })
 }
 
+/// The offset levels a layer has, outermost first.
+#[cfg(feature = "unstable-v2")]
+fn present_levels(levels: &Levels) -> Vec<&[u32]> {
+    [
+        levels.geometries.as_deref(),
+        levels.parts.as_deref(),
+        levels.rings.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The value of `level` at `idx`.
+#[cfg(feature = "unstable-v2")]
+fn level_at(level: &[u32], idx: usize) -> MltResult<u32> {
+    match level.get(idx) {
+        Some(&value) => Ok(value),
+        None => Err(MltError::GeometryIndexOutOfBounds(idx)),
+    }
+}
+
+/// The rings and line parts of a layer, in vertex order, which predicted vertices are guessed over.
+/// Points belong to no run.
+#[cfg(feature = "unstable-v2")]
+pub(crate) fn vertex_runs(
+    types: &[GeometryType],
+    levels: &Levels,
+    dec: &mut Decoder,
+) -> MltResult<Vec<Run>> {
+    let present = present_levels(levels);
+    let Some((deepest, above)) = present.split_last() else {
+        return Ok(Vec::new());
+    };
+    let mut runs = dec.alloc(deepest.len().saturating_sub(1))?;
+    for (index, geometry_type) in types.iter().enumerate() {
+        let kind = if geometry_type.is_linestring() {
+            RunKind::Line
+        } else if geometry_type.is_polygon() {
+            RunKind::Ring
+        } else {
+            continue;
+        };
+        let mut range = index..index + 1;
+        for level in above {
+            range = level_at(level, range.start)?.into_usize()
+                ..level_at(level, range.end)?.into_usize();
+        }
+        for run in range {
+            let start = level_at(deepest, run)?;
+            let len = level_at(deepest, run + 1)?
+                .checked_sub(start)
+                .or_overflow()?;
+            if runs.len() == runs.capacity() {
+                return Err(MltError::GeometryIndexOutOfBounds(run));
+            }
+            runs.push(Run { start, len, kind });
+        }
+    }
+    Ok(runs)
+}
+
+/// The first vertex of every feature that is neither a line nor a polygon, in order, where a run-aligned predicted payload pads.
+/// A layer without offset levels holds one vertex per feature.
+#[cfg(feature = "unstable-v2")]
+pub(crate) fn point_features(
+    types: &[GeometryType],
+    levels: &Levels,
+    dec: &mut Decoder,
+) -> MltResult<Vec<u32>> {
+    let points = || {
+        types
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| !t.is_linestring() && !t.is_polygon())
+    };
+    let mut starts = dec.alloc(points().count())?;
+    let present = present_levels(levels);
+    let Some((deepest, above)) = present.split_last() else {
+        for (index, _) in points() {
+            starts.push(u32::try_from(index)?);
+        }
+        return Ok(starts);
+    };
+    for (index, _) in points() {
+        let mut first = index;
+        for level in above {
+            first = level_at(level, first)?.into_usize();
+        }
+        starts.push(level_at(deepest, first)?);
+    }
+    Ok(starts)
+}
+
 /// Turn one triangle count per polygon feature into offsets, starting at `0`.
 fn decode_triangle_offsets(lengths: &[u32], dec: &mut Decoder) -> MltResult<Vec<u32>> {
     let alloc_size = lengths.len().checked_add(1).or_overflow()?;
@@ -402,6 +498,62 @@ fn check_meshes(
         }
     }
     Ok(())
+}
+
+/// Decode the vertex stream once the topology `levels` is known, since predicted vertices are guessed over its runs.
+#[cfg_attr(
+    not(feature = "unstable-v2"),
+    expect(unused_variables, reason = "only predicted vertices read the topology")
+)]
+fn decode_vertex_stream(
+    stream: RawStream<'_>,
+    types: &[GeometryType],
+    levels: &Levels,
+    dictionary: bool,
+    dec: &mut Decoder,
+) -> MltResult<Vec<i32>> {
+    #[cfg(feature = "unstable-v2")]
+    {
+        use crate::codecs::predicted;
+
+        let components = match stream.meta.encoding.logical {
+            LogicalEncoding::Vertex(VertexLogical::Predicted) => Some(2_u32),
+            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_)) => Some(3),
+            LogicalEncoding::Int(_)
+            | LogicalEncoding::Bool(_)
+            | LogicalEncoding::Float(_)
+            | LogicalEncoding::Vertex(_) => None,
+        };
+        if let Some(components) = components {
+            if dictionary {
+                return Err(MltError::UnsupportedLogicalEncoding(
+                    stream.meta.encoding.logical,
+                    "a vertex dictionary",
+                ));
+            }
+            let words = stream.meta.num_words()?;
+            if !words.is_multiple_of(components) {
+                return Err(MltError::MalformedPredictedVertices(if components == 2 {
+                    "odd vertex word count"
+                } else {
+                    "vertex word count is not a multiple of three"
+                }));
+            }
+            let runs = vertex_runs(types, levels, dec)?;
+            let point_features = if predicted::header(stream.data)?.run_aligned {
+                point_features(types, levels, dec)?
+            } else {
+                Vec::new()
+            };
+            let count = words / components;
+            return if components == 2 {
+                predicted::decode::<2>(stream.data, &runs, &point_features, count, dec)
+            } else {
+                predicted::decode::<3>(stream.data, &runs, &point_features, count, dec)
+            };
+        }
+    }
+    stream.decode_ints::<i32>(dec)
 }
 
 impl<'a> RawGeometry<'a> {
@@ -470,7 +622,7 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
         let mut vertex_offsets: Option<Vec<u32>> = None;
         let mut index_buffer: Option<Vec<u32>> = None;
         let mut triangles: Option<Vec<u32>> = None;
-        let mut vertices: Option<Vec<i32>> = None;
+        let mut vertex_stream: Option<RawStream<'_>> = None;
         #[cfg(feature = "unstable-v2")]
         let mut z_axis = None;
         #[cfg(feature = "unstable-v2")]
@@ -484,12 +636,12 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
                 StreamType::Data(v) => match v {
                     DictionaryType::Vertex | DictionaryType::Morton => {
                         #[cfg(feature = "unstable-v2")]
-                        if let LogicalEncoding::Vertex(VertexLogical::Xyz(step, _)) =
+                        if let LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step)) =
                             stream.meta.encoding.logical
                         {
                             z_axis = Some(step);
                         }
-                        vertices.set_once(stream.decode_ints::<i32>(dec)?)?;
+                        vertex_stream.set_once(stream)?;
                     }
                     DictionaryType::None
                     | DictionaryType::Single
@@ -590,11 +742,7 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             }
         }
 
-        let Levels {
-            geometries: geometry_offsets,
-            parts: part_offsets,
-            rings: ring_offsets,
-        } = decode_topology(
+        let levels = decode_topology(
             &vector_types,
             Levels {
                 geometries: geometry_offsets,
@@ -603,6 +751,22 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             },
             dec,
         )?;
+        let mut vertices = vertex_stream
+            .map(|stream| {
+                decode_vertex_stream(
+                    stream,
+                    &vector_types,
+                    &levels,
+                    vertex_offsets.is_some(),
+                    dec,
+                )
+            })
+            .transpose()?;
+        let Levels {
+            geometries: geometry_offsets,
+            parts: part_offsets,
+            rings: ring_offsets,
+        } = levels;
         let triangle_offsets = triangles
             .map(|lengths| decode_triangle_offsets(&lengths, dec))
             .transpose()?;

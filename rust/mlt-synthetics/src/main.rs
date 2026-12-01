@@ -113,6 +113,7 @@ fn main() {
     let mut writer = SynthWriter::new(&Args::parse());
 
     generate_geometry(&mut writer);
+    generate_predicted_vertices(&mut writer);
     generate_mixed(&mut writer);
     generate_extent(&mut writer);
     generate_ids(&mut writer);
@@ -167,7 +168,7 @@ fn generate_geometry(w: &mut SynthWriter) {
         .write(w, "line_morton_curve_morton");
     geo_varint()
         .geo(LineString::new(morton_curve()))
-        .vertex_buffer_type(VertexBufferType::Vec2)
+        .vertex_buffer_type(VertexBufferType::Plain)
         .vertex_offsets(E::delta_rle_varint())
         .write(w, "line_morton_curve_no_morton");
     geo_varint()
@@ -390,6 +391,81 @@ fn generate_geometry(w: &mut SynthWriter) {
         .vertex_offsets(E::delta_rle_varint())
         .geo(MultiLineString(vec![mline1, mline2]))
         .write(w, "multiline_morton");
+}
+
+/// A line of `n` vertices whose steps vary in length and direction.
+fn wandering_line(n: usize) -> LineString<i32> {
+    const STEPS: [i32; 10] = [12, -12, 14, -14, 24, -28, 48, 12, 13, -15];
+    let (mut x, mut y) = (100, 100);
+    (0..n)
+        .map(|i| {
+            x += STEPS[i * 7 % 10];
+            y += STEPS[(i * 3 + 1) % 10];
+            c(x, y)
+        })
+        .collect()
+}
+
+fn generate_predicted_vertices(w: &mut SynthWriter) {
+    geo_varint()
+        .geo(line1())
+        .geo(wkt!(MULTIPOINT(6 25, 21 41, 23 69)))
+        .geo(poly1h())
+        .geo(P0)
+        .run_aligned()
+        .write(w, "mix_line_mpt_polyh_pt_run_aligned");
+    geo_varint()
+        .geo(wandering_line(24))
+        .no_v1()
+        .write(w, "line_wandering_predicted");
+    geo_varint()
+        .geo(wkt!(LINESTRING(196 3904, 292 3808, 388 3712, 484 3616, 580 3520, 676 3424)))
+        .no_v1()
+        .write(w, "line_diagonal_predicted");
+    geo_varint()
+        .geo(line1())
+        .geo(wkt!(MULTILINESTRING((24 10, 42 18),(30 36, 48 52, 35 62))))
+        .no_v1()
+        .write(w, "multiline_predicted");
+    geo_varint()
+        .geo(P0)
+        .geo(line1())
+        .geo(poly1h())
+        .no_v1()
+        .write(w, "mix_pt_line_polyh_predicted");
+    geo_varint()
+        .geo(wkt!(POLYGON((10 10, 10 2, 34 2, 34 10, 30 12, 26 10, 22 13, 18 10, 14 12, 10 10))))
+        .geo(wkt!(POLYGON((34 10, 34 18, 10 18, 10 10, 14 12, 18 10, 22 13, 26 10, 30 12, 34 10))))
+        .geo(wkt!(POLYGON((34 18, 34 26, 10 26, 10 18, 34 18))))
+        .no_v1()
+        .write(w, "poly_shared_wall_predicted");
+    geo_varint()
+        .geo(wkt!(LINESTRING(1979 1950, 2333 2613, 2866 2790, 3227 3619, 3893 3826)))
+        .geo(wkt!(LINESTRING(5 11, 530 366, 1003 669, 1150 1733, 1979 1950)))
+        .geo(wkt!(LINESTRING(3986 421, 3221 1131, 2702 1475, 1979 1950)))
+        .geo(wkt!(LINESTRING(1003 3900, 1517 3104, 1979 1950)))
+        .no_v1()
+        .write(w, "line_junction_predicted");
+    // A contour line at 25 m, whose vertices after the first need no z codeword.
+    geo_varint()
+        .no_v1()
+        .geo(wkt!(LINESTRING(10 40, 22 35, 35 33, 47 36, 58 44, 66 55)))
+        .z(-1, decimetres(&[25; 6]))
+        .write(w, "z_line_flat_predicted");
+    // Three roads meet at one height, and the fourth passes over the junction on a bridge.
+    geo_varint()
+        .no_v1()
+        .geo(wkt!(LINESTRING(1979 1950, 2333 2613, 2866 2790, 3227 3619, 3893 3826)))
+        .geo(wkt!(LINESTRING(5 11, 530 366, 1003 669, 1150 1733, 1979 1950)))
+        .geo(wkt!(LINESTRING(3986 421, 3221 1131, 2702 1475, 1979 1950)))
+        .geo(wkt!(LINESTRING(1003 3900, 1517 3104, 1979 1950)))
+        .z(
+            -1,
+            decimetres(&[
+                520, 524, 531, 540, 552, 498, 503, 509, 514, 520, 547, 538, 529, 520, 508, 515, 526,
+            ]),
+        )
+        .write(w, "z_line_junction_predicted");
 }
 
 fn write_mix(w: &mut SynthWriter, current: &[usize]) {

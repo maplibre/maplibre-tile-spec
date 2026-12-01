@@ -84,7 +84,7 @@ impl Drop for PooledCodecs {
 /// Seed the encoder's curve-derived caches so the Hilbert/Morton dictionary
 /// builders skip their min/max scan. `Morton::new` returns `Err` when bits > 16;
 /// `dict_may_be_beneficial` reads `morton_cache.is_none()` and falls back to
-/// a Vec2-only path in that case.
+/// a plain-only path in that case.
 fn seed_curve_caches(enc: &mut Encoder, curve_params: CurveParams) {
     enc.hilbert_cache = Some(curve_params);
     enc.morton_cache = Morton::new(curve_params.bits, curve_params.shift).ok();
@@ -123,6 +123,9 @@ pub(crate) fn encode_layer(source: &impl LayerSource, cfg: EncoderConfig) -> Mlt
     if cfg.attempt_spatial_hilbert_sort() {
         sort_by.push(SortStrategy::SpatialHilbert);
     }
+    if cfg.attempt_chain_sort() {
+        sort_by.push(SortStrategy::Chain);
+    }
     // A stable sort of ascending (or absent) IDs is the source order.
     if cfg.attempt_id_sort() && !(0..len).map(|f| source.id(f)).is_sorted() {
         sort_by.push(SortStrategy::Id);
@@ -132,8 +135,9 @@ pub(crate) fn encode_layer(source: &impl LayerSource, cfg: EncoderConfig) -> Mlt
     // Bounds are order-invariant, so this scan is shared across every
     // sort trial and the encoder's Hilbert/Morton dictionary builders.
     let curve_params = curve_params(source);
+    let vertex_sort = cfg.vertex_sort();
     let stage = |sort, tessellate| {
-        let order = sort_order(source, sort, curve_params);
+        let order = sort_order(source, sort, curve_params, vertex_sort);
         stage_layer(source, &order, &stats, StageOptions::new(cfg, tessellate))
     };
 

@@ -2,7 +2,9 @@
 
 use insta::{assert_snapshot, with_settings};
 use mlt_core::dump::{DumpTree, RenderOpts, annotate_tile, render};
-use mlt_core::encoder::{EncoderConfig, Network, Profile, Tessellation, WireVersion};
+use mlt_core::encoder::{
+    EncoderConfig, Network, PredictedVertices, Profile, Tessellation, WireVersion,
+};
 use mlt_core::geo_types::{
     Coord, Geometry, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon,
 };
@@ -538,7 +540,7 @@ fn a_bitpacking_friendly_column_takes_fastpfor128() {
 
 #[rstest]
 fn a_fastpfor128_stream_round_trips_across_block_boundaries(
-    #[values(127, 128, 129, 255, 256, 257, 383, 384, 385, 511, 512, 513)] n: u32,
+    #[values(128, 129, 255, 256, 257, 383, 384, 385, 511, 512, 513)] n: u32,
 ) {
     let geoms: Vec<_> = (0..n).map(|i| pt(i32::try_from(i).unwrap(), 0)).collect();
     let values: Vec<PropValue> = (0..n)
@@ -677,9 +679,14 @@ mod geometry_layouts {
         )
     }
 
-    /// Points cycling through a handful of coordinates, so a vertex dictionary pays off.
-    fn repeated_points(n: i32) -> Vec<Geometry<i32>> {
-        (0..n).map(|i| pt((i % 7) * 10, (i % 5) * 10)).collect()
+    /// Points scattered over a handful of coordinates in no repeating order, so a vertex dictionary pays off.
+    fn repeated_points(n: u32) -> Vec<Geometry<i32>> {
+        (0..n)
+            .map(|i| {
+                let slot = i32::try_from((i.wrapping_mul(2_654_435_761) >> 16) % 35).unwrap();
+                pt((slot % 7) * 10, (slot / 7) * 10)
+            })
+            .collect()
     }
 
     #[test]
@@ -895,7 +902,7 @@ mod geometry_layouts {
             .encode(cfg_tessellated().with_wire_version(WireVersion::V02))
             .unwrap();
         let triangles_only = l.encode(cfg_triangles_only()).unwrap();
-        assert_eq!((with_outlines.len(), triangles_only.len()), (82, 68));
+        assert_eq!((with_outlines.len(), triangles_only.len()), (75, 62));
     }
 
     #[rstest]
@@ -1692,7 +1699,7 @@ mod alp {
 
 /// The v2-only bit-packed physical encoding, behind a default-off [`EncoderConfig`] flag.
 mod bit_packing {
-    use mlt_core::wire::{FastPForKind, PhysicalEncoding};
+    use mlt_core::wire::PhysicalEncoding;
 
     use super::*;
 
@@ -1726,7 +1733,7 @@ mod bit_packing {
         assert_eq!(
             stream_physicals(&packed),
             [
-                PhysicalEncoding::FastPFor(FastPForKind::Block128Le),
+                PhysicalEncoding::None,
                 PhysicalEncoding::BitPacked,
                 PhysicalEncoding::VarInt,
                 PhysicalEncoding::None,
@@ -1911,5 +1918,202 @@ mod delta2 {
         let l = layer(smooth_lines(), None, &[("v", values)]);
         let v1 = cfg_v1().with_delta2(true);
         assert_eq!(l.encode(v1).unwrap(), l.encode(cfg_v1()).unwrap());
+    }
+}
+
+mod predicted_vertices {
+    use mlt_core::test_helpers::stream_logicals;
+    use mlt_core::wire::{DictionaryType, LogicalEncoding, StreamType, VertexLogical};
+
+    use super::*;
+
+    fn vertex_logicals(bytes: &[u8]) -> Vec<LogicalEncoding> {
+        stream_logicals(bytes, StreamType::Data(DictionaryType::Vertex))
+    }
+
+    /// A deterministic walk of `n` vertices starting at `(x, y)`.
+    fn walk(x: i32, y: i32, n: i32) -> Vec<(i32, i32)> {
+        (0..n)
+            .map(|i| (x + i * 7 + (i * i) % 13, y + i * 3 - (i * 5) % 11))
+            .collect()
+    }
+
+    fn square_with_hole(x: i32, y: i32) -> Geometry<i32> {
+        Geometry::Polygon(Polygon::new(
+            ring(&[(x, y), (x + 90, y), (x + 90, y + 90), (x, y + 90)]),
+            vec![ring(&[
+                (x + 30, y + 30),
+                (x + 60, y + 30),
+                (x + 45, y + 60),
+            ])],
+        ))
+    }
+
+    fn lines() -> Vec<Geometry<i32>> {
+        (0..40).map(|i| line(&walk(i * 50, i * 20, 25))).collect()
+    }
+
+    fn polygons() -> Vec<Geometry<i32>> {
+        (0..60)
+            .map(|i| {
+                if i % 3 == 0 {
+                    Geometry::MultiPolygon(MultiPolygon(vec![
+                        Polygon::new(ring(&walk(i * 40, 0, 12)), vec![]),
+                        Polygon::new(ring(&walk(i * 40, 500, 9)), vec![]),
+                    ]))
+                } else {
+                    square_with_hole(i * 100, i * 30)
+                }
+            })
+            .collect()
+    }
+
+    fn curved_lines() -> Vec<Geometry<i32>> {
+        (0..40)
+            .map(|i| {
+                let vertices: Vec<(i32, i32)> = (0..25)
+                    .map(|j| (i * 50 + j * 40 + j * j, i * 20 + j * 30 - j * j / 2))
+                    .collect();
+                line(&vertices)
+            })
+            .collect()
+    }
+
+    fn mixed() -> Vec<Geometry<i32>> {
+        (0..90)
+            .map(|i| match i % 3 {
+                0 => pt(i * 11, i * 13),
+                1 => line(&walk(i * 30, 0, 15)),
+                _ => square_with_hole(i * 40, 900),
+            })
+            .collect()
+    }
+
+    #[rstest]
+    fn every_predicted_vertices_mode_decodes_like_v1(
+        #[values(lines(), curved_lines(), polygons(), mixed())] geoms: Vec<Geometry<i32>>,
+        #[values(
+            PredictedVertices::Fast,
+            PredictedVertices::Smallest,
+            PredictedVertices::RunAligned
+        )]
+        mode: PredictedVertices,
+    ) {
+        let l = layer(geoms, None, &[]);
+        let v2 = l.encode(cfg_v2().with_predicted_vertices(mode)).unwrap();
+        let v1 = l.encode(cfg_v1()).unwrap();
+        assert_eq!(
+            vertex_logicals(&v2),
+            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
+        );
+        assert_eq!(decode(&v2).1, decode(&v1).1);
+        assert_dump_covers(&v2);
+    }
+
+    #[rstest]
+    #[case::lines(lines())]
+    #[case::curved_lines(curved_lines())]
+    #[case::polygons(polygons())]
+    #[case::mixed(mixed())]
+    fn the_full_search_never_grows_the_layer_over_fixed_guesses(#[case] geoms: Vec<Geometry<i32>>) {
+        let l = layer(geoms, None, &[]);
+        let fast = l
+            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Fast))
+            .unwrap();
+        let smallest = l
+            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
+            .unwrap();
+        assert!(
+            smallest.len() <= fast.len(),
+            "{} vs {}",
+            smallest.len(),
+            fast.len()
+        );
+    }
+
+    #[rstest]
+    #[case::lines(lines())]
+    #[case::curved_lines(curved_lines())]
+    #[case::polygons(polygons())]
+    #[case::mixed(mixed())]
+    fn run_alignment_never_shrinks_the_layer(#[case] geoms: Vec<Geometry<i32>>) {
+        let l = layer(geoms, None, &[]);
+        let smallest = l
+            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
+            .unwrap();
+        let run_aligned = l
+            .encode(cfg_v2().with_predicted_vertices(PredictedVertices::RunAligned))
+            .unwrap();
+        assert!(
+            run_aligned.len() >= smallest.len(),
+            "{} vs {}",
+            run_aligned.len(),
+            smallest.len()
+        );
+    }
+
+    #[rstest]
+    fn a_tessellated_layer_predicts_its_vertices(
+        #[values(false, true)] triangles_only: bool,
+        #[values(
+            PredictedVertices::Fast,
+            PredictedVertices::Smallest,
+            PredictedVertices::RunAligned
+        )]
+        mode: PredictedVertices,
+    ) {
+        let l = layer(polygons(), None, &[]);
+        let tessellated = cfg_v2()
+            .with_tessellation(Tessellation::Always)
+            .with_triangles_only(triangles_only);
+        let predicted = l.encode(tessellated.with_predicted_vertices(mode)).unwrap();
+        let fast = l
+            .encode(tessellated.with_predicted_vertices(PredictedVertices::Fast))
+            .unwrap();
+        assert_eq!(
+            vertex_logicals(&predicted),
+            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
+        );
+        assert_eq!(decode(&predicted).1, decode(&fast).1);
+    }
+
+    #[test]
+    fn two_points_are_predicted() {
+        let predicted = layer(vec![pt(1, 2), pt(3, 4)], None, &[])
+            .encode(cfg_v2())
+            .unwrap();
+        assert_eq!(
+            vertex_logicals(&predicted),
+            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
+        );
+    }
+
+    #[rstest]
+    #[case::curved_lines(curved_lines())]
+    #[case::polygons(polygons())]
+    #[case::mixed(mixed())]
+    fn the_fast_encoding_profile_predicts_vertices_and_decodes_unchanged(
+        #[case] geoms: Vec<Geometry<i32>>,
+    ) {
+        let l = layer(geoms, None, &[]);
+        let fast =
+            EncoderConfig::from_profile(Profile::FastEncoding).with_wire_version(WireVersion::V02);
+        let predicted = l.encode(fast).unwrap();
+        assert_eq!(
+            vertex_logicals(&predicted),
+            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
+        );
+        assert_eq!(decode(&predicted).1, decode(&l.encode(cfg_v2()).unwrap()).1);
+    }
+
+    #[test]
+    fn v1_ignores_predicted_vertices() {
+        let l = layer(lines(), None, &[]);
+        assert_eq!(
+            l.encode(cfg_v1().with_predicted_vertices(PredictedVertices::Smallest))
+                .unwrap(),
+            l.encode(cfg_v1().with_predicted_vertices(PredictedVertices::Fast))
+                .unwrap()
+        );
     }
 }

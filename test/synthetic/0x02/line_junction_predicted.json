@@ -1,0 +1,121 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            1979,
+            1950
+          ],
+          [
+            2333,
+            2613
+          ],
+          [
+            2866,
+            2790
+          ],
+          [
+            3227,
+            3619
+          ],
+          [
+            3893,
+            3826
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            5,
+            11
+          ],
+          [
+            530,
+            366
+          ],
+          [
+            1003,
+            669
+          ],
+          [
+            1150,
+            1733
+          ],
+          [
+            1979,
+            1950
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3986,
+            421
+          ],
+          [
+            3221,
+            1131
+          ],
+          [
+            2702,
+            1475
+          ],
+          [
+            1979,
+            1950
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            1003,
+            3900
+          ],
+          [
+            1517,
+            3104
+          ],
+          [
+            1979,
+            1950
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -4,7 +4,9 @@
 use hegel::generators as gs;
 use insta::assert_snapshot;
 use mlt_core::dump::{DumpTree, RenderOpts, annotate_tile, render};
-use mlt_core::encoder::{EncoderConfig, Network, Profile, Tessellation, WireVersion};
+use mlt_core::encoder::{
+    EncoderConfig, Network, PredictedVertices, Profile, Tessellation, WireVersion,
+};
 use mlt_core::geo_types::{Geometry, MultiPoint, Point};
 use mlt_core::geojson::FeatureCollection;
 use mlt_core::{
@@ -246,9 +248,12 @@ fn meshes_and_their_triangle_values_survive_every_encoder_setting() {
     for cfg in [
         cfg_v2(),
         no_sort,
+        no_sort.with_chain_sort(true),
         cfg_v2().with_tessellation(Tessellation::Always),
         cfg_v2().with_tessellation(Tessellation::Off),
         cfg_v2().with_triangles_only(true),
+        cfg_v2().with_predicted_vertices(PredictedVertices::Fast),
+        cfg_v2().with_predicted_vertices(PredictedVertices::RunAligned),
     ] {
         let bytes = layer.encode(cfg).expect("v2 encode");
         assert_dump_of_meshes(&bytes);
@@ -297,6 +302,25 @@ fn random_meshes_round_trip(tc: hegel::TestCase) {
     let v2_4g = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
         .with_wire_version(WireVersion::V02);
     let bytes = layer.encode(v2_4g).expect("v2 encode");
+    assert_dump_of_meshes(&bytes);
+    let mut layers = Parser::default().parse_layers(&bytes).unwrap();
+    assert_eq!(layers.len(), 1);
+    let Some(Layer::Tag02(parsed)) = layers.pop() else {
+        panic!("expected a v2 layer")
+    };
+    let back = parsed.into_tile(&mut Decoder::default()).unwrap();
+    assert_eq!(back.z_axis(), layer.z_axis());
+    assert_eq!(rows(&back), rows(&layer));
+}
+
+#[hegel::test]
+fn random_meshes_round_trip_run_aligned(tc: hegel::TestCase) {
+    let meshes = tc.draw(gs::vecs(mesh()).min_size(1).max_size(5));
+    let layer = mesh_layer(&meshes);
+    let run_aligned = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
+        .with_wire_version(WireVersion::V02)
+        .with_predicted_vertices(PredictedVertices::RunAligned);
+    let bytes = layer.encode(run_aligned).expect("v2 encode");
     assert_dump_of_meshes(&bytes);
     let mut layers = Parser::default().parse_layers(&bytes).unwrap();
     assert_eq!(layers.len(), 1);
@@ -536,7 +560,7 @@ fn an_empty_staged_meshes_layer_round_trips_to_the_bytes_the_wasm_spec_decodes()
     assert_eq!(back.feature_count(), 0);
     assert_eq!(back.z_axis(), Some(height()));
     assert_eq!(back.m_value_scopes(), &[MValueScope::Triangle]);
-    assert_snapshot!(hex::encode(&bytes), @"1f02096c616e646d61726b73f6000e0000000005000902050104666163658000");
+    assert_snapshot!(hex::encode(&bytes), @"2002096c616e646d61726b73f6000e000000001101090002050104666163658000");
 }
 
 #[test]
@@ -556,7 +580,7 @@ fn a_mesh_without_vertices_and_one_without_triangles_encode_to_the_bytes_the_was
     let bytes = builder.finish().encode(cfg_v2()).unwrap();
     let back = try_decode(&bytes).unwrap();
     assert_eq!(rows(&back).len(), 2);
-    assert_snapshot!(hex::encode(&bytes), @"2902096c616e646d61726b7376020e180200043002020080008000090609020206020206010018020002");
+    assert_snapshot!(hex::encode(&bytes), @"2902096c616e646d61726b7376020e180200043002020080008000110609000002a4920a010018020002");
 }
 
 #[test]

@@ -48,7 +48,7 @@ fn auto_mode_streams(decoded: &GeometryValues) -> Vec<StreamType> {
 }
 
 #[test]
-fn automatic_optimization_distinct_points_picks_vec2() {
+fn automatic_optimization_distinct_points_picks_plain_vertices() {
     let decoded = push_geoms(
         &(0i32..10)
             .map(|i| point! { x: i, y: i }.into())
@@ -67,7 +67,7 @@ fn automatic_optimization_distinct_points_picks_vec2() {
 }
 
 #[test]
-fn automatic_optimization_repeated_points_beyond_curve_range_picks_vec2() {
+fn automatic_optimization_repeated_points_beyond_curve_range_picks_plain_vertices() {
     let decoded = push_geoms(
         &std::iter::repeat_n(point! { x: 2_686_984, y: 0 }.into(), 20).collect::<Vec<_>>(),
     );
@@ -206,8 +206,8 @@ fn repeated_multipoint() -> GeometryValues {
 }
 
 #[test]
-fn forced_vec2_streams() {
-    let streams = forced_vertex_strategy_streams(&repeated_multipoint(), VertexBufferType::Vec2);
+fn forced_plain_streams() {
+    let streams = forced_vertex_strategy_streams(&repeated_multipoint(), VertexBufferType::Plain);
     assert_debug_snapshot!(streams, @r"
     [
         Data(
@@ -272,12 +272,12 @@ fn a_forced_dictionary_on_a_tessellated_layer_writes_plain_vertices(
     let decoded = push_geoms_tessellated(&two_squares());
     assert_eq!(
         forced_vertex_strategy_streams(&decoded, strategy),
-        forced_vertex_strategy_streams(&decoded, VertexBufferType::Vec2)
+        forced_vertex_strategy_streams(&decoded, VertexBufferType::Plain)
     );
 }
 
 #[test]
-fn automatic_optimization_tessellated_repeated_squares_picks_vec2() {
+fn automatic_optimization_tessellated_repeated_squares_picks_plain_vertices() {
     let decoded = push_geoms_tessellated(
         &std::iter::repeat_n(wkt!(POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))).into(), 20)
             .collect::<Vec<_>>(),
@@ -597,17 +597,17 @@ mod v2 {
         #[values(false, true)] tessellate: bool,
     ) {
         let decoded = stage(&geoms, tessellate);
-        let layer = forced_layer(&decoded, VertexBufferType::Vec2, WireVersion::V02);
+        let layer = forced_layer(&decoded, VertexBufferType::Plain, WireVersion::V02);
         let read_back: Vec<_> = layer.features.into_iter().map(|f| f.geometry).collect();
         assert_eq!(read_back, geoms);
     }
 
     #[rstest]
-    #[case::vec2(VertexBufferType::Vec2)]
+    #[case::plain(VertexBufferType::Plain)]
     #[case::morton(VertexBufferType::Morton)]
     fn a_forced_vertex_layout_decodes_as_v1_does(#[case] strategy: VertexBufferType) {
         let decoded = repeated_multipoint();
-        let v1 = forced_layer(&decoded, VertexBufferType::Vec2, WireVersion::V01);
+        let v1 = forced_layer(&decoded, VertexBufferType::Plain, WireVersion::V01);
         assert_eq!(v1, forced_layer(&decoded, strategy, WireVersion::V02));
     }
 

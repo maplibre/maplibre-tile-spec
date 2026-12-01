@@ -1,7 +1,7 @@
 [package]
 name = "mlt-core"
 description = "MapLibre Tile library code"
-version = "0.24.0"
+version = "0.25.0"
 authors.workspace = true
 categories.workspace = true
 edition.workspace = true
@@ -139,6 +139,10 @@ required-features = ["__private"]
 [[test]]
 name = "string_copy_budget"
 required-features = ["__private-v2"]
+
+[[test]]
+name = "tag02_vertex_copies"
+required-features = ["unstable-v2"]
 
 [[test]]
 name = "tag02_vertex_sort"

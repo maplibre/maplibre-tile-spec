@@ -98,7 +98,10 @@ pub(crate) fn check_vertex_layout(
 
     let logical = meta.encoding.logical;
     if layout == GeoLayout::Meshes
-        && !matches!(logical, LogicalEncoding::Vertex(VertexLogical::Xyz(..)))
+        && !matches!(
+            logical,
+            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_))
+        )
     {
         return Err(MltError::MeshWithoutZ);
     }

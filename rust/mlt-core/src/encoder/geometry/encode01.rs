@@ -188,12 +188,12 @@ impl GeometryValues {
         let tessellated = !index_buffer.is_empty();
         if let Some(forced) = enc.override_vertex_buffer_type() {
             n += match forced {
-                VertexBufferType::Vec2 | VertexBufferType::Morton | VertexBufferType::Hilbert
+                VertexBufferType::Plain | VertexBufferType::Morton | VertexBufferType::Hilbert
                     if tessellated =>
                 {
                     encode_vec2_vertex_stream(&vertices, enc, codecs)?
                 }
-                VertexBufferType::Vec2 => encode_vec2_vertex_stream(&vertices, enc, codecs)?,
+                VertexBufferType::Plain => encode_vec2_vertex_stream(&vertices, enc, codecs)?,
                 VertexBufferType::Morton => encode_morton_vertex_streams(&vertices, enc, codecs)?,
                 VertexBufferType::Hilbert => encode_hilbert_vertex_streams(&vertices, enc, codecs)?,
             };

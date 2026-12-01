@@ -716,11 +716,12 @@ Its words are 32-bit and signed.
 
 ### Componentwise Delta {#componentwise-delta}
 
+Only v1 uses it.
 Each coordinate is a delta to the same coordinate of the previous vertex.
 `x` and `y` keep separate predecessors, both starting at `0`.
 Each delta is [zigzag](#zigzag)-encoded.
 
-[View example](inspector/app/?fixture=0x02%2Fline.mlt&at=vertices){target=_blank .inspector-example} - three vertices, each stored as its step from the one before.
+[View example](inspector/app/?fixture=0x01%2Fline.mlt&at=stream%5B1%5D){target=_blank .inspector-example} - three vertices, each stored as its step from the one before.
 
 ```
 dx[i] = x[i] - x[i - 1]        x[-1] = 0
@@ -873,3 +874,435 @@ The dictionary is sorted ascending by code, so every difference is non-negative.
 dict codes: [27, 30, 45]
 words:      [27, 3, 15]
 ```
+
+### Predicted Vertices <span class="experimental"></span> {#predicted-vertices}
+
+Each vertex is stored as its residual against a guess made from the vertices decoded before it.
+It is the only encoding of a v2 vertex stream outside a [vertex dictionary](#vertex-dictionary).
+The residuals are Rice coded with parameters per class of vertex.
+It applies to `(x, y)` pairs and to [`(x, y, z)` triples](#predicted-triples), not to a [vertex dictionary](#vertex-dictionary).
+
+The stream's physical field is `0`, and `byte_length` covers the whole payload.
+
+[View example](inspector/app/?fixture=0x02%2Fpoly_hole.mlt&at=vertices){target=_blank .inspector-example} - a polygon with a hole, its vertices stored as predicted residuals.
+
+#### Header
+
+Bit 0 is the least significant bit of the header byte.
+
+--8<-- "diagrams/predicted-header.svg"
+
+| Bits | Field | Values |
+|---|---|---|
+| 0 | start guess | `0` or `1`, the [start guess](#guesses) |
+| 1-2 | line guess | `0` to `2`, the [line guess](#guesses), `3` reserved |
+| 3 | copies | `1` the payload holds [vertex copies](#vertex-copies) |
+| 4 | line references | `1` the payload holds [line endpoint references](#line-endpoint-references) |
+| 5 | run-aligned | `1` the bit data is [run-aligned](#run-alignment) |
+| 6-7 | reserved | `0` |
+
+A header with a line guess of `3` or a reserved bit set MUST be rejected.
+
+#### Payload
+
+--8<-- "diagrams/predicted-payload.svg"
+
+A section is present when the [header](#header) fields named under it are set.
+
+- The counts hold the number of [shared vertices](#shared-vertices) of each class, so the decoder knows how many residuals each class holds.
+- The parameters and the bit data hold the residuals, see [Rice layout](#rice-layout).
+- Without copies and line refs, the bit data runs to the end of the payload.
+  With either, `byte_len` is a varint that holds the byte length of the bit data.
+- The copy ops hold the [vertex copies](#vertex-copies), and the reference bits the [line endpoint references](#line-endpoint-references).
+- With copies alone, the copy ops run to the end of the payload.
+  With line refs alone, the reference bits do.
+- With both, `ops_len` is a varint that holds the byte length of the copy ops.
+  The reference bits start after them and run to the end of the payload.
+
+The payload MUST be consumed exactly.
+
+#### Runs and classes
+
+A run is one polygon ring or one line part, taken from the deepest topology level of the layer.
+A run with no vertex is skipped.
+Points belong to no run.
+
+Each vertex has one of six classes:
+
+| Index | Class | Vertices | Guess |
+|---|---|---|---|
+| `0` | `start` | the first vertex of every run | the start guess |
+| `1` | `point` | every vertex outside a run | `p[i-1]` |
+| `2` | `ring` | every ring vertex after the first that is not a corner | `p[i-1]` |
+| `3` | `corner` | the fourth vertex of a ring of exactly four vertices | `p[i-3] + p[i-1] - p[i-2]` |
+| `4` | `line second` | the second vertex of every line part | `p[i-1]` |
+| `5` | `line` | every line part vertex from the third on | the line guess |
+
+The decoder derives the runs from the topology.
+The class of every vertex and the vertex count of every class follow from the runs, so neither is stored.
+
+#### Guesses
+
+`p[i]` is vertex `i` of the buffer.
+`p[i-1]` is the vertex before it in the buffer, even across runs and features, and the origin for vertex `0`.
+A guess reads decoded vertices, shared vertices included.
+Every sum, difference and product wraps at 32 bits, per component.
+
+The start guess, set by header bit 0, is the guess for a `start` vertex:
+
+- `0`: `p[i-1]`.
+- `1`: the first vertex of the run before this one, or the origin for the first run.
+  Points between the runs do not change it.
+
+The line guess, set by header bits 1-2, is the guess for a `line` vertex:
+
+- `0`: `p[i-1]`.
+- `1`: `2 * p[i-1] - p[i-2]` in a line part of six or more vertices, and `p[i-1]` in a shorter part.
+- `2`: `2 * p[i-1] - p[i-2]`.
+
+Each guess on the vertices of the [example](#predicted-example):
+
+=== "Previous vertex"
+
+    `p[i-1]` is the guess for `point`, `ring` and `line second` vertices, and for start guess `0` and line guess `0`.
+    The residual is the step from the vertex before.
+
+    --8<-- "diagrams/predicted-guess-previous.svg"
+
+=== "Run start"
+
+    Start guess `1` guesses a `start` vertex as the first vertex of the run before it.
+    Start guess `0` guesses it as the vertex before it, which is the last vertex of the run before.
+
+    --8<-- "diagrams/predicted-guess-run-start.svg"
+
+=== "Corner"
+
+    `p[i-3] + p[i-1] - p[i-2]` moves `p[i-1]` by the edge from `p[i-2]` to `p[i-3]`.
+    It completes the parallelogram, so it is exact for a rectangle.
+
+    --8<-- "diagrams/predicted-guess-corner.svg"
+
+=== "Line"
+
+    `2 * p[i-1] - p[i-2]` repeats the last step from `p[i-1]`.
+    It is exact for evenly spaced vertices on a straight line.
+
+    --8<-- "diagrams/predicted-guess-line.svg"
+
+#### Residuals
+
+The residual of a vertex is `p[i] - guess` per component, then [zigzag](#zigzag)-encoded to an unsigned 32-bit value.
+Every vertex that is not [shared](#shared-vertices) has a residual, `x` then `y`, and then `z` on [triples](#predicted-triples).
+
+#### Rice layout
+
+Every class that holds a residual has a parameter byte, `k_x` in bits 0-3 and `k_y` in bits 4-7.
+The parameter bytes follow each other in class order, and a class with no residual has none.
+`k_x` and `k_y` may each be any value from `0` to `15`.
+
+The bit data holds one codeword per residual in buffer order, `x` with the `k_x` of its vertex's class and `y` with its `k_y`.
+On triples, each class also has a [z parameter byte](#predicted-triples).
+`byte_len`, where present, MUST be minimal.
+
+##### Codewords
+
+A codeword stores the value `v` with the parameter `k`, and `q = v >> k`.
+With `q < 16`, the codeword is `q` zero bits, one `1` bit, then the low `k` bits of `v`.
+With `q >= 16`, the codeword is an escape: 16 zero bits, then `n` in 6 bits, then the `n` bits of `e = v - (16 << k)`.
+`n` is the bit width of `e`, and `0` for `e = 0`.
+
+--8<-- "diagrams/rice-codeword.svg"
+
+##### Bit order
+
+The bit data fills each byte from bit 0, its least significant bit, to bit 7, then the next byte.
+Each field of a codeword is written from its least significant bit.
+Codewords follow each other with no alignment, so a codeword may span several bytes, unless the payload is [run-aligned](#run-alignment).
+The bits after the last codeword fill its byte with zeros.
+
+A decoder counts zero bits, up to 16, at the start of each codeword:
+
+- On a `1` bit after fewer than 16 zeros, `q` is the count of zeros, `r` is the next `k` bits, and `v = (q << k) + r`.
+- After 16 zeros, `n` is the next 6 bits, `e` is the next `n` bits, and `v = (16 << k) + e`.
+
+A payload MUST be rejected when:
+
+- a parameter byte is missing,
+- `byte_len` runs past the payload,
+- the bit data ends inside a codeword,
+- a whole byte of the bit data follows the last codeword,
+- a padding bit is set,
+- an escape has `n > 32`, or
+- an escape decodes to `v > 2^32 - 1`.
+
+=== "Bits"
+
+    --8<-- "diagrams/rice-stream.svg"
+
+=== "Values"
+
+    ```
+    parameters:   76 54 00 03 10           start, ring, corner, line second, line
+    start:        (200, 400) with k 6, 7   000 1 000100 | 000 1 0000100
+    ring:         (60, 0) with k 4, 5      000 1 0011 | 1 00000
+    ring:         (0, 80) with k 4, 5      1 0000 | 00 1 00001
+    corner:       (0, 0) with k 0, 0       1 | 1
+    start:        (10, 10) with k 6, 7     1 010100 | 1 0101000
+    line second:  (20, 0) with k 3, 0      00 1 001 | 1
+    line:         (0, 4) with k 0, 1       1 | 00 1 0
+    bit data:     88 20 04 39 08 84 57 2A C8 09
+    ```
+
+??? note "Choosing k"
+
+    The Rust encoder picks `k_x` and `k_y` separately for each class.
+    For each axis, it adds up the codeword bits of the class's residuals for every `k` from `0` to `15`.
+    It keeps the `k` with the fewest bits, and the lowest `k` on a tie.
+    On triples, it picks `k_z` the same way, and sets the zero flag when every `z` residual of the class is `0`.
+
+#### Run alignment {#run-alignment}
+
+With header bit 5 set, the bit data pads with zero bits to the next byte boundary before the first vertex of every run and of every point feature.
+A point feature is a feature of type `Point`, `MultiPoint` or `Mesh`, and its first vertex is the first vertex its topology names.
+In a layer without offset streams, feature `i` is vertex `i`.
+A `TessPolygons` layer names no run and no point feature, so its bit data pads only at the end.
+
+The padding comes before the vertex whether or not the vertex has a codeword, so a [shared vertex](#shared-vertices) pads too.
+Padding at a byte boundary adds no bit, so the first vertex never pads, and boundaries with no codeword between them pad once.
+Every padding bit MUST be `0`.
+`byte_len`, where present, counts the padding bits.
+The counts, the parameter bytes, the copy ops and the reference bits are the same as without bit 5.
+
+[View example](inspector/app/?fixture=0x02%2Fmix_line_mpt_polyh_pt_run_aligned.mlt&at=vertices){target=_blank .inspector-example} - a line, a multipoint, a polygon with a hole and a point, each starting on a byte.
+
+A line part of three vertices, a `MultiPoint` of two points and a `Point`, with the previous-vertex guesses:
+
+=== "Values"
+
+    ```
+    vertices:     (10, 10)  (12, 11)     (15, 13)  (40, 40)  (41, 42)  (39, 41)
+    class:        start     line second  line      point     point     point
+    feature:      line                             multipoint          point
+    zigzag:       (20, 20)  (4, 2)       (6, 4)    (50, 54)  (2, 4)    (3, 1)
+    ```
+
+=== "Payload"
+
+    ```
+    header:       20
+    parameters:   33 33 01 12           start, point, line second, line
+    bit data:     24 49 54 02           line part: 27 bits, 5 padding bits
+                  40 01 5D 09           multipoint: 28 bits, 4 padding bits
+                  37                    point: 8 bits
+    payload:      20 33 33 01 12 24 49 54 02 40 01 5D 09 37
+    ```
+
+Without bit 5, the bit data of the same vertices is `24 49 54 02 0A E8 CA 1B`.
+
+??? note "Why run alignment"
+
+    A changed residual changes its codeword length, which shifts every later bit of unaligned bit data.
+    A binary diff between two versions of a tile then grows with the bytes after the edit.
+    With bit 5, the shift ends at the next run or point feature.
+
+#### Example {#predicted-example}
+
+A rectangle, then a line part of three vertices, with the run-start guess and the line guess `2`:
+
+=== "Vertices"
+
+    --8<-- "diagrams/predicted-example.svg"
+
+=== "Values"
+
+    ```
+    vertices:     (100, 200)  (130, 200)  (130, 240)  (100, 240)  (105, 205)  (115, 205)    (125, 207)
+    class:        start       ring        ring        corner      start       line second   line
+    guess:        (0, 0)      (100, 200)  (130, 200)  (100, 240)  (100, 200)  (105, 205)    (125, 205)
+    residual:     (100, 200)  (30, 0)     (0, 40)     (0, 0)      (5, 5)      (10, 0)       (0, 2)
+    zigzag:       (200, 400)  (60, 0)     (0, 80)     (0, 0)      (10, 10)    (20, 0)       (0, 4)
+    ```
+
+=== "Payload"
+
+    ```
+    header:       05
+    parameters:   76 54 00 03 10
+    bit data:     88 20 04 39 08 84 57 2A C8 09
+    payload:      05 76 54 00 03 10 88 20 04 39 08 84 57 2A C8 09
+    ```
+
+#### Triples {#predicted-triples}
+
+On [`(x, y, z)` triples](specification/v2.md#z-coordinates), every guess takes `z` from the same vertices as `x` and `y`, component by component.
+The z axis byte precedes the payload, and the payload does not read it.
+
+Each class that holds a residual has a z parameter byte right after its parameter byte:
+
+| Bits | Field | Values |
+|---|---|---|
+| 0-3 | `k_z` | `0` to `15` |
+| 4 | zero flag | `1` every `z` residual of the class is `0` and has no codeword |
+| 5-7 | reserved | `0` |
+
+A z parameter byte with a reserved bit set, or with the zero flag set and a nonzero `k_z`, MUST be rejected.
+
+The codewords of a vertex are `x`, `y`, then `z` with the `k_z` of its class, unless the class has the zero flag.
+A [copy](#vertex-copies) or a [line endpoint reference](#line-endpoint-references) writes the whole vertex, `z` included.
+
+[View example](inspector/app/?fixture=0x02%2Fz_line_flat_predicted.mlt&at=vertices){target=_blank .inspector-example} - a contour line at 25 m, whose classes after `start` have the zero flag.
+
+A line at 25 m on a 1 dm grid, with the previous-vertex guesses:
+
+=== "Values"
+
+    ```
+    vertices:     (100, 200, 250)  (110, 205, 250)  (120, 210, 250)  (135, 212, 250)
+    class:        start            line second      line             line
+    guess:        (0, 0, 0)        (100, 200, 250)  (110, 205, 250)  (120, 210, 250)
+    residual:     (100, 200, 250)  (10, 5, 0)       (10, 5, 0)       (15, 2, 0)
+    zigzag:       (200, 400, 500)  (20, 10, 0)      (20, 10, 0)      (30, 4, 0)
+    ```
+
+=== "Payload"
+
+    ```
+    header:       00
+    parameters:   87 08 23 10 24 10                 start, line second, line
+    start:        (200, 400, 500) with k 7, 8, 8    0 1 0001001 | 0 1 00001001 | 0 1 00101111
+    line second:  (20, 10) with k 3, 2, zero flag   00 1 001 | 00 1 01
+    line:         (20, 10) with k 4, 2, zero flag   0 1 0010 | 00 1 01
+    line:         (30, 4) with k 4, 2, zero flag    0 1 0111 | 0 1 00
+    bit data:     22 85 94 9E A4 12 D5 05
+    payload:      00 87 08 23 10 24 10 22 85 94 9E A4 12 D5 05
+    ```
+
+#### Shared vertices
+
+A shared vertex is copied from, or refers to, a vertex decoded before it, and has no residual.
+
+With header bit 3 or 4 set, the counts hold one varint for each class that has a vertex, in class order.
+Each count is the number of shared vertices of its class.
+A class with no vertex has no count.
+
+Every varint of the counts, `ops_len` and the copy ops MUST be minimal.
+A count larger than the vertex count of its class MUST be rejected.
+
+##### Vertex copies
+
+A copy writes `n` consecutive vertices of the buffer from vertices decoded before them.
+Each op is three varints:
+
+| Varint | Value |
+|---|---|
+| `gap` | the vertices between the end of the previous copy, or vertex `0`, and the first vertex `d` of this copy |
+| `dist << 1 \| backward` | the source starts at vertex `d - dist`, and steps backwards when `backward` is `1` |
+| `n - 1` | the number of vertices copied, less one |
+
+Copy vertex `k` is written to `d + k` from source vertex `s[k]`, with `s[0] = d - dist`.
+When `s[0]` is in a ring, `s[k + 1]` is the next vertex of that ring after `s[k]`, and the last vertex wraps to the first.
+Backwards it is the vertex before `s[k]`, and the first vertex wraps to the last.
+When `s[0]` is in no ring, `s[k + 1]` is `s[k] + 1`, or `s[k] - 1` backwards.
+The destination may cross runs and features.
+
+=== "Copies"
+
+    --8<-- "diagrams/vertex-copies.svg"
+
+=== "Values"
+
+    ```
+    forward:   (0, 0) (7, 3) (9, 8) (50, 50) (0, 0) (7, 3) (9, 8)
+               op 04 08 02     gap 4, dist 4, n 3: vertices 0 1 2 to 4 5 6
+    backward:  (0, 0) (10, 0) (10, 10) (0, 10) (10, 10) (10, 0) (20, 0) (20, 10)
+               op 04 05 01     gap 4, dist 2, n 2: vertices 2 1 to 4 5
+    wrap:      (0, 0) (10, 0) (10, 10) (0, 10) (0, 10) (0, 0) (10, 0) (5, -20)
+               op 04 02 02     gap 4, dist 1, n 3: vertices 3 0 1 to 4 5 6
+    ```
+
+A copy MUST be rejected when:
+
+- `dist` is `0` or larger than `d`,
+- it ends past the last vertex,
+- a source vertex lies before vertex `0` or is not decoded before the vertex it writes, or
+- `n` is `1` and `backward` is `1`.
+
+##### Line endpoint references
+
+The first vertex of every line part, and its last when the part has two or more vertices, may refer to a vertex of an earlier line part.
+The line slots are the vertices of all earlier line parts in buffer order.
+Ring and point vertices take no slot.
+
+Such an endpoint takes a flag when the line slots hold a vertex and no copy writes it.
+On a flag of `1`, an index follows, and the vertex is the slot it names.
+An index into `n` slots takes `ceil(log2 n)` bits, and none for one slot.
+Any slot that holds the position is valid.
+
+The flags and indexes are written most significant bit first, in decoding order, and the last byte is padded with zeros.
+An index past the slots, a missing bit, a set padding bit or a byte left over MUST be rejected.
+
+=== "Bits"
+
+    --8<-- "diagrams/line-endpoint-reference.svg"
+
+=== "Values"
+
+    ```
+    part C:      (200, 100) (300, 100)     slots 0 and 1
+    part D:      (300, 100) (300, 200)
+    bits:        1 1 0 00000               D0: flag 1, index 1 of 2 slots | D1: flag 0
+    references:  C0
+    ```
+
+#### Decoding
+
+1. Read the header byte.
+2. Derive the runs from the topology, then the class of every vertex and the vertex count of every class.
+3. With copies or line refs (bit 3 or 4), read the counts.
+   The residual count of a class is its vertex count less its count.
+4. With copies and line refs (bits 3 and 4), read `ops_len`.
+5. Read the parameter byte of every class that holds a residual, in class order, each followed by its z parameter byte on triples.
+6. With copies or line refs, read `byte_len`.
+7. Take the bit data, then the copy ops and the reference bits from the rest of the payload.
+8. Decode the vertices in buffer order:
+    1. With bit 5, at the first vertex of a run or a point feature, skip the bit data to the next byte boundary.
+    2. A vertex an op covers is the next vertex of its source.
+    3. Otherwise, a line part endpoint with a flag of `1` is the slot its index names.
+    4. Otherwise, the vertex is its guess plus the next residual in the bit data, read with the parameters of its class, with the zigzag undone.
+9. Check that the bit data, the copy ops and the reference bits are consumed exactly.
+
+Two squares that share a wall, then two line parts that meet, with the run-start guess, copies and line references:
+
+```
+vertices:    (0, 0) (100, 0) (100, 100) (0, 100)        ring A
+             (100, 100) (100, 0) (200, 0) (200, 100)    ring B
+             (200, 100) (300, 100)                      line part C
+             (300, 100) (300, 200)                      line part D
+
+header:      19
+counts:      02 01 00 00                  start (B0, D0), ring (B1), corner, line second
+ops_len:     03
+parameters:  06 57 00 66                  start, ring, corner, line second
+byte_len:    0E
+bit data:    81 22 83 00 20 5A 64 30 22 11 09 04 10 01
+                                          A0 A1 A2 A3, B2 B3, C0 C1, D1
+copy op:     04 05 01                     gap 4, dist 2 backward, n 2: A2 A1 to B0 B1
+references:  C0                           D0: flag 1, index 1 of 2 slots | D1: flag 0
+```
+
+[View example](inspector/app/?fixture=0x02%2Fpoly_shared_wall_predicted.mlt&at=vertices){target=_blank .inspector-example} - three polygons, two of which share a wall of seven vertices.
+
+??? note "Rust encoder"
+
+    Under v2, every profile writes plain vertex streams as predicted vertices, raced against a Morton dictionary when fewer than two thirds of the vertices are distinct.
+    `--profile fast_encoding` writes them with start guess `1` and line guess `1`, and shares no vertex.
+    `--profile diffable` sets bit 5.
+    The other profiles plan copies greedily: from each vertex it tries the latest 32 earlier vertices at the same position, both ways, and keeps the copy of two or more vertices that saves the most residual bytes over its op.
+    A line endpoint refers to the first slot that holds its position.
+    It prices each of the six guess pairs with no sharing, copies, line references and both.
+    It writes the shortest, with the lowest header byte on a tie.
+
+??? note "Sources"
+
+    The streams follow the vertex-buffer pipeline of [Turtelll's thesis](https://turtelll.github.io/Thesis/), and the classes and [vertex copies](#vertex-copies) follow [mactrem's proposal](https://github.com/maplibre/maplibre-tile-spec/discussions/1921#discussioncomment-19862670).
