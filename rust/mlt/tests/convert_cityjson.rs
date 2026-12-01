@@ -963,11 +963,61 @@ fn city_model_flags_are_rejected_for_other_inputs() {
         "points.geojson",
         r#"{"type":"FeatureCollection","features":[]}"#,
     );
-    let out = mlt_convert(
-        &input,
-        &dir.0.join("out"),
-        &["--mlt-version", "2", "--max-zoom", "4", "--lod", "2"],
+    for (flag, extra) in [
+        ("--lod", &["--lod", "2"][..]),
+        ("--flat-ground", &["--flat-ground"][..]),
+    ] {
+        let args = [&["--mlt-version", "2", "--max-zoom", "4"][..], extra].concat();
+        let out = mlt_convert(&input, &dir.0.join("out"), &args);
+        assert!(!out.status.success(), "{flag}");
+        assert_eq!(
+            stderr_of(&dir, &out).trim_end(),
+            format!(
+                "Error: {flag} tiles a CityGML or CityJSON input, but the input is neither a .gml, .xml or .city.json file nor a directory of them: [TMP]/points.geojson"
+            )
+        );
+    }
+}
+
+#[test]
+fn flat_ground_clips_below_a_cityjson_ground_attribute() {
+    let dir = TempDir::new();
+    let input = write_json(
+        &dir,
+        "delft.city.json",
+        &delft(
+            &json!({
+                "pand": {
+                    "type": "Building",
+                    "attributes": { "b3_h_maaiveld": 1.5 },
+                    "geometry": [box_solid("2.2", 0)],
+                },
+            }),
+            &Value::Array(box_vertices(0, -500, 9500)),
+        ),
     );
-    assert!(!out.status.success());
-    insta::assert_snapshot!(stderr_of(&dir, &out), @"Error: --lod tiles a CityGML or CityJSON input, but the input is neither a .gml, .xml or .city.json file nor a directory of them: [TMP]/points.geojson");
+    let output = dir.0.join("out");
+    convert(
+        &input,
+        &output,
+        &[
+            "--mlt-version",
+            "2",
+            "--min-zoom",
+            "13",
+            "--max-zoom",
+            "16",
+            "--ground-attribute",
+            "b3_h_maaiveld",
+            "--flat-ground",
+            "--verify",
+        ],
+    );
+    for zoom in [13, 16] {
+        let dump = tiles(&output, zoom);
+        assert!(
+            dump.contains("z=0..800") && !dump.contains("z=-"),
+            "expected basement below b3_h_maaiveld clipped to z=0..800 at z{zoom}, got:\n{dump}"
+        );
+    }
 }

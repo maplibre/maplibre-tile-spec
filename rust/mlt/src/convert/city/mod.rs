@@ -288,6 +288,7 @@ pub(super) fn convert(args: &ConvertArgs, reencoder: &Reencoder) -> AnyResult<()
     let spec = LayerSpec {
         name,
         z_step,
+        flat_ground: args.flat_ground,
         schema: schema(&buildings)?,
     };
     let written = tiler::tile(&buildings, &spec, min_zoom..=max_zoom, output, reencoder)?;

@@ -108,7 +108,10 @@ Lower zooms match the simplification error to the pixel, a 512th of a tile:
 `CityJSON` LoDs such as `2.2` count as LOD2. `--lod` reads only the one LoD it names, such as `2`
 or `2.2`, while lower zooms still derive LOD2 from it. `--ground-attribute` names the `CityJSON`
 attribute holding each building's ground height in metres, such as the 3D BAG's `b3_h_maaiveld`, which then
-takes the place of the ground found from its surfaces.
+takes the place of the ground found from its surfaces. `--flat-ground` prepares tiles for a
+renderer without a terrain elevation model: each building stands on its lowest ground contact
+instead of the ground at its centre, geometry below `z = 0` is clipped at `z = 0`, and coarse and
+merged blocks start at `z = 0`.
 
 With `--fix-mislabelled-crs`, a file whose coordinates lie more than 1 degree from the input's
 other files in the CRS it names, but near them in the CRS most files name, is read in the latter

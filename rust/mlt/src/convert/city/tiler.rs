@@ -13,7 +13,7 @@ use mlt_core::{HeightMode, MValue, MValueScope, PropKind, PropValue, TileLayer, 
 use rayon::prelude::*;
 
 use super::merge::{Footprint, merge};
-use super::mesh::{MAX_GROUND_SLOPE_METRES, Mesh, block, drop_ground_caps};
+use super::mesh::{MAX_GROUND_SLOPE_METRES, Mesh, block, clip_below_ground, drop_ground_caps};
 use super::model::{Building, Lods, Part, Surface};
 use super::simplify::simplify;
 use crate::convert::from_geojson::{mercator_unit, tile_index};
@@ -46,6 +46,7 @@ const WALL_MIN_PIXELS: f64 = 1.0;
 pub struct LayerSpec {
     pub name: String,
     pub z_step: ZStep,
+    pub flat_ground: bool,
     /// The columns of the buildings' attributes.
     pub schema: PropertySchema,
 }
@@ -65,7 +66,7 @@ pub fn tile(
     for zoom in zooms {
         let placed: Vec<Option<(Tile, Placed)>> = buildings
             .par_iter()
-            .map(|building| place(building, zoom, max_zoom, spec.z_step))
+            .map(|building| place(building, zoom, max_zoom, spec.z_step, spec.flat_ground))
             .collect();
         let mut tiles: BTreeMap<Tile, Vec<(u64, &Building, Placed)>> = BTreeMap::new();
         for ((id, building), placed) in (0..).zip(buildings).zip(placed) {
@@ -227,7 +228,13 @@ impl Tier {
 
 /// `building` at `zoom` on the tile that holds the centre of its bounding box, simplified to the pixels of that zoom.
 /// `None` if it is too small for the zoom or leaves no triangle.
-fn place(building: &Building, zoom: u8, max_zoom: u8, z_step: ZStep) -> Option<(Tile, Placed)> {
+fn place(
+    building: &Building,
+    zoom: u8,
+    max_zoom: u8,
+    z_step: ZStep,
+    flat_ground: bool,
+) -> Option<(Tile, Placed)> {
     let tier = Tier::of(zoom, max_zoom);
     let detail = tier.detail();
     let lod = LodSurfaces::new(
@@ -237,14 +244,22 @@ fn place(building: &Building, zoom: u8, max_zoom: u8, z_step: ZStep) -> Option<(
             .filter(|s| s.lods.includes(detail.lods)),
         &building.terrain,
         building.ground,
+        flat_ground,
     )?;
     let tile = Tile::of(lod.centre, zoom);
     let extent = tile.extent();
     let pixel = f64::from(extent) / TILE_PIXELS;
     let landmark = lod.height >= LANDMARK_MIN_METRES;
     if tier == Tier::Merged && !landmark {
-        let points = lod.points_with_datum(tile, extent, z_step, 0.0)?;
-        let footprint = Footprint::new(&lod.surfaces, &points, z_step.z(lod.ground)?)?;
+        let (points, ground) = if flat_ground {
+            (lod.points(tile, extent, z_step)?, 0)
+        } else {
+            (
+                lod.points_with_datum(tile, extent, z_step, 0.0)?,
+                z_step.z(lod.ground)?,
+            )
+        };
+        let footprint = Footprint::new(&lod.surfaces, &points, ground, flat_ground)?;
         return Some((tile, Placed::Footprint(footprint)));
     }
     let points = lod.points(tile, extent, z_step)?;
@@ -259,9 +274,13 @@ fn place(building: &Building, zoom: u8, max_zoom: u8, z_step: ZStep) -> Option<(
     let prominent =
         landmark || lod.height >= COARSE_3D_MIN_METRES || span >= COARSE_3D_MIN_PIXELS * pixel;
     let mut mesh = if tier == Tier::Coarse && !prominent {
-        block(&lod.surfaces, &points, z_step)?
+        block(&lod.surfaces, &points, z_step, flat_ground)?
     } else {
-        Mesh::weld(lod.surfaces.iter().copied(), &points)?
+        let mut mesh = Mesh::weld(lod.surfaces.iter().copied(), &points)?;
+        if flat_ground {
+            clip_below_ground(&mut mesh)?;
+        }
+        mesh
     };
     if !detail.ground_caps {
         drop_ground_caps(&mut mesh, z_step);
@@ -278,7 +297,7 @@ fn place(building: &Building, zoom: u8, max_zoom: u8, z_step: ZStep) -> Option<(
     (!mesh.triangles.is_empty()).then_some((tile, Placed::Mesh(mesh)))
 }
 
-/// The surfaces of one LOD of a building, the centre of their Web Mercator bounding box in units of [`unit()`], their ground at that centre, and their height above it.
+/// The surfaces of one LOD of a building, the centre of their Web Mercator bounding box in units of [`unit()`], their ground datum, and their height above it.
 struct LodSurfaces<'a> {
     surfaces: Vec<&'a Surface>,
     units: Vec<Vec<[f64; 2]>>,
@@ -288,13 +307,15 @@ struct LodSurfaces<'a> {
 }
 
 impl<'a> LodSurfaces<'a> {
-    /// The ground is `ground` if given, or else the terrain intersection nearest the centre, or else the ground surface vertex nearest it, or else the lowest vertex.
+    /// The ground is `ground` if given, or else the terrain intersection nearest the centre (or lowest under `flat_ground`),
+    /// or else the ground surface vertex nearest it (or lowest under `flat_ground`), or else the lowest vertex.
     /// Terrain and ground vertices over [`MAX_GROUND_SLOPE_METRES`] above the lowest of them do not count.
-    /// `None` without a surface.
+    /// `None` without a surface, or under `flat_ground` when the whole building lies below its ground.
     fn new(
         surfaces: impl Iterator<Item = &'a Surface>,
         terrain: &[[f64; 3]],
         ground: Option<f64>,
+        flat_ground: bool,
     ) -> Option<Self> {
         let surfaces: Vec<&Surface> = surfaces.collect();
         if surfaces.is_empty() {
@@ -318,32 +339,41 @@ impl<'a> LodSurfaces<'a> {
             })
             .map(|(_, z)| z)
         };
+        let min_t = terrain.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+        let min_g = surfaces
+            .iter()
+            .filter(|s| s.part == Part::Ground)
+            .flat_map(|s| &s.positions)
+            .map(|p| p[2])
+            .fold(f64::INFINITY, f64::min);
+        let cap = min_t.min(min_g) + MAX_GROUND_SLOPE_METRES;
         let terrain_ground = (!terrain.is_empty()).then(|| {
-            let min_t = terrain.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
-            nearest_z(
-                &mut terrain
-                    .iter()
-                    .filter(|p| p[2] <= min_t + MAX_GROUND_SLOPE_METRES)
-                    .map(|p| (unit(p[0], p[1]), p[2])),
-            )
+            if flat_ground {
+                (min_t <= cap).then_some(min_t)
+            } else {
+                nearest_z(
+                    &mut terrain
+                        .iter()
+                        .filter(|p| p[2] <= cap)
+                        .map(|p| (unit(p[0], p[1]), p[2])),
+                )
+            }
         });
         let surface_ground = || {
-            let min_g = surfaces
-                .iter()
-                .filter(|s| s.part == Part::Ground)
-                .flat_map(|s| &s.positions)
-                .map(|p| p[2])
-                .fold(f64::INFINITY, f64::min);
             min_g.is_finite().then(|| {
-                nearest_z(
-                    &mut surfaces
-                        .iter()
-                        .zip(&units)
-                        .filter(|(s, _)| s.part == Part::Ground)
-                        .flat_map(|(s, u)| s.positions.iter().zip(u))
-                        .filter(|(p, _)| p[2] <= min_g + MAX_GROUND_SLOPE_METRES)
-                        .map(|(p, &u)| (u, p[2])),
-                )
+                if flat_ground {
+                    Some(min_g)
+                } else {
+                    nearest_z(
+                        &mut surfaces
+                            .iter()
+                            .zip(&units)
+                            .filter(|(s, _)| s.part == Part::Ground)
+                            .flat_map(|(s, u)| s.positions.iter().zip(u))
+                            .filter(|(p, _)| p[2] <= cap)
+                            .map(|(p, &u)| (u, p[2])),
+                    )
+                }
             })
         };
         let (min_z, max_z) = surfaces
@@ -357,6 +387,9 @@ impl<'a> LodSurfaces<'a> {
             .or_else(|| terrain_ground.flatten())
             .or_else(|| surface_ground().flatten())
             .unwrap_or(min_z);
+        if flat_ground && max_z <= ground && min_z < ground {
+            return None;
+        }
         Some(Self {
             surfaces,
             units,
