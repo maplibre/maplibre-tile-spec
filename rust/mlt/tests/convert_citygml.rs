@@ -1915,6 +1915,52 @@ fn flat_ground_clips_basements_at_zero_and_drops_purely_subterranean_structures(
 }
 
 #[test]
+fn flat_ground_leaves_a_buried_wing_out_of_a_block() {
+    let dir = TempDir::new();
+    let terrain = format!(
+        "<bldg:lod2TerrainIntersection><gml:MultiCurve><gml:curveMember><gml:LineString>\
+         <gml:posList srsDimension=\"3\">{} 5 {} 5</gml:posList></gml:LineString>\
+         </gml:curveMember></gml:MultiCurve></bldg:lod2TerrainIntersection>",
+        format_args!("{E} {N}"),
+        format_args!("{} {N}", E + 10.0),
+    );
+    let input = dir.write(
+        "garage.gml",
+        &city_model(
+            "EPSG:25832",
+            &[building(
+                "house",
+                &[
+                    cuboid(2, [E, N, 5.0], [E + 10.0, N + 10.0, 15.0]),
+                    cuboid(2, [E, N, 1.0], [E + 14.0, N + 10.0, 4.0]),
+                    terrain,
+                ],
+            )],
+        ),
+    );
+    let output = dir.0.join("out");
+    convert(
+        &input,
+        &output,
+        &[
+            "--mlt-version",
+            "2",
+            "--min-zoom",
+            "14",
+            "--max-zoom",
+            "16",
+            "--flat-ground",
+            "--verify",
+        ],
+    );
+    let dump = tiles(&output, 14);
+    assert!(
+        dump.contains("x=974..1887 y=16554..17469 z=0..1000 vertices=8 wall=8 roof=2"),
+        "expected the block of the house alone, without its buried garage, got:\n{dump}"
+    );
+}
+
+#[test]
 fn flat_ground_places_a_sloped_building_on_its_lowest_ground_contact() {
     let dir = TempDir::new();
     let sloped_terrain = format!(

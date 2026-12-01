@@ -130,26 +130,7 @@ pub fn clip_below_ground(mesh: &mut Mesh) -> Option<()> {
         if let Some(&idx) = edge_at_zero.get(&key) {
             return Some(idx);
         }
-        let a = xyz[key.0 as usize];
-        let b = xyz[key.1 as usize];
-        let za = i128::from(a[2]).abs();
-        let zb = i128::from(b[2]).abs();
-        let den = za + zb;
-        let interp = |ca: i32, cb: i32| -> i32 {
-            let num = i128::from(ca) * zb + i128::from(cb) * za;
-            let rounded = if num >= 0 {
-                (num + den / 2) / den
-            } else {
-                (num - den / 2) / den
-            };
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "convex combination of two i32 coordinates fits in i32"
-            )]
-            let out = rounded as i32;
-            out
-        };
-        let xy = [interp(a[0], b[0]), interp(a[1], b[1])];
+        let xy = zero_crossing(xyz[key.0 as usize], xyz[key.1 as usize]);
         let idx = if let Some(&existing) = zero_ids.get(&xy) {
             existing
         } else {
@@ -223,6 +204,61 @@ pub fn clip_below_ground(mesh: &mut Mesh) -> Option<()> {
     Some(())
 }
 
+/// Where the edge from `a` to `b`, one above `z = 0` and one below, meets it, rounded to the grid alike from either end.
+fn zero_crossing(a: [i32; 3], b: [i32; 3]) -> [i32; 2] {
+    let za = i128::from(a[2]).abs();
+    let zb = i128::from(b[2]).abs();
+    let den = za + zb;
+    let interp = |ca: i32, cb: i32| -> i32 {
+        let num = i128::from(ca) * zb + i128::from(cb) * za;
+        let rounded = if num >= 0 {
+            (num + den / 2) / den
+        } else {
+            (num - den / 2) / den
+        };
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "convex combination of two i32 coordinates fits in i32"
+        )]
+        let out = rounded as i32;
+        out
+    };
+    [interp(a[0], b[0]), interp(a[1], b[1])]
+}
+
+/// Points on the grid and the triangles between them.
+type Triangulated = (Vec<[i32; 3]>, Vec<[u32; 3]>);
+
+/// The parts of `triangles` between `points` at or above `z = 0`, as their own points and the triangles between them.
+/// `None` if the points are more than a `u32` indexes.
+fn above_ground(
+    points: &[[i32; 3]],
+    triangles: impl IntoIterator<Item = [u32; 3]>,
+) -> Option<Triangulated> {
+    let mut kept = Vec::new();
+    let mut corners = Vec::new();
+    for t in triangles {
+        let ends = t.map(|i| points[i as usize]);
+        let mut poly = Vec::with_capacity(4);
+        for k in 0..3 {
+            let (from, to) = (ends[k], ends[(k + 1) % 3]);
+            if from[2] >= 0 {
+                poly.push(from);
+            }
+            if (from[2] > 0 && to[2] < 0) || (from[2] < 0 && to[2] > 0) {
+                let [x, y] = zero_crossing(from, to);
+                poly.push([x, y, 0]);
+            }
+        }
+        for k in 1..poly.len().saturating_sub(1) {
+            let first = u32::try_from(kept.len()).ok()?;
+            kept.extend([poly[0], poly[k], poly[k + 1]]);
+            corners.push([first, first + 1, first + 2]);
+        }
+    }
+    Some((kept, corners))
+}
+
 /// The triangle turned to start at its least vertex, alike for the triangles that wind alike through the same vertices.
 fn rotated([a, b, c]: [u32; 3]) -> [u32; 3] {
     if b < a && b < c {
@@ -235,6 +271,8 @@ fn rotated([a, b, c]: [u32; 3]) -> [u32; 3] {
 }
 
 /// The block of `surfaces` at `points`: the outline of their ground or, without one, their bounding box, raised from 0 to their top.
+/// Under `flat_ground` the outline is that of their ground at or above `z = 0`, or else of their roofs above it,
+/// or else the bounding box of what lies above it.
 /// Its walls and roof face out, and it has no bottom.
 /// `None` if it has no height, or if its vertices are more than a `u32` indexes.
 pub fn block(
@@ -271,16 +309,59 @@ pub fn block(
         .min()
         .unwrap_or(0);
     let max_collar_z = min_ground_z.saturating_add(slope_cap);
-    let (grounds, flat): (Vec<&Surface>, Vec<Vec<[i32; 3]>>) = surfaces
-        .iter()
-        .zip(points)
-        .filter(|(s, p)| s.part == Part::Ground && p.iter().all(|v| v[2] <= max_collar_z))
-        .map(|(&s, p)| (s, p.iter().map(|&[x, y, _]| [x, y, base]).collect()))
-        .unzip();
-    let ground = Mesh::weld(grounds, &flat)?;
-    let mut xyz = ground.xyz;
-    let mut triangles = facing_down(&xyz, &ground.triangles);
+    let surface = |part, triangles| Surface {
+        part,
+        lods: Lods::Both,
+        positions: Vec::new(),
+        triangles,
+    };
+    let (mut xyz, mut triangles) = if flat_ground {
+        // A buried wing must not widen the block, so the outline comes from what lies at or above `z = 0`.
+        let outline = |part: Part| -> Option<Triangulated> {
+            let mut kept = Vec::new();
+            let mut flat = Vec::new();
+            for (s, p) in surfaces.iter().zip(points) {
+                if s.part != part || (part == Part::Ground && p.iter().any(|v| v[2] > max_collar_z))
+                {
+                    continue;
+                }
+                // A roof flush with the ground at `z = 0` covers no part of the building above it.
+                let raised = s
+                    .triangles
+                    .iter()
+                    .filter(|t| part == Part::Ground || t.iter().any(|&i| p[i as usize][2] > 0))
+                    .copied();
+                let (clipped, triangles) = above_ground(p, raised)?;
+                kept.push(surface(part, triangles));
+                flat.push(clipped.iter().map(|&[x, y, _]| [x, y, base]).collect());
+            }
+            let mesh = Mesh::weld(&kept, &flat)?;
+            let triangles = facing_down(&mesh.xyz, &mesh.triangles);
+            Some((mesh.xyz, triangles))
+        };
+        let grounds = outline(Part::Ground)?;
+        if grounds.1.is_empty() {
+            outline(Part::Roof)?
+        } else {
+            grounds
+        }
+    } else {
+        let (grounds, flat): (Vec<&Surface>, Vec<Vec<[i32; 3]>>) = surfaces
+            .iter()
+            .zip(points)
+            .filter(|(s, p)| s.part == Part::Ground && p.iter().all(|v| v[2] <= max_collar_z))
+            .map(|(&s, p)| (s, p.iter().map(|&[x, y, _]| [x, y, base]).collect()))
+            .unzip();
+        let ground = Mesh::weld(grounds, &flat)?;
+        let triangles = facing_down(&ground.xyz, &ground.triangles);
+        (ground.xyz, triangles)
+    };
     if triangles.is_empty() {
+        let (min, max) = if flat_ground {
+            above_ground_bounds(surfaces, points)?
+        } else {
+            ([min[0], min[1]], [max[0], max[1]])
+        };
         xyz = vec![
             [min[0], min[1], base],
             [max[0], min[1], base],
@@ -301,12 +382,6 @@ pub fn block(
     let n = u32::try_from(xyz.len())
         .ok()
         .filter(|&n| n <= u32::MAX / 2)?;
-    let surface = |part, triangles| Surface {
-        part,
-        lods: Lods::Both,
-        positions: Vec::new(),
-        triangles,
-    };
     let walls = triangles
         .iter()
         .flat_map(edges)
@@ -323,6 +398,26 @@ pub fn block(
         ],
         &[raised.clone(), raised],
     )
+}
+
+/// The `(x, y)` bounds of the parts of `surfaces` at `points` above `z = 0`, or `None` if none rises above it.
+fn above_ground_bounds(
+    surfaces: &[&Surface],
+    points: &[Vec<[i32; 3]>],
+) -> Option<([i32; 2], [i32; 2])> {
+    let [mut min, mut max] = [[i32::MAX; 2], [i32::MIN; 2]];
+    for (s, p) in surfaces.iter().zip(points) {
+        let raised = s
+            .triangles
+            .iter()
+            .filter(|t| t.iter().any(|&i| p[i as usize][2] > 0))
+            .copied();
+        for [x, y, _] in above_ground(p, raised)?.0 {
+            min = [min[0].min(x), min[1].min(y)];
+            max = [max[0].max(x), max[1].max(y)];
+        }
+    }
+    (min[0] <= max[0]).then_some((min, max))
 }
 
 /// The `triangles` between flat `xyz` that have an area, each turned to face down.

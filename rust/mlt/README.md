@@ -111,7 +111,8 @@ attribute holding each building's ground height in metres, such as the 3D BAG's 
 takes the place of the ground found from its surfaces. `--flat-ground` prepares tiles for a
 renderer without a terrain elevation model: each building stands on its lowest ground contact
 instead of the ground at its centre, geometry below `z = 0` is clipped at `z = 0`, and coarse and
-merged blocks start at `z = 0`.
+merged blocks start at `z = 0` with the outline of what lies above it, so a buried wing does not rise
+as a block.
 
 With `--fix-mislabelled-crs`, a file whose coordinates lie more than 1 degree from the input's
 other files in the CRS it names, but near them in the CRS most files name, is read in the latter
