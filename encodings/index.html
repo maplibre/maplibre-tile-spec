@@ -2786,7 +2786,8 @@ The dictionary is sorted ascending by code, so every difference is non-negative.
 </span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>words:      [27, 3, 15]
 </span></code></pre></div>
 <h3 id="predicted-vertices">Predicted Vertices <span class="experimental"></span><a class="headerlink" href="#predicted-vertices" title="Link to this section">&para;</a></h3>
-<p>Each vertex is stored as its residual against a guess made from the vertices decoded before it.
+<p>Each vertex is stored as a residual, its difference from a guess made from the vertices decoded before it.
+For most vertices the guess is an earlier vertex, so the residual is a plain delta.
 It is the only encoding of a v2 vertex stream outside a <a href="#vertex-dictionary">vertex dictionary</a>.
 The residuals are Rice coded with parameters per class of vertex.
 It applies to <code>(x, y)</code> pairs and to <a href="#predicted-triples"><code>(x, y, z)</code> triples</a>, not to a <a href="#vertex-dictionary">vertex dictionary</a>.</p>
@@ -2952,25 +2953,25 @@ Points belong to no run.</p>
 <td><code>1</code></td>
 <td><code>point</code></td>
 <td>every vertex outside a run</td>
-<td><code>p[i-1]</code></td>
+<td><span class="arithmatex">\(p_{i-1}\)</span></td>
 </tr>
 <tr>
 <td><code>2</code></td>
 <td><code>ring</code></td>
 <td>every ring vertex after the first that is not a corner</td>
-<td><code>p[i-1]</code></td>
+<td><span class="arithmatex">\(p_{i-1}\)</span></td>
 </tr>
 <tr>
 <td><code>3</code></td>
 <td><code>corner</code></td>
 <td>the fourth vertex of a ring of exactly four vertices</td>
-<td><code>p[i-3] + p[i-1] - p[i-2]</code></td>
+<td><span class="arithmatex">\(p_{i-3} + p_{i-1} - p_{i-2}\)</span></td>
 </tr>
 <tr>
 <td><code>4</code></td>
 <td><code>line second</code></td>
 <td>the second vertex of every line part</td>
-<td><code>p[i-1]</code></td>
+<td><span class="arithmatex">\(p_{i-1}\)</span></td>
 </tr>
 <tr>
 <td><code>5</code></td>
@@ -2983,115 +2984,151 @@ Points belong to no run.</p>
 <p>The decoder derives the runs from the topology.
 The class of every vertex and the vertex count of every class follow from the runs, so neither is stored.</p>
 <h4 id="guesses">Guesses<a class="headerlink" href="#guesses" title="Link to this section">&para;</a></h4>
-<p><code>p[i]</code> is vertex <code>i</code> of the buffer.
-<code>p[i-1]</code> is the vertex before it in the buffer, even across runs and features, and the origin for vertex <code>0</code>.
+<p><span class="arithmatex">\(p_i\)</span> is vertex <span class="arithmatex">\(i\)</span> of the buffer, and <span class="arithmatex">\(g_i\)</span> is its guess.
+<span class="arithmatex">\(p_{i-1}\)</span> is the vertex before it in the buffer, even across runs and features, and the origin for vertex <span class="arithmatex">\(0\)</span>.
 A guess reads decoded vertices, shared vertices included.
 Every sum, difference and product wraps at 32 bits, per component.</p>
 <p>The start guess, set by header bit 0, is the guess for a <code>start</code> vertex:</p>
 <ul>
-<li><code>0</code>: <code>p[i-1]</code>.</li>
+<li><code>0</code>: <span class="arithmatex">\(p_{i-1}\)</span>.</li>
 <li><code>1</code>: the first vertex of the run before this one, or the origin for the first run.
   Points between the runs do not change it.</li>
 </ul>
 <p>The line guess, set by header bits 1-2, is the guess for a <code>line</code> vertex:</p>
 <ul>
-<li><code>0</code>: <code>p[i-1]</code>.</li>
-<li><code>1</code>: <code>2 * p[i-1] - p[i-2]</code> in a line part of six or more vertices, and <code>p[i-1]</code> in a shorter part.</li>
-<li><code>2</code>: <code>2 * p[i-1] - p[i-2]</code>.</li>
+<li><code>0</code>: <span class="arithmatex">\(p_{i-1}\)</span>.</li>
+<li><code>1</code>: <span class="arithmatex">\(2 p_{i-1} - p_{i-2}\)</span> in a line part of six or more vertices, and <span class="arithmatex">\(p_{i-1}\)</span> in a shorter part.</li>
+<li><code>2</code>: <span class="arithmatex">\(2 p_{i-1} - p_{i-2}\)</span>.</li>
 </ul>
-<p>Each guess on the vertices of the <a href="#predicted-example">example</a>:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="14:4"><input checked="checked" id="__tabbed_14_1" name="__tabbed_14" type="radio" /><input id="__tabbed_14_2" name="__tabbed_14" type="radio" /><input id="__tabbed_14_3" name="__tabbed_14" type="radio" /><input id="__tabbed_14_4" name="__tabbed_14" type="radio" /><div class="tabbed-labels"><label for="__tabbed_14_1">Previous vertex</label><label for="__tabbed_14_2">Run start</label><label for="__tabbed_14_3">Corner</label><label for="__tabbed_14_4">Line</label></div>
+<p>Each residual on the <a href="#predicted-example">example</a>, a rectangle <span class="arithmatex">\(p_0\)</span> to <span class="arithmatex">\(p_3\)</span> and then a line part <span class="arithmatex">\(p_4\)</span> to <span class="arithmatex">\(p_6\)</span>:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="14:4"><input checked="checked" id="__tabbed_14_1" name="__tabbed_14" type="radio" /><input id="__tabbed_14_2" name="__tabbed_14" type="radio" /><input id="__tabbed_14_3" name="__tabbed_14" type="radio" /><input id="__tabbed_14_4" name="__tabbed_14" type="radio" /><div class="tabbed-labels"><label for="__tabbed_14_1">Delta</label><label for="__tabbed_14_2">Run start</label><label for="__tabbed_14_3">Corner</label><label for="__tabbed_14_4">Line</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p><code>p[i-1]</code> is the guess for <code>point</code>, <code>ring</code> and <code>line second</code> vertices, and for start guess <code>0</code> and line guess <code>0</code>.
-The residual is the step from the vertex before.</p>
-<p><svg class="mlt-diagram" viewBox="0 0 710 230" role="img" aria-label="The ring vertex p1 (130, 200) is guessed as the vertex before it, p0 (100, 200), so its residual is (30, 0)" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="predicted-guess-previous-t0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-previous-t1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
-<path class="lost" d="M290,40L410,40L410,200L290,200Z"/>
-<path class="link t0" style="stroke-width:2.5" d="M290.0,40.0L405.0,40.0" marker-end="url(#predicted-guess-previous-t0)"/>
-<circle class="node" cx="290" cy="40" r="7"/>
-<circle class="dot" cx="290" cy="40" r="3.5"/>
-<circle class="dot" cx="410" cy="40" r="3.5"/>
-<circle class="dot" cx="410" cy="200" r="3.5"/>
-<circle class="dot" cx="290" cy="200" r="3.5"/>
-<text class="halo muted small" text-anchor="middle" x="350" y="24">residual (30, 0)</text>
-<text class="halo muted small" text-anchor="middle" x="290" y="58">guess</text>
-<text class="halo" text-anchor="end" x="276" y="40"><tspan class="bold">p0</tspan> (100, 200)</text>
-<text class="halo" x="424" y="40"><tspan class="bold">p1</tspan> (130, 200)</text>
-<text class="halo" x="424" y="200"><tspan class="bold">p2</tspan> (130, 240)</text>
-<text class="halo" text-anchor="end" x="276" y="200"><tspan class="bold">p3</tspan> (100, 240)</text>
+<p><code>point</code>, <code>ring</code> and <code>line second</code> vertices store their delta from the vertex before, <span class="arithmatex">\(p_i - p_{i-1}\)</span>.
+So do <code>start</code> vertices under start guess <code>0</code> and <code>line</code> vertices under line guess <code>0</code>.</p>
+<p><svg class="mlt-diagram" viewBox="0 0 710 300" role="img" aria-label="The ring vertices p1 (130, 200) and p2 (130, 240) are stored as their deltas from the vertex before: p1 - p0 = (30, 0) and p2 - p1 = (0, 40)" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="predicted-guess-previous-t0" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-previous-t1" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
+<path class="lost" d="M265,40L445,40L445,280L265,280Z"/>
+<path class="lost" d="M295,70L355,70L415,82"/>
+<path class="link t1" style="stroke-width:2" d="M269.5,40.0L438.5,40.0" marker-end="url(#predicted-guess-previous-t1)"/>
+<path class="link t1" style="stroke-width:2" d="M445.0,44.5L445.0,273.5" marker-end="url(#predicted-guess-previous-t1)"/>
+<circle class="dot muted" cx="265" cy="40" r="3.5"/>
+<circle class="dot muted" cx="445" cy="40" r="3.5"/>
+<circle class="dot muted" cx="445" cy="280" r="3.5"/>
+<circle class="dot muted" cx="265" cy="280" r="3.5"/>
+<circle class="dot muted" cx="295" cy="70" r="3.5"/>
+<circle class="dot muted" cx="355" cy="70" r="3.5"/>
+<circle class="dot muted" cx="415" cy="82" r="3.5"/>
+<text class="math" text-anchor="end" x="253" y="40">p<tspan class="op" dy="4" font-size="11">0</tspan><tspan dy="-4" class="muted" style="font-family:var(--md-code-font-family,monospace);font-style:normal;font-size:12px"> (100, 200)</tspan></text>
+<text class="math" x="457" y="40">p<tspan class="op" dy="4" font-size="11">1</tspan><tspan dy="-4" class="muted" style="font-family:var(--md-code-font-family,monospace);font-style:normal;font-size:12px"> (130, 200)</tspan></text>
+<text class="math" x="457" y="280">p<tspan class="op" dy="4" font-size="11">2</tspan><tspan dy="-4" class="muted" style="font-family:var(--md-code-font-family,monospace);font-style:normal;font-size:12px"> (130, 240)</tspan></text>
+<text class="math" text-anchor="end" x="253" y="280">p<tspan class="op" dy="4" font-size="11">3</tspan></text>
+<text class="math" x="305" y="86">p<tspan class="op" dy="4" font-size="11">4</tspan></text>
+<text class="math" text-anchor="middle" x="355" y="54">p<tspan class="op" dy="4" font-size="11">5</tspan></text>
+<text class="math" text-anchor="middle" x="415" y="100">p<tspan class="op" dy="4" font-size="11">6</tspan></text>
+<circle class="dot t0" cx="265" cy="40" r="4.5"/>
+<circle class="dot t1" cx="445" cy="40" r="4.5"/>
+<circle class="dot t1" cx="445" cy="280" r="4.5"/>
+<text class="halo t1" text-anchor="middle" x="355" y="24">(30, 0)</text>
+<text class="halo t1" x="457" y="160">(0, 40)</text>
 </svg></p>
 </div>
 <div class="tabbed-block">
-<p>Start guess <code>1</code> guesses a <code>start</code> vertex as the first vertex of the run before it.
-Start guess <code>0</code> guesses it as the vertex before it, which is the last vertex of the run before.</p>
-<p><svg class="mlt-diagram" viewBox="0 0 710 230" role="img" aria-label="The start vertex p4 (105, 205) of the line part. Start guess 1 guesses the first vertex of the run before, p0 (100, 200), with residual (5, 5). Start guess 0 guesses the vertex before it, p3 (100, 240), with residual (5, -35)" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="predicted-guess-run-start-t0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-run-start-t1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
-<path class="lost" d="M290,40L410,40L410,200L290,200Z"/>
-<path class="link t0" style="stroke-width:2.5" d="M290.0,40.0L307.2,57.2" marker-end="url(#predicted-guess-run-start-t0)"/>
-<path class="link t0" style="stroke-width:2.5" d="M290.0,200.0L309.4,64.0" marker-end="url(#predicted-guess-run-start-t0)"/>
-<circle class="node" cx="290" cy="40" r="7"/>
-<circle class="node" cx="290" cy="200" r="7"/>
-<circle class="dot" cx="290" cy="40" r="3.5"/>
-<circle class="dot" cx="410" cy="40" r="3.5"/>
-<circle class="dot" cx="410" cy="200" r="3.5"/>
-<circle class="dot" cx="290" cy="200" r="3.5"/>
-<circle class="dot" cx="310" cy="60" r="3.5"/>
-<text class="halo" text-anchor="end" x="276" y="40"><tspan class="bold">p0</tspan> (100, 200)</text>
-<text class="halo" x="424" y="40"><tspan class="bold">p1</tspan> (130, 200)</text>
-<text class="halo" x="424" y="200"><tspan class="bold">p2</tspan> (130, 240)</text>
-<text class="halo" text-anchor="end" x="276" y="200"><tspan class="bold">p3</tspan> (100, 240)</text>
-<text class="halo" x="322" y="66"><tspan class="bold">p4</tspan> (105, 205)</text>
-<text class="halo muted small" text-anchor="end" x="276" y="72">start guess 1: residual (5, 5)</text>
-<text class="halo muted small" text-anchor="end" x="276" y="140">start guess 0: residual (5, -35)</text>
+<p>With start guess <code>1</code>, a <code>start</code> vertex stores its delta from the first vertex of the run before (solid arrow).
+With start guess <code>0</code>, it stores its delta from the vertex before, which is the last vertex of the run before (dashed arrow).</p>
+<p><svg class="mlt-diagram" viewBox="0 0 710 300" role="img" aria-label="The start vertex p4 of the line part. With start guess 1 it is stored as its delta from p0, the first vertex of the ring, (5, 5). With start guess 0 it is stored as its delta from p3, the vertex before it, (5, -35)" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="predicted-guess-run-start-t0" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-run-start-t1" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
+<path class="lost" d="M265,40L445,40L445,280L265,280Z"/>
+<path class="lost" d="M295,70L355,70L415,82"/>
+<path class="link t1" style="stroke-width:2" d="M268.2,43.2L290.4,65.4" marker-end="url(#predicted-guess-run-start-t1)"/>
+<path class="link t1" style="stroke-width:2" stroke-dasharray="5 4" d="M265.6,275.5L294.1,76.4" marker-end="url(#predicted-guess-run-start-t1)"/>
+<circle class="dot muted" cx="265" cy="40" r="3.5"/>
+<circle class="dot muted" cx="445" cy="40" r="3.5"/>
+<circle class="dot muted" cx="445" cy="280" r="3.5"/>
+<circle class="dot muted" cx="265" cy="280" r="3.5"/>
+<circle class="dot muted" cx="295" cy="70" r="3.5"/>
+<circle class="dot muted" cx="355" cy="70" r="3.5"/>
+<circle class="dot muted" cx="415" cy="82" r="3.5"/>
+<text class="math" text-anchor="end" x="253" y="40">p<tspan class="op" dy="4" font-size="11">0</tspan></text>
+<text class="math" x="457" y="40">p<tspan class="op" dy="4" font-size="11">1</tspan></text>
+<text class="math" x="457" y="280">p<tspan class="op" dy="4" font-size="11">2</tspan></text>
+<text class="math" text-anchor="end" x="253" y="280">p<tspan class="op" dy="4" font-size="11">3</tspan></text>
+<text class="math" x="305" y="86">p<tspan class="op" dy="4" font-size="11">4</tspan></text>
+<text class="math" text-anchor="middle" x="355" y="54">p<tspan class="op" dy="4" font-size="11">5</tspan></text>
+<text class="math" text-anchor="middle" x="415" y="100">p<tspan class="op" dy="4" font-size="11">6</tspan></text>
+<circle class="dot t0" cx="265" cy="40" r="4.5"/>
+<circle class="dot t0" cx="265" cy="280" r="4.5"/>
+<circle class="dot t1" cx="295" cy="70" r="4.5"/>
+<text class="halo t1" text-anchor="end" x="253" y="62">(5, 5)</text>
+<text class="halo t1" x="292" y="175">(5, -35)</text>
 </svg></p>
 </div>
 <div class="tabbed-block">
-<p><code>p[i-3] + p[i-1] - p[i-2]</code> moves <code>p[i-1]</code> by the edge from <code>p[i-2]</code> to <code>p[i-3]</code>.
+<div class="arithmatex">\[
+g_i = p_{i-3} + p_{i-1} - p_{i-2}
+\]</div>
+<p>The guess moves <span class="arithmatex">\(p_{i-1}\)</span> by the edge from <span class="arithmatex">\(p_{i-2}\)</span> to <span class="arithmatex">\(p_{i-3}\)</span>.
 It completes the parallelogram, so it is exact for a rectangle.</p>
-<p><svg class="mlt-diagram" viewBox="0 0 710 230" role="img" aria-label="The corner p3 (100, 240) is guessed as p2 moved by the edge from p1 to p0, (-30, 0), which lands on p3, so its residual is (0, 0)" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="predicted-guess-corner-t0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-corner-t1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
-<path class="lost" d="M290,40L410,40L410,200L290,200Z"/>
-<path class="link t1" style="stroke-width:2.5" d="M410.0,40.0L295.0,40.0" marker-end="url(#predicted-guess-corner-t1)"/>
-<path class="link t1" style="stroke-width:2.5" stroke-dasharray="6 4" d="M410.0,200.0L295.0,200.0" marker-end="url(#predicted-guess-corner-t1)"/>
-<circle class="node" cx="290" cy="200" r="7"/>
-<circle class="dot" cx="290" cy="40" r="3.5"/>
-<circle class="dot" cx="410" cy="40" r="3.5"/>
-<circle class="dot" cx="410" cy="200" r="3.5"/>
-<circle class="dot" cx="290" cy="200" r="3.5"/>
-<text class="halo muted small" text-anchor="middle" x="350" y="24">p[i-3] - p[i-2] = (-30, 0)</text>
-<text class="halo muted small" text-anchor="middle" x="350" y="216">guess = p3, residual (0, 0)</text>
-<text class="halo" text-anchor="end" x="276" y="40"><tspan class="bold">p0</tspan> (100, 200)</text>
-<text class="halo" x="424" y="40"><tspan class="bold">p1</tspan> (130, 200)</text>
-<text class="halo" x="424" y="200"><tspan class="bold">p2</tspan> (130, 240)</text>
-<text class="halo" text-anchor="end" x="276" y="200"><tspan class="bold">p3</tspan> (100, 240)</text>
+<p><svg class="mlt-diagram" viewBox="0 0 710 300" role="img" aria-label="The corner p3 is guessed as p2 moved by the edge from p1 to p0, which lands on p3, so its residual is (0, 0)" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="predicted-guess-corner-t0" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-corner-t1" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
+<path class="lost" d="M265,40L445,40L445,280L265,280Z"/>
+<path class="lost" d="M295,70L355,70L415,82"/>
+<path class="link t0" style="stroke-width:2" d="M440.5,40.0L271.5,40.0" marker-end="url(#predicted-guess-corner-t0)"/>
+<path class="link t0" style="stroke-width:2" stroke-dasharray="5 4" d="M440.5,280.0L274.0,280.0" marker-end="url(#predicted-guess-corner-t0)"/>
+<circle class="dot muted" cx="265" cy="40" r="3.5"/>
+<circle class="dot muted" cx="445" cy="40" r="3.5"/>
+<circle class="dot muted" cx="445" cy="280" r="3.5"/>
+<circle class="dot muted" cx="265" cy="280" r="3.5"/>
+<circle class="dot muted" cx="295" cy="70" r="3.5"/>
+<circle class="dot muted" cx="355" cy="70" r="3.5"/>
+<circle class="dot muted" cx="415" cy="82" r="3.5"/>
+<text class="math" text-anchor="end" x="253" y="40">p<tspan class="op" dy="4" font-size="11">0</tspan></text>
+<text class="math" x="457" y="40">p<tspan class="op" dy="4" font-size="11">1</tspan></text>
+<text class="math" x="457" y="280">p<tspan class="op" dy="4" font-size="11">2</tspan></text>
+<text class="math" text-anchor="end" x="253" y="280">p<tspan class="op" dy="4" font-size="11">3</tspan></text>
+<text class="math" x="305" y="86">p<tspan class="op" dy="4" font-size="11">4</tspan></text>
+<text class="math" text-anchor="middle" x="355" y="54">p<tspan class="op" dy="4" font-size="11">5</tspan></text>
+<text class="math" text-anchor="middle" x="415" y="100">p<tspan class="op" dy="4" font-size="11">6</tspan></text>
+<circle class="dot t0" cx="265" cy="40" r="4.5"/>
+<circle class="dot t0" cx="445" cy="40" r="4.5"/>
+<circle class="dot t0" cx="445" cy="280" r="4.5"/>
+<circle class="node" cx="265" cy="280" r="7"/>
+<circle class="dot t1" cx="265" cy="280" r="3.5"/>
+<text class="math t0" text-anchor="middle" x="355" y="24">p<tspan class="op" dy="4" font-size="11">0</tspan><tspan dy="-4"> &#8722; </tspan>p<tspan class="op" dy="4" font-size="11">1</tspan></text>
+<text class="halo t1" x="279" y="262">(0, 0)</text>
 </svg></p>
 </div>
 <div class="tabbed-block">
-<p><code>2 * p[i-1] - p[i-2]</code> repeats the last step from <code>p[i-1]</code>.
+<div class="arithmatex">\[
+g_i = 2 p_{i-1} - p_{i-2}
+\]</div>
+<p>The guess repeats the last step from <span class="arithmatex">\(p_{i-1}\)</span>.
 It is exact for evenly spaced vertices on a straight line.</p>
-<p><svg class="mlt-diagram" viewBox="0 0 710 120" role="img" aria-label="The line vertex p6 (125, 207) is guessed as p5 plus the step from p4 to p5, (10, 0), which gives (125, 205), so its residual is (0, 2)" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="predicted-guess-line-t0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-line-t1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
-<path class="lost" d="M230,50L350,50L470,74"/>
-<path class="link t1" style="stroke-width:2.5" d="M230.0,50.0L345.0,50.0" marker-end="url(#predicted-guess-line-t1)"/>
-<path class="link t1" style="stroke-width:2.5" stroke-dasharray="6 4" d="M350.0,50.0L465.0,50.0" marker-end="url(#predicted-guess-line-t1)"/>
-<path class="link t0" style="stroke-width:2.5" d="M470.0,50.0L470.0,70.0" marker-end="url(#predicted-guess-line-t0)"/>
-<circle class="node" cx="470" cy="50" r="7"/>
-<circle class="dot" cx="230" cy="50" r="3.5"/>
-<circle class="dot" cx="350" cy="50" r="3.5"/>
-<circle class="dot" cx="470" cy="74" r="3.5"/>
-<text class="halo muted small" text-anchor="middle" x="290" y="34">p[i-1] - p[i-2] = (10, 0)</text>
-<text class="halo muted small" x="484" y="48">guess (125, 205)</text>
-<text class="halo muted small" x="484" y="64">residual (0, 2)</text>
-<text class="halo" text-anchor="middle" x="230" y="72"><tspan class="bold">p4</tspan> (105, 205)</text>
-<text class="halo" text-anchor="middle" x="350" y="72"><tspan class="bold">p5</tspan> (115, 205)</text>
-<text class="halo" text-anchor="middle" x="470" y="104"><tspan class="bold">p6</tspan> (125, 207)</text>
+<p><svg class="mlt-diagram" viewBox="0 0 710 120" role="img" aria-label="The line vertex p6 is guessed as p5 plus the step from p4 to p5, which gives (125, 205), so its residual is (0, 2)" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="predicted-guess-line-t0" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-line-t1" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
+<path class="lost" d="M195,50L355,50L515,82"/>
+<path class="link t0" style="stroke-width:2" d="M199.5,50.0L348.5,50.0" marker-end="url(#predicted-guess-line-t0)"/>
+<path class="link t0" style="stroke-width:2" stroke-dasharray="5 4" d="M359.5,50.0L506.0,50.0" marker-end="url(#predicted-guess-line-t0)"/>
+<path class="link t1" style="stroke-width:2" d="M515.0,57.0L515.0,75.5" marker-end="url(#predicted-guess-line-t1)"/>
+<circle class="dot t0" cx="195" cy="50" r="4.5"/>
+<circle class="dot t0" cx="355" cy="50" r="4.5"/>
+<circle class="node" cx="515" cy="50" r="7"/>
+<circle class="dot t1" cx="515" cy="82" r="4.5"/>
+<text class="math t0" text-anchor="middle" x="275" y="34">p<tspan class="op" dy="4" font-size="11">5</tspan><tspan dy="-4"> &#8722; </tspan>p<tspan class="op" dy="4" font-size="11">4</tspan></text>
+<text class="halo t1" x="529" y="66">(0, 2)</text>
+<text class="math" text-anchor="middle" x="195" y="68">p<tspan class="op" dy="4" font-size="11">4</tspan></text>
+<text class="math" text-anchor="middle" x="355" y="68">p<tspan class="op" dy="4" font-size="11">5</tspan></text>
+<text class="math" text-anchor="middle" x="515" y="100">p<tspan class="op" dy="4" font-size="11">6</tspan></text>
 </svg></p>
 </div>
 </div>
 </div>
 <h4 id="residuals">Residuals<a class="headerlink" href="#residuals" title="Link to this section">&para;</a></h4>
-<p>The residual of a vertex is <code>p[i] - guess</code> per component, then <a href="#zigzag">zigzag</a>-encoded to an unsigned 32-bit value.
+<p>The residual of a vertex is its difference from its guess, per component:</p>
+<div class="arithmatex">\[
+r_i = p_i - g_i
+\]</div>
+<p>Each component of <span class="arithmatex">\(r_i\)</span> is then <a href="#zigzag">zigzag</a>-encoded to an unsigned 32-bit value.
 Every vertex that is not <a href="#shared-vertices">shared</a> has a residual, <code>x</code> then <code>y</code>, and then <code>z</code> on <a href="#predicted-triples">triples</a>.</p>
 <h4 id="rice-layout">Rice layout<a class="headerlink" href="#rice-layout" title="Link to this section">&para;</a></h4>
 <p>Every class that holds a residual has a parameter byte, <code>k_x</code> in bits 0-3 and <code>k_y</code> in bits 4-7.
@@ -3391,7 +3428,7 @@ Every padding bit MUST be <code>0</code>.
 <code>byte_len</code>, where present, counts the padding bits.
 The counts, the parameter bytes, the copy ops and the reference bits are the same as without bit 5.</p>
 <p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fmix_line_mpt_polyh_pt_run_aligned.mlt&amp;at=vertices" target="_blank">View example</a> - a line, a multipoint, a polygon with a hole and a point, each starting on a byte.</p>
-<p>A line part of three vertices, a <code>MultiPoint</code> of two points and a <code>Point</code>, with the previous-vertex guesses:</p>
+<p>A line part of three vertices, a <code>MultiPoint</code> of two points and a <code>Point</code>, every residual a delta:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="16:2"><input checked="checked" id="__tabbed_16_1" name="__tabbed_16" type="radio" /><input id="__tabbed_16_2" name="__tabbed_16" type="radio" /><div class="tabbed-labels"><label for="__tabbed_16_1">Values</label><label for="__tabbed_16_2">Payload</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -3420,30 +3457,9 @@ A binary diff between two versions of a tile then grows with the bytes after the
 With bit 5, the shift ends at the next run or point feature.</p>
 </details>
 <h4 id="predicted-example">Example<a class="headerlink" href="#predicted-example" title="Link to this section">&para;</a></h4>
-<p>A rectangle, then a line part of three vertices, with the run-start guess and the line guess <code>2</code>:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="17:3"><input checked="checked" id="__tabbed_17_1" name="__tabbed_17" type="radio" /><input id="__tabbed_17_2" name="__tabbed_17" type="radio" /><input id="__tabbed_17_3" name="__tabbed_17" type="radio" /><div class="tabbed-labels"><label for="__tabbed_17_1">Vertices</label><label for="__tabbed_17_2">Values</label><label for="__tabbed_17_3">Payload</label></div>
+<p>A rectangle, then a line part of three vertices, with start guess <code>1</code> and line guess <code>2</code>:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="17:2"><input checked="checked" id="__tabbed_17_1" name="__tabbed_17" type="radio" /><input id="__tabbed_17_2" name="__tabbed_17" type="radio" /><div class="tabbed-labels"><label for="__tabbed_17_1">Values</label><label for="__tabbed_17_2">Payload</label></div>
 <div class="tabbed-content">
-<div class="tabbed-block">
-<p><svg class="mlt-diagram" viewBox="0 0 710 300" role="img" aria-label="The rectangle p0 (100, 200), p1 (130, 200), p2 (130, 240), p3 (100, 240), classes start, ring, ring, corner, and inside it the line part p4 (105, 205), p5 (115, 205), p6 (125, 207), classes start, line second, line" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="predicted-example-t0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-example-t1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
-<path class="lost" d="M265,40L445,40L445,280L265,280Z"/>
-<path class="line" d="M295,70L355,70L415,82"/>
-<circle class="dot" cx="265" cy="40" r="3.5"/>
-<circle class="dot" cx="445" cy="40" r="3.5"/>
-<circle class="dot" cx="445" cy="280" r="3.5"/>
-<circle class="dot" cx="265" cy="280" r="3.5"/>
-<circle class="dot" cx="295" cy="70" r="3.5"/>
-<circle class="dot" cx="355" cy="70" r="3.5"/>
-<circle class="dot" cx="415" cy="82" r="3.5"/>
-<text class="halo" text-anchor="end" x="253" y="40"><tspan class="bold">p0</tspan> start</text>
-<text class="halo" x="457" y="40"><tspan class="bold">p1</tspan> ring</text>
-<text class="halo" x="457" y="280"><tspan class="bold">p2</tspan> ring</text>
-<text class="halo" text-anchor="end" x="253" y="280"><tspan class="bold">p3</tspan> corner</text>
-<text class="halo" text-anchor="start" x="289" y="88"><tspan class="bold">p4</tspan> start</text>
-<text class="halo" text-anchor="middle" x="355" y="54"><tspan class="bold">p5</tspan> line second</text>
-<text class="halo" text-anchor="end" x="421" y="100"><tspan class="bold">p6</tspan> line</text>
-</svg></p>
-</div>
 <div class="tabbed-block">
 <div class="language-text highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>vertices:     (100, 200)  (130, 200)  (130, 240)  (100, 240)  (105, 205)  (115, 205)    (125, 207)
 </span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>class:        start       ring        ring        corner      start       line second   line
@@ -3495,7 +3511,7 @@ The z axis byte precedes the payload, and the payload does not read it.</p>
 <p>The codewords of a vertex are <code>x</code>, <code>y</code>, then <code>z</code> with the <code>k_z</code> of its class, unless the class has the zero flag.
 A <a href="#vertex-copies">copy</a> or a <a href="#line-endpoint-references">line endpoint reference</a> writes the whole vertex, <code>z</code> included.</p>
 <p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fz_line_flat_predicted.mlt&amp;at=vertices" target="_blank">View example</a> - a contour line at 25 m, whose classes after <code>start</code> have the zero flag.</p>
-<p>A line at 25 m on a 1 dm grid, with the previous-vertex guesses:</p>
+<p>A line at 25 m on a 1 dm grid, every residual a delta:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="18:2"><input checked="checked" id="__tabbed_18_1" name="__tabbed_18" type="radio" /><input id="__tabbed_18_2" name="__tabbed_18" type="radio" /><div class="tabbed-labels"><label for="__tabbed_18_1">Values</label><label for="__tabbed_18_2">Payload</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -3787,7 +3803,7 @@ An index past the slots, a missing bit, a set padding bit or a byte left over MU
 </li>
 <li>Check that the bit data, the copy ops and the reference bits are consumed exactly.</li>
 </ol>
-<p>Two squares that share a wall, then two line parts that meet, with the run-start guess, copies and line references:</p>
+<p>Two squares that share a wall, then two line parts that meet, with start guess <code>1</code>, copies and line references:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-42-1"><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>vertices:    (0, 0) (100, 0) (100, 100) (0, 100)        ring A
 </span><span id="__span-42-2"><a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a>             (100, 100) (100, 0) (200, 0) (200, 100)    ring B
 </span><span id="__span-42-3"><a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a>             (200, 100) (300, 100)                      line part C

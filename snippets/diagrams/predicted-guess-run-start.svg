@@ -1,20 +1,26 @@
-<svg class="mlt-diagram" viewBox="0 0 710 230" role="img" aria-label="The start vertex p4 (105, 205) of the line part. Start guess 1 guesses the first vertex of the run before, p0 (100, 200), with residual (5, 5). Start guess 0 guesses the vertex before it, p3 (100, 240), with residual (5, -35)" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="predicted-guess-run-start-t0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-run-start-t1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
-<path class="lost" d="M290,40L410,40L410,200L290,200Z"/>
-<path class="link t0" style="stroke-width:2.5" d="M290.0,40.0L307.2,57.2" marker-end="url(#predicted-guess-run-start-t0)"/>
-<path class="link t0" style="stroke-width:2.5" d="M290.0,200.0L309.4,64.0" marker-end="url(#predicted-guess-run-start-t0)"/>
-<circle class="node" cx="290" cy="40" r="7"/>
-<circle class="node" cx="290" cy="200" r="7"/>
-<circle class="dot" cx="290" cy="40" r="3.5"/>
-<circle class="dot" cx="410" cy="40" r="3.5"/>
-<circle class="dot" cx="410" cy="200" r="3.5"/>
-<circle class="dot" cx="290" cy="200" r="3.5"/>
-<circle class="dot" cx="310" cy="60" r="3.5"/>
-<text class="halo" text-anchor="end" x="276" y="40"><tspan class="bold">p0</tspan> (100, 200)</text>
-<text class="halo" x="424" y="40"><tspan class="bold">p1</tspan> (130, 200)</text>
-<text class="halo" x="424" y="200"><tspan class="bold">p2</tspan> (130, 240)</text>
-<text class="halo" text-anchor="end" x="276" y="200"><tspan class="bold">p3</tspan> (100, 240)</text>
-<text class="halo" x="322" y="66"><tspan class="bold">p4</tspan> (105, 205)</text>
-<text class="halo muted small" text-anchor="end" x="276" y="72">start guess 1: residual (5, 5)</text>
-<text class="halo muted small" text-anchor="end" x="276" y="140">start guess 0: residual (5, -35)</text>
+<svg class="mlt-diagram" viewBox="0 0 710 300" role="img" aria-label="The start vertex p4 of the line part. With start guess 1 it is stored as its delta from p0, the first vertex of the ring, (5, 5). With start guess 0 it is stored as its delta from p3, the vertex before it, (5, -35)" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="predicted-guess-run-start-t0" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t0" d="M0 0L10 5L0 10z"/></marker><marker id="predicted-guess-run-start-t1" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="head t1" d="M0 0L10 5L0 10z"/></marker></defs>
+<path class="lost" d="M265,40L445,40L445,280L265,280Z"/>
+<path class="lost" d="M295,70L355,70L415,82"/>
+<path class="link t1" style="stroke-width:2" d="M268.2,43.2L290.4,65.4" marker-end="url(#predicted-guess-run-start-t1)"/>
+<path class="link t1" style="stroke-width:2" stroke-dasharray="5 4" d="M265.6,275.5L294.1,76.4" marker-end="url(#predicted-guess-run-start-t1)"/>
+<circle class="dot muted" cx="265" cy="40" r="3.5"/>
+<circle class="dot muted" cx="445" cy="40" r="3.5"/>
+<circle class="dot muted" cx="445" cy="280" r="3.5"/>
+<circle class="dot muted" cx="265" cy="280" r="3.5"/>
+<circle class="dot muted" cx="295" cy="70" r="3.5"/>
+<circle class="dot muted" cx="355" cy="70" r="3.5"/>
+<circle class="dot muted" cx="415" cy="82" r="3.5"/>
+<text class="math" text-anchor="end" x="253" y="40">p<tspan class="op" dy="4" font-size="11">0</tspan></text>
+<text class="math" x="457" y="40">p<tspan class="op" dy="4" font-size="11">1</tspan></text>
+<text class="math" x="457" y="280">p<tspan class="op" dy="4" font-size="11">2</tspan></text>
+<text class="math" text-anchor="end" x="253" y="280">p<tspan class="op" dy="4" font-size="11">3</tspan></text>
+<text class="math" x="305" y="86">p<tspan class="op" dy="4" font-size="11">4</tspan></text>
+<text class="math" text-anchor="middle" x="355" y="54">p<tspan class="op" dy="4" font-size="11">5</tspan></text>
+<text class="math" text-anchor="middle" x="415" y="100">p<tspan class="op" dy="4" font-size="11">6</tspan></text>
+<circle class="dot t0" cx="265" cy="40" r="4.5"/>
+<circle class="dot t0" cx="265" cy="280" r="4.5"/>
+<circle class="dot t1" cx="295" cy="70" r="4.5"/>
+<text class="halo t1" text-anchor="end" x="253" y="62">(5, 5)</text>
+<text class="halo t1" x="292" y="175">(5, -35)</text>
 </svg>
