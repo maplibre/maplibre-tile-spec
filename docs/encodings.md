@@ -877,7 +877,8 @@ words:      [27, 3, 15]
 
 ### Predicted Vertices <span class="experimental"></span> {#predicted-vertices}
 
-Each vertex is stored as its residual against a guess made from the vertices decoded before it.
+Each vertex is stored as a residual, its difference from a guess made from the vertices decoded before it.
+For most vertices the guess is an earlier vertex, so the residual is a plain delta.
 It is the only encoding of a v2 vertex stream outside a [vertex dictionary](#vertex-dictionary).
 The residuals are Rice coded with parameters per class of vertex.
 It applies to `(x, y)` pairs and to [`(x, y, z)` triples](#predicted-triples), not to a [vertex dictionary](#vertex-dictionary).
@@ -932,10 +933,10 @@ Each vertex has one of six classes:
 | Index | Class | Vertices | Guess |
 |---|---|---|---|
 | `0` | `start` | the first vertex of every run | the start guess |
-| `1` | `point` | every vertex outside a run | `p[i-1]` |
-| `2` | `ring` | every ring vertex after the first that is not a corner | `p[i-1]` |
-| `3` | `corner` | the fourth vertex of a ring of exactly four vertices | `p[i-3] + p[i-1] - p[i-2]` |
-| `4` | `line second` | the second vertex of every line part | `p[i-1]` |
+| `1` | `point` | every vertex outside a run | $p_{i-1}$ |
+| `2` | `ring` | every ring vertex after the first that is not a corner | $p_{i-1}$ |
+| `3` | `corner` | the fourth vertex of a ring of exactly four vertices | $p_{i-3} + p_{i-1} - p_{i-2}$ |
+| `4` | `line second` | the second vertex of every line part | $p_{i-1}$ |
 | `5` | `line` | every line part vertex from the third on | the line guess |
 
 The decoder derives the runs from the topology.
@@ -943,56 +944,70 @@ The class of every vertex and the vertex count of every class follow from the ru
 
 #### Guesses
 
-`p[i]` is vertex `i` of the buffer.
-`p[i-1]` is the vertex before it in the buffer, even across runs and features, and the origin for vertex `0`.
+$p_i$ is vertex $i$ of the buffer, and $g_i$ is its guess.
+$p_{i-1}$ is the vertex before it in the buffer, even across runs and features, and the origin for vertex $0$.
 A guess reads decoded vertices, shared vertices included.
 Every sum, difference and product wraps at 32 bits, per component.
 
 The start guess, set by header bit 0, is the guess for a `start` vertex:
 
-- `0`: `p[i-1]`.
+- `0`: $p_{i-1}$.
 - `1`: the first vertex of the run before this one, or the origin for the first run.
   Points between the runs do not change it.
 
 The line guess, set by header bits 1-2, is the guess for a `line` vertex:
 
-- `0`: `p[i-1]`.
-- `1`: `2 * p[i-1] - p[i-2]` in a line part of six or more vertices, and `p[i-1]` in a shorter part.
-- `2`: `2 * p[i-1] - p[i-2]`.
+- `0`: $p_{i-1}$.
+- `1`: $2 p_{i-1} - p_{i-2}$ in a line part of six or more vertices, and $p_{i-1}$ in a shorter part.
+- `2`: $2 p_{i-1} - p_{i-2}$.
 
-Each guess on the vertices of the [example](#predicted-example):
+Each residual on the [example](#predicted-example), a rectangle $p_0$ to $p_3$ and then a line part $p_4$ to $p_6$:
 
-=== "Previous vertex"
+=== "Delta"
 
-    `p[i-1]` is the guess for `point`, `ring` and `line second` vertices, and for start guess `0` and line guess `0`.
-    The residual is the step from the vertex before.
+    `point`, `ring` and `line second` vertices store their delta from the vertex before, $p_i - p_{i-1}$.
+    So do `start` vertices under start guess `0` and `line` vertices under line guess `0`.
 
     --8<-- "diagrams/predicted-guess-previous.svg"
 
 === "Run start"
 
-    Start guess `1` guesses a `start` vertex as the first vertex of the run before it.
-    Start guess `0` guesses it as the vertex before it, which is the last vertex of the run before.
+    With start guess `1`, a `start` vertex stores its delta from the first vertex of the run before (solid arrow).
+    With start guess `0`, it stores its delta from the vertex before, which is the last vertex of the run before (dashed arrow).
 
     --8<-- "diagrams/predicted-guess-run-start.svg"
 
 === "Corner"
 
-    `p[i-3] + p[i-1] - p[i-2]` moves `p[i-1]` by the edge from `p[i-2]` to `p[i-3]`.
+    $$
+    g_i = p_{i-3} + p_{i-1} - p_{i-2}
+    $$
+
+    The guess moves $p_{i-1}$ by the edge from $p_{i-2}$ to $p_{i-3}$.
     It completes the parallelogram, so it is exact for a rectangle.
 
     --8<-- "diagrams/predicted-guess-corner.svg"
 
 === "Line"
 
-    `2 * p[i-1] - p[i-2]` repeats the last step from `p[i-1]`.
+    $$
+    g_i = 2 p_{i-1} - p_{i-2}
+    $$
+
+    The guess repeats the last step from $p_{i-1}$.
     It is exact for evenly spaced vertices on a straight line.
 
     --8<-- "diagrams/predicted-guess-line.svg"
 
 #### Residuals
 
-The residual of a vertex is `p[i] - guess` per component, then [zigzag](#zigzag)-encoded to an unsigned 32-bit value.
+The residual of a vertex is its difference from its guess, per component:
+
+$$
+r_i = p_i - g_i
+$$
+
+Each component of $r_i$ is then [zigzag](#zigzag)-encoded to an unsigned 32-bit value.
 Every vertex that is not [shared](#shared-vertices) has a residual, `x` then `y`, and then `z` on [triples](#predicted-triples).
 
 #### Rice layout
@@ -1076,7 +1091,7 @@ The counts, the parameter bytes, the copy ops and the reference bits are the sam
 
 [View example](inspector/app/?fixture=0x02%2Fmix_line_mpt_polyh_pt_run_aligned.mlt&at=vertices){target=_blank .inspector-example} - a line, a multipoint, a polygon with a hole and a point, each starting on a byte.
 
-A line part of three vertices, a `MultiPoint` of two points and a `Point`, with the previous-vertex guesses:
+A line part of three vertices, a `MultiPoint` of two points and a `Point`, every residual a delta:
 
 === "Values"
 
@@ -1108,11 +1123,7 @@ Without bit 5, the bit data of the same vertices is `24 49 54 02 0A E8 CA 1B`.
 
 #### Example {#predicted-example}
 
-A rectangle, then a line part of three vertices, with the run-start guess and the line guess `2`:
-
-=== "Vertices"
-
-    --8<-- "diagrams/predicted-example.svg"
+A rectangle, then a line part of three vertices, with start guess `1` and line guess `2`:
 
 === "Values"
 
@@ -1153,7 +1164,7 @@ A [copy](#vertex-copies) or a [line endpoint reference](#line-endpoint-reference
 
 [View example](inspector/app/?fixture=0x02%2Fz_line_flat_predicted.mlt&at=vertices){target=_blank .inspector-example} - a contour line at 25 m, whose classes after `start` have the zero flag.
 
-A line at 25 m on a 1 dm grid, with the previous-vertex guesses:
+A line at 25 m on a 1 dm grid, every residual a delta:
 
 === "Values"
 
@@ -1272,7 +1283,7 @@ An index past the slots, a missing bit, a set padding bit or a byte left over MU
     4. Otherwise, the vertex is its guess plus the next residual in the bit data, read with the parameters of its class, with the zigzag undone.
 9. Check that the bit data, the copy ops and the reference bits are consumed exactly.
 
-Two squares that share a wall, then two line parts that meet, with the run-start guess, copies and line references:
+Two squares that share a wall, then two line parts that meet, with start guess `1`, copies and line references:
 
 ```
 vertices:    (0, 0) (100, 0) (100, 100) (0, 100)        ring A
