@@ -681,7 +681,13 @@ export function decodeFastPforInt32(
     return decoded;
 }
 
-function fastUnpack32(inValues: Uint32Array, inPos: number, out: Uint32Array, outPos: number, bitWidth: number): void {
+export function fastUnpack32(
+    inValues: Uint32Array,
+    inPos: number,
+    out: Uint32Array,
+    outPos: number,
+    bitWidth: number,
+): void {
     switch (bitWidth) {
         case 2:
             fastUnpack32_2(inValues, inPos, out, outPos);
