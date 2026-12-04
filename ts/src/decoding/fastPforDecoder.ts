@@ -46,8 +46,6 @@ import {
 export type FastPforDecoderWorkspace = {
     dataToBePacked: Array<Uint32Array>;
     dataPointers: Int32Array;
-    byteContainer: Uint8Array;
-    byteContainerI32?: Int32Array;
     exceptionSizes: Int32Array;
 };
 
@@ -70,23 +68,20 @@ const MAX_BIT_WIDTH = 32;
 const BIT_WIDTH_SLOTS = MAX_BIT_WIDTH + 1;
 
 const PAGE_SIZE = normalizePageSize(DEFAULT_PAGE_SIZE);
-const BYTE_CONTAINER_SIZE = ((3 * PAGE_SIZE) / BLOCK_SIZE + PAGE_SIZE) | 0;
+/**
+ * More values than any payload word can stand for: even blocks of zeros take 2 metadata bytes per 256 values,
+ * under 512 values a word, and a tail byte holds at most one value.
+ */
+const MAX_VALUES_PER_WORD = 1024;
 
 /**
  * Creates an isolated workspace for decoding.
  * Reusing a workspace across calls avoids repeated allocations.
  */
 export function createDecoderWorkspace(): FastPforDecoderWorkspace {
-    const byteContainer = new Uint8Array(BYTE_CONTAINER_SIZE);
     return {
         dataToBePacked: new Array(BIT_WIDTH_SLOTS),
         dataPointers: new Int32Array(BIT_WIDTH_SLOTS),
-        byteContainer,
-        byteContainerI32: new Int32Array(
-            byteContainer.buffer,
-            byteContainer.byteOffset,
-            byteContainer.byteLength >>> 2,
-        ),
         exceptionSizes: new Int32Array(BIT_WIDTH_SLOTS),
     };
 }
@@ -116,57 +111,11 @@ export function ensureFastPforWireEncodedWordsCapacity(
     return next;
 }
 
-function materializeByteContainer(
-    inValues: Uint32Array,
-    byteContainerStart: number,
-    byteSize: number,
-    workspace: FastPforDecoderWorkspace,
-): Uint8Array {
-    if (workspace.byteContainer.length < byteSize) {
-        workspace.byteContainer = new Uint8Array(byteSize * 2);
-        workspace.byteContainerI32 = undefined;
-    }
-    const byteContainer = workspace.byteContainer;
-    const numFullInts = byteSize >>> 2;
-
-    if ((byteContainer.byteOffset & 3) === 0) {
-        let intView = workspace.byteContainerI32;
-        if (
-            !intView ||
-            intView.buffer !== byteContainer.buffer ||
-            intView.byteOffset !== byteContainer.byteOffset ||
-            intView.length < numFullInts
-        ) {
-            intView = workspace.byteContainerI32 = new Int32Array(
-                byteContainer.buffer,
-                byteContainer.byteOffset,
-                byteContainer.byteLength >>> 2,
-            );
-        }
-
-        intView.set(inValues.subarray(byteContainerStart, byteContainerStart + numFullInts));
-    } else {
-        for (let i = 0; i < numFullInts; i = (i + 1) | 0) {
-            const val = inValues[(byteContainerStart + i) | 0] | 0;
-            const base = i << 2;
-            byteContainer[base] = val & 0xff;
-            byteContainer[(base + 1) | 0] = (val >>> 8) & 0xff;
-            byteContainer[(base + 2) | 0] = (val >>> 16) & 0xff;
-            byteContainer[(base + 3) | 0] = (val >>> 24) & 0xff;
-        }
-    }
-
-    const remainder = byteSize & 3;
-    if (remainder > 0) {
-        const lastIntIdx = (byteContainerStart + numFullInts) | 0;
-        const lastVal = inValues[lastIntIdx] | 0;
-        const base = numFullInts << 2;
-        for (let r = 0; r < remainder; r = (r + 1) | 0) {
-            byteContainer[(base + r) | 0] = (lastVal >>> (r << 3)) & 0xff;
-        }
-    }
-
-    return byteContainer;
+/**
+ * The metadata byte at byte index `pos` of the payload: the bytes of each word, lowest first.
+ */
+function metaByte(inValues: Uint32Array, pos: number): number {
+    return (inValues[pos >>> 2] >>> ((pos & 3) << 3)) & 0xff;
 }
 
 /**
@@ -184,6 +133,8 @@ function materializeByteContainer(
 function unpackExceptionStreams(inValues: Uint32Array, inExcept: number, workspace: FastPforDecoderWorkspace): number {
     const bitmap = inValues[inExcept++] | 0;
     const dataToBePacked = workspace.dataToBePacked;
+    // Arrays belong to their page: a block cannot take exceptions from an earlier page or decode.
+    workspace.exceptionSizes.fill(0);
 
     for (let bitWidth = 2; bitWidth <= MAX_BIT_WIDTH; bitWidth = (bitWidth + 1) | 0) {
         if (((bitmap >>> (bitWidth - 1)) & 1) === 0) continue;
@@ -194,6 +145,11 @@ function unpackExceptionStreams(inValues: Uint32Array, inExcept: number, workspa
             );
         }
         const size = inValues[inExcept++] >>> 0;
+        if (size > PAGE_SIZE) {
+            throw new Error(
+                `FastPFOR decode: exception stream of ${size} values for bitWidth=${bitWidth} exceeds the page size ${PAGE_SIZE}`,
+            );
+        }
         const roundedUp = roundUpToMultipleOf32(size);
 
         const wordsNeeded = (size * bitWidth + 31) >>> 5;
@@ -277,31 +233,31 @@ function unpackBlock256(
 }
 
 /**
- * Reads and validates the 2-byte block header from the byteContainer.
+ * Reads and validates the 2-byte block header from the page's metadata.
  *
  * @remarks
  * The header is `[bitWidth, exceptionCount]`, both stored as single bytes.
  *
- * @param byteContainer - Byte metadata buffer for the page.
- * @param byteContainerLen - The valid byte length in `byteContainer` for this page.
- * @param bytePosIn - Current offset in `byteContainer`.
+ * @param inValues - Packed input (32-bit words), whose bytes hold the metadata.
+ * @param metaEnd - The byte length of the payload, which bounds the metadata.
+ * @param bytePosIn - Current byte offset in the payload.
  * @param block - Block index within the page (for error messages).
  * @returns The parsed header and the updated `bytePosIn`.
  */
 function readBlockHeader(
-    byteContainer: Uint8Array,
-    byteContainerLen: number,
+    inValues: Uint32Array,
+    metaEnd: number,
     bytePosIn: number,
     block: number,
 ): { bitWidth: number; exceptionCount: number; bytePosIn: number } {
-    if (bytePosIn + 2 > byteContainerLen) {
+    if (bytePosIn + 2 > metaEnd) {
         throw new Error(
-            `FastPFOR decode: byteContainer underflow at block=${block} (need 2 bytes for [bitWidth, exceptionCount], bytePos=${bytePosIn}, byteSize=${byteContainerLen})`,
+            `FastPFOR decode: metadata runs past the payload at block=${block} (need 2 bytes for [bitWidth, exceptionCount], bytePos=${bytePosIn}, payloadBytes=${metaEnd})`,
         );
     }
 
-    const bitWidth = byteContainer[bytePosIn++];
-    const exceptionCount = byteContainer[bytePosIn++];
+    const bitWidth = metaByte(inValues, bytePosIn++);
+    const exceptionCount = metaByte(inValues, bytePosIn++);
 
     if (bitWidth > MAX_BIT_WIDTH) {
         throw new Error(
@@ -319,28 +275,28 @@ function readBlockHeader(
  * The header contains `maxBits` (1 byte), which defines the width of the outlier values as
  * `exceptionBitWidth = maxBits - bitWidth`.
  *
- * @param byteContainer - Byte metadata buffer for the page.
- * @param byteContainerLen - The valid byte length in `byteContainer` for this page.
- * @param bytePosIn - Current offset in `byteContainer`.
+ * @param inValues - Packed input (32-bit words), whose bytes hold the metadata.
+ * @param metaEnd - The byte length of the payload, which bounds the metadata.
+ * @param bytePosIn - Current byte offset in the payload.
  * @param bitWidth - Base bit-width for the block.
  * @param exceptionCount - Number of exceptions/outliers in this block.
  * @param block - Block index within the page (for error messages).
  * @returns Parsed `maxBits`, `exceptionBitWidth`, and the updated `bytePosIn`.
  */
 function readBlockExceptionHeader(
-    byteContainer: Uint8Array,
-    byteContainerLen: number,
+    inValues: Uint32Array,
+    metaEnd: number,
     bytePosIn: number,
     bitWidth: number,
     exceptionCount: number,
     block: number,
 ): { maxBits: number; exceptionBitWidth: number; bytePosIn: number } {
-    if (bytePosIn + 1 > byteContainerLen) {
+    if (bytePosIn + 1 > metaEnd) {
         throw new Error(
-            `FastPFOR decode: exception header underflow at block=${block} (need 1 byte for maxBits, bytePos=${bytePosIn}, byteSize=${byteContainerLen})`,
+            `FastPFOR decode: metadata runs past the payload at block=${block} (need 1 byte for maxBits, bytePos=${bytePosIn}, payloadBytes=${metaEnd})`,
         );
     }
-    const maxBits = byteContainer[bytePosIn++];
+    const maxBits = metaByte(inValues, bytePosIn++);
 
     if (maxBits < bitWidth || maxBits > MAX_BIT_WIDTH) {
         throw new Error(
@@ -354,9 +310,9 @@ function readBlockExceptionHeader(
         );
     }
 
-    if (bytePosIn + exceptionCount > byteContainerLen) {
+    if (bytePosIn + exceptionCount > metaEnd) {
         throw new Error(
-            `FastPFOR decode: exception positions underflow at block=${block} (need=${exceptionCount}, have=${byteContainerLen - bytePosIn})`,
+            `FastPFOR decode: exception positions underflow at block=${block} (need=${exceptionCount}, have=${metaEnd - bytePosIn})`,
         );
     }
 
@@ -370,27 +326,27 @@ function readBlockExceptionHeader(
  * @param blockOutPos - Offset in `out` where the 256-value block starts.
  * @param bitWidth - Base bit-width for the block.
  * @param exceptionCount - Number of exceptions/outliers in this block.
- * @param byteContainer - Byte metadata buffer for the page.
- * @param byteContainerLen - The valid byte length in `byteContainer` for this page.
- * @param bytePosIn - Current offset in `byteContainer` (right after `[bitWidth, exceptionCount]`).
+ * @param inValues - Packed input (32-bit words), whose bytes hold the metadata.
+ * @param metaEnd - The byte length of the payload, which bounds the metadata.
+ * @param bytePosIn - Current byte offset in the payload (right after `[bitWidth, exceptionCount]`).
  * @param workspace - Decoder workspace holding the unpacked exception streams.
  * @param block - Block index within the page (for error messages).
  * @returns The updated `bytePosIn` after consuming the exception metadata bytes.
  *
- * The exception metadata is stored in `byteContainer`:
+ * The exception metadata is stored in the page's metadata bytes:
  * - `maxBits` (1 byte): the maximum bit-width of any value in the block
  * - `exceptionCount` exception positions (1 byte each, 0..255)
  *
  * The exception values themselves are read from the pre-unpacked exception streams stored in `workspace`.
- * Returns the new position in the byteContainer after consuming the exception metadata bytes.
+ * Returns the new byte position after consuming the exception metadata bytes.
  */
 function applyBlockExceptions(
     out: Uint32Array,
     blockOutPos: number,
     bitWidth: number,
     exceptionCount: number,
-    byteContainer: Uint8Array,
-    byteContainerLen: number,
+    inValues: Uint32Array,
+    metaEnd: number,
     bytePosIn: number,
     workspace: FastPforDecoderWorkspace,
     block: number,
@@ -399,13 +355,13 @@ function applyBlockExceptions(
         maxBits,
         exceptionBitWidth,
         bytePosIn: afterHeaderPos,
-    } = readBlockExceptionHeader(byteContainer, byteContainerLen, bytePosIn, bitWidth, exceptionCount, block);
+    } = readBlockExceptionHeader(inValues, metaEnd, bytePosIn, bitWidth, exceptionCount, block);
     bytePosIn = afterHeaderPos;
 
     if (exceptionBitWidth === 1) {
         const shift = 1 << bitWidth;
         for (let k = 0; k < exceptionCount; k = (k + 1) | 0) {
-            const pos = byteContainer[bytePosIn++];
+            const pos = metaByte(inValues, bytePosIn++);
             out[(pos + blockOutPos) | 0] |= shift;
         }
         return bytePosIn;
@@ -429,7 +385,7 @@ function applyBlockExceptions(
     }
 
     for (let k = 0; k < exceptionCount; k = (k + 1) | 0) {
-        const pos = byteContainer[bytePosIn++];
+        const pos = metaByte(inValues, bytePosIn++);
         const val = exceptionValues[exPtr++] | 0;
         out[(pos + blockOutPos) | 0] |= val << bitWidth;
     }
@@ -441,24 +397,30 @@ function decodePageBlocks(
     inValues: Uint32Array,
     pageStart: number,
     inPos: number,
-    packedEnd: number,
     out: Uint32Array,
     outPos: number,
     blocks: number,
-    byteContainer: Uint8Array,
-    byteContainerLen: number,
+    metaEnd: number,
+    metaStart: number,
     workspace: FastPforDecoderWorkspace,
 ): void {
     let tmpInPos = inPos | 0;
-    let bytePosIn = 0;
+    let bytePosIn = metaStart;
 
     for (let run = 0; run < blocks; run = (run + 1) | 0) {
-        const header = readBlockHeader(byteContainer, byteContainerLen, bytePosIn, run);
+        const header = readBlockHeader(inValues, metaEnd, bytePosIn, run);
         bytePosIn = header.bytePosIn;
         const bitWidth = header.bitWidth;
         const exceptionCount = header.exceptionCount;
 
         const blockOutPos = (outPos + run * BLOCK_SIZE) | 0;
+
+        // A block may read on over the metadata, as long as it stays inside the payload.
+        if (tmpInPos + bitWidth * (BLOCK_SIZE / 32) > inValues.length) {
+            throw new Error(
+                `FastPFOR decode: packed block ${run} at bitWidth=${bitWidth} runs past the payload (pageStart=${pageStart}, blockStart=${tmpInPos}, encoded.length=${inValues.length})`,
+            );
+        }
 
         switch (bitWidth) {
             case 0:
@@ -483,22 +445,14 @@ function decodePageBlocks(
                 blockOutPos,
                 bitWidth,
                 exceptionCount,
-                byteContainer,
-                byteContainerLen,
+                inValues,
+                metaEnd,
                 bytePosIn,
                 workspace,
                 run,
             );
         }
     }
-
-    if (tmpInPos !== packedEnd) {
-        throw new Error(
-            `FastPFOR decode: packed region mismatch (pageStart=${pageStart}, packedStart=${inPos}, consumedPackedEnd=${tmpInPos}, expectedPackedEnd=${packedEnd}, packedWords=${packedEnd - inPos}, encoded.length=${inValues.length})`,
-        );
-    }
-
-    return;
 }
 
 /**
@@ -513,30 +467,32 @@ function decodePage(
     workspace: FastPforDecoderWorkspace,
 ): number {
     const pageStart = inPos | 0;
-    const whereMeta = inValues[pageStart] | 0;
+    // The metadata starts where meta_offset says, whether or not the packed blocks end there.
+    const whereMeta = inValues[pageStart] >>> 0;
 
-    if (whereMeta <= 0 || pageStart + whereMeta > inValues.length - 1) {
+    if (pageStart + whereMeta >= inValues.length) {
         throw new Error(
-            `FastPFOR decode: invalid whereMeta=${whereMeta} at pageStart=${pageStart} (expected > 0 and pageStart+whereMeta < encoded.length=${inValues.length})`,
+            `FastPFOR decode: invalid whereMeta=${whereMeta} at pageStart=${pageStart} (expected pageStart+whereMeta < encoded.length=${inValues.length})`,
         );
     }
 
     const packedStart = (pageStart + 1) | 0;
-    const packedEnd = (pageStart + whereMeta) | 0;
+    const metaSizePos = pageStart + whereMeta;
 
-    const byteSize = inValues[packedEnd] >>> 0;
-    const metaInts = (byteSize + 3) >>> 2;
-    const byteContainerStart = packedEnd + 1;
+    const byteSize = inValues[metaSizePos] >>> 0;
+    const metaInts = Math.ceil(byteSize / 4);
+    const byteContainerStart = metaSizePos + 1;
     const bitmapPos = byteContainerStart + metaInts;
 
     if (bitmapPos >= inValues.length) {
         throw new Error(
-            `FastPFOR decode: invalid byteSize=${byteSize} (metaInts=${metaInts}, pageStart=${pageStart}, packedEnd=${packedEnd}, byteContainerStart=${byteContainerStart}) causes bitmapPos=${bitmapPos} out of bounds (encoded.length=${inValues.length})`,
+            `FastPFOR decode: invalid byteSize=${byteSize} (metaInts=${metaInts}, pageStart=${pageStart}, metaSizePos=${metaSizePos}, byteContainerStart=${byteContainerStart}) causes bitmapPos=${bitmapPos} out of bounds (encoded.length=${inValues.length})`,
         );
     }
 
-    const byteContainer = materializeByteContainer(inValues, byteContainerStart, byteSize, workspace);
-    const byteContainerLen = byteSize;
+    // Blocks read their metadata up to the end of the payload, whatever its size says.
+    const metaStart = byteContainerStart * 4;
+    const metaEnd = inValues.length * 4;
 
     const inExcept = unpackExceptionStreams(inValues, bitmapPos, workspace);
 
@@ -544,18 +500,7 @@ function decodePage(
     exceptionPointers.fill(0);
     const startOutPos = outPos | 0;
     const blocks = (thisSize / BLOCK_SIZE) | 0;
-    decodePageBlocks(
-        inValues,
-        pageStart,
-        packedStart,
-        packedEnd,
-        out,
-        startOutPos,
-        blocks,
-        byteContainer,
-        byteContainerLen,
-        workspace,
-    );
+    decodePageBlocks(inValues, pageStart, packedStart, out, startOutPos, blocks, metaEnd, metaStart, workspace);
 
     return inExcept;
 }
@@ -583,7 +528,12 @@ function decodeAlignedPages(
 }
 
 /**
- * Decodes the VariableByte tail (MSB=1 terminator, opposite of Protobuf Varint).
+ * Decodes the VariableByte tail (MSB=1 terminator, opposite of Protobuf Varint) from every remaining word.
+ *
+ * @remarks
+ * A value ends at a byte with bit 7 set, or at its fifth byte, of which only the low 4 bits fit in 32 bits.
+ * Bytes after the last value that do not end one, such as the zero padding of the last word, are ignored.
+ * The tail must hold exactly `expectedCount` values.
  */
 function decodeVByte(
     inValues: Uint32Array,
@@ -592,48 +542,34 @@ function decodeVByte(
     out: Uint32Array,
     outPos: number,
     expectedCount: number,
-): number {
-    if (expectedCount === 0) return inPos;
-
-    let bitOffset = 0;
-    let wordIndex = inPos;
+): void {
     const finalWordIndex = inPos + inLength;
-    const outPos0 = outPos;
-    let tmpOutPos = outPos;
-    const targetOut = outPos + expectedCount;
-
+    let count = 0;
     let accumulator = 0;
     let accumulatorShift = 0;
 
-    while (wordIndex < finalWordIndex && tmpOutPos < targetOut) {
+    for (let wordIndex = inPos; wordIndex < finalWordIndex; wordIndex++) {
         const word = inValues[wordIndex];
-        const byte = (word >>> bitOffset) & 0xff;
-        bitOffset += 8;
-        wordIndex += bitOffset >>> 5;
-        bitOffset &= 31;
-
-        accumulator |= (byte & 0x7f) << accumulatorShift;
-        if ((byte & 0x80) !== 0) {
-            out[tmpOutPos++] = accumulator | 0;
-            accumulator = 0;
-            accumulatorShift = 0;
-        } else {
-            accumulatorShift += 7;
-            if (accumulatorShift > 28) {
-                throw new Error(
-                    `FastPFOR VByte: unterminated value (expected MSB=1 terminator within 5 bytes; shift=${accumulatorShift}, partial=${accumulator}, decoded=${tmpOutPos - outPos0}/${expectedCount}, inPos=${wordIndex}, inEnd=${finalWordIndex})`,
-                );
+        for (let bitOffset = 0; bitOffset < 32; bitOffset += 8) {
+            const byte = (word >>> bitOffset) & 0xff;
+            // At a shift of 28, bits of the byte above the low 4 fall off the 32-bit integer.
+            accumulator |= (byte & 0x7f) << accumulatorShift;
+            if ((byte & 0x80) !== 0 || accumulatorShift === 28) {
+                if (count < expectedCount) out[outPos + count] = accumulator;
+                count++;
+                accumulator = 0;
+                accumulatorShift = 0;
+            } else {
+                accumulatorShift += 7;
             }
         }
     }
 
-    if (tmpOutPos !== targetOut) {
+    if (count !== expectedCount) {
         throw new Error(
-            `FastPFOR VByte: truncated stream (decoded=${tmpOutPos - outPos0}, expected=${expectedCount}, consumedWords=${wordIndex - inPos}/${inLength}, vbyteStart=${inPos}, vbyteEnd=${finalWordIndex})`,
+            `FastPFOR VByte: the tail holds ${count} values, expected ${expectedCount} (vbyteStart=${inPos}, vbyteEnd=${finalWordIndex})`,
         );
     }
-
-    return wordIndex;
 }
 
 /**
@@ -648,35 +584,31 @@ export function decodeFastPforInt32(
     numValues: number,
     workspace?: FastPforDecoderWorkspace,
 ): Uint32Array {
-    let inPos = 0;
-    let outPos = 0;
-    const decoded = new Uint32Array(numValues);
-
-    const decoderWorkspace = workspace ?? createDecoderWorkspace();
-
-    if (encoded.length > 0) {
-        const alignedLength = encoded[inPos] | 0;
-        inPos = (inPos + 1) | 0;
-
-        if ((alignedLength & (BLOCK_SIZE - 1)) !== 0) {
-            throw new Error(
-                `FastPFOR decode: invalid alignedLength=${alignedLength} (expected multiple of ${BLOCK_SIZE})`,
-            );
-        }
-
-        if (outPos + alignedLength > decoded.length) {
-            throw new Error(
-                `FastPFOR decode: output buffer too small (outPos=${outPos}, alignedLength=${alignedLength}, out.length=${decoded.length})`,
-            );
-        }
-
-        inPos = decodeAlignedPages(encoded, decoded, inPos, outPos, alignedLength, decoderWorkspace);
-        outPos = (outPos + alignedLength) | 0;
+    // Checked before allocating, so a short payload cannot ask for a huge output.
+    if (numValues > encoded.length * MAX_VALUES_PER_WORD) {
+        throw new Error(
+            `FastPFOR decode: ${encoded.length} words cannot hold ${numValues} values (at most ${MAX_VALUES_PER_WORD} per word)`,
+        );
     }
 
-    const remainingLength = (encoded.length - inPos) | 0;
-    const expectedTail = (numValues - outPos) | 0;
-    decodeVByte(encoded, inPos, remainingLength, decoded, outPos, expectedTail);
+    const decoded = new Uint32Array(numValues);
+    if (encoded.length === 0) return decoded;
+    const decoderWorkspace = workspace ?? createDecoderWorkspace();
+
+    // Every whole block is in the pages, and only the values after the last one are in the tail.
+    const alignedLength = encoded[0] >>> 0;
+    const expectedAlignedLength = numValues - (numValues % BLOCK_SIZE);
+    if (alignedLength !== expectedAlignedLength) {
+        throw new Error(
+            `FastPFOR decode: invalid alignedLength=${alignedLength} (expected ${expectedAlignedLength} for ${numValues} values in blocks of ${BLOCK_SIZE})`,
+        );
+    }
+
+    let inPos = 1;
+    if (alignedLength > 0) {
+        inPos = decodeAlignedPages(encoded, decoded, inPos, 0, alignedLength, decoderWorkspace);
+    }
+    decodeVByte(encoded, inPos, encoded.length - inPos, decoded, alignedLength, numValues - alignedLength);
 
     return decoded;
 }

@@ -111,6 +111,8 @@ function encodeVarintFloat64Value(val: number, buf: Uint8Array, offset: IntWrapp
 }
 
 export function encodeFastPfor(values: Uint32Array): Uint8Array {
+    // No values are written as no words at all.
+    if (values.length === 0) return new Uint8Array(0);
     const encoderWorkspace = createFastPforEncoderWorkspace();
     const encodedWords = encodeFastPforInt32WithWorkspace(values, encoderWorkspace);
     return encodeBigEndianInt32s(encodedWords);
