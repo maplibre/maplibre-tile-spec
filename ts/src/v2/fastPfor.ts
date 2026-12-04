@@ -6,7 +6,7 @@
  * `FastPFor128`), not the spec where they differ: every block and every exception array is packed
  * in groups of 32 values, sequentially, where the spec describes 128-value interleaved groups.
  * It decodes, rejects and encodes exactly as `mlt-core` does, which `fastPfor.spec.ts` checks on
- * the synthetic cases `rust/mlt-synthetics` writes to `test/fixtures/fastpfor128le`.
+ * the synthetic cases `rust/mlt-synthetics` writes to `test/fixtures/fastpfor/0x02`.
  */
 import type IntWrapper from "../decoding/intWrapper.ts";
 import { fastUnpack32 } from "../decoding/fastPforDecoder.ts";

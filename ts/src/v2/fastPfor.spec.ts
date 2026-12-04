@@ -9,7 +9,7 @@ import { decodeFastPfor128, encodeFastPfor128 } from "./fastPfor.ts";
  * TS must decode, reject and encode each one exactly as mlt-core does.
  * Regenerate them with `just rust::generate-synthetic-mlts`.
  */
-const CASES = new URL("../../../test/fixtures/fastpfor128le/", import.meta.url);
+const CASES = new URL("../../../test/fixtures/fastpfor/0x02/", import.meta.url);
 
 type Case = { num_values: number; values?: number[]; error?: string; encoded?: boolean };
 
