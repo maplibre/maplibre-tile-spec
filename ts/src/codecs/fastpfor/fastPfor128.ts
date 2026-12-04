@@ -2,11 +2,8 @@
  * FastPFOR as v2 codes it: 128-value blocks of little-endian words.
  * See https://maplibre.org/maplibre-tile-spec/encodings/#fastpfor
  *
- * The layout follows the reference implementation in `rust/mlt-core` (the `fastpfor` crate's
- * `FastPFor128`), not the spec where they differ: every block and every exception array is packed
- * in groups of 32 values, sequentially, where the spec describes 128-value interleaved groups.
- * It decodes, rejects and encodes exactly as `mlt-core` does, which `fastPfor128.spec.ts` checks on
- * the synthetic cases `rust/mlt-synthetics` writes to `test/fixtures/fastpfor/0x02`.
+ * Every block and every exception array is packed in groups of 32 values, each one sequentially.
+ * `fastPfor128.spec.ts` checks decoding, rejection and encoding on the cases in `test/fixtures/fastpfor/0x02`.
  */
 import type IntWrapper from "../../decoding/intWrapper.ts";
 import { fastUnpack32 } from "./fastPforDecoder.ts";
@@ -51,7 +48,7 @@ type PageState = {
 
 /**
  * Decodes `numValues` values from the `byteLength` bytes at `offset`, and advances `offset` past them.
- * Throws on a payload that `mlt-core` rejects.
+ * Throws if the payload is malformed or does not hold exactly `numValues` values.
  */
 export function decodeFastPfor128(
     data: Uint8Array,
@@ -234,7 +231,7 @@ function bitWidth(value: number): number {
 }
 
 /**
- * Encodes `values` byte for byte as `mlt-core` does. No values give an empty payload.
+ * Encodes `values`. No values give an empty payload.
  */
 export function encodeFastPfor128(values: Uint32Array): Uint8Array {
     const count = values.length;
@@ -242,7 +239,8 @@ export function encodeFastPfor128(values: Uint32Array): Uint8Array {
 
     const blockValues = count - (count % BLOCK_SIZE);
     const tailCount = count - blockValues;
-    // The reference encoder's own bound for the blocks, plus five bytes for each tail value.
+    // A block value takes at most 3 words, for its packed bits, its exception bits and its metadata,
+    // and 1024 words cover the page headers. A tail value takes at most 5 bytes.
     const out = new Uint32Array(1 + blockValues * 3 + 1024 + Math.ceil((tailCount * 5) / 4) + 1);
     out[0] = blockValues;
     const encoder: PageEncoder = {
@@ -280,7 +278,9 @@ function encodePage(values: Uint32Array, start: number, pageValues: number, out:
     exceptionCounts.fill(0);
 
     for (let blockStart = start; blockStart < start + pageValues; blockStart += BLOCK_SIZE) {
-        // Choose the width that minimises the block's cost, as the reference encoder does.
+        // Choose the cheapest width: every value packed at `bits`, plus for each exception a position
+        // byte and its extra bits, plus a byte for the max width. Exceptions one bit wider need no bits,
+        // since their high part can only be 1. A tie keeps the wider block, which has no exceptions.
         freqs.fill(0);
         for (let k = 0; k < BLOCK_SIZE; k++) freqs[bitWidth(values[blockStart + k])]++;
         let width = 32;
@@ -309,7 +309,7 @@ function encodePage(values: Uint32Array, start: number, pageValues: number, out:
             const index = maxWidth - width;
             const needed = exceptionCounts[index] + numExceptions;
             if ((exceptions[index]?.length ?? 0) < needed) {
-                // A multiple of 32, as the reference grows it, so the last group of 32 always fits.
+                // Grow to a multiple of 32, so the last group of 32 always fits when it is packed.
                 const grown = new Uint32Array((needed * 2 + 31) & ~31);
                 if (exceptions[index]) grown.set(exceptions[index]);
                 exceptions[index] = grown;
