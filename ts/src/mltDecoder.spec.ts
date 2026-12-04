@@ -10,6 +10,7 @@ import path from "node:path";
 import fs from "node:fs";
 
 const ITERATOR_TILE = path.resolve(__dirname, "../../test/expected/0x01/simple/multiline-boolean.mlt");
+const V2_TILE = path.resolve(__dirname, "../../test/synthetic/0x02/extent_32768.mlt");
 
 describe("MLT Decoder - MVT comparison for SIMPLE tiles", () => {
     const simpleMltTileDir = "../test/expected/0x01/simple";
@@ -34,6 +35,21 @@ describe("MLT Decoder - MVT comparison for Bing tiles", () => {
     const bingMvtTileDir = "../test/fixtures/bing";
     testTiles(bingMltTileDir, bingMvtTileDir);
 }, 150000);
+
+describe("MLT Decoder - v2 layers", () => {
+    it("skips a v2 layer and still decodes the v1 layer next to it", () => {
+        const v1 = new Uint8Array(fs.readFileSync(ITERATOR_TILE));
+        const v2 = new Uint8Array(fs.readFileSync(V2_TILE));
+        const mixed = new Uint8Array([...v2, ...v1, ...v2]);
+
+        assert.deepEqual(decodeTile(mixed), decodeTile(v1));
+    });
+
+    it("decodes a tile with only v2 layers to no layers", () => {
+        const v2 = new Uint8Array(fs.readFileSync(V2_TILE));
+        assert.deepEqual(decodeTile(v2), []);
+    });
+});
 
 describe("FeatureTable", () => {
     it("should iterate through features correctly", () => {
