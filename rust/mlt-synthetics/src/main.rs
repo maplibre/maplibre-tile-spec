@@ -24,6 +24,7 @@
 //!   A v2-only encoding, so the v1 sibling of each `*_sp*` fixture holds the same
 //!   data under a `*_same_nulls*` name instead.
 
+mod fastpfor;
 mod layer;
 mod writer;
 
@@ -110,7 +111,9 @@ static MIX_TYPES: LazyLock<[(&'static str, Geometry<i32>); 7]> = LazyLock::new(|
 });
 
 fn main() {
-    let mut writer = SynthWriter::new(&Args::parse());
+    let args = Args::parse();
+    fastpfor::generate(&args.synthetics.join("../fixtures/fastpfor128le"));
+    let mut writer = SynthWriter::new(&args);
 
     generate_geometry(&mut writer);
     generate_predicted_vertices(&mut writer);
