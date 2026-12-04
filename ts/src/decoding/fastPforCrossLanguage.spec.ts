@@ -11,7 +11,7 @@ import {
 } from "./integerDecodingUtils.ts";
 
 describe("decodeFastPfor (wire format fixtures)", () => {
-    const FIXTURES_DIR_URL = new URL("../../../test/fixtures/fastpfor/", import.meta.url);
+    const FIXTURES_DIR_URL = new URL("../../../test/fixtures/fastpfor/0x01/", import.meta.url);
 
     function fixtureUrl(fileName: string): URL {
         return new URL(fileName, FIXTURES_DIR_URL);

@@ -105,6 +105,7 @@ pub use crate::utils::test_helpers;
 pub mod __private {
     pub use crate::codecs::*;
     pub use crate::convert::*;
+    pub use crate::decoder::stream::model::FastPForKind;
     pub use crate::decoder::*;
     pub use crate::errors::*;
     pub use crate::test_helpers::*;

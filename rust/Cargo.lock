@@ -2981,6 +2981,7 @@ name = "mlt-synthetics"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "fastpfor",
  "mlt-core",
  "serde_json",
  "thiserror 2.0.21",
