@@ -192,3 +192,9 @@
   stroke: var(--mlt-f1);
   stroke-width: 1.5;
 }
+.mlt-diagram circle.t0 {
+  fill: var(--mlt-f0);
+}
+.mlt-diagram circle.t1 {
+  fill: var(--mlt-f1);
+}
