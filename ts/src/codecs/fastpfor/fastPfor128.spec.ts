@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import IntWrapper from "../../decoding/intWrapper.ts";
 import { decodeFastPfor128, encodeFastPfor128 } from "./fastPfor128.ts";
 
-const SYNTHETIC_CASES = new URL("../../../test/fixtures/fastpfor128le/", import.meta.url);
+const SYNTHETIC_CASES = new URL("../../../../test/fixtures/fastpfor/0x02/", import.meta.url);
 
 type SyntheticCase = { num_values: number; values?: number[]; error?: string; encoded?: boolean };
 
