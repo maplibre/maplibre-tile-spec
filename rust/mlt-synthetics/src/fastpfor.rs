@@ -132,11 +132,12 @@ fn encoded_cases() -> Vec<(&'static str, Vec<u32>)> {
         ),
         (
             "exception_arrays_of_every_width",
+            // Blocks of zeros, each with 4 exceptions of one width from 2 to 32: arrays of every width.
             fill(128 * 31, |i| {
                 if i % 128 < 4 {
-                    exact(mix(i), 4 + (i >> 7) % 29)
+                    exact(mix(i), 2 + (i >> 7) % 31)
                 } else {
-                    low(mix(i), 3)
+                    0
                 }
             }),
         ),
