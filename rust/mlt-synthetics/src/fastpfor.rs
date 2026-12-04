@@ -1,7 +1,7 @@
 //! Synthetic payloads of the v2 `FastPFOR` codec (128-value little-endian blocks), one per branch
 //! of the decoder and of the encoder's choices.
 //!
-//! Each case is written to `test/fixtures/fastpfor128le` as `<name>.bin`, the payload, and `<name>.json`:
+//! Each case is written to `test/fixtures/fastpfor/0x02` as `<name>.bin`, the payload, and `<name>.json`:
 //! `{ "num_values": n, "values": [...] }` where `mlt-core` decodes it, or `{ "num_values": n, "error": "..." }`
 //! where it rejects it. `"encoded": true` marks payloads written by the encoder from `values`.
 //! Every other implementation must decode, reject and encode them exactly as `mlt-core` does.

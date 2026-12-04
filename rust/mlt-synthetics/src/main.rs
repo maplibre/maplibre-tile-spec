@@ -112,7 +112,7 @@ static MIX_TYPES: LazyLock<[(&'static str, Geometry<i32>); 7]> = LazyLock::new(|
 
 fn main() {
     let args = Args::parse();
-    fastpfor::generate(&args.synthetics.join("../fixtures/fastpfor128le"));
+    fastpfor::generate(&args.synthetics.join("../fixtures/fastpfor/0x02"));
     let mut writer = SynthWriter::new(&args);
 
     generate_geometry(&mut writer);
