@@ -255,6 +255,9 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
     let mut block_width_33 = vec![n, 1 + packed(33)];
     block_width_33.resize(block_width_33.len() + packed(33) as usize, 0);
     block_width_33.extend([2, byte_word([33, 0, 0, 0]), 0]);
+    // A width-0 block, and an array of a page of two-bit values, all there, that no block uses.
+    let mut array_of_a_page = vec![n, 1, 2, 0, 1 << 1, 65536];
+    array_of_a_page.resize(array_of_a_page.len() + 4096, 0);
     // A width-0 block with one exception, and an array of 65537 two-bit values, all there.
     let mut array_above_a_page = vec![n, 1, 4, byte_word([0, 1, 2, 0]), 1 << 1, 65537];
     array_above_a_page.resize(array_above_a_page.len() + 4097, 0);
@@ -417,6 +420,12 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
             patch_word(bitmap_word, 0),
         ),
         (
+            "exception_array_of_a_page",
+            Accept,
+            n,
+            words(&array_of_a_page, &[]),
+        ),
+        (
             "exception_array_larger_than_a_page",
             Reject,
             n,
@@ -577,26 +586,43 @@ fn generate_variant(v: Variant, dir: &Path) {
     }
 }
 
-/// Adds the v1 vectors from the C++ `FastPFor` tests, kept in `cpp/`, as cases: `mlt-core` must decode
-/// each to the C++ values, and encode those values to the C++ bytes.
+/// The v1 vectors from the C++ `FastPFor` tests, as `(encoded, decoded)` big-endian words,
+/// embedded so they do not depend on where the cases are written.
+const CPP_VECTORS: [(&[u8], &[u8]); 4] = [
+    (
+        include_bytes!("../../../test/fixtures/fastpfor/0x01/cpp/vector1_encoded.bin"),
+        include_bytes!("../../../test/fixtures/fastpfor/0x01/cpp/vector1_decoded.bin"),
+    ),
+    (
+        include_bytes!("../../../test/fixtures/fastpfor/0x01/cpp/vector2_encoded.bin"),
+        include_bytes!("../../../test/fixtures/fastpfor/0x01/cpp/vector2_decoded.bin"),
+    ),
+    (
+        include_bytes!("../../../test/fixtures/fastpfor/0x01/cpp/vector3_encoded.bin"),
+        include_bytes!("../../../test/fixtures/fastpfor/0x01/cpp/vector3_decoded.bin"),
+    ),
+    (
+        include_bytes!("../../../test/fixtures/fastpfor/0x01/cpp/vector4_encoded.bin"),
+        include_bytes!("../../../test/fixtures/fastpfor/0x01/cpp/vector4_decoded.bin"),
+    ),
+];
+
+/// Adds the C++ vectors as cases: `mlt-core` must decode each to the C++ values, and encode those
+/// values to the C++ bytes.
 fn generate_cpp_vectors(dir: &Path) {
-    for i in 1..=4 {
-        let read = |kind: &str| {
-            fs::read(dir.join(format!("cpp/vector{i}_{kind}.bin"))).expect("read C++ vector")
-        };
-        let payload = read("encoded");
-        let values: Vec<u32> = read("decoded")
+    for (i, (payload, decoded)) in CPP_VECTORS.iter().enumerate() {
+        let values: Vec<u32> = decoded
             .as_chunks::<4>()
             .0
             .iter()
             .map(|c| u32::from_be_bytes(*c))
             .collect();
         let num_values = u32::try_from(values.len()).expect("fits u32");
-        let name = format!("cpp_vector{i}");
-        let encoded = V1.to_bytes(&V1.encode(&values), &[]) == payload;
-        let decoded = write(V1, dir, &name, &payload, num_values, encoded);
+        let name = format!("cpp_vector{}", i + 1);
+        let encoded = V1.to_bytes(&V1.encode(&values), &[]) == *payload;
+        let result = write(V1, dir, &name, payload, num_values, encoded);
         assert_eq!(
-            decoded.as_deref(),
+            result.as_deref(),
             Ok(&values[..]),
             "{name} decodes differently from C++"
         );
