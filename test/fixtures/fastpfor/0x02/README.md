@@ -15,4 +15,5 @@ mlt-core and the spec differ in places, and these cases follow mlt-core:
 
 - Blocks and exception arrays are packed in sequential groups of 32 values, not interleaved groups of 128.
 - A tail value ends at its fifth byte whether or not bit 7 is set (`tail_fifth_byte_without_end_bit`).
-- `meta_offset` is not checked against the packed blocks (`metadata_inside_a_width_0_block`).
+- The metadata starts at `meta_offset` wherever the packed blocks end: after a gap (`packed_blocks_end_before_the_metadata`), inside a width-0 block (`metadata_inside_a_width_0_block`), or under a block that reads on over it (`packed_block_runs_over_the_metadata`). A `meta_offset` of 0 is allowed (`meta_offset_0`).
+- Blocks read their metadata up to the end of the payload, not of the metadata size (`metadata_read_past_its_size`).
