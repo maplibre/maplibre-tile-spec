@@ -287,6 +287,9 @@ function writeExceptionStreams(workspace: FastPforEncoderWorkspace, state: Encod
         if (size !== 0) {
             state.out = ensureInt32Capacity(state.out, state.outPos + 1);
             state.out[state.outPos++] = size | 0;
+            // The last group of 32 is packed whole, so clear what earlier pages or calls left after the
+            // values: the output must depend on `values` alone.
+            dataToBePacked[k].fill(0, size, roundUpToMultipleOf32(size));
 
             let j = 0;
             for (; j < size; j += 32) {
