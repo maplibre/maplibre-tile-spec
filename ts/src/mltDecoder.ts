@@ -59,8 +59,8 @@ export default function decodeTile(
         }
 
         const tag = decodeVarintInt32(tile, offset, 1)[0] >>> 0;
-        if (tag !== 1 && tag !== 2) {
-            // Skip unknown block types
+        if (tag !== 1) {
+            // Skip other block types, including v2 layers (tag 0x02), which this decoder cannot read yet
             offset.set(blockEnd);
             continue;
         }
