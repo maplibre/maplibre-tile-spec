@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.25.0...rust-mlt-core-v0.25.1) - 2026-12-06
+
+### Other
+
+- synthetic FastPFOR v2 payloads cover every codec branch ([#2174](https://github.com/maplibre/maplibre-tile-spec/pull/2174))
+
 ## [0.25.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.24.0...rust-mlt-core-v0.25.0) - 2026-12-01
 
 ### Added
