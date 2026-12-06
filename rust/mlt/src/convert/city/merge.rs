@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use geo::{
-    Contains, Coord, Distance, Euclidean, Intersects, LineString, Point, SimplifyIdx, Triangle,
+    Contains, Coord, Distance, Euclidean, Intersects, LineString, Point, Simplify, Triangle,
 };
 use mlt_core::ZStep;
 
