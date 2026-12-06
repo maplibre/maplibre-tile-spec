@@ -1,19 +1,62 @@
-# FastPFOR v2 synthetic cases
+# FastPFOR v2 test cases
 
-Payloads of the v2 [FastPFOR](https://maplibre.org/maplibre-tile-spec/encodings/#fastpfor) codec (128-value blocks, little-endian words), one for each branch of the decoder and of the encoder's choice of width.
-`rust/mlt-synthetics/src/fastpfor.rs` writes them from `rust/mlt-core`, and every implementation must decode, reject and encode them exactly as mlt-core does.
-Do not edit them by hand: run `just rust::generate-synthetic-mlts`. CI fails when they no longer match mlt-core.
+Test cases for the v2 [FastPFOR](https://maplibre.org/maplibre-tile-spec/encodings/#fastpfor) codec: 128-value blocks in little-endian 32-bit words.
+Each case is a payload plus what `rust/mlt-core` does with it.
+Use them to check that your decoder accepts, rejects and decodes payloads as mlt-core does, and that your encoder writes the same bytes.
+There is a case for each branch of the decoder and of the encoder's choice of bit width.
 
-- `<name>.bin`: the payload.
-- `<name>.json`: `num_values`, the value count the payload is read for, and then either
-  - `values`, what mlt-core decodes it to, or
-  - `error`, mlt-core's reason for rejecting it. Implementations must reject it too; the reason itself may differ.
+## Files
 
-  `"encoded": true` marks payloads the encoder wrote from `values`, which an encoder must reproduce byte for byte.
+Each case is a pair of files with the same name:
 
-mlt-core and the spec differ in places, and these cases follow mlt-core:
+| File | Contents |
+|---|---|
+| `<name>.bin` | The FastPFOR payload. |
+| `<name>.json` | What mlt-core does with the payload, in the keys below. |
 
-- Blocks and exception arrays are packed in sequential groups of 32 values, not interleaved groups of 128.
-- A tail value ends at its fifth byte whether or not bit 7 is set (`tail_fifth_byte_without_end_bit`).
-- The metadata starts at `meta_offset` wherever the packed blocks end: after a gap (`packed_blocks_end_before_the_metadata`), inside a width-0 block (`metadata_inside_a_width_0_block`), or under a block that reads on over it (`packed_block_runs_over_the_metadata`). A `meta_offset` of 0 is allowed (`meta_offset_0`).
-- Blocks read their metadata up to the end of the payload, not of the metadata size (`metadata_read_past_its_size`).
+| Key | Present | Meaning |
+|---|---|---|
+| `num_values` | Always | The number of values to decode from the payload. |
+| `values` | When mlt-core accepts the payload | The decoded values. |
+| `error` | When mlt-core rejects the payload | mlt-core's error message. Your decoder must reject the payload too, but its message may differ. |
+| `encoded` | When `true` | mlt-core's encoder wrote the payload from `values`. Your encoder must write the same bytes. |
+
+`one_value.json` is an accepted case that an encoder must reproduce:
+
+```json
+{"encoded":true,"num_values":1,"values":[300]}
+```
+
+## Byte order
+
+The payload is a sequence of little-endian 32-bit words.
+Metadata bytes and tail bytes come from each word's value, least significant byte first, so they are in file order.
+For example, `one_value.bin` is `00000000 2c820000`: its tail bytes are `2c 82`, the variable-byte encoding of 300.
+
+## Where these cases differ from the spec
+
+mlt-core packs blocks and exception arrays in sequential groups of 32 values, where the spec uses interleaved groups of 128.
+Every case uses mlt-core's packing.
+
+The cases also follow mlt-core where it accepts payloads that the spec does not allow:
+
+| Case | mlt-core accepts |
+|---|---|
+| `tail_fifth_byte_without_end_bit` | A tail value that ends at its fifth byte without bit 7 set. |
+| `packed_blocks_end_before_the_metadata` | A gap between the packed blocks and `meta_offset`. The metadata starts at `meta_offset`. |
+| `metadata_inside_a_width_0_block` | Metadata that lies inside the packed blocks. `meta_offset` is not checked against them. |
+| `packed_block_runs_over_the_metadata` | A packed block that reads past `meta_offset` into the metadata. |
+| `meta_offset_0` | A `meta_offset` of 0, which makes the offset word its own metadata size of 0. |
+| `metadata_read_past_its_size` | Blocks that read metadata past the metadata size, up to the end of the payload. |
+
+## Regenerating the cases
+
+Do not edit the cases by hand.
+`rust/mlt-synthetics/src/fastpfor.rs` writes them.
+After you change that file or mlt-core's FastPFOR codec, run:
+
+```bash
+just rust::generate-synthetic-mlts
+```
+
+CI runs `just rust::ci-test`, which regenerates the cases and fails if they differ from the committed files.
