@@ -47,8 +47,11 @@ describe("FastPFOR decoder", () => {
         expect(() => decodeFastPforInt32(new Uint32Array([1]), 0)).toThrow(/invalid alignedLength/);
     });
 
-    it("throws when alignedLength exceeds output length", () => {
-        expect(() => decodeFastPforInt32(new Uint32Array([BLOCK_SIZE]), 10)).toThrow(/output buffer too small/);
+    it("throws when alignedLength is not numValues rounded down to whole blocks", () => {
+        expect(() => decodeFastPforInt32(new Uint32Array([BLOCK_SIZE]), 10)).toThrow(/invalid alignedLength/);
+        expect(() => decodeFastPforInt32(new Uint32Array([0, 0x81818181]), BLOCK_SIZE + 2)).toThrow(
+            /invalid alignedLength/,
+        );
     });
 
     it("throws before allocating more values than the payload can hold", () => {
@@ -398,11 +401,15 @@ describe("FastPFOR decoder error cases", () => {
         expect(() => decodeFastPforInt32(encoded, 1)).toThrow(/unterminated value/);
     });
 
+    it("throws on VByte values after the last expected one", () => {
+        expect(() => decodeFastPforInt32(new Uint32Array([0, 0x00008281]), 1)).toThrow(/the tail holds 2 values/);
+    });
+
     it("throws when numValues exceeds decoded count", () => {
         const values = new Uint32Array(100);
         for (let i = 0; i < values.length; i++) values[i] = i;
         const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
-        expect(() => decodeFastPforInt32(encoded, 200)).toThrow(/truncated stream/);
+        expect(() => decodeFastPforInt32(encoded, 200)).toThrow(/the tail holds 100 values, expected 200/);
     });
 });
 

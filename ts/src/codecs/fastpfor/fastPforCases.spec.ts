@@ -10,16 +10,12 @@ import { createFastPforEncoderWorkspace, encodeFastPforInt32WithWorkspace } from
 const SYNTHETIC_CASES = new URL("../../../../test/fixtures/fastpfor/0x01/", import.meta.url);
 
 const TESTS_THE_CODEC_STILL_FAILS = new Set([
-    "blocks_written_as_tail: rejects",
     "decoding every case in turn with one workspace",
     "meta_offset_0: decodes",
     "metadata_read_past_its_size: decodes",
-    "more_tail_values_than_the_stream: rejects",
     "packed_block_runs_over_the_metadata: decodes",
     "packed_blocks_end_before_the_metadata: decodes",
     "tail_fifth_byte_without_end_bit: decodes",
-    "tail_value_after_whole_blocks: rejects",
-    "zero_values_with_a_payload: rejects",
 ]);
 
 type SyntheticCase = { num_values: number; values?: number[]; error?: string; encoded?: boolean };
