@@ -599,8 +599,8 @@ function decodeAlignedPages(
 
 /**
  * Decodes the VariableByte tail, which fills every word after the pages. A byte with bit 7 set ends a value,
- * the opposite of a Protobuf varint. Five bytes hold 35 bits, so a fifth byte must end its value and may only
- * set the low 4 bits.
+ * the opposite of a Protobuf varint. A u32 takes at most five bytes, so a fifth byte must end its value, and its
+ * bits past 32 are dropped.
  *
  * @remarks
  * Trailing bytes that end no value, such as the zero padding of the last word, are ignored.
@@ -625,11 +625,6 @@ function decodeVByte(
             const byte = (word >>> bitOffset) & 0xff;
             accumulator |= (byte & 0x7f) << accumulatorShift;
             if ((byte & 0x80) !== 0) {
-                if (accumulatorShift === 28 && (byte & 0x70) !== 0) {
-                    throw new Error(
-                        `FastPFOR VByte: a value's fifth byte sets bits past 32 (byte=0x${byte.toString(16)}, decoded=${count}/${expectedCount}, inPos=${wordIndex})`,
-                    );
-                }
                 if (count < expectedCount) out[outPos + count] = accumulator;
                 count++;
                 accumulator = 0;
