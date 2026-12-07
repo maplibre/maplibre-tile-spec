@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decodeZOrderCurve } from "./zOrderCurve.ts";
-import { encodeZOrderCurve } from "../../codecs/zOrderCurveEncoder.ts";
+import { decodeZOrderCurve, encodeZOrderCurve } from "./zOrderCurve.ts";
 
 describe("zOrderCurve", () => {
     it("should encode and decode z-order curve", () => {

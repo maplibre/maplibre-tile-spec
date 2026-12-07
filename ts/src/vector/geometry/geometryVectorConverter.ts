@@ -1,5 +1,5 @@
 import type { GeometryVector, MortonSettings, CoordinatesArray } from "./geometryVector.ts";
-import { decodeZOrderCurve } from "./zOrderCurve.ts";
+import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import { GEOMETRY_TYPE } from "./geometryType.ts";
 import { VertexBufferType } from "./vertexBufferType.ts";
 import Point from "@mapbox/point-geometry";
