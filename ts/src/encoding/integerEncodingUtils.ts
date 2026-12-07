@@ -1,4 +1,3 @@
-import IntWrapper from "../decoding/intWrapper.ts";
 import {
     createFastPforEncoderWorkspace,
     encodeFastPforInt32WithWorkspace,
@@ -6,128 +5,10 @@ import {
 import { encodeBigEndianInt32s } from "../codecs/fastpfor/bigEndianEncode.ts";
 import { encodeZigZagFloat64Value, encodeZigZagInt32Value, encodeZigZagInt64Value } from "../codecs/zigZag.ts";
 
-export function encodeVarintInt32Value(value: number, dst: Uint8Array, offset: IntWrapper): void {
-    let v = value;
-    while (v > 0x7f) {
-        dst[offset.get()] = (v & 0x7f) | 0x80;
-        offset.increment();
-        v >>>= 7;
-    }
-    dst[offset.get()] = v & 0x7f;
-    offset.increment();
-}
-
-export function encodeVarintInt32(values: Uint32Array): Uint8Array {
-    const buffer = new Uint8Array(values.length * 5);
-    const offset = new IntWrapper(0);
-
-    for (const value of values) {
-        encodeVarintInt32Value(value, buffer, offset);
-    }
-    return buffer.slice(0, offset.get());
-}
-
-export function encodeVarintInt64(values: BigUint64Array): Uint8Array {
-    const buffer = new Uint8Array(values.length * 10);
-    const offset = new IntWrapper(0);
-
-    for (const value of values) {
-        encodeVarintInt64Value(value, buffer, offset);
-    }
-    return buffer.slice(0, offset.get());
-}
-
-/** The largest 64-bit value that a double holds exactly, up to which a varint is written without bigint arithmetic. */
-const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
-
-function encodeVarintInt64Value(value: bigint, dst: Uint8Array, offset: IntWrapper): void {
-    if (value <= MAX_SAFE_BIGINT) {
-        encodeVarintFloat64Value(Number(value), dst, offset);
-        return;
-    }
-    let v = value;
-    while (v > 0x7fn) {
-        dst[offset.get()] = Number(v & 0x7fn) | 0x80;
-        offset.increment();
-        v >>= 7n;
-    }
-    dst[offset.get()] = Number(v & 0x7fn);
-    offset.increment();
-}
-
-export function encodeVarintFloat64(values: Float64Array): Uint8Array {
-    // 1. Calculate the exact size required for the buffer
-    let size = 0;
-    for (let i = 0; i < values.length; i++) {
-        let val = values[i];
-        // Ensure we handle the value as a positive integer
-        val = val < 0 ? 0 : Math.floor(val);
-
-        // 0 always takes 1 byte
-        if (val === 0) {
-            size++;
-            continue;
-        }
-
-        // Calculate bytes needed: ceil(log128(val + 1))
-        while (val > 0) {
-            size++;
-            val = Math.floor(val / 128);
-        }
-    }
-
-    const dst = new Uint8Array(size);
-    const offset = new IntWrapper(0);
-
-    for (let i = 0; i < values.length; i++) {
-        encodeVarintFloat64Value(values[i], dst, offset);
-    }
-
-    return dst;
-}
-
-/**
- * Encodes a single number into the buffer at the given offset using Varint encoding.
- * Handles numbers up to 2^53 (MAX_SAFE_INTEGER) correctly.
- */
-function encodeVarintFloat64Value(val: number, buf: Uint8Array, offset: IntWrapper): void {
-    // Ensure integer
-    val = Math.floor(val);
-
-    // Handle 0 explicitly or ensure loop runs once
-    if (val === 0) {
-        buf[offset.get()] = 0;
-        offset.increment();
-        return;
-    }
-
-    while (val >= 128) {
-        // Write 7 bits of data | 0x80 (continuation bit)
-        buf[offset.get()] = (val % 128) | 0x80;
-        offset.increment();
-        // Shift right by 7 bits
-        val = Math.floor(val / 128);
-    }
-
-    // Write the last byte (no continuation bit)
-    buf[offset.get()] = val;
-    offset.increment();
-}
-
 export function encodeFastPfor(values: Uint32Array): Uint8Array {
     const encoderWorkspace = createFastPforEncoderWorkspace();
     const encodedWords = encodeFastPforInt32WithWorkspace(values, encoderWorkspace);
     return encodeBigEndianInt32s(encodedWords);
-}
-
-/** The zigzag varints of 32-bit integers, as `encodeVarintInt32(encodeZigZagInt32(values))` writes them. */
-export function encodeZigZagVarintInt32(values: ArrayLike<number>): Uint8Array {
-    const buffer = new Uint8Array(values.length * 5);
-    const offset = new IntWrapper(0);
-    for (let i = 0; i < values.length; i++) {
-        encodeVarintInt32Value(encodeZigZagInt32Value(values[i]) >>> 0, buffer, offset);
-    }
-    return buffer.slice(0, offset.get());
 }
 
 export function encodeUnsignedRleInt32(input: Uint32Array): { data: Uint32Array; runs: number } {

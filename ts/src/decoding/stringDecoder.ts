@@ -9,12 +9,12 @@ import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
 import { LengthType } from "../metadata/tile/lengthType.ts";
 import { decodeUnsignedInt32Stream, decodeLengthStreamToOffsetBuffer } from "./integerStreamDecoder.ts";
 import { type Column, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
-import { decodeVarintInt32 } from "./integerDecodingUtils.ts";
 import { decodeBooleanRle, skipColumn } from "./decodingUtils.ts";
 import {
     type FsstDictionaryCache,
     StringFsstDictionaryVector,
 } from "../vector/fsst-dictionary/stringFsstDictionaryVector.ts";
+import { decodeVarintInt32 } from "../codecs/varint.ts";
 
 export function decodeString(
     name: string,

@@ -8,8 +8,6 @@ import {
     encodeUnsignedRleFloat64,
     encodeZigZagDeltaFloat64,
     encodeZigZagRleFloat64,
-    encodeVarintInt32,
-    encodeVarintInt64,
     encodeFastPfor,
     encodeComponentwiseDeltaVec2,
     encodeComponentwiseDeltaVec2Scaled,
@@ -21,6 +19,7 @@ import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.
 import type GeometryScaling from "../decoding/geometryScaling.ts";
 import { encodeUint32sLE } from "./encodingUtils.ts";
 import { encodeZigZagInt32, encodeZigZagFloat64, encodeZigZagInt64Value } from "../codecs/zigZag.ts";
+import { encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
 
 export function encodeSignedInt32Stream(
     values: Int32Array,
