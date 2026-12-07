@@ -171,8 +171,8 @@ rest do.
 | Feature | Adds |
 |---------|------|
 | `decoding` | Parsing and decoding tiles: `Parser`, `Decoder`, feature iteration, `dump` |
-| `simple-encoding` | Encoding with `Profile::FastEncoding`: one pass in the stored feature order, without FastPFOR, FSST, ALP or shared dictionaries |
-| `full-encoding` | Every other profile and encoder setting: feature sorts, tessellation, FastPFOR, FSST, ALP, shared dictionaries and pinned stream encodings. Implies `simple-encoding` |
+| `simple-encoding` | Encoding with `Profile::FastEncoding`: one pass in the stored feature order, without `FastPFOR`, FSST, ALP or shared dictionaries |
+| `full-encoding` | Every other profile and encoder setting: feature sorts, tessellation, `FastPFOR`, FSST, ALP, shared dictionaries and pinned stream encodings. Implies `simple-encoding` |
 
 A crate that only reads tiles can depend on `mlt-core` with `default-features = false` and
 `features = ["decoding"]`. A writer that only needs the fast pass can use `["simple-encoding"]`.
