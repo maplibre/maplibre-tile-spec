@@ -18,9 +18,6 @@ import {
     decodeVarintInt32,
     decodeVarintInt64,
     decodeVarintFloat64,
-    decodeZigZagInt32,
-    decodeZigZagInt64,
-    decodeZigZagFloat64,
     decodeZigZagConstRleInt32,
     decodeZigZagConstRleInt64,
     decodeZigZagDeltaInt32,
@@ -28,8 +25,6 @@ import {
     decodeZigZagDeltaFloat64,
     decodeZigZagSequenceRleInt32,
     decodeZigZagSequenceRleInt64,
-    decodeZigZagInt32Value,
-    decodeZigZagInt64Value,
     fastInverseDelta,
     inverseDelta,
     decodeRleDeltaInt32,
@@ -46,6 +41,13 @@ import { VectorType } from "../vector/vectorType.ts";
 import type GeometryScaling from "./geometryScaling.ts";
 import { decodeUint32sLE, decodeUint64sLE } from "./decodingUtils.ts";
 import { unpackNullable } from "./unpackNullableUtils.ts";
+import {
+    decodeZigZagInt32,
+    decodeZigZagInt64,
+    decodeZigZagFloat64,
+    decodeZigZagInt32Value,
+    decodeZigZagInt64Value,
+} from "../codecs/zigZag.ts";
 
 export function decodeSignedInt32Stream(
     data: Uint8Array,

@@ -4,6 +4,7 @@ import {
     encodeFastPforInt32WithWorkspace,
 } from "../codecs/fastpfor/fastPforEncoder.ts";
 import { encodeBigEndianInt32s } from "../codecs/fastpfor/bigEndianEncode.ts";
+import { encodeZigZagFloat64Value, encodeZigZagInt32Value, encodeZigZagInt64Value } from "../codecs/zigZag.ts";
 
 export function encodeVarintInt32Value(value: number, dst: Uint8Array, offset: IntWrapper): void {
     let v = value;
@@ -119,25 +120,6 @@ export function encodeFastPfor(values: Uint32Array): Uint8Array {
     return encodeBigEndianInt32s(encodedWords);
 }
 
-export function encodeZigZagInt32Value(value: number): number {
-    return (value << 1) ^ (value >> 31);
-}
-
-export function encodeZigZagInt64Value(value: bigint): bigint {
-    return (value << 1n) ^ (value >> 63n);
-}
-
-export function encodeZigZagFloat64Value(n: number): number {
-    return n >= 0 ? n * 2 : n * -2 - 1;
-}
-export function encodeZigZagInt32(data: Int32Array): Uint32Array {
-    const result = new Uint32Array(data.length);
-    for (let i = 0; i < data.length; i++) {
-        result[i] = encodeZigZagInt32Value(data[i]);
-    }
-    return result;
-}
-
 /** The zigzag varints of 32-bit integers, as `encodeVarintInt32(encodeZigZagInt32(values))` writes them. */
 export function encodeZigZagVarintInt32(values: ArrayLike<number>): Uint8Array {
     const buffer = new Uint8Array(values.length * 5);
@@ -146,20 +128,6 @@ export function encodeZigZagVarintInt32(values: ArrayLike<number>): Uint8Array {
         encodeVarintInt32Value(encodeZigZagInt32Value(values[i]) >>> 0, buffer, offset);
     }
     return buffer.slice(0, offset.get());
-}
-
-export function encodeZigZagInt64(data: BigInt64Array): BigUint64Array {
-    const result = new BigUint64Array(data.length);
-    for (let i = 0; i < data.length; i++) {
-        result[i] = encodeZigZagInt64Value(data[i]);
-    }
-    return result;
-}
-
-export function encodeZigZagFloat64(data: Float64Array): void {
-    for (let i = 0; i < data.length; i++) {
-        data[i] = encodeZigZagFloat64Value(data[i]);
-    }
 }
 
 export function encodeUnsignedRleInt32(input: Uint32Array): { data: Uint32Array; runs: number } {

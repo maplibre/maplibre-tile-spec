@@ -5,14 +5,8 @@ import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
 import type { StreamMetadata, RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { encodeBooleanRle, encodeFloatsLE, encodeDoubleLE } from "./encodingUtils.ts";
-import {
-    encodeVarintInt32Value,
-    encodeVarintInt32,
-    encodeVarintInt64,
-    encodeZigZagInt32Value,
-    encodeZigZagInt64Value,
-    encodeZigZagInt32,
-} from "./integerEncodingUtils.ts";
+import { encodeVarintInt32Value, encodeVarintInt32, encodeVarintInt64 } from "./integerEncodingUtils.ts";
+import { encodeZigZagInt32Value, encodeZigZagInt64Value, encodeZigZagInt32 } from "../codecs/zigZag.ts";
 
 /**
  * Encodes INT_32 values with NONE encoding (no delta, no RLE)
