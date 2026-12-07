@@ -251,7 +251,7 @@ pub trait DecodeInt: Sized {
         dec: &mut Decoder,
     ) -> MltResult<Vec<Self>>;
 
-    /// Fast path for [`IntLogical::None`]:
+    /// Fast path for [`IntLogical::None`](crate::decoder::IntLogical::None):
     /// for unsigned types the physical words are already the output, so decode straight into a fresh `Vec`.
     /// Signed types return `None` (zigzag transform always required), so they fall through to the general path.
     fn decode_none_passthrough(

@@ -1,3 +1,5 @@
+#[cfg(all(not(test), feature = "arbitrary"))]
+mod arbitrary;
 mod encode01;
 #[cfg(feature = "unstable-v2")]
 pub(crate) mod encode02;
