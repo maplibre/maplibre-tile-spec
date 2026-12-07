@@ -50,7 +50,13 @@ decoding = ["dep:fastpfor"]
 # `earcut` keeps `GeometryValues` triangulating the polygons pushed into a tessellated layout.
 simple-encoding = ["dep:earcut"]
 # Every encoder profile and setting: sorting, tessellation, FastPFOR, FSST, ALP and shared dictionaries.
-full-encoding = ["simple-encoding", "dep:fastpfor", "dep:fsst-rs", "dep:union-find", "dep:xxhash-rust"]
+full-encoding = [
+    "simple-encoding",
+    "dep:fastpfor",
+    "dep:fsst-rs",
+    "dep:union-find",
+    "dep:xxhash-rust",
+]
 unstable-v2 = []
 # Used internally for testing and benchmarking, not intended for public use
 __private = ["decoding", "full-encoding"]
