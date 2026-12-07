@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createFastPforEncoderWorkspace, encodeFastPforInt32WithWorkspace } from "../encoding/fastPforEncoder.ts";
+import { createFastPforEncoderWorkspace, encodeFastPforInt32WithWorkspace } from "./fastPforEncoder.ts";
 import {
     createDecoderWorkspace,
     createFastPforWireDecodeWorkspace,

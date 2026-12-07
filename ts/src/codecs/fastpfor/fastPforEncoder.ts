@@ -5,7 +5,7 @@ import {
     greatestMultiple,
     roundUpToMultipleOf32,
     normalizePageSize,
-} from "../decoding/fastPforShared.ts";
+} from "./fastPforShared.ts";
 
 const EXCEPTION_OVERHEAD_BITS = 8;
 const MAX_BIT_WIDTH = 32;

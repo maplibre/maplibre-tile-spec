@@ -1,6 +1,6 @@
 import { VariableSizeVector } from "../variableSizeVector.ts";
 import type BitVector from "../flat/bitVector.ts";
-import { decodeFsst } from "../../decoding/fsstDecoder.ts";
+import { decodeFsst } from "../../codecs/fsst/fsstDecoder.ts";
 import { decodeString } from "../../decoding/decodingUtils.ts";
 
 /** Mutable cache shared by the FSST child columns of one SharedDict. */

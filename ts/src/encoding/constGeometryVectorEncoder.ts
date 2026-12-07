@@ -1,7 +1,7 @@
 import { ConstGeometryVector } from "../vector/geometry/constGeometryVector.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { VertexBufferType } from "../vector/geometry/vertexBufferType.ts";
-import { encodeZOrderCurve } from "./zOrderCurveEncoder.ts";
+import { encodeZOrderCurve } from "../codecs/zOrderCurveEncoder.ts";
 import type { GeometryVector, MortonSettings } from "../vector/geometry/geometryVector.ts";
 
 export const DEFAULT_MORTON_SETTINGS: MortonSettings = { numBits: 16, coordinateShift: 0 };

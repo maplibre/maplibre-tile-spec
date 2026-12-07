@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fastPack32 } from "../encoding/fastPforEncoder.ts";
+import { fastPack32 } from "./fastPforEncoder.ts";
 import { MASKS } from "./fastPforShared.ts";
 import {
     fastUnpack32_1,
