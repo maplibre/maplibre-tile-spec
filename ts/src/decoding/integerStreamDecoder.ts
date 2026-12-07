@@ -1,20 +1,6 @@
 import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
 import IntWrapper from "./intWrapper.ts";
-import {
-    decodeFastPfor,
-    decodeUnsignedConstRleInt32,
-    decodeUnsignedConstRleInt64,
-    decodeUnsignedRleInt32,
-    decodeUnsignedRleInt64,
-    decodeUnsignedRleFloat64,
-    decodeZigZagConstRleInt32,
-    decodeZigZagConstRleInt64,
-    decodeZigZagSequenceRleInt32,
-    decodeZigZagSequenceRleInt64,
-    decodeZigZagRleInt32,
-    decodeZigZagRleInt64,
-    decodeZigZagRleFloat64,
-} from "./integerDecodingUtils.ts";
+import { decodeFastPfor } from "./integerDecodingUtils.ts";
 import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
 import type { StreamMetadata, RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
 import BitVector from "../vector/flat/bitVector.ts";
@@ -50,6 +36,20 @@ import {
     decodeUnsignedComponentwiseDeltaVec2,
     decodeUnsignedComponentwiseDeltaVec2Scaled,
 } from "../codecs/delta/componentwiseDelta.ts";
+import {
+    decodeUnsignedConstRleInt32,
+    decodeUnsignedConstRleInt64,
+    decodeUnsignedRleInt32,
+    decodeUnsignedRleInt64,
+    decodeUnsignedRleFloat64,
+    decodeZigZagConstRleInt32,
+    decodeZigZagConstRleInt64,
+    decodeZigZagSequenceRleInt32,
+    decodeZigZagSequenceRleInt64,
+    decodeZigZagRleInt32,
+    decodeZigZagRleInt64,
+    decodeZigZagRleFloat64,
+} from "../codecs/rle/rle.ts";
 
 export function decodeSignedInt32Stream(
     data: Uint8Array,

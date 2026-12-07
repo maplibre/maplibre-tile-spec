@@ -3,6 +3,7 @@ import { VectorType } from "../vector/vectorType.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import { decodeStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
 import { unpackNullableBoolean, unpackNullable } from "./unpackNullableUtils.ts";
+import { decodeByteRle } from "../codecs/rle/byteRle.ts";
 
 export function skipColumn(numStreams: number, tile: Uint8Array, offset: IntWrapper) {
     //TODO: add size of column in Mlt for fast skipping
@@ -26,37 +27,6 @@ export function decodeBooleanRle(
         return unpackNullableBoolean(values, numBooleans, nullabilityBuffer);
     }
 
-    return values;
-}
-
-export function decodeByteRle(buffer: Uint8Array, numBytes: number, byteLength: number, pos: IntWrapper): Uint8Array {
-    const values = new Uint8Array(numBytes);
-
-    let valueOffset = 0;
-    const streamEndPos = pos.get() + byteLength;
-
-    while (valueOffset < numBytes) {
-        if (pos.get() >= streamEndPos) {
-            break;
-        }
-
-        const header = buffer[pos.increment()];
-        /* Runs */
-        if (header <= 0x7f) {
-            const numRuns = header + 3;
-            const value = buffer[pos.increment()];
-            const endValueOffset = Math.min(valueOffset + numRuns, numBytes);
-            values.fill(value, valueOffset, endValueOffset);
-            valueOffset = endValueOffset;
-        } else {
-            /* Literals */
-            const numLiterals = 256 - header;
-            for (let i = 0; i < numLiterals && valueOffset < numBytes; i++) {
-                values[valueOffset++] = buffer[pos.increment()];
-            }
-        }
-    }
-    pos.set(streamEndPos);
     return values;
 }
 
