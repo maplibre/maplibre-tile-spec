@@ -3,12 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import IntWrapper from "../../decoding/intWrapper.ts";
 import { decodeBigEndianInt32sInto } from "./bigEndianDecode.ts";
-import { encodeFastPfor } from "../../encoding/integerEncodingUtils.ts";
-import {
-    createFastPforWireDecodeWorkspace,
-    decodeFastPfor,
-    decodeFastPforWithWorkspace,
-} from "../../decoding/integerDecodingUtils.ts";
+import { createFastPforWireDecodeWorkspace } from "./fastPforDecoder.ts";
+import { decodeFastPfor, decodeFastPforWithWorkspace, encodeFastPfor } from "./fastPfor.ts";
 
 describe("decodeFastPfor (wire format fixtures)", () => {
     const FIXTURES_DIR_URL = new URL("../../../../test/fixtures/fastpfor/0x01/cpp/", import.meta.url);
