@@ -1,3 +1,5 @@
+import { encodeByteRle } from "../codecs/rle/byteRle.ts";
+
 export function encodeFloatsLE(values: Float32Array): Uint8Array {
     const buffer = new Uint8Array(values.length * 4);
     const view = new DataView(buffer.buffer);
@@ -52,59 +54,6 @@ export function encodeBooleanRle(values: boolean[]): Uint8Array {
     }
 
     return encodeByteRle(packed);
-}
-
-export function encodeByteRle(values: Uint8Array): Uint8Array {
-    const result: number[] = [];
-    let i = 0;
-
-    while (i < values.length) {
-        const currentByte = values[i];
-        let runLength = 1;
-
-        while (i + runLength < values.length && values[i + runLength] === currentByte && runLength < 130) {
-            runLength++;
-        }
-
-        if (runLength >= 3) {
-            const header = runLength - 3;
-            result.push(header);
-            result.push(currentByte);
-            i += runLength;
-        } else {
-            const literalStart = i;
-            while (i < values.length) {
-                let nextRunLength = 1;
-                if (i + 1 < values.length) {
-                    while (
-                        i + nextRunLength < values.length &&
-                        values[i + nextRunLength] === values[i] &&
-                        nextRunLength < 3
-                    ) {
-                        nextRunLength++;
-                    }
-                }
-
-                if (nextRunLength >= 3) {
-                    break;
-                }
-                i++;
-
-                if (i - literalStart >= 128) {
-                    break;
-                }
-            }
-
-            const numLiterals = i - literalStart;
-            const header = 256 - numLiterals;
-            result.push(header);
-            for (let j = literalStart; j < i; j++) {
-                result.push(values[j]);
-            }
-        }
-    }
-
-    return new Uint8Array(result);
 }
 
 /** The encoder every string of the module goes through. */
