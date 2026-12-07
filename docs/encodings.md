@@ -225,6 +225,7 @@ An exception that is a single bit wider than the block has no array: its high pa
 Every array has its own read position, which starts at its first value on each page.
 
 A decoder MUST reject
+
 - a `width` or `max_width` above the value width,
 - a `max_width` that is not above `width` where there are exceptions,
 - a `position` of `128` or more,
