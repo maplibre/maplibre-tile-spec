@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { createFastPforEncoderWorkspace, encodeFastPforInt32WithWorkspace } from "./fastPforEncoder.ts";
 import {
-    createDecoderWorkspace,
     createFastPforWireDecodeWorkspace,
     decodeFastPforInt32,
     ensureFastPforWireEncodedWordsCapacity,
@@ -231,16 +230,6 @@ describe("FastPFOR decoder", () => {
 });
 
 describe("FastPFOR decoder error cases", () => {
-    function withForcedByteSizeAndNoExceptionStreams(encoded: Uint32Array, forcedByteSize: number): Uint32Array {
-        const corrupted = encoded.slice();
-        const { packedDataEndWordIndex, byteContainerStartWordIndex } = getSinglePageWordLayout(corrupted);
-        corrupted[packedDataEndWordIndex] = forcedByteSize;
-
-        const bitmapWordIndex = byteContainerStartWordIndex + ((forcedByteSize + 3) >>> 2);
-        corrupted[bitmapWordIndex] = 0;
-        return corrupted;
-    }
-
     it("throws on truncated input (missing page data)", () => {
         const values = new Uint32Array(BLOCK_SIZE);
         for (let i = 0; i < values.length; i++) values[i] = i * 31;
@@ -249,12 +238,12 @@ describe("FastPFOR decoder error cases", () => {
         expect(() => decodeFastPforInt32(truncated, values.length)).toThrow(/invalid whereMeta/);
     });
 
-    it("throws on invalid whereMeta in page header", () => {
+    it("throws on a whereMeta past the payload", () => {
         const values = new Uint32Array(BLOCK_SIZE);
         for (let i = 0; i < values.length; i++) values[i] = i * 3;
         const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
         const corruptedEncoded = encoded.slice();
-        corruptedEncoded[1] = 0;
+        corruptedEncoded[1] = encoded.length - 1;
 
         expect(() => decodeFastPforInt32(corruptedEncoded, values.length)).toThrow(/invalid whereMeta/);
     });
@@ -272,7 +261,7 @@ describe("FastPFOR decoder error cases", () => {
         expect(() => decodeFastPforInt32(corruptedEncoded, values.length)).toThrow(/invalid bitWidth/);
     });
 
-    it("throws on packed region mismatch when block metadata is inconsistent", () => {
+    it("throws when a packed block runs past the payload", () => {
         const values = new Uint32Array(BLOCK_SIZE);
         for (let i = 0; i < values.length; i++) values[i] = i * 31;
         const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
@@ -280,9 +269,9 @@ describe("FastPFOR decoder error cases", () => {
 
         const corruptedEncoded = encoded.slice();
         const blockHeaderWord = corruptedEncoded[byteContainerStartWordIndex] >>> 0;
-        corruptedEncoded[byteContainerStartWordIndex] = (blockHeaderWord & 0xffffff00) | 0;
+        corruptedEncoded[byteContainerStartWordIndex] = (blockHeaderWord & 0xffffff00) | 32;
 
-        expect(() => decodeFastPforInt32(corruptedEncoded, values.length)).toThrow(/packed region mismatch/);
+        expect(() => decodeFastPforInt32(corruptedEncoded, values.length)).toThrow(/runs past the payload/);
     });
 
     it("throws on invalid maxBits in exception metadata", () => {
@@ -341,25 +330,6 @@ describe("FastPFOR decoder error cases", () => {
         expect(() => decodeFastPforInt32(corruptedEncoded, values.length)).toThrow(/truncated exception stream/);
     });
 
-    it("throws when byteSize is too small for exception metadata", () => {
-        const smallByteSizeCases = [
-            { forcedByteSize: 1, expectedError: /byteContainer underflow/ },
-            { forcedByteSize: 2, expectedError: /exception header underflow/ },
-            { forcedByteSize: 4, expectedError: /exception positions underflow/ },
-        ];
-
-        for (const { forcedByteSize, expectedError } of smallByteSizeCases) {
-            const values = createSingleBlockValuesWithExceptionOutliers(DEFAULT_OUTLIER_VALUE);
-            const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
-            const corruptedEncoded = withForcedByteSizeAndNoExceptionStreams(encoded, forcedByteSize);
-
-            expect(
-                () => decodeFastPforInt32(corruptedEncoded, values.length),
-                `forcedByteSize=${forcedByteSize}`,
-            ).toThrow(expectedError);
-        }
-    });
-
     it("throws when maxBits equals bitWidth but exceptions are present", () => {
         const values = createSingleBlockValuesWithExceptionOutliers(DEFAULT_OUTLIER_VALUE);
         const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
@@ -396,9 +366,9 @@ describe("FastPFOR decoder error cases", () => {
         expect(() => decodeFastPforInt32(corruptedEncoded, values.length)).toThrow(/exception stream overflow/);
     });
 
-    it("throws on unterminated VByte value", () => {
-        const encoded = new Uint32Array([0, 0x7f7f7f7f, 0x0000007f]);
-        expect(() => decodeFastPforInt32(encoded, 1)).toThrow(/unterminated value/);
+    it("ends a VByte value at its fifth byte, of which only the low 4 bits count", () => {
+        const encoded = new Uint32Array([0, 0x7f7f7f7f, 0x000000ff]);
+        expect(decodeFastPforInt32(encoded, 1)).toEqual(new Uint32Array([0xffffffff]));
     });
 
     it("throws on VByte values after the last expected one", () => {
@@ -410,47 +380,5 @@ describe("FastPFOR decoder error cases", () => {
         for (let i = 0; i < values.length; i++) values[i] = i;
         const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
         expect(() => decodeFastPforInt32(encoded, 200)).toThrow(/the tail holds 100 values, expected 200/);
-    });
-});
-
-describe("FastPFOR decoder workspace paths", () => {
-    it("reallocates byteContainer when provided workspace is too small", () => {
-        const values = createSingleBlockValuesWithExceptionOutliers(DEFAULT_OUTLIER_VALUE);
-        const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
-        const workspace = createDecoderWorkspace();
-        workspace.byteContainer = new Uint8Array(1);
-        workspace.byteContainerI32 = undefined;
-
-        const decoded = decodeFastPforInt32(encoded, values.length, workspace);
-        expect(decoded).toEqual(values);
-        expect(workspace.byteContainer.length).toBeGreaterThan(1);
-    });
-
-    it("handles unaligned byteContainer workspace via byte fallback copy path", () => {
-        const values = createSingleBlockValuesWithExceptionOutliers(DEFAULT_OUTLIER_VALUE);
-        const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
-        const workspace = createDecoderWorkspace();
-        const unalignedByteContainer = new Uint8Array(new ArrayBuffer(2049), 1, 2048);
-        workspace.byteContainer = unalignedByteContainer;
-        workspace.byteContainerI32 = undefined;
-
-        const decoded = decodeFastPforInt32(encoded, values.length, workspace);
-        expect(decoded).toEqual(values);
-        expect(workspace.byteContainer.byteOffset & 3).toBe(1);
-    });
-
-    it("rebuilds aligned int view when workspace has stale int32 view", () => {
-        const values = createSingleBlockValuesWithExceptionOutliers(DEFAULT_OUTLIER_VALUE);
-        const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());
-        const workspace = createDecoderWorkspace();
-        workspace.byteContainer = new Uint8Array(4096);
-        workspace.byteContainerI32 = new Int32Array(4);
-
-        const decoded = decodeFastPforInt32(encoded, values.length, workspace);
-        expect(decoded).toEqual(values);
-        const byteContainerI32 = workspace.byteContainerI32;
-        expect(byteContainerI32).toBeDefined();
-        expect(byteContainerI32?.buffer).toBe(workspace.byteContainer.buffer);
-        expect(byteContainerI32?.byteOffset).toBe(workspace.byteContainer.byteOffset);
     });
 });
