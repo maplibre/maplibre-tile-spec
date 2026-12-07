@@ -2,7 +2,8 @@
  * FastPFOR as v2 codes it: 128-value blocks of little-endian words.
  * See https://maplibre.org/maplibre-tile-spec/encodings/#fastpfor
  *
- * Every block and every exception array is packed in groups of 32 values, each one sequentially.
+ * A block is one group of 128 values interleaved across four lanes. An exception array is packed in such groups, then
+ * the rest in groups of 32 values, each one sequentially.
  * `fastPfor128.spec.ts` checks decoding, rejection and encoding on the cases in `test/fixtures/fastpfor/0x02`.
  */
 import type IntWrapper from "../../decoding/intWrapper.ts";
@@ -10,6 +11,8 @@ import { fastUnpack32 } from "./fastPforDecoder.ts";
 import { fastPack32 } from "./fastPforEncoder.ts";
 
 const BLOCK_SIZE = 128;
+/** Values in an interleaved group, which takes 4 words per bit of width. */
+const GROUP_SIZE = 128;
 const PAGE_SIZE = 65536;
 /** A payload cannot decode to more than this many values per word. */
 const MAX_VALUES_PER_WORD = 1024;
@@ -35,6 +38,76 @@ function readWords(data: Uint8Array, start: number, byteLength: number): Uint32A
     const words = new Uint32Array(count);
     for (let i = 0; i < count; i++) words[i] = view.getUint32(i * 4, true);
     return words;
+}
+
+/**
+ * Unpacks a group of 128 values at `width` bits from the `4 * width` words at `inPos`. Value `i` is row `i >> 2` of
+ * lane `i & 3`, and word `w` of lane `l` is at `4 * w + l`. The lanes share their bit offsets, so each row takes the
+ * same bits from the current word of every lane.
+ */
+function unpackGroup(input: Uint32Array, inPos: number, out: Uint32Array, outPos: number, width: number): void {
+    const end = outPos + GROUP_SIZE;
+    if (width === 0) {
+        out.fill(0, outPos, end);
+        return;
+    }
+    const mask = 0xffffffff >>> (32 - width);
+    let wordPos = inPos;
+    let w0 = input[wordPos];
+    let w1 = input[wordPos + 1];
+    let w2 = input[wordPos + 2];
+    let w3 = input[wordPos + 3];
+    let used = 0;
+    for (let o = outPos; o < end; o += 4) {
+        let v0 = w0 >>> used;
+        let v1 = w1 >>> used;
+        let v2 = w2 >>> used;
+        let v3 = w3 >>> used;
+        used += width;
+        if (used >= 32) {
+            used -= 32;
+            wordPos += 4;
+            // The last row ends on a word boundary, and the words after the group are not its own.
+            if (o + 4 < end) {
+                w0 = input[wordPos];
+                w1 = input[wordPos + 1];
+                w2 = input[wordPos + 2];
+                w3 = input[wordPos + 3];
+            }
+            if (used > 0) {
+                v0 |= w0 << (width - used);
+                v1 |= w1 << (width - used);
+                v2 |= w2 << (width - used);
+                v3 |= w3 << (width - used);
+            }
+        }
+        out[o] = v0 & mask;
+        out[o + 1] = v1 & mask;
+        out[o + 2] = v2 & mask;
+        out[o + 3] = v3 & mask;
+    }
+}
+
+/** Packs the 128 values at `inPos` into `4 * width` words at `outPos`, as `unpackGroup` reads them, one lane at a time. */
+function packGroup(values: Uint32Array, inPos: number, out: Uint32Array, outPos: number, width: number): void {
+    if (width === 0) return;
+    const mask = 0xffffffff >>> (32 - width);
+    for (let lane = 0; lane < 4; lane++) {
+        let wordPos = outPos + lane;
+        let word = 0;
+        let used = 0;
+        for (let row = 0; row < 32; row++) {
+            const value = values[inPos + 4 * row + lane] & mask;
+            word |= value << used;
+            used += width;
+            if (used >= 32) {
+                out[wordPos] = word;
+                wordPos += 4;
+                used -= 32;
+                word = used > 0 ? value >>> (width - used) : 0;
+            }
+        }
+    }
 }
 
 type PageState = {
@@ -142,6 +215,12 @@ function decodePage(
         const buffer = exceptions[k];
 
         let j = 0;
+        while (j + GROUP_SIZE <= size) {
+            if (inExcept + 4 * k > n) fail("payload ends inside an exception array");
+            unpackGroup(rest, inExcept, buffer, j, k);
+            inExcept += 4 * k;
+            j += GROUP_SIZE;
+        }
         while (j + 32 <= size && inExcept + k <= n) {
             fastUnpack32(rest, inExcept, buffer, j, k);
             inExcept += k;
@@ -172,11 +251,9 @@ function decodePage(
         const width = metaByte();
         if (width > 32) fail(`block width ${width} is above 32`);
         const numExceptions = metaByte();
-        for (let group = 0; group < BLOCK_SIZE; group += 32) {
-            if (inPos + width > packedEnd) fail("a packed block runs past meta_offset");
-            fastUnpack32(rest, inPos, out, outPos + group, width);
-            inPos += width;
-        }
+        if (inPos + 4 * width > packedEnd) fail("a packed block runs past meta_offset");
+        unpackGroup(rest, inPos, out, outPos, width);
+        inPos += 4 * width;
         if (numExceptions > 0) {
             const maxWidth = metaByte();
             const index = maxWidth - width;
@@ -202,8 +279,8 @@ function decodePage(
 
 /**
  * Decodes the variable-byte tail in `data[start, end)` into `out` from `outStart`, and returns how many values it held.
- * Bit 7 marks the last byte of a value, and an unfinished value at the end is dropped. Five bytes hold 35 bits, so a
- * fifth byte must end its value and may only set the low 4 bits.
+ * Bit 7 marks the last byte of a value, and an unfinished value at the end is dropped. A u32 takes at most five bytes,
+ * so a fifth byte must end its value, and its bits past 32 are dropped.
  */
 function decodeTail(data: Uint8Array, start: number, end: number, out: Uint32Array, outStart: number): number {
     let outPos = outStart;
@@ -221,7 +298,6 @@ function decodeTail(data: Uint8Array, start: number, end: number, out: Uint32Arr
                 }
             } else {
                 if (byte < 128) fail("a tail value does not end by its fifth byte");
-                if ((byte & 0x70) !== 0) fail("a tail value's fifth byte sets bits past 32");
                 value |= (byte & 0x0f) << 28;
                 decoded = true;
             }
@@ -286,8 +362,8 @@ function encodePage(values: Uint32Array, start: number, pageValues: number, out:
 
     for (let blockStart = start; blockStart < start + pageValues; blockStart += BLOCK_SIZE) {
         // Choose the cheapest width: every value packed at `bits`, plus for each exception a position
-        // byte and its extra bits, plus a byte for the max width. Exceptions one bit wider need no bits,
-        // since their high part can only be 1. A tie keeps the wider block, which has no exceptions.
+        // byte and its extra bits, plus a byte for the max width. A tie keeps the wider block, which has
+        // no exceptions.
         freqs.fill(0);
         for (let k = 0; k < BLOCK_SIZE; k++) freqs[bitWidth(values[blockStart + k])]++;
         let width = 32;
@@ -300,8 +376,7 @@ function encodePage(values: Uint32Array, start: number, pageValues: number, out:
             candidates += freqs[bits + 1];
             if (candidates === BLOCK_SIZE) break;
             const diff = maxWidth - bits;
-            let cost = candidates * OVERHEAD_OF_EACH_EXCEPTION + candidates * diff + bits * BLOCK_SIZE + 8;
-            if (diff === 1) cost -= candidates;
+            const cost = candidates * OVERHEAD_OF_EACH_EXCEPTION + candidates * diff + bits * BLOCK_SIZE + 8;
             if (cost < bestCost) {
                 bestCost = cost;
                 width = bits;
@@ -329,10 +404,8 @@ function encodePage(values: Uint32Array, start: number, pageValues: number, out:
                 }
             }
         }
-        for (let group = 0; group < BLOCK_SIZE; group += 32) {
-            fastPack32(values, blockStart + group, out, outPos, width);
-            outPos += width;
-        }
+        packGroup(values, blockStart, out, outPos, width);
+        outPos += 4 * width;
     }
 
     out[headerPos] = outPos - headerPos;
@@ -355,6 +428,11 @@ function encodePage(values: Uint32Array, start: number, pageValues: number, out:
         // Clear the rest of the last group, which may hold values from an earlier page.
         exceptions[k].fill(0, size, (size + 31) & ~31);
         let j = 0;
+        while (j + GROUP_SIZE <= size) {
+            packGroup(exceptions[k], j, out, outPos, k);
+            outPos += 4 * k;
+            j += GROUP_SIZE;
+        }
         while (j < size) {
             fastPack32(exceptions[k], j, out, outPos, k);
             outPos += k;
