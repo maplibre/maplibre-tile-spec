@@ -16,7 +16,6 @@ const CASES_THE_DECODER_STILL_ACCEPTS = [
     "tail_value_after_whole_blocks",
     "zero_values_with_a_payload",
 ];
-const CASES_THE_ENCODER_STILL_WRITES_DIFFERENTLY = ["empty", "two_pages_and_a_tail"];
 
 type ValidCase = { name: string; payload: Uint8Array; num_values: number; values: number[]; encoded?: true };
 type InvalidCase = { name: string; payload: Uint8Array; num_values: number; error: string };
@@ -39,12 +38,6 @@ const invalidCasesTheDecoderRejects = invalidCases.filter(
 );
 const invalidCasesTheDecoderStillAccepts = invalidCases.filter((testCase) =>
     CASES_THE_DECODER_STILL_ACCEPTS.includes(testCase.name),
-);
-const encodedCasesTheEncoderWritesAlike = encodedCases.filter(
-    (testCase) => !CASES_THE_ENCODER_STILL_WRITES_DIFFERENTLY.includes(testCase.name),
-);
-const encodedCasesTheEncoderStillWritesDifferently = encodedCases.filter((testCase) =>
-    CASES_THE_ENCODER_STILL_WRITES_DIFFERENTLY.includes(testCase.name),
 );
 
 describe("decodeFastPfor", () => {
@@ -168,16 +161,9 @@ describe("decodeFastPforWithWorkspace", () => {
 });
 
 describe("encodeFastPfor", () => {
-    it.each(encodedCasesTheEncoderWritesAlike)("encodes $name to the same bytes", ({ values, payload }) => {
+    it.each(encodedCases)("encodes $name to the same bytes", ({ values, payload }) => {
         expect(encodeFastPfor(Uint32Array.from(values))).toEqual(payload);
     });
-
-    it.fails.each(encodedCasesTheEncoderStillWritesDifferently)(
-        "encodes $name to the same bytes",
-        ({ values, payload }) => {
-            expect(encodeFastPfor(Uint32Array.from(values))).toEqual(payload);
-        },
-    );
 
     it.each(validCases)("round-trips the values of $name through decodeFastPfor", ({ values }) => {
         const original = Uint32Array.from(values);

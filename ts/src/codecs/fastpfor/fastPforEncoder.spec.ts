@@ -16,8 +16,6 @@ const LARGE_INCOMPRESSIBLE_BLOCK_COUNT = 2050;
 
 const SYNTHETIC_CASES = new URL("../../../../test/fixtures/fastpfor/0x01/", import.meta.url);
 
-const CASES_A_USED_ENCODER_WORKSPACE_STILL_WRITES_DIFFERENTLY = ["spec_example", "two_pages_and_a_tail"];
-
 type ValidCase = { name: string; payload: Uint8Array; num_values: number; values: number[]; encoded?: true };
 type InvalidCase = { name: string; payload: Uint8Array; num_values: number; error: string };
 
@@ -32,12 +30,6 @@ const nonEmptyEncodedCases = readdirSync(SYNTHETIC_CASES)
     .map((file) => readCase(file.slice(0, -".json".length)))
     .filter((testCase) => "values" in testCase)
     .filter((testCase) => testCase.encoded && testCase.num_values > 0);
-const nonEmptyEncodedCasesAUsedWorkspaceWritesAlike = nonEmptyEncodedCases.filter(
-    (testCase) => !CASES_A_USED_ENCODER_WORKSPACE_STILL_WRITES_DIFFERENTLY.includes(testCase.name),
-);
-const nonEmptyEncodedCasesAUsedWorkspaceStillWritesDifferently = nonEmptyEncodedCases.filter((testCase) =>
-    CASES_A_USED_ENCODER_WORKSPACE_STILL_WRITES_DIFFERENTLY.includes(testCase.name),
-);
 
 describe("encodeFastPforInt32WithWorkspace", () => {
     it("grows byteContainer when workspace capacity is too small", () => {
@@ -106,20 +98,7 @@ describe("encodeFastPforInt32WithWorkspace", () => {
         expect(encodeFastPforInt32WithWorkspace(new Uint32Array(0), workspace)).toEqual(Uint32Array.of(0));
     });
 
-    it.each(nonEmptyEncodedCasesAUsedWorkspaceWritesAlike)(
-        "encodes $name to the same bytes after the workspace encoded exception_arrays_of_every_width",
-        ({ values, payload }) => {
-            const workspace = createFastPforEncoderWorkspace();
-            const earlier = readCase<ValidCase>("exception_arrays_of_every_width");
-            encodeFastPforInt32WithWorkspace(Uint32Array.from(earlier.values), workspace);
-
-            const words = encodeFastPforInt32WithWorkspace(Uint32Array.from(values), workspace);
-
-            expect(encodeBigEndianInt32s(words)).toEqual(payload);
-        },
-    );
-
-    it.fails.each(nonEmptyEncodedCasesAUsedWorkspaceStillWritesDifferently)(
+    it.each(nonEmptyEncodedCases)(
         "encodes $name to the same bytes after the workspace encoded exception_arrays_of_every_width",
         ({ values, payload }) => {
             const workspace = createFastPforEncoderWorkspace();

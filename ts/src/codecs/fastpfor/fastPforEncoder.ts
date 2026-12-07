@@ -287,6 +287,10 @@ function writeExceptionStreams(workspace: FastPforEncoderWorkspace, state: Encod
         if (size !== 0) {
             state.out = ensureInt32Capacity(state.out, state.outPos + 1);
             state.out[state.outPos++] = size | 0;
+            // fastPack32 packs 32 slots at a time, so bits of the slots after `size` end up in the last word
+            // kept. Those slots may still hold values from an earlier page or encode call. Zero them, or the
+            // same values could encode to different bytes.
+            dataToBePacked[k].fill(0, size, roundUpToMultipleOf32(size));
 
             let j = 0;
             for (; j < size; j += 32) {
