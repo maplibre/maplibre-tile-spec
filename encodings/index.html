@@ -1440,13 +1440,15 @@ Arrays follow in ascending <code>k</code>.</p>
 <p>Arrays are split by <code>k</code> so that each packs at its exact width and no exception stores its own width.
 An exception that is a single bit wider than the block has no array: its high part can only be <code>1</code>.
 Every array has its own read position, which starts at its first value on each page.</p>
-<p>A decoder MUST reject
-- a <code>width</code> or <code>max_width</code> above the value width,
-- a <code>max_width</code> that is not above <code>width</code> where there are exceptions,
-- a <code>position</code> of <code>128</code> or more,
-- an exception without a value left in its array,
-- an array with more than <code>65536</code> values,
-- and a payload that ends inside a page.</p>
+<p>A decoder MUST reject</p>
+<ul>
+<li>a <code>width</code> or <code>max_width</code> above the value width,</li>
+<li>a <code>max_width</code> that is not above <code>width</code> where there are exceptions,</li>
+<li>a <code>position</code> of <code>128</code> or more,</li>
+<li>an exception without a value left in its array,</li>
+<li>an array with more than <code>65536</code> values,</li>
+<li>and a payload that ends inside a page.</li>
+</ul>
 <h4 id="fastpfor-packing">Packing<a class="headerlink" href="#fastpfor-packing" title="Link to this section">&para;</a></h4>
 <div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Interleaved</label><label for="__tabbed_4_2">Sequential</label></div>
 <div class="tabbed-content">

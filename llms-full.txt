@@ -3081,7 +3081,14 @@ for each position p:
 
 Arrays are split by `k` so that each packs at its exact width and no exception stores its own width. An exception that is a single bit wider than the block has no array: its high part can only be `1`. Every array has its own read position, which starts at its first value on each page.
 
-A decoder MUST reject - a `width` or `max_width` above the value width, - a `max_width` that is not above `width` where there are exceptions, - a `position` of `128` or more, - an exception without a value left in its array, - an array with more than `65536` values, - and a payload that ends inside a page.
+A decoder MUST reject
+
+- a `width` or `max_width` above the value width,
+- a `max_width` that is not above `width` where there are exceptions,
+- a `position` of `128` or more,
+- an exception without a value left in its array,
+- an array with more than `65536` values,
+- and a payload that ends inside a page.
 
 #### Packing
 
