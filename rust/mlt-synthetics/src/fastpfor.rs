@@ -23,22 +23,18 @@ struct Variant {
     /// Values per block.
     n: u32,
     big_endian: bool,
-    /// Packs in interleaved groups of 128 values, and its encoder does not discount exceptions one bit wider.
-    interleaved: bool,
 }
 
 const V1: Variant = Variant {
     kind: FastPForKind::Block256Be,
     n: 256,
     big_endian: true,
-    interleaved: false,
 };
 
 const V2: Variant = Variant {
     kind: FastPForKind::Block128Le,
     n: 128,
     big_endian: false,
-    interleaved: true,
 };
 
 /// What a crafted payload is meant to do, checked against `mlt-core` so a case cannot silently stop testing its branch.
@@ -135,7 +131,7 @@ fn encoded_cases(v: Variant) -> Vec<(&'static str, Vec<u32>)> {
     // Exceptions cost a position byte each, plus their extra bits, and the block a byte for its max
     // width. v1's encoder does not count the extra bit of an exception one bit wider, which needs no
     // exception array; v2's does. A tie keeps the wider block, which has no exceptions.
-    let width_cases = if v.interleaved {
+    let width_cases = if v.kind == FastPForKind::Block128Le {
         // 13 exceptions one bit wider cost 13 * 9 + 8 = 125 bits, less than the 128 of widening the
         // block, and 14 cost 134. Four bits wider, 42 cost 42 * 12 + 8 = 512 bits, as much as widening by 4.
         vec![
@@ -539,7 +535,7 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
     }
     // Only v2 packs exception arrays in interleaved groups of 128. Two blocks of 64 exceptions 9 bits
     // wider fill array 9 with exactly one such group, at the end of the payload.
-    if v.interleaved {
+    if v.kind == FastPForKind::Block128Le {
         let one_group = v.encode(&fill(2 * n, |i| if i % n < 64 { 1 << 10 } else { 3 }));
         cases.push((
             "exception_array_group_of_128_cut_short",
