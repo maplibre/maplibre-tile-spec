@@ -1,7 +1,7 @@
 # FastPFOR v1 test cases
 
 Test cases for the v1 [FastPFOR](https://maplibre.org/maplibre-tile-spec/encodings/#fastpfor) codec: 256-value blocks in big-endian 32-bit words.
-Each case is a payload plus what `rust/mlt-core` does with it, except five pages that mlt-core still decodes but the cases reject. See [Pages mlt-core still decodes](#pages-mlt-core-still-decodes).
+Each case is a payload plus what `rust/mlt-core` does with it, except five payloads that mlt-core still decodes but the cases reject. See [Payloads mlt-core still decodes](#payloads-mlt-core-still-decodes).
 Use them to check that your decoder accepts, rejects and decodes payloads as the cases say, and that your encoder writes the same bytes.
 There is a case for each branch of the decoder and of the encoder's choice of bit width.
 
@@ -38,9 +38,9 @@ For example, `one_value.bin` is `00000000 0000822c`: the second word is `0x00008
 `cpp_vector1` to `cpp_vector4` are the four vectors from the C++ FastPFOR tests, stored in [`cpp/`](cpp/README.md).
 mlt-core decodes and encodes them exactly as C++ does.
 
-## Pages mlt-core still decodes
+## Payloads mlt-core still decodes
 
-These pages contradict their own layout, so the cases reject them.
+These payloads contradict themselves, so the cases reject them.
 mlt-core still decodes them, through the `fastpfor` crate, until a `fastpfor` release rejects them too.
 
 | Case | What contradicts itself |

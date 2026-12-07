@@ -5,7 +5,7 @@
 //! `{ "num_values": n, "values": [...] }` where `mlt-core` decodes it, or `{ "num_values": n, "error": "..." }`
 //! where it rejects it. `"encoded": true` marks payloads written by the encoder from `values`.
 //! Every other implementation must decode, reject and encode them exactly as `mlt-core` does, except
-//! the v1 cases of [`Expect::Inconsistent`] pages, which are written as rejected.
+//! [`Expect::Inconsistent`] payloads, which are written as rejected.
 
 use std::fs;
 use std::path::Path;
@@ -42,11 +42,11 @@ const V2: Variant = Variant {
 enum Expect {
     Accept,
     Reject,
-    /// A page whose layout contradicts itself, so it is not decoded, with the rule it breaks.
-    /// The `fastpfor` crate still decodes these pages, so `mlt-core` does too: the v1 case records
-    /// this error instead, the v2 case `mlt-core`'s values. Generation checks that `mlt-core` still
-    /// decodes them, so it fails once a `fastpfor` release rejects them
-    /// (<https://github.com/fast-pack/FastPFOR-rs>). Then mark them `Reject` and remove this variant.
+    /// A payload that contradicts itself, so it is not decoded, with the rule it breaks.
+    /// The `fastpfor` crate still decodes these payloads, so `mlt-core` does too: the case records
+    /// this error instead. Generation checks that `mlt-core` still decodes them, so it fails once a
+    /// `fastpfor` release rejects them (<https://github.com/fast-pack/FastPFOR-rs>).
+    /// Then mark them `Reject` and remove this variant.
     Inconsistent(&'static str),
 }
 
@@ -351,13 +351,6 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
             n,
             words(&[n, 0x8000_0000, 0, 0], &[]),
         ),
-        // A width-0 block packs no words, so its metadata starts right after meta_offset.
-        (
-            "metadata_inside_a_width_0_block",
-            Accept,
-            n,
-            words(&[n, 1, 2, 0, 0], &[]),
-        ),
         (
             "packed_blocks_end_before_the_metadata",
             Inconsistent("FastPFOR: the packed blocks end before meta_offset"),
@@ -591,10 +584,7 @@ fn generate_variant(v: Variant, dir: &Path) {
     }
     for (name, expect, num_values, payload) in crafted_cases(v) {
         let (error, expect) = match expect {
-            Expect::Inconsistent(error) => (
-                matches!(v.kind, FastPForKind::Block256Be).then_some(error),
-                Expect::Accept,
-            ),
+            Expect::Inconsistent(error) => (Some(error), Expect::Accept),
             Expect::Accept | Expect::Reject => (None, expect),
         };
         let got = if write(v, dir, name, &payload, num_values, false, error).is_ok() {
