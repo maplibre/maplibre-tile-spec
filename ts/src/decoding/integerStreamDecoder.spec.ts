@@ -29,14 +29,9 @@ import {
     encodeUnsignedInt32Stream,
 } from "../encoding/integerStreamEncoder.ts";
 import { encodeUint64sLE } from "../encoding/encodingUtils.ts";
-import {
-    encodeDeltaRleInt32,
-    encodeFastPfor,
-    encodeVarintFloat64,
-    encodeVarintInt32,
-    encodeVarintInt64,
-} from "../encoding/integerEncodingUtils.ts";
+import { encodeDeltaRleInt32, encodeFastPfor } from "../encoding/integerEncodingUtils.ts";
 import { encodeZigZagInt32Value, encodeZigZagInt64Value } from "../codecs/zigZag.ts";
+import { encodeVarintFloat64, encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
 
 function createInt32PhysicalNoneMetadata(
     numValues: number,

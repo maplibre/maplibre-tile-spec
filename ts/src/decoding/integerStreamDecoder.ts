@@ -15,9 +15,6 @@ import {
     decodeUnsignedRleFloat64,
     decodeUnsignedZigZagDeltaInt32,
     decodeUnsignedZigZagDeltaInt64,
-    decodeVarintInt32,
-    decodeVarintInt64,
-    decodeVarintFloat64,
     decodeZigZagConstRleInt32,
     decodeZigZagConstRleInt64,
     decodeZigZagDeltaInt32,
@@ -48,6 +45,7 @@ import {
     decodeZigZagInt32Value,
     decodeZigZagInt64Value,
 } from "../codecs/zigZag.ts";
+import { decodeVarintInt32, decodeVarintInt64, decodeVarintFloat64 } from "../codecs/varint.ts";
 
 export function decodeSignedInt32Stream(
     data: Uint8Array,

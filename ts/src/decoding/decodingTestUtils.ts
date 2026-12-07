@@ -7,13 +7,13 @@ import { OffsetType } from "../metadata/tile/offsetType.ts";
 import IntWrapper from "./intWrapper.ts";
 import { type Column, type Field, ColumnScope, ComplexType, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
 import { encodeBooleanRle, encodeUtf8Strings } from "../encoding/encodingUtils.ts";
-import { encodeVarintInt32Value, encodeVarintInt32 } from "../encoding/integerEncodingUtils.ts";
 import {
     decodeStreamMetadata,
     type RleEncodedStreamMetadata,
     type StreamMetadata,
 } from "../metadata/tile/streamMetadataDecoder.ts";
 import type { LogicalStreamType } from "../metadata/tile/logicalStreamType.ts";
+import { encodeVarintInt32Value, encodeVarintInt32 } from "../codecs/varint.ts";
 
 /**
  * Creates basic stream metadata with logical techniques.

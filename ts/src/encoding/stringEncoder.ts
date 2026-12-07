@@ -6,10 +6,10 @@ import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.
 import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { encodeUtf8Strings, concatenateBuffers } from "./encodingUtils.ts";
-import { encodeVarintInt32Value, encodeVarintInt32 } from "./integerEncodingUtils.ts";
 import { encodePresentStream } from "./propertyEncoder.ts";
 import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
 import type { LogicalStreamType } from "../metadata/tile/logicalStreamType.ts";
+import { encodeVarintInt32Value, encodeVarintInt32 } from "../codecs/varint.ts";
 
 /**
  * Encodes plain strings into a complete stream with PRESENT (if needed), LENGTH, and DATA streams.

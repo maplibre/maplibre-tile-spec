@@ -19,7 +19,6 @@ import { Int32SequenceVector } from "./vector/sequence/int32SequenceVector.ts";
 import { Int64FlatVector } from "./vector/flat/int64FlatVector.ts";
 import { Int64SequenceVector } from "./vector/sequence/int64SequenceVector.ts";
 import type { IdVector } from "./vector/idVector.ts";
-import { decodeVarintInt32 } from "./decoding/integerDecodingUtils.ts";
 import { decodeGeometryColumn } from "./decoding/geometryDecoder.ts";
 import { decodePropertyColumn } from "./decoding/propertyDecoder.ts";
 import { Int32ConstVector } from "./vector/constant/int32ConstVector.ts";
@@ -33,6 +32,7 @@ import type { StreamMetadata } from "./metadata/tile/streamMetadataDecoder.ts";
 import type { GeometryVector } from "./vector/geometry/geometryVector.ts";
 import type Vector from "./vector/vector.ts";
 import type { GpuVector } from "./vector/geometry/gpuVector.ts";
+import { decodeVarintInt32 } from "./codecs/varint.ts";
 
 /**
  * Decodes a tile with embedded metadata (Tag 0x01 format).

@@ -7,7 +7,6 @@ import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.
 import { createStream } from "../decoding/decodingTestUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "./encodingUtils.ts";
-import { encodeVarintInt32, encodeVarintInt32Value, encodeZigZagVarintInt32 } from "./integerEncodingUtils.ts";
 import { encodeChildCount, encodeFieldName, encodeTypeCode, scalarTypeCode } from "./embeddedTilesetMetadataEncoder.ts";
 import { ColumnTypeCode } from "../metadata/tileset/typeMap.ts";
 import { encodeDictionaryStrings, encodePlainStrings } from "./stringEncoder.ts";
@@ -27,6 +26,7 @@ import {
     encodeUint64Column,
     encodeUint64NullableColumn,
 } from "./propertyEncoder.ts";
+import { encodeVarintInt32, encodeVarintInt32Value, encodeZigZagVarintInt32 } from "../codecs/varint.ts";
 
 /** A coordinate pair in tile-local units. */
 export type Position = [number, number];
