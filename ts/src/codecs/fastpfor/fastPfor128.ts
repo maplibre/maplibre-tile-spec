@@ -114,13 +114,15 @@ function decodePage(
     pageValues: number,
 ): void {
     const n = rest.length;
-    const restBytes = n * 4;
     const metaOffset = wordAt(rest, state.inPos);
+    if (metaOffset === 0) fail("meta_offset 0 points at itself, not past the packed blocks");
     let inPos = state.inPos + 1;
-    let inExcept = state.inPos + metaOffset;
+    const packedEnd = state.inPos + metaOffset;
+    let inExcept = packedEnd;
     const metaSize = wordAt(rest, inExcept);
     inExcept++;
     let bytePos = inExcept * 4;
+    const metaEnd = bytePos + metaSize;
     inExcept += Math.ceil(metaSize / 4);
 
     const bitmap = wordAt(rest, inExcept);
@@ -158,8 +160,9 @@ function decodePage(
         inExcept -= ((j - size) * k) >>> 5;
     }
 
+    // The bitmap after the metadata is in the payload, so the metadata is too.
     const metaByte = (): number => {
-        if (bytePos >= restBytes) fail("payload ends inside the block metadata");
+        if (bytePos >= metaEnd) fail("the blocks read more metadata bytes than the metadata size");
         return data[restStart + bytePos++];
     };
 
@@ -170,7 +173,7 @@ function decodePage(
         if (width > 32) fail(`block width ${width} is above 32`);
         const numExceptions = metaByte();
         for (let group = 0; group < BLOCK_SIZE; group += 32) {
-            if (inPos + width > n) fail("payload ends inside a packed block");
+            if (inPos + width > packedEnd) fail("a packed block runs past meta_offset");
             fastUnpack32(rest, inPos, out, outPos + group, width);
             inPos += width;
         }
@@ -193,12 +196,14 @@ function decodePage(
         }
         outPos += BLOCK_SIZE;
     }
+    if (inPos !== packedEnd) fail("the packed blocks end before meta_offset");
     state.inPos = inExcept;
 }
 
 /**
  * Decodes the variable-byte tail in `data[start, end)` into `out` from `outStart`, and returns how many values it held.
- * Bit 7 marks the last byte of a value, a fifth byte always ends one, and an unfinished value at the end is dropped.
+ * Bit 7 marks the last byte of a value, and an unfinished value at the end is dropped. Five bytes hold 35 bits, so a
+ * fifth byte must end its value and may only set the low 4 bits.
  */
 function decodeTail(data: Uint8Array, start: number, end: number, out: Uint32Array, outStart: number): number {
     let outPos = outStart;
@@ -215,6 +220,8 @@ function decodeTail(data: Uint8Array, start: number, end: number, out: Uint32Arr
                     break;
                 }
             } else {
+                if (byte < 128) fail("a tail value does not end by its fifth byte");
+                if ((byte & 0x70) !== 0) fail("a tail value's fifth byte sets bits past 32");
                 value |= (byte & 0x0f) << 28;
                 decoded = true;
             }
