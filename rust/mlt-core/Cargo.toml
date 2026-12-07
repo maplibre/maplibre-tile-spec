@@ -42,11 +42,18 @@ harness = false
 required-features = ["__private"]
 
 [features]
-default = []
+default = ["decoding", "simple-encoding", "full-encoding"]
 arbitrary = ["dep:arbitrary", "geo-types/arbitrary"]
+# Parse and decode MLT tiles.
+decoding = ["dep:fastpfor"]
+# Encode tiles with `Profile::FastEncoding`: one pass in the stored order, no FastPFOR, FSST, ALP or shared dictionaries.
+# `earcut` keeps `GeometryValues` triangulating the polygons pushed into a tessellated layout.
+simple-encoding = ["dep:earcut"]
+# Every encoder profile and setting: sorting, tessellation, FastPFOR, FSST, ALP and shared dictionaries.
+full-encoding = ["simple-encoding", "dep:fastpfor", "dep:fsst-rs", "dep:union-find", "dep:xxhash-rust"]
 unstable-v2 = []
 # Used internally for testing and benchmarking, not intended for public use
-__private = []
+__private = ["decoding", "full-encoding"]
 __private-v2 = ["__private", "unstable-v2"]
 
 [dependencies]
@@ -55,11 +62,11 @@ bitvec.workspace = true
 bytemuck.workspace = true
 compact_str.workspace = true
 derive-debug.workspace = true
-earcut.workspace = true
+earcut = { workspace = true, optional = true }
 enum_dispatch.workspace = true
 fast-mvt.workspace = true
-fastpfor.workspace = true
-fsst-rs.workspace = true
+fastpfor = { workspace = true, optional = true }
+fsst-rs = { workspace = true, optional = true }
 geo.workspace = true
 geo-types.workspace = true
 hex.workspace = true
@@ -73,10 +80,10 @@ serde.workspace = true
 serde_json.workspace = true
 strum.workspace = true
 thiserror.workspace = true
-union-find.workspace = true
+union-find = { workspace = true, optional = true }
 usize_cast.workspace = true
 wide.workspace = true
-xxhash-rust.workspace = true
+xxhash-rust = { workspace = true, optional = true }
 zigzag.workspace = true
 
 [dev-dependencies]
@@ -102,7 +109,7 @@ required-features = ["__private-v2"]
 
 [[test]]
 name = "columnar_access"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "unstable-v2"]
 
 [[test]]
 name = "geojson"
@@ -114,19 +121,19 @@ required-features = ["__private-v2"]
 
 [[test]]
 name = "hegel_property_columns"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
 name = "layer_bytes"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "unstable-v2"]
 
 [[test]]
 name = "layer_writer_m_values"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
 name = "layer_writer_nested"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
 name = "mvt_round_trip"
@@ -142,19 +149,19 @@ required-features = ["__private-v2"]
 
 [[test]]
 name = "tag02_vertex_copies"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
 name = "tag02_vertex_sort"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
 name = "tag02_fixtures"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
 name = "tag02_meshes"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
 name = "tag02_mvalue_memory"
@@ -174,12 +181,44 @@ required-features = ["__private-v2"]
 
 [[test]]
 name = "tag02_z"
-required-features = ["unstable-v2"]
+required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
 name = "tessellation_auto"
-required-features = ["unstable-v2"]
+required-features = ["full-encoding", "unstable-v2"]
 
 [[test]]
 name = "encoder_preset"
-required-features = ["unstable-v2"]
+required-features = ["full-encoding", "unstable-v2"]
+
+[[test]]
+name = "dump_coverage"
+required-features = ["decoding"]
+
+[[test]]
+name = "dump_decode"
+required-features = ["decoding"]
+
+[[test]]
+name = "dump_partial"
+required-features = ["decoding"]
+
+[[test]]
+name = "dump_serde"
+required-features = ["decoding"]
+
+[[test]]
+name = "feature_geometry"
+required-features = ["decoding", "full-encoding"]
+
+[[test]]
+name = "layer_writer"
+required-features = ["decoding", "full-encoding"]
+
+[[test]]
+name = "unknown_layer"
+required-features = ["decoding"]
+
+[[test]]
+name = "vertex_sort"
+required-features = ["decoding", "full-encoding"]

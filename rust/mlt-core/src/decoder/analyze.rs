@@ -1,11 +1,11 @@
+#[cfg(feature = "unstable-v2")]
+use crate::decoder::{ColumnValues, RawMValue};
 use crate::decoder::{
     GeoTypes, Geometry, GeometryType, GeometryValues, Id, Layer01, Property, RawFloats,
     RawFloatsEncoding, RawFsstData, RawGeometry, RawId, RawIdValue, RawPlainData, RawPresence,
     RawProperty, RawScalar, RawSharedDict, RawSharedDictEncoding, RawSharedDictItem, RawStrings,
     RawStringsEncoding, StreamMeta,
 };
-#[cfg(feature = "unstable-v2")]
-use crate::decoder::{RawMValue, root02::ColumnValues};
 use crate::{Analyze, DecodeState, StatType};
 
 impl<'a, S: DecodeState> Analyze for Layer01<'a, S>

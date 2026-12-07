@@ -1,3 +1,4 @@
+#[cfg(feature = "decoding")]
 mod decode;
 mod model;
 

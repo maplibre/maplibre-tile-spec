@@ -1,13 +1,21 @@
+#[cfg(feature = "decoding")]
 use integer_encoding::VarInt;
+#[cfg(feature = "decoding")]
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
 use crate::MltError::UnsupportedPhysicalEncoding;
+#[cfg(feature = "decoding")]
 use crate::codecs::fastpfor::decode_fastpfor;
+#[cfg(feature = "decoding")]
 use crate::decoder::FastPForKind;
+#[cfg(feature = "decoding")]
 use crate::errors::{AsMltError as _, fail_if_invalid_stream_size};
+#[cfg(feature = "decoding")]
 use crate::{Decoder, MltResult};
 
 /// Pack bools into bytes where each byte represents 8 booleans.
+#[cfg(feature = "simple-encoding")]
 pub fn encode_bools_to_bytes(
     bools: impl ExactSizeIterator<Item = bool>,
     target: &mut Vec<u8>,
@@ -23,6 +31,7 @@ pub fn encode_bools_to_bytes(
 
 /// A physical word type a stream can be decoded into (`u32` or `u64`).
 /// Decoder-side mirror of the encoder's `PhysicalIntStreamKind`.
+#[cfg(feature = "decoding")]
 pub trait PhysicalWord: Copy + Sized + VarInt + From<u8> {
     /// Read one little-endian word from exactly `size_of::<Self>()` bytes.
     fn from_le_word(bytes: &[u8]) -> Self;
@@ -41,6 +50,7 @@ pub trait PhysicalWord: Copy + Sized + VarInt + From<u8> {
     ) -> MltResult<Vec<Self>>;
 }
 
+#[cfg(feature = "decoding")]
 impl PhysicalWord for u32 {
     #[inline]
     fn from_le_word(bytes: &[u8]) -> Self {
@@ -67,6 +77,7 @@ impl PhysicalWord for u32 {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl PhysicalWord for u64 {
     #[inline]
     fn from_le_word(bytes: &[u8]) -> Self {
@@ -90,6 +101,7 @@ impl PhysicalWord for u64 {
 }
 
 /// Decode a slice of exactly `num_values` little-endian words into a `Vec<T>`, charging `dec` for the allocation.
+#[cfg(feature = "decoding")]
 pub fn decode_bytes_to_words<T: PhysicalWord>(
     input: &[u8],
     num_values: u32,
@@ -107,6 +119,7 @@ pub fn decode_bytes_to_words<T: PhysicalWord>(
     Ok(values)
 }
 
+#[cfg(feature = "decoding")]
 #[inline]
 pub fn debug_assert_length<T>(buffer: &[T], expected_len: usize) {
     debug_assert_eq!(
@@ -116,7 +129,7 @@ pub fn debug_assert_length<T>(buffer: &[T], expected_len: usize) {
     );
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use bitvec::order::Lsb0;
     use bitvec::view::BitView as _;

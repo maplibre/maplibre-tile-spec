@@ -1,3 +1,4 @@
+#[cfg(feature = "full-encoding")]
 use fsst::Compressor;
 use integer_encoding::VarIntWriter as _;
 use usize_cast::IntoUsize as _;
@@ -5,8 +6,9 @@ use usize_cast::IntoUsize as _;
 use crate::MltResult;
 #[cfg(feature = "unstable-v2")]
 use crate::codecs::front_coding::{FrontCoded, front_code};
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::codecs::fsst::{FsstBlob, compress_fsst_bytes};
+#[cfg(feature = "full-encoding")]
 use crate::codecs::fsst::{FsstRawData, compress_fsst, compress_fsst_with};
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::DictLayout;
@@ -21,13 +23,17 @@ use crate::decoder::{DictionaryType, LengthType, OffsetType, StreamMeta, StreamT
 use crate::encoder::model::StrAt;
 use crate::encoder::model::{StrEncoding, StreamCtx};
 use crate::encoder::property::model::StagedStrings;
-use crate::encoder::stream::{dedup_strings, write_stream_payload};
+use crate::encoder::stream::dedup_strings;
+#[cfg(feature = "full-encoding")]
+use crate::encoder::stream::write_stream_payload;
 use crate::encoder::{Codecs, Encoder};
 use crate::utils::strings_to_lengths;
 
 /// Minimum total raw byte size of a column before attempting FSST compression.
+#[cfg(feature = "full-encoding")]
 const FSST_OVERHEAD_THRESHOLD: usize = 2_048;
 /// Maximum number of strings sampled for the FSST viability probe.
+#[cfg(feature = "full-encoding")]
 const FSST_SAMPLE_STRINGS: usize = 256;
 
 /// Train an FSST compressor and return it when compression is likely to save space.
@@ -38,6 +44,7 @@ const FSST_SAMPLE_STRINGS: usize = 256;
 /// Training always uses all values so the symbol table sees the full distribution.
 /// The viability probe (trial compression) is limited to [`FSST_SAMPLE_STRINGS`] to
 /// bound cost.
+#[cfg(feature = "full-encoding")]
 #[hotpath::measure]
 pub(crate) fn fsst_try_train(strings: &[&str]) -> Option<Compressor> {
     if strings.is_empty() {
@@ -76,6 +83,7 @@ pub(crate) fn fsst_try_train(strings: &[&str]) -> Option<Compressor> {
     }
 }
 
+#[cfg(feature = "full-encoding")]
 impl Encoder {
     /// FSST compressor for a column corpus, trained and cached under `key` on first use.
     /// Returns `None` if FSST is disabled ([`EncoderConfig::allow_fsst`]) or not worthwhile for `corpus`.
@@ -118,7 +126,9 @@ impl Codecs {
                 StrEncoding::Dict | StrEncoding::FrontDict => {
                     write_str_dict(&non_null, presence, name, enc, self)?;
                 }
+                #[cfg(feature = "full-encoding")]
                 StrEncoding::Fsst => write_str_fsst(&non_null, presence, name, enc, self)?,
+                #[cfg(feature = "full-encoding")]
                 StrEncoding::FsstDict | StrEncoding::FsstFrontDict => {
                     write_str_fsst_dict(&non_null, presence, name, enc, self)?;
                 }
@@ -128,11 +138,15 @@ impl Codecs {
             let (unique, offset_indices) = dedup_strings(&non_null)?;
 
             // `None` disables FSST, so only Plain and Dict compete.
+            #[cfg(feature = "full-encoding")]
             let compressor = enc.fsst_compressor(name, &unique);
 
             // Compute before try_alternatives borrows enc; FsstRawData is owned so the cache borrow ends here.
+            #[cfg(feature = "full-encoding")]
             let count = non_null.len();
+            #[cfg(feature = "full-encoding")]
             let plain_fsst = compressor.map(|c| compress_fsst_with(&non_null, c));
+            #[cfg(feature = "full-encoding")]
             let dict_fsst = compressor.map(|c| compress_fsst_with(&unique, c));
 
             let mut alt = enc.try_alternatives();
@@ -141,9 +155,11 @@ impl Codecs {
                 write_str_dict_raw(&unique, &offset_indices, presence, name, enc, self)
             })?;
 
+            #[cfg(feature = "full-encoding")]
             if let Some(ref raw) = plain_fsst {
                 alt.with(|enc| write_str_fsst_raw(raw, count, presence, name, enc, self))?;
             }
+            #[cfg(feature = "full-encoding")]
             if let Some(ref raw) = dict_fsst {
                 alt.with(|enc| {
                     write_str_fsst_dict_raw(raw, &offset_indices, presence, name, enc, self)
@@ -177,7 +193,9 @@ impl Codecs {
                     let (unique, codes) = dedup_strings(&non_null)?;
                     write_str_dict02(&unique, &codes, at, enc, self)
                 }
+                #[cfg(feature = "full-encoding")]
                 StrEncoding::Fsst => write_str_fsst02(&compress_fsst(&non_null), at, enc, self),
+                #[cfg(feature = "full-encoding")]
                 StrEncoding::FsstDict => {
                     let (unique, codes) = dedup_strings(&non_null)?;
                     write_str_fsst_dict02(&compress_fsst(&unique), &codes, at, enc, self)
@@ -187,6 +205,7 @@ impl Codecs {
                     let (front, sorted_codes) = front_coded_dict(&unique, &codes)?;
                     write_str_front_dict02(&front, &sorted_codes, at, enc, self)
                 }
+                #[cfg(feature = "full-encoding")]
                 StrEncoding::FsstFrontDict => {
                     let (unique, codes) = dedup_strings(&non_null)?;
                     let (front, sorted_codes) = front_coded_dict(&unique, &codes)?;
@@ -201,11 +220,15 @@ impl Codecs {
         let (unique, codes) = dedup_strings(&non_null)?;
         let (front, sorted_codes) = front_coded_dict(&unique, &codes)?;
         // `None` disables FSST, so only Plain and Dict compete.
+        #[cfg(feature = "full-encoding")]
         let compressor = enc.fsst_compressor(&pinned, &unique);
         // Compute before try_alternatives borrows enc; FsstRawData is owned so the cache borrow ends here.
+        #[cfg(feature = "full-encoding")]
         let plain_fsst = compressor.map(|c| compress_fsst_with(&non_null, c));
+        #[cfg(feature = "full-encoding")]
         let dict_fsst = compressor.map(|c| compress_fsst_with(&unique, c));
         // FSST over the suffixes is trained on them, since they are not the corpus `unique` is.
+        #[cfg(feature = "full-encoding")]
         let front_fsst = enc.config().allow_fsst().then(|| {
             let parts = suffix_parts(&front);
             compress_fsst_bytes(&parts, &front.suffixes)
@@ -215,12 +238,15 @@ impl Codecs {
         alt.with(|enc| write_str_plain02(&non_null, at, enc, self))?;
         alt.with(|enc| write_str_dict02(&unique, &codes, at, enc, self))?;
         alt.with(|enc| write_str_front_dict02(&front, &sorted_codes, at, enc, self))?;
+        #[cfg(feature = "full-encoding")]
         if let Some(ref raw) = plain_fsst {
             alt.with(|enc| write_str_fsst02(raw, at, enc, self))?;
         }
+        #[cfg(feature = "full-encoding")]
         if let Some(ref raw) = dict_fsst {
             alt.with(|enc| write_str_fsst_dict02(raw, &codes, at, enc, self))?;
         }
+        #[cfg(feature = "full-encoding")]
         if let Some(ref raw) = front_fsst {
             alt.with(|enc| write_str_fsst_front_dict02(&front, raw, &sorted_codes, at, enc, self))?;
         }
@@ -306,7 +332,7 @@ pub(crate) fn write_dict_tail02(
 }
 
 /// [`StrLayout::Fsst`]: one length per value, then the symbol table and the compressed corpus.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 fn write_str_fsst02(
     raw: &FsstRawData,
     at: StrAt<'_>,
@@ -318,7 +344,7 @@ fn write_str_fsst02(
 }
 
 /// [`StrLayout::FsstDict`]: one code per value, then the distinct values' lengths, symbol table and corpus.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 fn write_str_fsst_dict02(
     raw: &FsstRawData,
     offset_indices: &[u32],
@@ -361,7 +387,7 @@ pub(crate) fn recode(codes: &[u32], rank: &[u32]) -> Vec<u32> {
 }
 
 /// The suffixes as one slice per entry, which is what FSST trains its symbols on.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 pub(crate) fn suffix_parts(coded: &FrontCoded) -> Vec<&[u8]> {
     let mut parts = Vec::with_capacity(coded.suffix_lengths.len());
     let mut at = 0_usize;
@@ -401,7 +427,7 @@ fn write_str_front_dict02(
 }
 
 /// [`StrLayout::FsstDict`] over a front-coded dictionary, so FSST runs over the suffixes.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 fn write_str_fsst_front_dict02(
     coded: &FrontCoded,
     blob: &FsstBlob,
@@ -416,7 +442,7 @@ fn write_str_fsst_front_dict02(
 }
 
 /// The symbol lengths, symbol table and compressed corpus both v2 FSST layouts end with.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 pub(crate) fn write_fsst_tail02(
     blob: &FsstBlob,
     corpus_layout: DictLayout,
@@ -489,6 +515,7 @@ fn write_str_dict_raw(
 /// Encode with FSST compression, training a fresh compressor.
 ///
 /// Used by the explicit-encoder path.
+#[cfg(feature = "full-encoding")]
 #[hotpath::measure]
 fn write_str_fsst(
     non_null: &[&str],
@@ -502,6 +529,7 @@ fn write_str_fsst(
 }
 
 /// Shared FSST write logic.
+#[cfg(feature = "full-encoding")]
 #[hotpath::measure]
 fn write_str_fsst_raw(
     raw: &FsstRawData,
@@ -522,6 +550,7 @@ fn write_str_fsst_raw(
 /// Encode with FSST + dictionary layout, training a fresh compressor.
 ///
 /// Used by the explicit-encoder path.
+#[cfg(feature = "full-encoding")]
 #[hotpath::measure]
 fn write_str_fsst_dict(
     non_null: &[&str],
@@ -536,6 +565,7 @@ fn write_str_fsst_dict(
 }
 
 /// Shared FSST+dict write logic.
+#[cfg(feature = "full-encoding")]
 #[hotpath::measure]
 fn write_str_fsst_dict_raw(
     raw: &FsstRawData,
@@ -571,6 +601,7 @@ fn write_presence_stream(
 /// The two raw-byte sub-streams (`symbol_table`, `corpus`) are written without integer encoding.
 ///
 /// Stream order: `symbol_lengths`, `symbol_table`, `value_lengths`, `corpus`.
+#[cfg(feature = "full-encoding")]
 #[hotpath::measure]
 pub fn write_fsst_data(
     raw: &FsstRawData,

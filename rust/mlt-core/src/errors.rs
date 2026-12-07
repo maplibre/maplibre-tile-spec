@@ -8,6 +8,7 @@ use crate::decoder::{
 };
 
 pub type MltResult<T> = Result<T, MltError>;
+#[cfg(feature = "decoding")]
 pub(crate) type MltRefResult<'a, T> = Result<(&'a [u8], T), MltError>;
 
 #[derive(Debug, thiserror::Error)]
@@ -493,6 +494,7 @@ pub enum MltError {
     #[error("geometry[{0}]: {1} requires outlines, which a triangles-only layer does not store")]
     NonPolygonWithoutOutlines(usize, GeometryType),
 
+    #[cfg(any(feature = "decoding", feature = "full-encoding"))]
     #[error("FastPFor error: {0}")]
     FastPfor(#[from] fastpfor::FastPForError),
     #[error(transparent)]
@@ -523,10 +525,12 @@ impl From<MltError> for std::io::Error {
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) trait AsMltError<T> {
     fn or_overflow(&self) -> MltResult<T>;
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl<T: Copy> AsMltError<T> for Option<T> {
     #[inline]
     fn or_overflow(&self) -> MltResult<T> {
@@ -534,6 +538,7 @@ impl<T: Copy> AsMltError<T> for Option<T> {
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl AsMltError<u32> for Result<u32, TryFromIntError> {
     #[inline]
     fn or_overflow(&self) -> MltResult<u32> {
@@ -541,6 +546,10 @@ impl AsMltError<u32> for Result<u32, TryFromIntError> {
     }
 }
 
+#[cfg(all(
+    any(feature = "decoding", feature = "simple-encoding"),
+    any(feature = "decoding", feature = "unstable-v2")
+))]
 #[inline]
 pub(crate) fn fail_if_invalid_stream_size(actual: usize, expected: usize) -> MltResult<()> {
     if actual == expected {
@@ -550,7 +559,7 @@ pub(crate) fn fail_if_invalid_stream_size(actual: usize, expected: usize) -> Mlt
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use super::*;
 

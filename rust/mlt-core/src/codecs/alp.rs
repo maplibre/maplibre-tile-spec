@@ -1,17 +1,21 @@
 //! Framed, Exception-Free ALP (Adaptive Lossless floating-Point compression), storing `v` as the integer `i = round(v * 10^e / 10^f)`.
 
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 use crate::codecs::float::FloatValue;
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 use crate::decoder::AlpScale;
 
 /// Powers of ten, indexed by exponent.
 /// Stopping at `10^18` keeps `v * 10^e` inside the `i64` range.
 /// Codes themselves have [`MAX_CODE`].
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 const POW10: [f64; 19] = [
     1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
     1e17, 1e18,
 ];
 
 /// Rounded reciprocals of [`POW10`]
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 const FRAC10: [f64; 19] = [
     1e0, 1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-11, 1e-12, 1e-13, 1e-14,
     1e-15, 1e-16, 1e-17, 1e-18,
@@ -22,14 +26,30 @@ const FRAC10: [f64; 19] = [
 /// Deliberately two factors rather than one `10^(e - f)`: scaling up then down rounds twice,
 /// and that second rounding is exactly what makes some `(e, f > 0)` exact where `(e - f, 0)`
 /// is not. Folding them would collapse the grid [`candidates`] walks.
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 #[derive(Debug, Clone, Copy)]
 pub struct Powers {
+    #[cfg_attr(
+        not(feature = "full-encoding"),
+        expect(
+            dead_code,
+            reason = "only the ALP encoder scales a float up to its code"
+        )
+    )]
     up: f64,
     up_recip: f64,
     down: f64,
+    #[cfg_attr(
+        not(feature = "full-encoding"),
+        expect(
+            dead_code,
+            reason = "only the ALP encoder scales a float up to its code"
+        )
+    )]
     down_recip: f64,
 }
 
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 impl From<AlpScale> for Powers {
     fn from(scale: AlpScale) -> Self {
         Self {
@@ -49,9 +69,11 @@ impl From<AlpScale> for Powers {
 /// Only the codes are bounded, not the offsets from `base` the stream stores: a column
 /// spanning `[-2, 2^53 - 1]` has an offset of `2^53 + 1`, which `f64` cannot hold, so a decoder
 /// must add `base` and offset in integer arithmetic before converting.
+#[cfg(feature = "full-encoding")]
 const MAX_CODE: f64 = 9_007_199_254_740_991.0;
 
 /// Encode one value, or [`None`] if it does not fit [`MAX_CODE`].
+#[cfg(feature = "full-encoding")]
 fn encode_one<T: FloatValue>(value: T, powers: Powers) -> Option<i64> {
     let scaled = value.widen() * powers.up * powers.down_recip;
     let rounded = scaled.round_ties_even();
@@ -66,6 +88,7 @@ fn encode_one<T: FloatValue>(value: T, powers: Powers) -> Option<i64> {
 }
 
 /// Recover one value.
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 #[must_use]
 pub fn decode_one<T: FloatValue>(code: i64, powers: Powers) -> T {
     #[expect(
@@ -77,6 +100,7 @@ pub fn decode_one<T: FloatValue>(code: i64, powers: Powers) -> T {
 }
 
 /// Encode one value, or [`None`] unless it returns bit-for-bit.
+#[cfg(feature = "full-encoding")]
 fn exact_one<T: FloatValue>(value: T, powers: Powers) -> Option<i64> {
     let code = encode_one(value, powers)?;
     decode_one::<T>(code, powers)
@@ -85,12 +109,14 @@ fn exact_one<T: FloatValue>(value: T, powers: Powers) -> Option<i64> {
 }
 
 /// Whether `params` carries this one value, the cheapest test that can rule a scale out.
+#[cfg(feature = "full-encoding")]
 pub fn carries<T: FloatValue>(value: T, params: AlpScale) -> bool {
     exact_one(value, Powers::from(params)).is_some()
 }
 
 /// Encode `values` with `params`, or the index of the first value that would not return
 /// bit-for-bit, which lets a caller retry that one value against the scales it tries next.
+#[cfg(feature = "full-encoding")]
 pub fn encode_exact<T: FloatValue>(
     values: &[T],
     params: AlpScale,
@@ -106,6 +132,7 @@ pub fn encode_exact<T: FloatValue>(
 }
 
 /// Decode a whole stream.
+#[cfg(feature = "decoding")]
 #[must_use]
 pub fn decode<T: FloatValue>(codes: &[i64], params: AlpScale) -> Vec<T> {
     let powers = Powers::from(params);
@@ -119,12 +146,13 @@ pub fn decode<T: FloatValue>(codes: &[i64], params: AlpScale) -> Vec<T> {
 /// the cheapest one, and a search may stop there rather than walking the whole grid.
 /// Within a scale the pairs still differ: double rounding makes some `(e, f > 0)` exact
 /// where `(e - f, 0)` is not, so every pair earns its place.
+#[cfg(feature = "full-encoding")]
 pub fn candidates() -> impl Iterator<Item = AlpScale> {
     (0..=AlpScale::MAX_EXPONENT)
         .flat_map(|net| (net..=AlpScale::MAX_EXPONENT).map(move |e| AlpScale { e, f: e - net }))
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

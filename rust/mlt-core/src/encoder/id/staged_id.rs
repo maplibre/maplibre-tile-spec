@@ -191,7 +191,7 @@ impl StagedId {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use geo_types::Point;
     use proptest::prelude::*;

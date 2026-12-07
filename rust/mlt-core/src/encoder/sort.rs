@@ -332,7 +332,7 @@ pub(crate) fn curve_params(source: &impl LayerSource) -> CurveParams {
     hilbert_curve_params_from_bounds(min_val, max_val)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use geo_types::{
         Coord, Geometry as GeoGeom, Geometry, GeometryCollection, Line, LineString,

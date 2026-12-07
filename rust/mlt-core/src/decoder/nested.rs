@@ -9,24 +9,40 @@ use bitvec::slice::BitSlice;
 use compact_str::CompactString;
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
+use crate::Decoder;
+#[cfg(feature = "decoding")]
 use crate::codecs::presence_coding::{self, PresenceCoding};
+#[cfg(feature = "decoding")]
 use crate::codecs::varint::parse_varint;
-use crate::decoder::root02::{ColumnValues, parse_column_values, parse_strings};
+#[cfg(feature = "decoding")]
+use crate::decoder::root02::{parse_column_values, parse_strings};
+#[cfg(feature = "decoding")]
 use crate::decoder::stream::header02;
-use crate::decoder::stream::header02::{Count02, HAS_EXPLICIT_COUNT, StreamCtx02};
-use crate::decoder::{
-    Interior02, LogicalEncoding, MValues, NodeKind02, NodePresence, NodeType02, ParsedStrings,
-    RawPresence, RawStream, RawStrings, sum_bytes,
-};
-use crate::tile::{MAX_NESTED_DEPTH, NestedKind, NestedValue, PropValue};
+#[cfg(feature = "decoding")]
+use crate::decoder::stream::header02::Count02;
+#[cfg(feature = "decoding")]
+use crate::decoder::stream::header02::{HAS_EXPLICIT_COUNT, StreamCtx02};
+#[cfg(feature = "decoding")]
+use crate::decoder::sum_bytes;
+use crate::decoder::{ColumnValues, MValues, ParsedStrings, RawPresence, RawStream, RawStrings};
+#[cfg(feature = "decoding")]
+use crate::decoder::{Interior02, LogicalEncoding, NodeKind02, NodePresence, NodeType02};
+#[cfg(feature = "decoding")]
+use crate::tile::MAX_NESTED_DEPTH;
+use crate::tile::{NestedKind, NestedValue, PropValue};
+#[cfg(feature = "decoding")]
 use crate::utils::{parse_string, parse_u8};
-use crate::{Decode, DecodeState, Decoder, Lazy, MltError, MltRefResult, MltResult, Parser};
+#[cfg(feature = "decoding")]
+use crate::{Decode, MltRefResult, Parser};
+use crate::{DecodeState, Lazy, MltError, MltResult};
 
 /// A nested column, parameterized by decode state, mirroring `Property`.
 pub type Nested<'a, S = Lazy> = <S as DecodeState>::LazyOrParsed<RawNested<'a>, ParsedNested<'a>>;
 
 /// What one node of a tree costs the parser's budget, so a deep or wide tree is
 /// charged for even before its streams are.
+#[cfg(feature = "decoding")]
 const NODE_COST: u32 = 64;
 
 /// A raw nested column as read directly from the tile.
@@ -83,6 +99,10 @@ pub struct RawMap<'a> {
 
 /// How a raw map node says which keys each of its rows holds.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 enum RawMapShape<'a> {
     /// One length per present map, over a key list of one key per entry.
     PerEntry(RawStream<'a>),
@@ -98,6 +118,7 @@ pub struct RawLeaf<'a> {
     values: Box<ColumnValues<'a>>,
 }
 
+#[cfg(feature = "decoding")]
 impl RawNested<'_> {
     pub(crate) fn for_each_stream(&self, cb: &mut dyn FnMut(crate::decoder::StreamMeta)) {
         use crate::Analyze as _;
@@ -106,6 +127,7 @@ impl RawNested<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawNode<'_> {
     fn for_each_stream(&self, cb: &mut dyn FnMut(crate::decoder::StreamMeta)) {
         match self {
@@ -115,6 +137,7 @@ impl RawNode<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawInterior<'_> {
     fn for_each_stream(&self, cb: &mut dyn FnMut(crate::decoder::StreamMeta)) {
         match self {
@@ -125,6 +148,7 @@ impl RawInterior<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawStruct<'_> {
     fn for_each_stream(&self, cb: &mut dyn FnMut(crate::decoder::StreamMeta)) {
         use crate::Analyze as _;
@@ -135,6 +159,7 @@ impl RawStruct<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawList<'_> {
     fn for_each_stream(&self, cb: &mut dyn FnMut(crate::decoder::StreamMeta)) {
         use crate::Analyze as _;
@@ -144,6 +169,7 @@ impl RawList<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawMap<'_> {
     fn for_each_stream(&self, cb: &mut dyn FnMut(crate::decoder::StreamMeta)) {
         use crate::Analyze as _;
@@ -156,6 +182,7 @@ impl RawMap<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawLeaf<'_> {
     fn for_each_stream(&self, cb: &mut dyn FnMut(crate::decoder::StreamMeta)) {
         use crate::Analyze as _;
@@ -164,6 +191,7 @@ impl RawLeaf<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawNested<'_> {
     pub(crate) fn for_each_string_storage(
         &self,
@@ -173,6 +201,7 @@ impl RawNested<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawNode<'_> {
     fn for_each_string_storage(&self, cb: &mut dyn FnMut(crate::decoder::ColumnStorage)) {
         match self {
@@ -182,6 +211,7 @@ impl RawNode<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawInterior<'_> {
     fn for_each_string_storage(&self, cb: &mut dyn FnMut(crate::decoder::ColumnStorage)) {
         match self {
@@ -199,6 +229,7 @@ impl RawInterior<'_> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl RawLeaf<'_> {
     fn for_each_string_storage(&self, cb: &mut dyn FnMut(crate::decoder::ColumnStorage)) {
         if let ColumnValues::Str(s) = &*self.values {
@@ -223,6 +254,7 @@ pub(crate) struct RowShapes {
 
 impl RowShapes {
     /// The shapes a table of `width`-key bitmaps and one id per row name.
+    #[cfg(feature = "decoding")]
     fn new(table: Vec<bool>, width: usize, ids: Vec<u32>) -> MltResult<Self> {
         if width == 0 || !table.len().is_multiple_of(width) {
             return Err(MltError::NestedRowShapeTableSize {
@@ -238,11 +270,13 @@ impl RowShapes {
     }
 
     /// How many rows the node marks present, which is what it holds one id for.
+    #[cfg(feature = "decoding")]
     fn rows(&self) -> usize {
         self.ids.len()
     }
 
     /// Whether row `row` holds key `key`.
+    #[cfg(feature = "decoding")]
     fn holds(&self, row: usize, key: usize) -> bool {
         if key >= self.width {
             return false;
@@ -257,6 +291,7 @@ impl RowShapes {
     }
 
     /// One bool per row, which is the presence stream key `key` would have stored.
+    #[cfg(feature = "decoding")]
     fn held(&self, key: usize, dec: &mut Decoder) -> MltResult<Vec<bool>> {
         let mut held = dec.alloc(self.rows())?;
         held.extend((0..self.rows()).map(|row| self.holds(row, key)));
@@ -264,6 +299,7 @@ impl RowShapes {
     }
 
     /// How many rows hold key `key`, which is what that child's streams run over.
+    #[cfg(feature = "decoding")]
     fn present_count(&self, key: usize) -> MltResult<u32> {
         Ok(u32::try_from(
             (0..self.rows()).filter(|&row| self.holds(row, key)).count(),
@@ -271,6 +307,7 @@ impl RowShapes {
     }
 
     /// What a child's streams are counted against, once anything implies a count at all.
+    #[cfg(feature = "decoding")]
     pub(crate) fn child_count(&self, key: usize, parent: Count02) -> MltResult<Count02> {
         Ok(match parent {
             Count02::Explicit => Count02::Explicit,
@@ -279,11 +316,13 @@ impl RowShapes {
     }
 
     /// How many keys row `row` holds, which is the entry count a map's lengths would have said.
+    #[cfg(feature = "decoding")]
     fn length(&self, row: usize) -> usize {
         (0..self.width).filter(|&key| self.holds(row, key)).count()
     }
 
     /// One entry count per row, which is what a map's lengths stream would have held.
+    #[cfg(feature = "decoding")]
     fn lengths(&self, dec: &mut Decoder) -> MltResult<Vec<u32>> {
         let mut lengths = dec.alloc(self.rows())?;
         for row in 0..self.rows() {
@@ -293,6 +332,7 @@ impl RowShapes {
     }
 
     /// One key index per entry, each row's keys in ascending bit order.
+    #[cfg(feature = "decoding")]
     fn codes(&self, dec: &mut Decoder) -> MltResult<Vec<u32>> {
         let entries = (0..self.rows()).map(|row| self.length(row)).sum();
         let mut codes = dec.alloc(entries)?;
@@ -312,6 +352,7 @@ impl RowShapes {
 /// Parse a nested column's body: the tree its root type byte named.
 ///
 /// `value_count` is the column's value count, which is what the root is handed.
+#[cfg(feature = "decoding")]
 pub(crate) fn parse_nested<'a>(
     input: &'a [u8],
     name: &'a str,
@@ -352,6 +393,7 @@ pub(crate) fn parse_nested<'a>(
 /// presence, which uses all sixteen values. The byte this experiment writes instead
 /// is a placeholder, and it collides with the field count of a struct root of
 /// exactly `0x40` fields, which is therefore read as shape-coded.
+#[cfg(feature = "decoding")]
 fn parse_root_per_row(input: &[u8]) -> (&[u8], bool) {
     match input.split_first() {
         Some((&NodePresence::SHAPES, rest)) => (rest, true),
@@ -363,6 +405,7 @@ fn parse_root_per_row(input: &[u8]) -> (&[u8], bool) {
 /// presence stream, then its body.
 ///
 /// `named` is true for a struct field and false for a list element or a map value.
+#[cfg(feature = "decoding")]
 fn parse_node<'a>(
     input: &'a [u8],
     path: &str,
@@ -448,6 +491,7 @@ fn parse_node<'a>(
 }
 
 /// What an interior node's parent has already read for its body.
+#[cfg(feature = "decoding")]
 struct Body<'a> {
     /// The node's own presence stream, which the parent read from its type byte.
     presence: Option<RawStream<'a>>,
@@ -458,6 +502,7 @@ struct Body<'a> {
 }
 
 /// Parse the body of an interior node, which its own presence has already been read for.
+#[cfg(feature = "decoding")]
 fn parse_interior<'a>(
     input: &'a [u8],
     path: &str,
@@ -588,6 +633,7 @@ fn parse_interior<'a>(
 /// Both are decoded here rather than in the decode pass: unlike a lengths stream,
 /// whose sum only the decode pass wants, the ids say how many values each child
 /// holds, which is what sizes the child's streams.
+#[cfg(feature = "decoding")]
 pub(crate) fn parse_row_shapes<'a>(
     input: &'a [u8],
     keys: u32,
@@ -631,6 +677,7 @@ pub(crate) fn parse_row_shapes<'a>(
 }
 
 /// Reject a child of a shape-coded node that stores the presence its parent already holds.
+#[cfg(feature = "decoding")]
 pub(crate) fn reject_shaped_child_presence(input: &[u8], path: &str) -> MltResult<()> {
     let (_, typ_byte) = parse_u8(input)?;
     if NodeType02::parse(typ_byte)?.presence == NodePresence::Stream {
@@ -642,6 +689,7 @@ pub(crate) fn reject_shaped_child_presence(input: &[u8], path: &str) -> MltResul
 }
 
 /// Reject a stream whose header carries no count where nothing in its context implies one.
+#[cfg(feature = "decoding")]
 fn require_explicit_count(input: &[u8], path: &str, count: Count02) -> MltResult<()> {
     if count != Count02::Explicit {
         return Ok(());
@@ -658,6 +706,7 @@ fn require_explicit_count(input: &[u8], path: &str, count: Count02) -> MltResult
 
 /// How many values a presence stream marks present, read straight off its payload.
 /// Every coding is counted without building the bits, so it needs no budget of its own.
+#[cfg(feature = "decoding")]
 pub(crate) fn presence_popcount(stream: &RawStream<'_>) -> MltResult<u32> {
     let encoding = stream.meta.encoding;
     let LogicalEncoding::Bool(logical) = encoding.logical else {
@@ -731,6 +780,10 @@ pub struct ParsedMap<'a> {
 
 /// How a decoded map node names the key of each of its entries.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub(crate) enum MapKeys<'a> {
     /// One key per entry, in entry order.
     PerEntry(ParsedStrings<'a>),
@@ -758,6 +811,7 @@ impl<'a> MapKeys<'a> {
     }
 
     /// The bytes a copy of every entry's key takes, a coded key counted once per entry naming it.
+    #[cfg(feature = "decoding")]
     fn copy_bytes(&self) -> usize {
         sum_bytes(
             (0..self.entry_count())
@@ -782,6 +836,7 @@ pub struct ParsedLeaf<'a> {
     values: MValues<'a>,
 }
 
+#[cfg(feature = "decoding")]
 impl<'a> Decode<ParsedNested<'a>> for RawNested<'a> {
     #[hotpath::measure]
     fn decode(self, dec: &mut Decoder) -> MltResult<ParsedNested<'a>> {
@@ -804,6 +859,7 @@ impl<'a> Decode<ParsedNested<'a>> for RawNested<'a> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl<'a> Decode<ParsedNode<'a>> for RawNode<'a> {
     fn decode(self, dec: &mut Decoder) -> MltResult<ParsedNode<'a>> {
         Ok(match self {
@@ -816,6 +872,7 @@ impl<'a> Decode<ParsedNode<'a>> for RawNode<'a> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl<'a> Decode<ParsedInterior<'a>> for RawInterior<'a> {
     fn decode(self, dec: &mut Decoder) -> MltResult<ParsedInterior<'a>> {
         Ok(match self {
@@ -866,6 +923,7 @@ impl<'a> Decode<ParsedInterior<'a>> for RawInterior<'a> {
 
 impl ParsedNode<'_> {
     /// Take the presence a shape-coded parent holds for this node, which stores none of its own.
+    #[cfg(feature = "decoding")]
     fn set_presence(&mut self, presence: Vec<bool>) {
         *match self {
             Self::Interior(ParsedInterior::Struct(node)) => &mut node.presence,
@@ -877,6 +935,7 @@ impl ParsedNode<'_> {
 }
 
 /// Decode a node's presence stream into one bool per value its parent handed it.
+#[cfg(feature = "decoding")]
 fn decode_node_presence(
     presence: Option<RawStream<'_>>,
     dec: &mut Decoder,
@@ -905,6 +964,7 @@ impl<'a> ParsedNested<'a> {
     }
 
     /// Charge `dec` for a copy of every value the column's tree holds, before building rows from it.
+    #[cfg(feature = "decoding")]
     pub(crate) fn charge_row_copies(&self, dec: &mut Decoder) -> MltResult<()> {
         dec.consume_copies(self.root.copy_bytes())
     }
@@ -927,6 +987,7 @@ impl<'a> ParsedNested<'a> {
 
 impl ParsedInterior<'_> {
     /// How many values the parent of this node hands it.
+    #[cfg(feature = "decoding")]
     fn parent_count(&self) -> usize {
         match self {
             Self::Struct(node) => node
@@ -939,6 +1000,7 @@ impl ParsedInterior<'_> {
     }
 
     /// The bytes a copy of every value below this node takes.
+    #[cfg(feature = "decoding")]
     fn copy_bytes(&self) -> usize {
         match self {
             Self::Struct(node) => {
@@ -953,6 +1015,7 @@ impl ParsedInterior<'_> {
     }
 
     /// Check every lengths stream against the node it counts, top down.
+    #[cfg(feature = "decoding")]
     fn check_counts(&self) -> MltResult<()> {
         match self {
             Self::Struct(node) => {
@@ -1056,6 +1119,7 @@ impl ParsedInterior<'_> {
 
 impl ParsedStruct<'_> {
     /// How many values this node marks present, which is what its fields are handed.
+    #[cfg(feature = "decoding")]
     fn present_count(&self) -> usize {
         match &self.presence {
             Some(bits) => bits.iter().filter(|&&bit| bit).count(),
@@ -1066,6 +1130,7 @@ impl ParsedStruct<'_> {
 }
 
 impl ParsedNode<'_> {
+    #[cfg(feature = "decoding")]
     fn parent_count(&self) -> usize {
         match self {
             Self::Interior(interior) => interior.parent_count(),
@@ -1076,6 +1141,7 @@ impl ParsedNode<'_> {
         }
     }
 
+    #[cfg(feature = "decoding")]
     fn check_counts(&self) -> MltResult<()> {
         match self {
             Self::Interior(interior) => interior.check_counts(),
@@ -1083,6 +1149,7 @@ impl ParsedNode<'_> {
         }
     }
 
+    #[cfg(feature = "decoding")]
     fn copy_bytes(&self) -> usize {
         match self {
             Self::Interior(interior) => interior.copy_bytes(),
@@ -1113,6 +1180,7 @@ impl ParsedNode<'_> {
 
 impl ParsedLeaf<'_> {
     /// The bytes a copy of every slot takes: a string its bytes, any other slot a whole [`PropValue`].
+    #[cfg(feature = "decoding")]
     fn copy_bytes(&self) -> usize {
         let slots = self
             .presence
@@ -1172,6 +1240,7 @@ fn span_of(lengths: &[u32], row: usize) -> MltResult<Range<usize>> {
     clippy::unnecessary_lazy_evaluations,
     reason = "an eager error is dropped on every success"
 )]
+#[cfg(feature = "decoding")]
 fn sum_lengths(lengths: &[u32]) -> MltResult<u32> {
     lengths
         .iter()
@@ -1179,6 +1248,7 @@ fn sum_lengths(lengths: &[u32]) -> MltResult<u32> {
         .ok_or_else(|| MltError::IntegerOverflow)
 }
 
+#[cfg(feature = "decoding")]
 fn expect_count(expected: usize, actual: usize) -> MltResult<()> {
     if expected == actual {
         return Ok(());

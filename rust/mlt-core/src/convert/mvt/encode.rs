@@ -59,7 +59,7 @@ impl<'a> From<PropValueRef<'a>> for MvtValueRef<'a> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use super::*;
     use crate::mvt::mvt_to_tile_layers;

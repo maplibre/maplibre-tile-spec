@@ -11,29 +11,46 @@ use crate::PropValueRef;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::GeometryLayout;
 use crate::decoder::GeometryValues;
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 use crate::encoder::SortStrategy;
+#[cfg(feature = "full-encoding")]
+use crate::encoder::StagedSharedDict;
 use crate::encoder::geometry::GeometryStager;
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 use crate::encoder::model::CurveParams;
 use crate::encoder::model::StagedLayer;
 use crate::encoder::optimizer::{LayerStats, Presence, PropertyStats, SharedDictRole};
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 use crate::encoder::sort::sort_order;
 use crate::encoder::source::{LayerSource, Order};
-use crate::encoder::{EncoderConfig, StagedId, StagedProperty, StagedSharedDict};
+use crate::encoder::{EncoderConfig, StagedId, StagedProperty};
 #[cfg(feature = "unstable-v2")]
 use crate::encoder::{
     StagedInterior, StagedLeaf, StagedList, StagedMValue, StagedNested, StagedNode, StagedStruct,
     StagedValues,
 };
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 use crate::tile::TileLayer;
 #[cfg(feature = "unstable-v2")]
 use crate::tile::{NestedKind, NestedValue, PropValue};
 use crate::tile::{PropKind, VertexMoves};
 
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 impl StagedLayer {
     /// Construct a [`StagedLayer`] from a row-oriented [`TileLayer`] using
     /// pre-computed layer statistics and curve parameters.
@@ -75,12 +92,12 @@ pub(crate) struct StageOptions {
 }
 
 impl StageOptions {
-    /// Stage for `cfg`, with the triangles of polygons when `tessellate`.
-    pub(crate) fn new(cfg: EncoderConfig, tessellate: bool) -> Self {
+    /// Stage for `cfg`, in the stored vertex order and without triangles.
+    pub(crate) fn new(cfg: EncoderConfig) -> Self {
         Self {
-            tessellate,
+            tessellate: false,
             widen_8bit: !cfg.allow_8bit_ints(),
-            vertex_sort: cfg.vertex_sort(),
+            vertex_sort: false,
         }
     }
 }
@@ -154,23 +171,22 @@ pub(crate) fn stage_layer(
     );
 
     let property_count = source.property_count();
+    #[cfg(feature = "full-encoding")]
     let shared_dict_columns = shared_dict_columns(stats);
     let mut properties = Vec::with_capacity(property_count);
-    for (col_idx, shared_cols) in shared_dict_columns.iter().enumerate().take(property_count) {
-        let prop_analysis = stats
-            .properties
-            .get(col_idx)
-            .expect("analysis matches source property columns");
+    for (col_idx, prop_analysis) in stats.properties.iter().enumerate().take(property_count) {
         match prop_analysis.stats.shared_dict() {
+            #[cfg(feature = "full-encoding")]
             SharedDictRole::Owner(prefix) => {
                 properties.push(build_shared_dict(
                     &prefix,
-                    shared_cols,
+                    &shared_dict_columns[col_idx],
                     source,
                     order,
                     stats,
                 ));
             }
+            #[cfg(feature = "full-encoding")]
             SharedDictRole::Member(_) => {}
             SharedDictRole::None => {
                 if let Some(prop) =
@@ -377,6 +393,7 @@ fn narrow_leaf(values: StagedValues) -> StagedValues {
     }
 }
 
+#[cfg(feature = "full-encoding")]
 fn shared_dict_columns(stats: &LayerStats) -> Vec<Vec<usize>> {
     let mut columns = vec![Vec::new(); stats.properties.len()];
     for (col_idx, prop) in stats.properties.iter().enumerate() {
@@ -449,6 +466,7 @@ where
     D::try_from(value).expect("analyzed range guarantees value fits narrowed type")
 }
 
+#[cfg(feature = "full-encoding")]
 fn build_shared_dict(
     prefix: &str,
     shared_dict_columns: &[usize],
@@ -474,7 +492,7 @@ fn build_shared_dict(
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use geo_types::Point;
 

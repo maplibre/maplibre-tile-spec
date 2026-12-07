@@ -1,21 +1,37 @@
 use std::borrow::Cow;
 
+#[cfg(feature = "decoding")]
 use bitvec::order::Lsb0;
+#[cfg(feature = "decoding")]
 use bitvec::slice::BitSlice;
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
 use crate::MltError::{BufferUnderflow, DictIndexOutOfBounds};
-#[cfg(feature = "unstable-v2")]
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::MltResult;
+#[cfg(feature = "decoding")]
+use crate::RawSharedDictItem;
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 use crate::codecs::front_coding::{FrontLengths, front_decode};
+#[cfg(feature = "decoding")]
 use crate::codecs::fsst::{decode_fsst, decode_fsst_bytes};
+#[cfg(feature = "decoding")]
 use crate::decoder::{
-    ColumnStorage, DictLayout, DictionaryType, LengthType, OffsetType, ParsedLayer01,
-    ParsedProperty, ParsedSharedDict, ParsedSharedDictItem, ParsedStrings, RawFsstData,
-    RawPlainData, RawPresence, RawSharedDictEncoding, RawStream, RawStrings, RawStringsEncoding,
+    ColumnStorage, DictLayout, DictionaryType, LengthType, OffsetType, RawPresence, RawStream,
     StreamType, StringLayout, sum_bytes,
 };
+#[cfg(feature = "decoding")]
+use crate::decoder::{ParsedLayer01, ParsedProperty};
+use crate::decoder::{
+    ParsedSharedDict, ParsedSharedDictItem, ParsedStrings, RawFsstData, RawPlainData,
+    RawSharedDictEncoding, RawStrings, RawStringsEncoding,
+};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::errors::AsMltError as _;
-use crate::{Decoder, DictRange, MltError, MltResult, RawSharedDict, RawSharedDictItem};
+#[cfg(feature = "decoding")]
+use crate::{Decoder, MltError};
+use crate::{DictRange, RawSharedDict};
 
 impl<'a> ParsedStrings<'a> {
     /// The code of a null value in [`Self::dictionary`].
@@ -101,11 +117,13 @@ impl<'a> ParsedStrings<'a> {
     }
 
     /// The bytes a copy of every value takes, a dictionary entry counted once per feature naming it.
+    #[cfg(feature = "decoding")]
     fn copy_bytes(&self) -> usize {
         sum_bytes(self.values().flatten().map(str::len))
     }
 }
 
+#[cfg(feature = "decoding")]
 impl ParsedLayer01<'_> {
     /// Charge `dec` for a copy of every string property value, before copying them out.
     /// A dictionary code is a few bits naming a whole entry, so the copies can far outgrow the decoded layer.
@@ -143,6 +161,7 @@ pub(crate) fn decode_shared_dict_range(range: DictRange) -> Option<(u32, u32)> {
     }
 }
 
+#[cfg(feature = "decoding")]
 pub(crate) fn shared_dict_spans(lengths: &[u32], dec: &mut Decoder) -> MltResult<Vec<(u32, u32)>> {
     let mut spans = dec.alloc(lengths.len())?;
     let mut offset = 0_u32;
@@ -154,6 +173,7 @@ pub(crate) fn shared_dict_spans(lengths: &[u32], dec: &mut Decoder) -> MltResult
     Ok(spans)
 }
 
+#[cfg(feature = "decoding")]
 pub(crate) fn resolve_dict_spans(
     offsets: &[u32],
     presence: Option<&BitSlice<u8, Lsb0>>,
@@ -203,6 +223,7 @@ pub(crate) fn resolve_dict_spans(
     Ok(resolved)
 }
 
+#[cfg(feature = "decoding")]
 fn dict_span_str(dict_data: &str, span: (u32, u32)) -> MltResult<&str> {
     let start = span.0.into_usize();
     let end = span.1.into_usize();
@@ -238,6 +259,7 @@ impl ParsedSharedDict<'_> {
     }
 
     /// The bytes a copy of every child's values takes, a corpus span counted once per feature naming it.
+    #[cfg(feature = "decoding")]
     fn copy_bytes(&self) -> usize {
         sum_bytes(
             self.items
@@ -266,6 +288,7 @@ impl ParsedSharedDictItem<'_> {
 }
 
 impl<'a> RawPlainData<'a> {
+    #[cfg(feature = "decoding")]
     pub fn new(lengths: RawStream<'a>, data: RawStream<'a>) -> MltResult<Self> {
         validate_stream!(
             lengths,
@@ -280,18 +303,21 @@ impl<'a> RawPlainData<'a> {
         Ok(Self { lengths, data })
     }
 
+    #[cfg(feature = "decoding")]
     pub fn decode(self, dec: &mut Decoder) -> MltResult<(&'a str, Vec<u32>)> {
         let (data, lengths) = self.decode_bytes(dec)?;
         Ok((str::from_utf8(data)?, lengths))
     }
 
     /// As [`Self::decode`], for a blob that is only valid UTF-8 once its caller reassembles it.
+    #[cfg(feature = "decoding")]
     pub fn decode_bytes(self, dec: &mut Decoder) -> MltResult<(&'a [u8], Vec<u32>)> {
         Ok((self.data.data, self.lengths.decode_ints(dec)?))
     }
 }
 
 impl<'a> RawFsstData<'a> {
+    #[cfg(feature = "decoding")]
     pub fn new(
         symbol_lengths: RawStream<'a>,
         symbol_table: RawStream<'a>,
@@ -313,22 +339,26 @@ impl<'a> RawFsstData<'a> {
         })
     }
 
+    #[cfg(feature = "decoding")]
     pub fn decode(self, dec: &mut Decoder) -> MltResult<(String, Vec<u32>)> {
         decode_fsst(self, dec)
     }
 
     /// As [`Self::decode`], for a corpus that is only valid UTF-8 once its caller reassembles it.
+    #[cfg(feature = "decoding")]
     pub fn decode_bytes(self, dec: &mut Decoder) -> MltResult<(Vec<u8>, Vec<u32>)> {
         decode_fsst_bytes(self, dec)
     }
 }
 
 impl<'a> RawStringsEncoding<'a> {
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn plain(plain_data: RawPlainData<'a>) -> Self {
         Self::Plain(plain_data)
     }
 
+    #[cfg(feature = "decoding")]
     pub fn dictionary(
         plain_data: RawPlainData<'a>,
         offsets: RawStream<'a>,
@@ -342,11 +372,13 @@ impl<'a> RawStringsEncoding<'a> {
         })
     }
 
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn fsst_plain(fsst_data: RawFsstData<'a>) -> Self {
         Self::FsstPlain(fsst_data)
     }
 
+    #[cfg(feature = "decoding")]
     pub fn fsst_dictionary(
         fsst_data: RawFsstData<'a>,
         offsets: RawStream<'a>,
@@ -363,12 +395,14 @@ impl<'a> RawStringsEncoding<'a> {
 
 impl<'a> RawSharedDictEncoding<'a> {
     /// Plain shared dict (2 streams): lengths + data.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn plain(plain_data: RawPlainData<'a>) -> Self {
         Self::Plain(plain_data)
     }
 
     /// FSST plain shared dict (4 streams): symbol lengths, symbol table, lengths, corpus.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn fsst_plain(fsst_data: RawFsstData<'a>) -> Self {
         Self::FsstPlain(fsst_data)
@@ -376,6 +410,7 @@ impl<'a> RawSharedDictEncoding<'a> {
 }
 
 impl<'a> RawStrings<'a> {
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn new(name: &'a str, presence: RawPresence<'a>, encoding: RawStringsEncoding<'a>) -> Self {
         Self {
@@ -386,6 +421,7 @@ impl<'a> RawStrings<'a> {
     }
 
     /// How this column stores its strings.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn storage(&self) -> ColumnStorage {
         let (string, dictionary) = match &self.encoding {
@@ -406,7 +442,7 @@ impl<'a> RawStrings<'a> {
     ///
     /// The leading stream is one value per string in every layout: its lengths
     /// where the strings are stored one each, its codes where they are pooled.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "decoding", feature = "unstable-v2"))]
     #[must_use]
     pub(crate) fn value_count(&self) -> u32 {
         match &self.encoding {
@@ -418,6 +454,7 @@ impl<'a> RawStrings<'a> {
     }
 
     /// Decode string property from its encoded column.
+    #[cfg(feature = "decoding")]
     pub fn decode(self, dec: &mut Decoder) -> MltResult<ParsedStrings<'a>> {
         let name = self.name;
         let presence = self.presence.decode_bits(dec)?;
@@ -486,6 +523,7 @@ impl<'a> RawStrings<'a> {
     }
 }
 
+#[cfg(feature = "decoding")]
 fn to_absolute_lengths(
     lengths: &[u32],
     presence: Option<&BitSlice<u8, Lsb0>>,
@@ -530,6 +568,7 @@ fn to_absolute_lengths(
     not(feature = "unstable-v2"),
     expect(unused_variables, reason = "only front coding allocates")
 )]
+#[cfg(feature = "decoding")]
 pub(crate) fn rebuild_dictionary<'d, 'l>(
     dict: DictLayout,
     lengths: &'l [u32],
@@ -548,6 +587,7 @@ pub(crate) fn rebuild_dictionary<'d, 'l>(
 
 /// A dictionary-coded column as its dictionary and one code per value, so that a few entries
 /// repeated over many values are never copied out.
+#[cfg(feature = "decoding")]
 fn decode_dictionary_strings<'a>(
     name: &'a str,
     dict_lengths: &[u32],
@@ -601,6 +641,7 @@ fn decode_dictionary_strings<'a>(
     })
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) fn encode_null_end(end: i32) -> i32 {
     -end - 1
 }
@@ -613,17 +654,20 @@ fn decode_end(end: i32) -> u32 {
     }
 }
 
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn checked_string_end(current_end: i32, byte_len: usize) -> MltResult<i32> {
     let byte_len = u32::try_from(byte_len)?;
     checked_absolute_end(current_end, byte_len)
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) fn checked_absolute_end(current_end: i32, delta: u32) -> MltResult<i32> {
     let delta = i32::try_from(delta)?;
     current_end.checked_add(delta).or_overflow()
 }
 
 impl<'a> RawSharedDict<'a> {
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn new(
         name: &'a str,
@@ -640,6 +684,7 @@ impl<'a> RawSharedDict<'a> {
     }
 
     /// Decode a shared-dictionary column into its decoded form.
+    #[cfg(feature = "decoding")]
     pub fn decode(self, dec: &mut Decoder) -> MltResult<ParsedSharedDict<'a>> {
         let prefix = self.name;
         let (data, dict_spans) = match self.encoding {
@@ -693,6 +738,7 @@ impl<'a> RawSharedDict<'a> {
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 pub(crate) fn encode_shared_dict_range(start: u32, end: u32) -> MltResult<DictRange> {
     Ok(DictRange {
         start: i32::try_from(start)?,
@@ -700,7 +746,7 @@ pub(crate) fn encode_shared_dict_range(start: u32, end: u32) -> MltResult<DictRa
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

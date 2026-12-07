@@ -8,9 +8,10 @@ use serde::ser::SerializeMap as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
-use crate::decoder::PropValueRef;
+use crate::PropValueRef;
+#[cfg(feature = "decoding")]
 use crate::{Decoder, LendingIterator, MltResult, ParsedLayer};
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 use crate::{
     HeightMode, ParsedLayer02, ZAxis,
     tile::{MValue, NestedValue},
@@ -27,6 +28,7 @@ pub struct FeatureCollection {
     pub features: Vec<Feature>,
 }
 
+#[cfg(feature = "decoding")]
 impl FeatureCollection {
     /// Convert already-decoded layers to a `GeoJSON` [`FeatureCollection`], consuming them.
     /// Pass the decoder that decoded them, so the copies count against the same budget.
@@ -107,7 +109,9 @@ impl FeatureCollection {
             ty: "FeatureCollection".into(),
         })
     }
+}
 
+impl FeatureCollection {
     pub fn equals(&self, other: &Self) -> Result<bool, serde_json::Error> {
         let self_val = normalize_tiny_floats(serde_json::to_value(self)?);
         let other_val = normalize_tiny_floats(serde_json::to_value(other)?);
@@ -438,7 +442,7 @@ pub fn f64_to_json(f: f64) -> Value {
 ///
 /// A feature with no values for a column has no property for it, the way a null
 /// property is left out.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 fn m_value_properties(
     layer: &ParsedLayer02<'_>,
     dec: &mut Decoder,
@@ -463,7 +467,7 @@ fn m_value_properties(
 }
 
 /// The layer's z axis and every feature's z coordinates in vertex order.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 fn z_values(layer: &ParsedLayer02<'_>) -> MltResult<(Option<ZAxis>, std::vec::IntoIter<Vec<i32>>)> {
     let geometry = layer.layer().geometry_values();
     let Some(axis) = geometry.z_axis() else {
@@ -476,7 +480,7 @@ fn z_values(layer: &ParsedLayer02<'_>) -> MltResult<(Option<ZAxis>, std::vec::In
 }
 
 /// Every feature's triangles if it is a mesh, as indices into its own vertices.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 fn mesh_triangles(
     layer: &ParsedLayer02<'_>,
     dec: &mut Decoder,
@@ -488,7 +492,7 @@ fn mesh_triangles(
 }
 
 /// Every feature's nested columns as JSON, one entry per column under its own name.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 fn nested_properties(
     layer: &ParsedLayer02<'_>,
     dec: &mut Decoder,
@@ -507,7 +511,7 @@ fn nested_properties(
 }
 
 /// One nested value as the JSON it stands for: an object, an array, a scalar or null.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 fn nested_to_json(value: &NestedValue) -> Value {
     match value {
         NestedValue::Leaf(leaf) => prop_to_json(leaf),
@@ -523,7 +527,7 @@ fn nested_to_json(value: &NestedValue) -> Value {
 }
 
 /// One scalar as JSON, a null value included.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 fn prop_to_json(value: &crate::PropValue) -> Value {
     use crate::PropValue as P;
     match value {
@@ -541,7 +545,7 @@ fn prop_to_json(value: &crate::PropValue) -> Value {
 }
 
 /// One feature's m-values as a JSON array, or [`None`] when it carries none.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 fn m_value_to_json(values: &MValue) -> Option<Value> {
     /// A present run, mapped value by value.
     macro_rules! array {
@@ -642,7 +646,7 @@ fn json_values_equal(a: &Value, b: &Value) -> bool {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use geo_types::{
         Coord, GeometryCollection, Line, LineString, MultiLineString, MultiPoint, MultiPolygon,

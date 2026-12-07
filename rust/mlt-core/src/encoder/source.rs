@@ -1,10 +1,13 @@
 //! The encoder's view of a layer: its features one at a time, however they are stored.
 
+#[cfg(feature = "full-encoding")]
 use std::{iter, slice};
 
 use fast_mvt::{MvtFeatureBuilder, MvtLayerBuilder};
 use geo::CoordsIter as _;
-use geo_types::{Coord, Geometry, Polygon};
+#[cfg(feature = "full-encoding")]
+use geo_types::Polygon;
+use geo_types::{Coord, Geometry};
 
 #[cfg(feature = "unstable-v2")]
 use crate::encoder::StagedValues;
@@ -33,6 +36,7 @@ pub(crate) trait LayerSource {
     fn coord_count(&self, feature: usize) -> usize;
     fn push_geometry(&self, feature: usize, geometry: &mut GeometryStager<'_>);
     /// The rings of each of the feature's polygons, exterior first, and none for points and lines.
+    #[cfg(feature = "full-encoding")]
     fn polygons(
         &self,
         feature: usize,
@@ -177,6 +181,7 @@ impl LayerSource for TileLayer {
         geometry.geom(&feature.geometry);
     }
 
+    #[cfg(feature = "full-encoding")]
     fn polygons(
         &self,
         feature: usize,

@@ -5,7 +5,7 @@ mod geotype;
 mod model;
 mod stager;
 mod streams;
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests;
 
 pub(crate) use geotype::coord_count;

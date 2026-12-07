@@ -1,14 +1,23 @@
 //! Vertex copies: runs of vertices written as a walk over earlier decoded vertices, forwards or backwards.
 
+#[cfg(feature = "full-encoding")]
 use rustc_hash::FxHashMap;
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
 use crate::MltError::MalformedPredictedVertices as Malformed;
-use crate::codecs::predicted::{Run, RunKind, write_varint};
+#[cfg(feature = "full-encoding")]
+use crate::codecs::predicted::write_varint;
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
+use crate::codecs::predicted::{Run, RunKind};
+#[cfg(feature = "decoding")]
 use crate::codecs::varint::parse_varint;
+#[cfg(feature = "decoding")]
 use crate::{Decoder, MltResult};
 
 /// One copy: `len` vertices from `dst` on, read from `dst - dist` on.
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CopyOp {
     pub dst: usize,
@@ -19,12 +28,15 @@ pub struct CopyOp {
 }
 
 /// The fewest vertices the encoder copies at once.
+#[cfg(feature = "full-encoding")]
 const MIN_LEN: usize = 2;
 
 /// How many earlier vertices at the same position the encoder tries per destination.
+#[cfg(feature = "full-encoding")]
 const CANDIDATES: usize = 32;
 
 /// The start and end of the non-empty ring that holds each vertex, or `None` outside rings.
+#[cfg(feature = "full-encoding")]
 fn ring_bounds(runs: &[Run], vertex_count: usize) -> Vec<Option<[usize; 2]>> {
     let mut bounds = vec![None; vertex_count];
     for run in runs.iter().filter(|r| r.kind == RunKind::Ring && r.len > 0) {
@@ -36,6 +48,7 @@ fn ring_bounds(runs: &[Run], vertex_count: usize) -> Vec<Option<[usize; 2]>> {
 }
 
 /// The source vertex after `s`, stepping within `ring` with wrap-around, or flat without.
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 fn step(s: usize, backward: bool, ring: Option<[usize; 2]>) -> Option<usize> {
     match (ring, backward) {
         (Some([start, end]), false) => Some(if s + 1 == end { start } else { s + 1 }),
@@ -46,11 +59,13 @@ fn step(s: usize, backward: bool, ring: Option<[usize; 2]>) -> Option<usize> {
 }
 
 /// The bytes `value` takes as a varint.
+#[cfg(feature = "full-encoding")]
 #[must_use]
 pub fn varint_len(value: usize) -> usize {
     1 + ((value | 1).bit_width() - 1).into_usize() / 7
 }
 
+#[cfg(feature = "full-encoding")]
 fn op_bytes(gap: usize, op: &CopyOp) -> usize {
     varint_len(gap) + varint_len(2 * op.dist + usize::from(op.backward)) + varint_len(op.len - 1)
 }
@@ -59,6 +74,7 @@ fn op_bytes(gap: usize, op: &CopyOp) -> usize {
 ///
 /// `saved` holds the residual bytes of each vertex.
 /// Each destination tries the latest few earlier vertices at its position, so planning is linear in the vertices.
+#[cfg(feature = "full-encoding")]
 #[must_use]
 pub fn plan<const D: usize>(vertices: &[i32], runs: &[Run], saved: &[usize]) -> Vec<CopyOp> {
     let n = saved.len();
@@ -129,6 +145,7 @@ pub fn plan<const D: usize>(vertices: &[i32], runs: &[Run], saved: &[usize]) -> 
 }
 
 /// Which of `vertex_count` vertices the ops write.
+#[cfg(feature = "full-encoding")]
 #[must_use]
 pub fn mask(ops: &[CopyOp], vertex_count: usize) -> Vec<bool> {
     let mut written = vec![false; vertex_count];
@@ -139,6 +156,7 @@ pub fn mask(ops: &[CopyOp], vertex_count: usize) -> Vec<bool> {
 }
 
 /// Appends `ops`, each as the varints `gap`, `dist << 1 | backward` and `len - 1`.
+#[cfg(feature = "full-encoding")]
 pub fn write_ops(ops: &[CopyOp], out: &mut Vec<u8>) {
     let mut end = 0;
     for op in ops {
@@ -149,6 +167,7 @@ pub fn write_ops(ops: &[CopyOp], out: &mut Vec<u8>) {
     }
 }
 
+#[cfg(feature = "decoding")]
 fn parse_op(ops: &[u8], end: usize, vertex_count: usize) -> MltResult<(&[u8], CopyOp)> {
     let (ops, gap) = parse_varint::<u32>(ops)?;
     let (ops, source) = parse_varint::<u32>(ops)?;
@@ -182,6 +201,7 @@ fn parse_op(ops: &[u8], end: usize, vertex_count: usize) -> MltResult<(&[u8], Co
 }
 
 /// Replays copy ops while the vertices are decoded in order.
+#[cfg(feature = "decoding")]
 pub struct Copier<'a> {
     ops: &'a [u8],
     vertex_count: usize,
@@ -196,8 +216,10 @@ pub struct Copier<'a> {
     ring: Option<[usize; 2]>,
 }
 
+#[cfg(feature = "decoding")]
 impl<'a> Copier<'a> {
     /// A copier over `ops` for `vertex_count` vertices in `runs`.
+    #[cfg(feature = "decoding")]
     pub fn new(
         ops: &'a [u8],
         runs: &[Run],
@@ -230,6 +252,7 @@ impl<'a> Copier<'a> {
         Ok(copier)
     }
 
+    #[cfg(feature = "decoding")]
     fn read_next(&mut self, end: usize) -> MltResult<()> {
         if self.ops.is_empty() {
             self.next = usize::MAX;
@@ -244,18 +267,21 @@ impl<'a> Copier<'a> {
     }
 
     /// The first vertex of the next op, or `usize::MAX` when none is left.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn next(&self) -> usize {
         self.next
     }
 
     /// Whether an op writes a vertex before `end` from the next vertex on.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn copies_before(&self, end: usize) -> bool {
         self.remaining > 0 || self.next < end
     }
 
     /// Writes the vertices of `vertices` from `i` on that one op covers and returns how many.
+    #[cfg(feature = "decoding")]
     #[inline]
     pub fn copies<T: Copy>(&mut self, i: usize, vertices: &mut [T]) -> MltResult<usize> {
         if self.remaining == 0 {
@@ -282,6 +308,7 @@ impl<'a> Copier<'a> {
         Ok(count)
     }
 
+    #[cfg(feature = "decoding")]
     fn start(&mut self, i: usize) -> MltResult<()> {
         let Some(op) = self.pending else {
             return Err(Malformed("copy past the last vertex"));
@@ -299,7 +326,7 @@ impl<'a> Copier<'a> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use proptest::prelude::*;
     use rstest::rstest;

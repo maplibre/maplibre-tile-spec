@@ -1,3 +1,4 @@
+#[cfg(feature = "full-encoding")]
 use crate::DictRange;
 
 /// Staged property column (encode-side, fully owned).
@@ -27,6 +28,7 @@ pub enum StagedProperty {
     OptF32(StagedOptScalar<f32>),
     OptF64(StagedOptScalar<f64>),
     OptStr(StagedStrings),
+    #[cfg(feature = "full-encoding")]
     SharedDict(StagedSharedDict),
 }
 
@@ -53,6 +55,7 @@ impl StagedProperty {
             Self::OptU64(s) => s.presence.len(),
             Self::OptF32(s) => s.presence.len(),
             Self::OptF64(s) => s.presence.len(),
+            #[cfg(feature = "full-encoding")]
             Self::SharedDict(s) => s.feature_count(),
         }
     }
@@ -90,6 +93,7 @@ pub struct StagedStrings {
 }
 
 /// Owned shared-dictionary column prepared for encoding.
+#[cfg(feature = "full-encoding")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StagedSharedDict {
     pub(crate) prefix: String,
@@ -98,6 +102,7 @@ pub struct StagedSharedDict {
 }
 
 /// A single child within a staged shared-dictionary column.
+#[cfg(feature = "full-encoding")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StagedSharedDictItem {
     pub(crate) suffix: String,

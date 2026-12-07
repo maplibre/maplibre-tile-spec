@@ -9,6 +9,7 @@ pub enum PhysicalEncoder {
     /// Preferred, tends to produce the best compression ratio and decoding performance.
     ///
     /// Does not support u64/i64 integers
+    #[cfg(feature = "full-encoding")]
     FastPFOR,
     /// Every value in the same number of bits, which a leading width byte names.
     /// Only v2 has a code for it, so a v1 stream stores the values as varints instead.

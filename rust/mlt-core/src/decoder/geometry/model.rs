@@ -24,6 +24,10 @@ pub struct RawGeometry<'a> {
 
 /// Which vertex a section's triangle index `0` names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub(crate) enum IndexBase {
     /// The first vertex of the index's own feature, as v1 stores it.
     Feature,
@@ -38,6 +42,10 @@ pub(crate) enum IndexBase {
 /// its [layer header byte](crate::decoder::LayerHeader02), which is all a layer of
 /// a single geometry type has to say.
 #[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub enum GeoTypes<'a> {
     /// The leading stream of the section, one value per feature.
     Stream(RawStream<'a>),

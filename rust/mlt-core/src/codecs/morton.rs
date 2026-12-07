@@ -1,10 +1,20 @@
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use geo_types::Coord;
+#[cfg(feature = "decoding")]
 use wide::u32x8;
 
+#[cfg(feature = "decoding")]
+use crate::Decoder;
+#[cfg(feature = "simple-encoding")]
+use crate::MltError;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::MltResult;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::decoder::Morton;
+#[cfg(feature = "simple-encoding")]
 use crate::encoder::model::CurveParams;
-use crate::{Decoder, MltError, MltResult};
 
+#[cfg(feature = "decoding")]
 const LANES: usize = 8;
 
 // ── Bit interleaving ─────────────────────────────────────────────────────────
@@ -14,6 +24,7 @@ const LANES: usize = 8;
 /// Even bit positions (0, 2, 4, …) encode `x`; odd positions (1, 3, 5, …)
 /// encode `y`. Spatially adjacent `(x, y)` pairs produce numerically
 /// adjacent codes, giving Z-order locality when used as a sort key.
+#[cfg(feature = "simple-encoding")]
 #[must_use]
 #[inline]
 pub fn interleave_bits(coord: Coord<u32>) -> u32 {
@@ -36,7 +47,7 @@ pub fn interleave_bits(coord: Coord<u32>) -> u32 {
 }
 
 /// Interleave two 32-bit values into a 64-bit Morton code, `even` on the even bits and `odd` on the odd bits.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
 #[must_use]
 #[inline]
 pub fn interleave_u32(even: u32, odd: u32) -> u64 {
@@ -44,14 +55,14 @@ pub fn interleave_u32(even: u32, odd: u32) -> u64 {
 }
 
 /// Split a 64-bit Morton code back into its even-bit and odd-bit values.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 #[must_use]
 #[inline]
 pub fn deinterleave_u64(code: u64) -> (u32, u32) {
     (compact_u64(code), compact_u64(code >> 1))
 }
 
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
 fn spread_u32(value: u32) -> u64 {
     let mut s = u64::from(value);
     s = (s | (s << 16)) & 0x0000_FFFF_0000_FFFF;
@@ -62,7 +73,7 @@ fn spread_u32(value: u32) -> u64 {
     s
 }
 
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 fn compact_u64(code: u64) -> u32 {
     let mut c = code & 0x5555_5555_5555_5555;
     c = (c | (c >> 1)) & 0x3333_3333_3333_3333;
@@ -85,6 +96,7 @@ fn compact_u64(code: u64) -> u32 {
 /// sufficient for any tile coordinate system with extent ≤ 65 535.
 #[must_use]
 #[inline]
+#[cfg(feature = "simple-encoding")]
 pub fn morton_sort_key(c: Coord<i32>, params: CurveParams) -> u32 {
     debug_assert!(params.bits >= 1);
     #[expect(
@@ -103,6 +115,7 @@ pub fn morton_sort_key(c: Coord<i32>, params: CurveParams) -> u32 {
 }
 
 // ── Encoder ─────────────────────────────────────────────────────────────────
+#[cfg(feature = "simple-encoding")]
 impl Morton {
     /// Compute `ZOrderCurve` parameters from the vertex value range.
     ///
@@ -146,6 +159,7 @@ impl Morton {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl Morton {
     /// Decode a single Morton code to a `Coord<i32>`, applying `shift`.
     #[inline]
@@ -231,7 +245,7 @@ impl Morton {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
 
     use rstest::rstest;

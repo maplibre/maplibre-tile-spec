@@ -16,42 +16,73 @@
 //! [`StreamMeta`] itself is a format-independent in-memory descriptor (see `model.rs`), so other layer
 //! formats can parse into / write from the same types with their own header codec.
 
+#[cfg(feature = "simple-encoding")]
 use std::io;
 
+#[cfg(feature = "simple-encoding")]
 use integer_encoding::VarIntWriter as _;
 use num_enum::TryFromPrimitive;
+#[cfg(feature = "decoding")]
 use usize_cast::IntoUsize as _;
 
-use crate::MltError::{ParsingStreamType, UnsupportedLogicalEncoding};
+#[cfg(all(
+    any(feature = "decoding", feature = "unstable-v2"),
+    any(feature = "decoding", feature = "simple-encoding")
+))]
+use crate::MltError;
+#[cfg(feature = "decoding")]
+use crate::MltError::ParsingStreamType;
+#[cfg(feature = "simple-encoding")]
+use crate::MltError::UnsupportedLogicalEncoding;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::MltResult;
+#[cfg(feature = "decoding")]
 use crate::codecs::varint::parse_varint;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::decoder::{
-    BoolLogical, DictionaryType, FastPForKind, FloatLogical, IntEncoding, IntLogical, LengthType,
-    LogicalCombination, LogicalEncoding, LogicalTechnique, Morton, OffsetType, PhysicalEncoding,
-    RawStream, RleMeta, StreamMeta, StreamType, ValueKind, VertexLogical,
+    BoolLogical, FastPForKind, FloatLogical, IntLogical, LogicalCombination, LogicalEncoding,
+    PhysicalEncoding, RleMeta, StreamMeta, StreamType, VertexLogical,
 };
+#[cfg(feature = "decoding")]
+use crate::decoder::{
+    DictionaryType, IntEncoding, LengthType, LogicalTechnique, Morton, OffsetType, RawStream,
+    ValueKind,
+};
+#[cfg(feature = "decoding")]
 use crate::errors::{AsMltError as _, fail_if_invalid_stream_size};
-use crate::utils::{BinarySerializer as _, parse_u8, take};
-use crate::{MltError, MltRefResult, MltResult, Parser};
+#[cfg(feature = "simple-encoding")]
+use crate::utils::BinarySerializer as _;
+#[cfg(feature = "decoding")]
+use crate::utils::{parse_u8, take};
+#[cfg(feature = "decoding")]
+use crate::{MltRefResult, Parser};
 
 /// Mask of the `stream_type` byte holding the [`CategoryField`].
+#[cfg(feature = "decoding")]
 pub(crate) const CATEGORY_MASK: u8 = 0b1111_0000;
 
 /// Mask of the `stream_type` byte holding the subtype.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) const SUBTYPE_MASK: u8 = 0b0000_1111;
 
 /// Mask of the encoding byte holding the primary [`LogicalTechnique`].
+#[cfg(feature = "decoding")]
 pub(crate) const LOGICAL1_MASK: u8 = 0b1110_0000;
 
 /// Mask of the encoding byte holding the secondary [`LogicalTechnique`].
+#[cfg(feature = "decoding")]
 pub(crate) const LOGICAL2_MASK: u8 = 0b0001_1100;
 
 /// Distance between the primary logical field and the secondary one.
+#[cfg(feature = "decoding")]
 const LOGICAL2_SHIFT: u32 = 3;
 
 /// Mask of the encoding byte holding both logical fields, i.e. a [`LogicalCombination`].
+#[cfg(feature = "decoding")]
 const LOGICAL_MASK: u8 = LOGICAL1_MASK | LOGICAL2_MASK;
 
 /// Mask of the encoding byte holding the [`PhysicalEncoding`].
+#[cfg(feature = "decoding")]
 pub(crate) const PHYSICAL_MASK: u8 = 0b0000_0011;
 
 /// Physical field of the encoding byte, already masked into place.
@@ -64,6 +95,7 @@ pub(crate) enum PhysicalField {
     VarInt = 0b0000_0010,
 }
 
+#[cfg(feature = "decoding")]
 impl PhysicalField {
     /// Read the physical field, for a caller that names the bits rather than decodes them.
     pub(crate) fn parse(encoding_byte: u8) -> MltResult<Self> {
@@ -73,6 +105,7 @@ impl PhysicalField {
 }
 
 /// Category field (bits 7-4 of the `stream_type` byte), already shifted into place.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, Copy, PartialEq, TryFromPrimitive)]
 #[repr(u8)]
 enum CategoryField {
@@ -86,6 +119,7 @@ enum CategoryField {
 ///
 /// Combinations that are not legal on the wire are reported as [`MltError::InvalidLogicalEncodings`]
 /// naming both fields, so decompose the byte again on that path.
+#[cfg(feature = "decoding")]
 fn parse_logical(encoding_byte: u8) -> MltResult<LogicalCombination> {
     LogicalCombination::try_from(encoding_byte & LOGICAL_MASK).or_else(|_| {
         let primary = LogicalTechnique::parse(encoding_byte & LOGICAL1_MASK)?;
@@ -95,6 +129,7 @@ fn parse_logical(encoding_byte: u8) -> MltResult<LogicalCombination> {
 }
 
 /// Read the physical field of the encoding byte, v1 coding `FastPFor` as 256-value big-endian blocks.
+#[cfg(feature = "decoding")]
 fn parse_physical(encoding_byte: u8) -> MltResult<PhysicalEncoding> {
     Ok(match PhysicalField::parse(encoding_byte)? {
         PhysicalField::None => PhysicalEncoding::None,
@@ -104,6 +139,7 @@ fn parse_physical(encoding_byte: u8) -> MltResult<PhysicalEncoding> {
 }
 
 /// Assemble the encoding byte from its logical and physical fields.
+#[cfg(feature = "simple-encoding")]
 fn encoding_byte(logical: LogicalCombination, physical: PhysicalEncoding) -> MltResult<u8> {
     let field = match physical {
         PhysicalEncoding::None => PhysicalField::None,
@@ -128,6 +164,7 @@ fn encoding_byte(logical: LogicalCombination, physical: PhysicalEncoding) -> Mlt
 }
 
 /// Parse the v1 `stream_type` byte: category in the high nibble, subtype in the low nibble.
+#[cfg(feature = "decoding")]
 fn stream_type_from_byte(value: u8) -> Option<StreamType> {
     let category = CategoryField::try_from(value & CATEGORY_MASK).ok()?;
     let subtype = value & SUBTYPE_MASK;
@@ -145,6 +182,7 @@ fn stream_type_from_byte(value: u8) -> Option<StreamType> {
 }
 
 /// Serialize to the v1 `stream_type` byte.
+#[cfg(feature = "simple-encoding")]
 fn stream_type_to_byte(stream_type: StreamType) -> u8 {
     let (category, subtype) = match stream_type {
         StreamType::Present => (CategoryField::Present, 0),
@@ -161,6 +199,7 @@ fn stream_type_to_byte(stream_type: StreamType) -> u8 {
 
 /// The kind of values a v1 stream holds.
 /// The stream type byte fixes it for everything but a column's data stream, where the caller's column type decides.
+#[cfg(feature = "decoding")]
 fn kind_of(stream_type: StreamType, hint: ValueKind) -> ValueKind {
     match stream_type {
         StreamType::Present => ValueKind::Bool,
@@ -178,6 +217,7 @@ fn kind_of(stream_type: StreamType, hint: ValueKind) -> ValueKind {
 /// Returns the stream metadata and the size of the payload in bytes. Reserves an
 /// upper-bound estimate of decoded bytes (`num_values * 8`) on the parser for all
 /// stream types. RLE uses `num_rle_values * 8` since that is the actual expanded count.
+#[cfg(feature = "decoding")]
 pub(crate) fn parse_stream_meta<'a>(
     input: &'a [u8],
     hint: ValueKind,
@@ -278,6 +318,7 @@ pub(crate) fn parse_stream_meta<'a>(
 ///
 /// If `is_bool` is true, the RLE `runs` / `num_rle_values` varints are omitted
 /// (the reader derives them from context, as boolean streams always do).
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn write_stream_meta<W: io::Write>(
     meta: &StreamMeta,
     writer: &mut W,
@@ -387,6 +428,7 @@ pub(crate) fn write_stream_meta<W: io::Write>(
 }
 
 /// Parse one v1 stream (header + data), whose data stream holds `hint` values.
+#[cfg(feature = "decoding")]
 pub(crate) fn parse_stream<'a>(
     input: &'a [u8],
     hint: ValueKind,
@@ -396,6 +438,7 @@ pub(crate) fn parse_stream<'a>(
 }
 
 /// Parse `count` consecutive v1 streams, whose data streams hold `hint` values.
+#[cfg(feature = "decoding")]
 pub(crate) fn parse_multiple_streams<'a>(
     mut input: &'a [u8],
     count: usize,
@@ -412,6 +455,7 @@ pub(crate) fn parse_multiple_streams<'a>(
 }
 
 /// Parse one v1 boolean stream (header + data), deriving RLE parameters from context.
+#[cfg(feature = "decoding")]
 pub(crate) fn parse_bool_stream<'a>(
     input: &'a [u8],
     parser: &mut Parser,
@@ -423,6 +467,7 @@ pub(crate) fn parse_bool_stream<'a>(
 /// If `is_bool` is true, compute RLE parameters for boolean streams
 /// automatically instead of reading them from the input.
 /// For RLE streams with `VarInt` data, validates that run lengths sum to `num_rle_values`.
+#[cfg(feature = "decoding")]
 fn parse_stream_internal<'a>(
     input: &'a [u8],
     hint: ValueKind,
@@ -458,6 +503,7 @@ fn parse_stream_internal<'a>(
 }
 
 /// Validate RLE stream data: first `runs` varints must sum to `num_rle_values`.
+#[cfg(feature = "decoding")]
 fn validate_rle_varint_stream(data: &[u8], runs: u32, num_rle_values: u32) -> MltResult<()> {
     let mut rest = data;
     let mut sum: u64 = 0;
@@ -473,7 +519,7 @@ fn validate_rle_varint_stream(data: &[u8], runs: u32, num_rle_values: u32) -> Ml
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

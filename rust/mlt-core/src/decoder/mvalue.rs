@@ -5,11 +5,16 @@ use std::ops::Range;
 
 use bitvec::order::Lsb0;
 use bitvec::slice::BitSlice;
+#[cfg(feature = "decoding")]
 use compact_str::CompactString;
 
 use crate::decoder::{GeometryValues, ParsedStrings, RawFloats, RawScalar, RawStrings};
-use crate::tile::{MValue, MValueScope, PropKind};
-use crate::{Decode, DecodeState, Decoder, Lazy, MltError, MltResult};
+#[cfg(feature = "decoding")]
+use crate::tile::MValue;
+use crate::tile::{MValueScope, PropKind};
+#[cfg(feature = "decoding")]
+use crate::{Decode, Decoder};
+use crate::{DecodeState, Lazy, MltError, MltResult};
 
 /// An m-value column, parameterized by decode state.
 pub type MValueColumn<'a, S = Lazy> =
@@ -39,6 +44,10 @@ impl RawMValue<'_> {
     reason = "boxing the string streams would add an allocation per string column"
 )]
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub(crate) enum RawMValueData<'a> {
     Bool(RawScalar<'a>),
     I8(RawScalar<'a>),
@@ -119,6 +128,7 @@ impl MValues<'_> {
     ///
     /// `span` comes from [`ParsedMValue::spans`], so it is already within range;
     /// a span that is not is reported rather than panicked on.
+    #[cfg(feature = "decoding")]
     pub(crate) fn row(&self, name: &str, span: Option<Range<usize>>) -> MltResult<MValue> {
         let Some(span) = span else {
             return Ok(MValue::null(self.kind()));
@@ -157,6 +167,7 @@ impl MValues<'_> {
     }
 
     /// The heap bytes a row of this column takes, for the decoder's budget.
+    #[cfg(feature = "decoding")]
     pub(crate) fn row_bytes(&self, span: &Range<usize>) -> usize {
         match self {
             Self::Str(v) => span
@@ -194,6 +205,7 @@ impl<'a> ParsedMValue<'a> {
     }
 
     /// Take the values out, which a nested leaf does since it keeps its own presence.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn into_values(self) -> MValues<'a> {
         self.values
@@ -290,6 +302,7 @@ impl Iterator for MValueSpans<'_> {
 
 impl ExactSizeIterator for MValueSpans<'_> {}
 
+#[cfg(feature = "decoding")]
 impl<'a> Decode<ParsedMValue<'a>> for RawMValue<'a> {
     /// Decode into a [`ParsedMValue`], charging `dec` for every heap allocation.
     ///
@@ -301,6 +314,7 @@ impl<'a> Decode<ParsedMValue<'a>> for RawMValue<'a> {
     }
 }
 
+#[cfg(feature = "decoding")]
 impl<'a> RawMValueData<'a> {
     /// Decode into a [`ParsedMValue`] whose values run over `scope`, charging `dec` for every
     /// heap allocation.
@@ -352,12 +366,14 @@ impl<'a> RawMValueData<'a> {
 }
 
 impl RawMValue<'_> {
+    #[cfg(feature = "decoding")]
     pub(crate) fn storage(&self) -> Option<crate::decoder::ColumnStorage> {
         self.data.storage()
     }
 }
 
 impl RawMValueData<'_> {
+    #[cfg(feature = "decoding")]
     pub(crate) fn storage(&self) -> Option<crate::decoder::ColumnStorage> {
         match self {
             Self::Str(column) => Some(column.storage()),
@@ -374,7 +390,7 @@ impl RawMValueData<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use geo_types::{Coord, Geometry, LineString};
 

@@ -1,9 +1,14 @@
 //! Memory-limit enforcement shared by every layer format.
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::errors::AsMltError as _;
-use crate::{Layer, MltError, MltResult, ParsedLayer};
+#[cfg(feature = "decoding")]
+use crate::{Layer, ParsedLayer};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::{MltError, MltResult};
 
 /// Default memory budget: 64 MiB.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const DEFAULT_MAX_BYTES: u32 = 64 * 1024 * 1024;
 
 /// Stateful decoder that enforces a per-tile memory budget during decoding.
@@ -11,10 +16,12 @@ const DEFAULT_MAX_BYTES: u32 = 64 * 1024 * 1024;
 /// Pass a `Decoder` to every `raw.decode()` / `into_tile()` call and to `from_bytes`-style parsers.
 /// Each method charges the budget before performing heap allocations, so the total heap used never exceeds `max_bytes` (in bytes).
 /// The total of `sizes`, saturating.
+#[cfg(feature = "decoding")]
 pub(crate) fn sum_bytes(sizes: impl Iterator<Item = usize>) -> usize {
     sizes.fold(0, usize::saturating_add)
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Decoder {
     /// Keep track of the memory used when decoding a tile: raw->parsed transition
@@ -27,8 +34,11 @@ pub struct Decoder {
     pub(crate) buffer_u64: Vec<u64>,
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Decoder {
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     /// Create a decoder with a custom memory budget (in bytes).
+    #[cfg(any(feature = "decoding", feature = "unstable-v2"))]
     #[must_use]
     pub fn with_max_size(max_bytes: u32) -> Self {
         Self {
@@ -37,6 +47,7 @@ impl Decoder {
         }
     }
 
+    #[cfg(feature = "decoding")]
     pub fn decode_all<'a>(
         &mut self,
         layers: impl IntoIterator<Item = Layer<'a>>,
@@ -49,6 +60,7 @@ impl Decoder {
 
     /// Allocate a `Vec<T>` with the given capacity, charging the decoder's budget for `capacity * size_of::<T>()` bytes.
     /// Use this instead of `Vec::with_capacity` in decode paths.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[inline]
     pub(crate) fn alloc<T>(&mut self, capacity: usize) -> MltResult<Vec<T>> {
         let bytes = capacity.checked_mul(size_of::<T>()).or_overflow()?;
@@ -59,25 +71,30 @@ impl Decoder {
 
     /// Charge the budget for `size` raw bytes.
     /// Prefer [`consume_items`][Self::consume_items] when charging for a known-type collection.
+    #[cfg(feature = "decoding")]
     #[inline]
     pub(crate) fn consume(&mut self, size: u32) -> MltResult<()> {
         self.budget.consume(size)
     }
 
     /// Charge the budget for `bytes` of copies, saturating at the largest charge.
+    #[cfg(feature = "decoding")]
     #[inline]
     pub(crate) fn consume_copies(&mut self, bytes: usize) -> MltResult<()> {
         self.budget
             .consume(u32::try_from(bytes).unwrap_or(u32::MAX))
     }
 
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     /// Charge the budget for `count` items of type `T` (`count * size_of::<T>()` bytes).
+    #[cfg(any(feature = "decoding", feature = "unstable-v2"))]
     #[inline]
     pub(crate) fn consume_items<T>(&mut self, count: usize) -> MltResult<()> {
         let bytes = count.checked_mul(size_of::<T>()).or_overflow()?;
         self.budget.consume(u32::try_from(bytes).or_overflow()?)
     }
 
+    #[cfg(feature = "decoding")]
     #[inline]
     pub(crate) fn adjust(&mut self, adjustment: u32) {
         self.budget.adjust(adjustment);
@@ -90,6 +107,7 @@ impl Decoder {
     ///
     /// Returns an error if the vector grew beyond `alloc_size` (malformed input caused more items
     /// than declared). Subtracts `(alloc_size - buf.len()) * size_of::<T>()` from the budget.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[inline]
     pub(crate) fn adjust_alloc<T>(&mut self, buf: &[T], alloc_size: usize) -> MltResult<()> {
         if buf.len() > alloc_size {
@@ -107,6 +125,7 @@ impl Decoder {
         Ok(())
     }
 
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub fn consumed(&self) -> u32 {
         self.budget.consumed()
@@ -125,6 +144,7 @@ impl Decoder {
     /// still alive makes the budget enforceable only per-tile and can bypass
     /// the stronger guarantee that total live heap tracked by this decoder
     /// never exceeds the configured maximum.
+    #[cfg(feature = "decoding")]
     pub fn reset_budget(&mut self) {
         self.budget.reset();
     }
@@ -144,11 +164,13 @@ impl Decoder {
 /// // Or with a custom limit:
 /// let mut parser = Parser::with_max_size(64 * 1024 * 1024);
 /// ```
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Parser {
     budget: MemBudget,
 }
 
+#[cfg(feature = "decoding")]
 impl Parser {
     /// Create a parser with a custom memory budget (in bytes).
     #[must_use]
@@ -184,7 +206,7 @@ impl Parser {
 
 /// A presence field that is not a bitmap is built rather than borrowed, so what it builds
 /// is charged here before it is allocated - a few bytes of runs can name any feature count.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 impl crate::codecs::presence_coding::PresenceBudget for Parser {
     fn reserve_bits(&mut self, count: u32) -> MltResult<()> {
         self.reserve(count.div_ceil(8))
@@ -193,13 +215,14 @@ impl crate::codecs::presence_coding::PresenceBudget for Parser {
 
 /// A bitfield that is not a bitmap is built rather than borrowed, so a `Bool` stream charges
 /// what it builds to the decoder before it allocates it.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 impl crate::codecs::presence_coding::PresenceBudget for Decoder {
     fn reserve_bits(&mut self, count: u32) -> MltResult<()> {
         self.consume(count.div_ceil(8))
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct MemBudget {
     /// Hard ceiling: total decoded bytes may not exceed this value.
@@ -208,6 +231,7 @@ struct MemBudget {
     pub bytes_used: u32,
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Default for MemBudget {
     /// Create a decoder with the default 64 MiB memory budget.
     fn default() -> Self {
@@ -215,8 +239,10 @@ impl Default for MemBudget {
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl MemBudget {
     /// Create a decoder with a custom memory budget (in bytes).
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     fn with_max_size(max_bytes: u32) -> Self {
         Self {
@@ -226,12 +252,14 @@ impl MemBudget {
     }
 
     /// Adjust previous consumption by `- adjustment` bytes.  Will panic if used incorrectly.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[inline]
     fn adjust(&mut self, adjustment: u32) {
         self.bytes_used = self.bytes_used.checked_sub(adjustment).unwrap();
     }
 
     /// Take `size` bytes from the allocation budget. Call this before the actual allocation.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[inline]
     fn consume(&mut self, size: u32) -> MltResult<()> {
         let accumulator = &mut self.bytes_used;
@@ -248,6 +276,7 @@ impl MemBudget {
         }
     }
 
+    #[cfg(feature = "decoding")]
     fn consumed(&self) -> u32 {
         self.bytes_used
     }
@@ -256,6 +285,7 @@ impl MemBudget {
     ///
     /// Callers must ensure that allocations accounted for by the previous
     /// window are no longer live before resetting.
+    #[cfg(feature = "decoding")]
     fn reset(&mut self) {
         self.bytes_used = 0;
     }

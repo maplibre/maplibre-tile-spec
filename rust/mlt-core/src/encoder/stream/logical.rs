@@ -56,7 +56,7 @@ pub enum LogicalEncoder {
     // FIXME: add more of the LogicalEncoding strategies
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
 
     use proptest::prelude::*;

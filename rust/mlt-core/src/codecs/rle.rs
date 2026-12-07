@@ -1,9 +1,13 @@
+#[cfg(feature = "simple-encoding")]
 use num_traits::PrimInt;
+#[cfg(feature = "decoding")]
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
 use crate::{Decoder, MltError, MltResult};
 
 /// Generic run-length encode: returns `(run_lengths, values)`.
+#[cfg(feature = "simple-encoding")]
 #[must_use]
 pub fn encode_rle<T: PrimInt>(data: &[T]) -> (Vec<T>, Vec<T>) {
     if data.is_empty() {
@@ -37,6 +41,7 @@ pub fn encode_rle<T: PrimInt>(data: &[T]) -> (Vec<T>, Vec<T>) {
 /// Format: control byte determines the run type:
 /// - `control >= 128`: literal run of `(256 - control)` bytes follow
 /// - `control < 128`: repeating run of `(control + 3)` copies of the next byte
+#[cfg(feature = "simple-encoding")]
 pub fn encode_byte_rle<'a>(data: &[u8], target: &'a mut Vec<u8>) -> &'a [u8] {
     target.clear();
     let mut pos = 0;
@@ -96,6 +101,7 @@ pub fn encode_byte_rle<'a>(data: &[u8], target: &'a mut Vec<u8>) -> &'a [u8] {
 /// Format: control byte determines the run type:
 /// - `control >= 128`: literal run of `(256 - control)` bytes follow
 /// - `control < 128`: repeating run of `(control + 3)` copies of the next byte
+#[cfg(feature = "decoding")]
 pub fn decode_byte_rle(input: &[u8], num_bytes: usize, dec: &mut Decoder) -> MltResult<Vec<u8>> {
     let mut output = dec.alloc(num_bytes)?;
     let mut pos = 0;
@@ -127,7 +133,7 @@ pub fn decode_byte_rle(input: &[u8], num_bytes: usize, dec: &mut Decoder) -> Mlt
     Ok(output)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use proptest::prelude::*;
 

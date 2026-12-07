@@ -30,13 +30,14 @@ use crate::decoder::{
     LayerHeader02, LayerLayout, LengthType, LogicalEncoding, NodeKind02, NodePresence, NodeType02,
     PhysicalEncoding, Presence02, StreamMeta, StreamType, ValueType02,
 };
+#[cfg(feature = "full-encoding")]
+use crate::encoder::StagedSharedDictItem;
 use crate::encoder::geometry::encode02::{Outlines, encode_geometry02};
 use crate::encoder::model::{StagedLayer, StrAt, StreamCtx};
 use crate::encoder::nested::RowShapes;
 use crate::encoder::{
     Codecs, Encoder, StagedId, StagedInterior, StagedLeaf, StagedMValue, StagedNested, StagedNode,
-    StagedOptScalar, StagedProperty, StagedSharedDictItem, StagedStrings, StagedValues,
-    write_stream_payload,
+    StagedOptScalar, StagedProperty, StagedStrings, StagedValues, write_stream_payload,
 };
 use crate::utils::BinarySerializer as _;
 use crate::{MValueScope, MltError, MltResult};
@@ -190,6 +191,7 @@ fn column_masks<'a>(
             // A shared dictionary holds no values of its own, but each of its
             // children is null on its own features, so each is a sharer in its
             // own right - listed here, where its parent column sits.
+            #[cfg(feature = "full-encoding")]
             D::SharedDict(v) => v
                 .items
                 .iter()
@@ -524,6 +526,7 @@ fn write_prop02(
                 codecs.write_str_col02(v, StrAt::flat(&v.name), enc)
             })
         }
+        #[cfg(feature = "full-encoding")]
         D::SharedDict(v) => codecs.write_shared_dict02(v, shared, enc),
     }
 }
@@ -1048,7 +1051,7 @@ fn write_leaf02(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use compact_str::CompactString;
 

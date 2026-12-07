@@ -5,16 +5,19 @@ use geo_types::{
 };
 use usize_cast::IntoUsize as _;
 
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", feature = "decoding"))]
 use crate::Decoder;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::MltError::IntegerOverflow;
 use crate::MltError::{
-    GeometryIndexOutOfBounds, GeometryOutOfBounds, GeometryVertexOutOfBounds, IntegerOverflow,
-    NoGeometryOffsets, NoPartOffsets, NoRingOffsets,
+    GeometryIndexOutOfBounds, GeometryOutOfBounds, GeometryVertexOutOfBounds, NoGeometryOffsets,
+    NoPartOffsets, NoRingOffsets,
 };
 #[cfg(feature = "unstable-v2")]
 use crate::MltError::{ZAlreadySet, ZVertexCountMismatch};
 use crate::MltResult;
 use crate::decoder::{GeometryLayout, GeometryType, GeometryValues};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::errors::AsMltError as _;
 #[cfg(feature = "unstable-v2")]
 use crate::tile::{MValueScope, ZAxis};
@@ -218,6 +221,7 @@ impl GeometryValues {
     }
 
     /// The first vertex of every polygon feature, which a v1 triangle index counts from.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     fn polygon_vertex_starts(&self) -> impl Iterator<Item = MltResult<u32>> {
         self.vector_types
             .iter()
@@ -230,6 +234,7 @@ impl GeometryValues {
     }
 
     /// Replace each polygon feature's triangle indices with `shift(index, first_vertex)`.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     fn rebase_indices(&mut self, shift: impl Fn(u32, u32) -> Option<u32>) -> MltResult<()> {
         let Some(mut indices) = self.index_buffer.take() else {
             return Ok(());
@@ -264,11 +269,13 @@ impl GeometryValues {
     }
 
     /// Turn v1's per-feature triangle indices into the layer-wide ones this type holds.
+    #[cfg(feature = "decoding")]
     pub(crate) fn rebase_indices_to_layer(&mut self) -> MltResult<()> {
         self.rebase_indices(u32::checked_add)
     }
 
     /// Turn the layer-wide triangle indices this type holds into v1's per-feature ones.
+    #[cfg(feature = "simple-encoding")]
     pub(crate) fn rebase_indices_to_feature(&mut self) -> MltResult<()> {
         self.rebase_indices(u32::checked_sub)
     }
@@ -477,7 +484,7 @@ impl GeometryValues {
 
     /// The triangles of feature `index`, each corner counted from the feature's first vertex,
     /// or [`None`] when it is not a mesh.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "decoding", feature = "unstable-v2"))]
     pub(crate) fn local_mesh_triangles(
         &self,
         index: usize,

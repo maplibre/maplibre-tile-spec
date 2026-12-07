@@ -879,6 +879,7 @@ impl LayerSource for LayerWriter<'_> {
         }
     }
 
+    #[cfg(feature = "full-encoding")]
     fn polygons(
         &self,
         feature: usize,
@@ -1043,7 +1044,7 @@ fn len32(len: usize) -> MltResult<u32> {
     u32::try_from(len).map_err(|_| MltError::IntegerOverflow)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use geo_types::{Geometry, Point};
 

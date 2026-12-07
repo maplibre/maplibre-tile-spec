@@ -15,7 +15,7 @@ use enum_dispatch::enum_dispatch;
 use crate::decoder::Alp;
 use crate::decoder::RawStream;
 use crate::utils::PresentValues;
-use crate::{DecodeState, Lazy, PropKind};
+use crate::{Analyze, DecodeState, Lazy, PropKind, StatType};
 
 /// Property column representation, parameterized by decode state.
 ///
@@ -33,6 +33,7 @@ pub struct RawScalar<'a> {
 }
 
 impl<'a> RawScalar<'a> {
+    #[cfg(feature = "decoding")]
     pub(crate) fn new(name: &'a str, presence: RawPresence<'a>, data: RawStream<'a>) -> Self {
         Self {
             name,
@@ -53,6 +54,7 @@ pub struct RawFloats<'a> {
 
 impl<'a> RawFloats<'a> {
     /// A column stored as one data stream.
+    #[cfg(feature = "decoding")]
     pub(crate) fn single(name: &'a str, presence: RawPresence<'a>, data: RawStream<'a>) -> Self {
         Self {
             name,
@@ -64,6 +66,10 @@ impl<'a> RawFloats<'a> {
 
 /// Raw encoding payload for a float column.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub enum RawFloatsEncoding<'a> {
     /// One data stream, its own logical encoding saying how to read it.
     Single(RawStream<'a>),
@@ -86,6 +92,10 @@ pub struct RawStrings<'a> {
 ///
 /// `RawStream` order matches the encoder: see `StringEncoder.encode()`.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub enum RawStringsEncoding<'a> {
     /// Plain: length stream + data stream
     Plain(RawPlainData<'a>),
@@ -162,6 +172,10 @@ pub struct ColumnStorage {
 /// Instead, each child column has its own offset stream that references the shared dictionary.
 /// This is why only `Plain` and `FsstPlain` variants exist here.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub enum RawSharedDictEncoding<'a> {
     /// Plain shared dict (2 streams): lengths + data.
     Plain(RawPlainData<'a>),
@@ -180,6 +194,10 @@ pub struct RawSharedDict<'a> {
 
 /// Raw property data as read directly from the tile.
 #[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub enum RawProperty<'a> {
     Bool(RawScalar<'a>),
     I8(RawScalar<'a>),
@@ -264,6 +282,7 @@ pub struct DictRange {
 }
 impl DictRange {
     /// Sentinel value indicating a NULL (absent) entry.
+    #[cfg(any(feature = "decoding", feature = "full-encoding"))]
     pub const NULL: Self = Self { start: -1, end: -1 };
 }
 
@@ -347,6 +366,10 @@ pub struct RawFsstData<'a> {
 /// layer-format-specific way. Decode through [`RawPresence::decode_bits`]
 /// instead of matching on it.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub enum RawPresence<'a> {
     /// Non-optional column - every feature has a value; nothing is stored.
     #[default]
@@ -373,6 +396,7 @@ pub enum RawPresence<'a> {
 #[cfg(feature = "unstable-v2")]
 impl<'a> RawPresence<'a> {
     /// Keep bits that were borrowed borrowed, and bits that were built built.
+    #[cfg(feature = "decoding")]
     pub(crate) fn from_bits(bits: Cow<'a, BitSlice<u8, Lsb0>>) -> Self {
         match bits {
             Cow::Borrowed(bits) => Self::Bitfield(bits),
@@ -383,6 +407,7 @@ impl<'a> RawPresence<'a> {
 
 impl RawPresence<'_> {
     /// Whether this column carries presence data (some features may be null).
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn is_optional(&self) -> bool {
         !matches!(self, Self::AllPresent)
@@ -391,6 +416,7 @@ impl RawPresence<'_> {
 
 impl RawProperty<'_> {
     /// How this column stores its values, or `None` when it has no layout to report.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn storage(&self) -> Option<ColumnStorage> {
         match self {
@@ -420,6 +446,7 @@ impl RawProperty<'_> {
 impl RawProperty<'_> {
     /// Call `cb` with what this column declares. A shared dictionary stores strings, so
     /// it reads as [`PropKind::Str`], as the decoded form does.
+    #[cfg(feature = "decoding")]
     pub(crate) fn for_each_decl(&self, cb: &mut dyn FnMut(ColumnDecl)) {
         let (kind, optional) = match self {
             Self::Bool(c) => (PropKind::Bool, c.presence.is_optional()),
@@ -445,5 +472,38 @@ impl RawProperty<'_> {
             }
         };
         cb(ColumnDecl::Value { kind, optional });
+    }
+}
+
+impl<T: Analyze + Copy + PartialEq> Analyze for ParsedScalar<'_, T> {
+    fn collect_statistic(&self, stat: StatType) -> usize {
+        let meta = if stat == StatType::DecodedMetaSize {
+            self.name.len()
+        } else {
+            0
+        };
+        meta + self.presence.collect_statistic(stat)
+    }
+}
+
+impl Analyze for ParsedSharedDict<'_> {
+    fn collect_statistic(&self, stat: StatType) -> usize {
+        let meta = if stat == StatType::DecodedMetaSize {
+            self.prefix.len() + self.items.iter().map(|v| v.suffix.len()).sum::<usize>()
+        } else {
+            0
+        };
+        meta + self.data.len()
+    }
+}
+
+impl Analyze for ParsedStrings<'_> {
+    fn collect_statistic(&self, stat: StatType) -> usize {
+        let meta = if stat == StatType::DecodedMetaSize {
+            self.name.len()
+        } else {
+            0
+        };
+        meta + self.values().flatten().map(str::len).sum::<usize>()
     }
 }

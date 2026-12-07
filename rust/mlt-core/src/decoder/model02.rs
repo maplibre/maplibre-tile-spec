@@ -2,14 +2,67 @@
 
 use num_enum::TryFromPrimitive;
 
-use crate::codecs::morton::{deinterleave_u64, interleave_u32};
+#[cfg(feature = "decoding")]
+use crate::codecs::morton::deinterleave_u64;
+#[cfg(feature = "simple-encoding")]
+use crate::codecs::morton::interleave_u32;
 use crate::codecs::presence_coding::PresenceCoding;
+#[cfg(feature = "decoding")]
 use crate::codecs::varint::parse_varint;
-use crate::decoder::{ColumnStorage, GeometryType, StreamMeta};
-use crate::{
-    Analyze as _, DecodeState, Layer01, Lazy, LazyParsed, MValueColumn, MltError, MltRefResult,
-    MltResult, Nested, Parsed,
-};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::decoder::GeometryType;
+#[cfg(feature = "decoding")]
+use crate::decoder::{ColumnStorage, StreamMeta};
+use crate::decoder::{RawFloats, RawProperty, RawScalar, RawStrings};
+#[cfg(feature = "decoding")]
+use crate::{Analyze as _, LazyParsed, MltRefResult};
+use crate::{DecodeState, Layer01, Lazy, MValueColumn, Nested, Parsed};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::{MltError, MltResult};
+
+/// Container that holds the streams its value type names.
+///
+/// Every column of values is one of these, and a column of any of the ten value
+/// types is one of them, so both the properties and the m-values of a layer are
+/// built from it without either having to name a type the other holds.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "boxing the string streams would add an allocation per string column"
+)]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
+pub(crate) enum ColumnValues<'a> {
+    Bool(RawScalar<'a>),
+    I8(RawScalar<'a>),
+    U8(RawScalar<'a>),
+    I32(RawScalar<'a>),
+    U32(RawScalar<'a>),
+    I64(RawScalar<'a>),
+    U64(RawScalar<'a>),
+    F32(RawFloats<'a>),
+    F64(RawFloats<'a>),
+    Str(RawStrings<'a>),
+}
+
+impl<'a> From<ColumnValues<'a>> for RawProperty<'a> {
+    fn from(values: ColumnValues<'a>) -> Self {
+        match values {
+            ColumnValues::Bool(v) => Self::Bool(v),
+            ColumnValues::I8(v) => Self::I8(v),
+            ColumnValues::U8(v) => Self::U8(v),
+            ColumnValues::I32(v) => Self::I32(v),
+            ColumnValues::U32(v) => Self::U32(v),
+            ColumnValues::I64(v) => Self::I64(v),
+            ColumnValues::U64(v) => Self::U64(v),
+            ColumnValues::F32(v) => Self::F32(v),
+            ColumnValues::F64(v) => Self::F64(v),
+            ColumnValues::Str(v) => Self::Str(v),
+        }
+    }
+}
 
 /// A tag `0x02` layer: the shared [`Layer01`] core plus the columns only v2 has.
 ///
@@ -63,7 +116,7 @@ impl<'a, S: DecodeState> Layer02<'a, S> {
     }
 }
 
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 impl Layer02<'_, Lazy> {
     /// Walk every stream in this layer, including the v2-only nested and m-value columns.
     pub fn for_each_stream(&self, cb: &mut dyn FnMut(StreamMeta)) {
@@ -129,6 +182,7 @@ pub(crate) enum DataType02 {
 impl DataType02 {
     /// Whether the column definition includes a name field.
     /// ID columns use implicit naming, same as v1.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     pub(crate) fn has_name(self) -> bool {
         !matches!(self, Self::Id | Self::LongId)
@@ -139,6 +193,7 @@ impl DataType02 {
 ///
 /// Split from [`DataType02`] so a nested column's root, which one of these must be,
 /// cannot be a scalar.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Interior02 {
     Struct,
@@ -146,8 +201,10 @@ pub(crate) enum Interior02 {
     Map,
 }
 
+#[cfg(feature = "decoding")]
 impl Interior02 {
     /// Whether a node of this kind ends the implied counts, which a lengths stream does.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn has_lengths(self) -> bool {
         matches!(self, Self::List | Self::Map)
@@ -158,6 +215,7 @@ impl Interior02 {
 ///
 /// A node below a nested column's root cannot use the layer's shared bitfields,
 /// which run over features, so only two nibbles are assigned.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NodePresence {
     /// Every value the parent hands this node is present and nothing is stored.
@@ -166,6 +224,7 @@ pub(crate) enum NodePresence {
     Stream,
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl NodePresence {
     /// Nibble of [`Self::AllPresent`], already shifted into place.
     const ALL_PRESENT: u8 = 0b0000_0000;
@@ -181,6 +240,7 @@ impl NodePresence {
     /// Read a masked nibble, or [`None`] for one this version has no meaning for.
     ///
     /// The shapes bit is a separate axis and is masked off by the caller.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn parse(nibble: u8) -> Option<Self> {
         match nibble & !Self::SHAPES {
@@ -190,6 +250,7 @@ impl NodePresence {
         }
     }
 
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     fn to_nibble(self) -> u8 {
         match self {
@@ -201,6 +262,13 @@ impl NodePresence {
 
 /// What a nested node holds: a leaf's values, or more nodes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(any(feature = "decoding", feature = "simple-encoding")),
+    expect(
+        dead_code,
+        reason = "only the parser and the encoder build this wire form"
+    )
+)]
 pub(crate) enum NodeKind02 {
     Leaf(ValueType02),
     Struct,
@@ -210,6 +278,7 @@ pub(crate) enum NodeKind02 {
 
 impl NodeKind02 {
     /// The interior this kind names, or [`None`] for a leaf.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn interior(self) -> Option<Interior02> {
         match self {
@@ -234,6 +303,7 @@ impl From<NodeKind02> for DataType02 {
 
 /// The type byte every node below a nested column's root begins with:
 /// [`NodePresence`] in bits 7-4, the data type in bits 3-0.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct NodeType02 {
     pub(crate) presence: NodePresence,
@@ -242,7 +312,9 @@ pub(crate) struct NodeType02 {
     pub(crate) data: NodeKind02,
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl NodeType02 {
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn new(presence: NodePresence, data: NodeKind02) -> Self {
         Self {
@@ -253,6 +325,7 @@ impl NodeType02 {
     }
 
     /// The same node type with its children's structure coded as row shapes.
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn shaped(mut self) -> Self {
         self.shapes = true;
@@ -260,6 +333,7 @@ impl NodeType02 {
     }
 
     /// Read a wire byte, rejecting the nibbles a node cannot hold.
+    #[cfg(feature = "decoding")]
     pub(crate) fn parse(byte: u8) -> MltResult<Self> {
         let err = || MltError::ParsingColumnType(byte);
         let (nibble, data) = ColumnType02::fields(byte);
@@ -289,6 +363,7 @@ impl NodeType02 {
         })
     }
 
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn to_byte(self) -> u8 {
         self.presence.to_nibble()
@@ -302,6 +377,13 @@ impl NodeType02 {
 /// Split from [`DataType02`] so a feature id, which is a feature's own rather
 /// than one of its values, cannot stand in for a value type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(any(feature = "decoding", feature = "simple-encoding")),
+    expect(
+        dead_code,
+        reason = "only the parser and the encoder build this wire form"
+    )
+)]
 pub(crate) enum ValueType02 {
     Bool,
     I8,
@@ -334,6 +416,10 @@ impl From<ValueType02> for DataType02 {
 
 /// The width of a v2 id column, which is all its data type says beyond it being one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub(crate) enum IdWidth02 {
     Id32,
     Id64,
@@ -352,6 +438,13 @@ impl From<IdWidth02> for DataType02 {
 ///
 /// A shared-dictionary column has no values of its own, so the nibble that names
 /// [`Presence02`] elsewhere names the corpus encoding here.
+#[cfg_attr(
+    not(any(feature = "decoding", feature = "full-encoding")),
+    expect(
+        dead_code,
+        reason = "only the parser and the full encoder see shared dictionaries"
+    )
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum SharedDictKind {
@@ -363,6 +456,7 @@ pub(crate) enum SharedDictKind {
 
 impl SharedDictKind {
     /// Read a masked nibble, or [`None`] for one this version has no meaning for.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn parse(nibble: u8) -> Option<Self> {
         match nibble {
@@ -384,6 +478,13 @@ impl SharedDictKind {
 /// bitmap is still the right answer for most columns, and a tag byte would charge
 /// every one of those for the one that is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(any(feature = "decoding", feature = "simple-encoding")),
+    expect(
+        dead_code,
+        reason = "only the parser and the encoder build this wire form"
+    )
+)]
 pub(crate) enum Presence02 {
     /// Every feature has a value and nothing is stored.
     AllPresent,
@@ -397,9 +498,11 @@ pub(crate) enum Presence02 {
 
 impl Presence02 {
     /// Nibble of [`Self::AllPresent`], already shifted into place.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     const ALL_PRESENT: u8 = 0b0000_0000;
 
     /// Nibble of `Shared(0)`; `Shared(i)` is this plus `i << 4`.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     const SHARED_BASE: u8 = 0b0100_0000;
 
     /// Read a masked presence nibble against a layer that stores `shared_count`
@@ -407,6 +510,7 @@ impl Presence02 {
     ///
     /// Returns [`None`] for a reference past the last bitfield the layer declared,
     /// which is unreadable.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn parse(nibble: u8, shared_count: u8) -> Option<Self> {
         match nibble {
@@ -422,11 +526,13 @@ impl Presence02 {
     }
 
     /// Whether some features may be null, whichever bitfield holds the answer.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn is_optional(self) -> bool {
         !matches!(self, Self::AllPresent)
     }
 
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     fn to_nibble(self) -> u8 {
         match self {
@@ -449,9 +555,11 @@ pub(crate) struct ColumnType02 {
 
 impl ColumnType02 {
     /// Mask of the byte holding the [`Presence02`].
+    #[cfg(feature = "decoding")]
     pub(crate) const PRESENCE_MASK: u8 = 0b1111_0000;
 
     /// Mask of the byte holding the [`DataType02`].
+    #[cfg(feature = "decoding")]
     pub(crate) const DATA_TYPE_MASK: u8 = 0b0000_1111;
 
     #[must_use]
@@ -461,6 +569,7 @@ impl ColumnType02 {
 
     /// Split a wire byte into its two masked fields, without validating either.
     /// Values stay in place, so they compare directly against the enum variants.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn fields(byte: u8) -> (u8, u8) {
         (byte & Self::PRESENCE_MASK, byte & Self::DATA_TYPE_MASK)
@@ -471,6 +580,7 @@ impl ColumnType02 {
     /// `shared_count` is [`LayerLayout::shared_presence`] of the enclosing layer,
     /// so a column pointing past the last shared bitfield is rejected here rather
     /// than resolved to a missing one later.
+    #[cfg(feature = "decoding")]
     pub(crate) fn parse(byte: u8, shared_count: u8) -> MltResult<Self> {
         let err = || MltError::ParsingColumnType(byte);
         let (presence, data) = Self::fields(byte);
@@ -480,6 +590,7 @@ impl ColumnType02 {
     }
 
     /// Read this column type as whichever of the two columns its data type names.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn split(self) -> ColumnKind02 {
         let values = |values| {
@@ -516,6 +627,7 @@ impl ColumnType02 {
         }
     }
 
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     pub(crate) fn to_byte(self) -> u8 {
         self.presence.to_nibble() | self.data as u8
@@ -526,6 +638,7 @@ impl ColumnType02 {
 ///
 /// The two read different fields after the byte - an id column has no name of its
 /// own - so nothing but this split can name what follows.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ColumnKind02 {
     Id(IdWidth02),
@@ -535,6 +648,7 @@ pub(crate) enum ColumnKind02 {
 }
 
 /// A nested column's root: where its presence bitfield lives, and which interior it is.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct NestedColumn02 {
     pub(crate) presence: Presence02,
@@ -557,6 +671,7 @@ impl ValuesColumn02 {
     ///
     /// An id belongs to a feature rather than a vertex, and a shared dictionary
     /// introduces counted columns, which the m-value section does not hold.
+    #[cfg(feature = "decoding")]
     pub(crate) fn parse_m_value(byte: u8, shared_count: u8) -> MltResult<Self> {
         match ColumnType02::parse(byte, shared_count)?.split() {
             ColumnKind02::Values(column) => Ok(column),
@@ -575,6 +690,10 @@ impl From<ValuesColumn02> for ColumnType02 {
 ///
 /// The two shapes read the high nibble differently, so nothing but this split can name it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub(crate) enum Column02 {
     /// A column of values: [`Presence02`] in the high nibble, [`DataType02`] in the low.
     Values(ColumnType02),
@@ -584,11 +703,13 @@ pub(crate) enum Column02 {
 
 impl Column02 {
     /// Data type nibble of [`Self::SharedDict`], the one value no [`DataType02`] takes.
+    #[cfg(any(feature = "decoding", feature = "full-encoding"))]
     pub(crate) const SHARED_DICT: u8 = 0x0F;
 
     /// Read a wire byte in the terms of the shape its data type nibble names.
     ///
     /// `shared_count` is [`LayerLayout::shared_presence`] of the enclosing layer.
+    #[cfg(feature = "decoding")]
     pub(crate) fn parse(byte: u8, shared_count: u8) -> MltResult<Self> {
         let err = || MltError::ParsingColumnType(byte);
         let (high, data) = ColumnType02::fields(byte);
@@ -643,6 +764,7 @@ pub enum GeoLayout {
 }
 
 /// How a v2 geometry section stores its vertices, which [`GeoLayout`] names alongside the topology.
+#[cfg(feature = "simple-encoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VertexStorage {
     /// One entry per vertex, in a single stream.
@@ -655,6 +777,7 @@ pub(crate) enum VertexStorage {
 ///
 /// A ring level with no part level above it is not a shape the geometry model can
 /// produce, so it is not a shape this type can hold.
+#[cfg(feature = "simple-encoding")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Topology {
     /// No nesting: a geometry addresses its vertices directly.
@@ -665,8 +788,10 @@ pub(crate) enum Topology {
     PartsAndRings { parts: Vec<u32>, rings: Vec<u32> },
 }
 
+#[cfg(feature = "simple-encoding")]
 impl Topology {
     /// The part and ring length streams, in wire order.
+    #[cfg(feature = "simple-encoding")]
     pub(crate) fn streams(&self) -> (Option<&[u32]>, Option<&[u32]>) {
         match self {
             Self::Flat => (None, None),
@@ -697,6 +822,7 @@ impl GeoLayout {
     ///
     /// `has_geo` is independent of the nesting below it: any [`Topology`] can be
     /// addressed either per feature or per sub-geometry.
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn from_topology(
         topology: &Topology,
@@ -724,6 +850,7 @@ impl GeoLayout {
     ///
     /// Tessellation pairs with the full outline topology or with none of it, so a
     /// layer holding only part of it pads the streams it is missing with empty ones.
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn tessellated(has_outlines: bool) -> Self {
         if has_outlines {
@@ -733,6 +860,7 @@ impl GeoLayout {
         }
     }
 
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn has_geo_lengths(self) -> bool {
         matches!(
@@ -748,6 +876,7 @@ impl GeoLayout {
         )
     }
 
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn has_part_lengths(self) -> bool {
         matches!(
@@ -764,6 +893,7 @@ impl GeoLayout {
         )
     }
 
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn has_ring_lengths(self) -> bool {
         matches!(
@@ -777,6 +907,7 @@ impl GeoLayout {
     }
 
     /// Whether vertex data is stored as a dictionary + offsets pair.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn is_dict(self) -> bool {
         matches!(
@@ -796,12 +927,14 @@ impl GeoLayout {
     /// A point layer holds one vertex per feature, so a vertex-scoped column there
     /// is a property column. A tessellated layer without outlines has no per-feature
     /// vertex count at all.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     pub(crate) fn allows_m_values(self) -> bool {
         !matches!(self, Self::Points | Self::PointsDict | Self::TessPolygons)
     }
 
     /// Whether tessellation streams (`TriLengths`, `TreeSymbols`, `TreeCycles`) are present.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn is_tess(self) -> bool {
         matches!(
@@ -816,18 +949,22 @@ impl GeoLayout {
 /// v2 stores only power-of-two extents, so the nibble holds `log2(extent) - 6`
 /// rather than the extent itself: `0x0` is 64 and `0xF` is 2097152.
 /// Every code is assigned, so no nibble is rejected.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Extent02(u8);
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Extent02 {
     /// Mask of the nibble holding the extent code.
     const MAX_EXPONENT: u8 = 0b0000_1111;
+    #[cfg(feature = "decoding")]
     pub(crate) const EXPONENT_MASK: u8 = Self::MAX_EXPONENT;
 
     /// Exponent of the smallest extent, which the code is offset by.
     const EXPONENT_OFFSET: u32 = 6;
 
     /// Code an extent, rejecting one that is not a power of two in `64..=2097152`.
+    #[cfg(feature = "simple-encoding")]
     pub(crate) fn new(extent: u32) -> MltResult<Self> {
         if extent.is_power_of_two()
             && let Some(code) = extent.ilog2().checked_sub(Self::EXPONENT_OFFSET)
@@ -841,17 +978,20 @@ impl Extent02 {
     }
 
     /// Read the code out of a header byte, ignoring the fields above it.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn from_byte(byte: u8) -> Self {
         Self(byte & Self::EXPONENT_MASK)
     }
 
     /// The extent itself, always a power of two in `64..=2097152`.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn get(self) -> u32 {
         1 << (u32::from(self.0) + Self::EXPONENT_OFFSET)
     }
 
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn to_nibble(self) -> u8 {
         self.0
@@ -863,6 +1003,7 @@ impl Extent02 {
 ///
 /// The m-value flag sits here rather than in the [`LayerLayout`] byte.
 /// That leaves the layout byte's high nibble whole for the shared presence count.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LayerHeader02 {
     /// Whether an [m-value section](super::root02) ends the layer body, after the
@@ -875,16 +1016,19 @@ pub(crate) struct LayerHeader02 {
     pub(crate) extent: Extent02,
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl LayerHeader02 {
     /// Mask of the bit saying an [m-value section](super::root02) ends the body.
     pub(crate) const M_VALUES_MASK: u8 = 0b1000_0000;
 
     /// Mask of the nibble holding the uniform geometry type.
+    #[cfg(feature = "decoding")]
     pub(crate) const UNIFORM_TYPE_MASK: u8 = 0b0111_0000;
 
     /// Uniform type code of a layer whose geometry section leads with a types stream.
     const TYPES_STREAM: u8 = 0;
 
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn new(
         extent: Extent02,
@@ -900,6 +1044,7 @@ impl LayerHeader02 {
 
     /// Split a wire byte into its three fields, without validating any of them.
     /// The m-value flag stays in place, the other two are shifted down.
+    #[cfg(feature = "decoding")]
     #[must_use]
     fn fields(byte: u8) -> (u8, u8, u8) {
         (
@@ -910,6 +1055,7 @@ impl LayerHeader02 {
     }
 
     /// Read the uniform type nibble of a wire byte, `0x7` naming a [`GeometryType::Mesh`].
+    #[cfg(feature = "decoding")]
     fn parse_uniform_type(byte: u8) -> MltResult<Option<GeometryType>> {
         let (_, nibble, _) = Self::fields(byte);
         if nibble == Self::TYPES_STREAM {
@@ -921,6 +1067,7 @@ impl LayerHeader02 {
     }
 
     /// Split a wire byte into its three fields, rejecting reserved bit patterns.
+    #[cfg(feature = "decoding")]
     pub(crate) fn parse(byte: u8) -> MltResult<Self> {
         let (m_values, _, _) = Self::fields(byte);
         Ok(Self {
@@ -930,6 +1077,7 @@ impl LayerHeader02 {
         })
     }
 
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn to_byte(self) -> u8 {
         let m_values = if self.m_values {
@@ -968,18 +1116,23 @@ pub struct LayerLayout {
 
 impl LayerLayout {
     /// Bit of the byte saying the shared bitfields carry their coding.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     pub(crate) const SHARED_CODED_BIT: u8 = 0b1000_0000;
 
     /// Mask of the byte holding the shared presence column count.
+    #[cfg(feature = "decoding")]
     pub(crate) const SHARED_PRESENCE_MASK: u8 = 0b0111_0000;
 
     /// Mask of the byte holding the [`GeoLayout`].
+    #[cfg(feature = "decoding")]
     pub(crate) const GEO_LAYOUT_MASK: u8 = 0b0000_1111;
 
     /// Largest shared presence column count a layer can use, which is all its
     /// three bits can hold.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     pub(crate) const MAX_SHARED_PRESENCE: u8 = 7;
 
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn new(geometry: GeoLayout, shared_presence: u8, shared_coded: bool) -> Self {
         debug_assert!(shared_presence <= Self::MAX_SHARED_PRESENCE);
@@ -992,6 +1145,7 @@ impl LayerLayout {
     }
 
     /// Split a wire byte into its three fields, without validating any.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn fields(byte: u8) -> (bool, u8, u8) {
         (
@@ -1002,6 +1156,7 @@ impl LayerLayout {
     }
 
     /// Split a wire byte into its fields, rejecting reserved bit patterns.
+    #[cfg(feature = "decoding")]
     pub(crate) fn parse(byte: u8) -> MltResult<Self> {
         let (shared_coded, shared_presence, geometry) = Self::fields(byte);
         // A coding flag with no bitfield to code has a canonical spelling without it.
@@ -1017,6 +1172,7 @@ impl LayerLayout {
         })
     }
 
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn to_byte(self) -> u8 {
         debug_assert!(self.shared_presence <= Self::MAX_SHARED_PRESENCE);
@@ -1030,6 +1186,7 @@ impl LayerLayout {
 }
 
 /// The column counts a v2 layer writes between its geometry section and its columns.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ColumnCounts {
     /// Counted columns: ids, properties and nested columns.
@@ -1038,8 +1195,10 @@ pub(crate) struct ColumnCounts {
     pub(crate) m_values: u32,
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl ColumnCounts {
     /// Parse the counts varint, a Morton code of both counts when the header byte says an m-value section follows.
+    #[cfg(feature = "decoding")]
     pub(crate) fn parse(input: &[u8], m_values: bool) -> MltRefResult<'_, Self> {
         if !m_values {
             let (input, columns) = parse_varint::<u32>(input)?;
@@ -1060,6 +1219,7 @@ impl ColumnCounts {
     }
 
     /// The varint value the counts are written as, the inverse of [`Self::parse`].
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn to_varint(self) -> u64 {
         if self.m_values == 0 {
@@ -1070,7 +1230,7 @@ impl ColumnCounts {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

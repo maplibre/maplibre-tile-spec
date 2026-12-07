@@ -21,10 +21,12 @@ impl IntEncoder {
     pub fn bitpacked() -> Self {
         Self::new(LogicalEncoder::None, PhysicalEncoder::BitPacked)
     }
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn delta_fastpfor() -> Self {
         Self::new(LogicalEncoder::Delta, PhysicalEncoder::FastPFOR)
     }
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn delta_rle_fastpfor() -> Self {
         Self::new(LogicalEncoder::DeltaRle, PhysicalEncoder::FastPFOR)
@@ -37,6 +39,7 @@ impl IntEncoder {
     pub fn delta_varint() -> Self {
         Self::new(LogicalEncoder::Delta, PhysicalEncoder::VarInt)
     }
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn fastpfor() -> Self {
         Self::new(LogicalEncoder::None, PhysicalEncoder::FastPFOR)
@@ -45,6 +48,7 @@ impl IntEncoder {
     pub fn plain() -> Self {
         Self::new(LogicalEncoder::None, PhysicalEncoder::None)
     }
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn rle_fastpfor() -> Self {
         Self::new(LogicalEncoder::Rle, PhysicalEncoder::FastPFOR)

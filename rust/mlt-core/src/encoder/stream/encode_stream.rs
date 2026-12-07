@@ -3,9 +3,15 @@ use std::collections::hash_map::Entry;
 use rustc_hash::FxHashMap;
 
 use crate::MltResult;
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 use crate::decoder::{DictionaryType, StreamMeta, StreamType, ValueKind};
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 use crate::encoder::EncodedStream;
 use crate::errors::AsMltError as _;
 
@@ -31,7 +37,10 @@ pub(crate) fn dedup_strings<S: AsRef<str>>(values: &[S]) -> MltResult<(Vec<&str>
     Ok((unique, indices))
 }
 
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 impl EncodedStream {
     /// Encodes floating-point values (`f32` / `f64`) into a stream as raw little-endian bytes.
     #[hotpath::measure]

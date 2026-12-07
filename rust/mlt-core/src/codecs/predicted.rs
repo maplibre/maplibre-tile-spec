@@ -1,15 +1,27 @@
 //! Predicted vertices: residuals against a guess from the decoded vertices, Rice coded with parameters per class.
 
+#[cfg(feature = "full-encoding")]
 use rustc_hash::FxHashMap;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
+use crate::Decoder;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::MltError::MalformedPredictedVertices as Malformed;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::MltResult;
+#[cfg(feature = "decoding")]
 use crate::codecs::varint::parse_varint;
-use crate::codecs::vertex_copies::{self, Copier};
+#[cfg(feature = "decoding")]
+use crate::codecs::vertex_copies::Copier;
+#[cfg(feature = "full-encoding")]
+use crate::codecs::vertex_copies::{self};
+#[cfg(feature = "decoding")]
 use crate::errors::AsMltError as _;
-use crate::{Decoder, MltResult};
 
 /// A ring or line part, the only runs a guess looks back into.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunKind {
     Line,
@@ -17,6 +29,7 @@ pub enum RunKind {
 }
 
 /// One ring or line part: `len` vertices from `start`.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Run {
     pub start: u32,
@@ -25,6 +38,13 @@ pub struct Run {
 }
 
 /// The guess for the first vertex of a run.
+#[cfg_attr(
+    not(any(feature = "decoding", feature = "full-encoding")),
+    expect(
+        dead_code,
+        reason = "the fast encoder always guesses from the run start"
+    )
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StartGuess {
     /// The previous vertex.
@@ -34,6 +54,13 @@ pub enum StartGuess {
 }
 
 /// The guess for a line vertex from the third on.
+#[cfg_attr(
+    not(any(feature = "decoding", feature = "full-encoding")),
+    expect(
+        dead_code,
+        reason = "the fast encoder always continues edges of six or more"
+    )
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineGuess {
     /// The previous vertex.
@@ -45,6 +72,7 @@ pub enum LineGuess {
 }
 
 /// The guesses a payload was written with.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Guesses {
     pub start: StartGuess,
@@ -52,6 +80,7 @@ pub struct Guesses {
 }
 
 /// Which vertices a payload takes from earlier vertices instead of from a residual.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sharing {
     /// Runs of vertices copied from earlier vertices.
@@ -61,6 +90,7 @@ pub struct Sharing {
 }
 
 /// What a payload's header byte holds.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {
     pub guesses: Guesses,
@@ -70,6 +100,7 @@ pub struct Header {
 }
 
 /// The class of a vertex, which picks its stream and its guess.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tag {
     Start,
@@ -78,21 +109,37 @@ enum Tag {
     Corner,
     LineSecond,
     Line,
+    #[cfg_attr(
+        not(feature = "simple-encoding"),
+        expect(
+            dead_code,
+            reason = "only the encoder classifies vertices; the decoder reads the class from the run"
+        )
+    )]
     ContinuedLine,
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const CLASSES: usize = 6;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const QUAD: u32 = 4;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const COPIES: u8 = 0x08;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const LINE_REFERENCES: u8 = 0x10;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const RUN_ALIGNED: u8 = 0x20;
+#[cfg(feature = "decoding")]
 const RESERVED: u8 = 0xC0;
 /// The z parameter byte flag of a class whose z residuals are all zero and have no codeword.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const Z_ZERO: u8 = 0x10;
+#[cfg(feature = "decoding")]
 const Z_RESERVED: u8 = 0xE0;
 
 impl LineGuess {
     /// The shortest line part whose later vertices continue the last edge.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     fn min_len(self) -> Option<u32> {
         match self {
             Self::Previous => None,
@@ -102,8 +149,10 @@ impl LineGuess {
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Guesses {
     /// Every pair in ascending header byte order.
+    #[cfg(feature = "full-encoding")]
     const ALL: [Self; 6] = [
         Self::new(StartGuess::Previous, LineGuess::Previous),
         Self::new(StartGuess::RunStart, LineGuess::Previous),
@@ -113,10 +162,12 @@ impl Guesses {
         Self::new(StartGuess::RunStart, LineGuess::ContinuedFromThree),
     ];
 
+    #[cfg(feature = "simple-encoding")]
     const fn new(start: StartGuess, line: LineGuess) -> Self {
         Self { start, line }
     }
 
+    #[cfg(feature = "simple-encoding")]
     fn bits(self) -> u8 {
         let start = match self.start {
             StartGuess::Previous => 0,
@@ -130,6 +181,7 @@ impl Guesses {
         start | (line << 1)
     }
 
+    #[cfg(feature = "decoding")]
     fn from_bits(byte: u8) -> MltResult<Self> {
         let start = if byte & 1 == 0 {
             StartGuess::Previous
@@ -146,6 +198,7 @@ impl Guesses {
     }
 
     /// Whether these guesses can write streams over `runs` that no lower header byte writes.
+    #[cfg(feature = "full-encoding")]
     fn useful(self, runs: &[Run]) -> bool {
         let lines = || runs.iter().filter(|r| r.kind == RunKind::Line);
         let starts = self.start == StartGuess::Previous || runs.iter().any(|r| r.len > 0);
@@ -158,18 +211,23 @@ impl Guesses {
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Sharing {
+    #[cfg(feature = "simple-encoding")]
     const NONE: Self = Self {
         copies: false,
         line_references: false,
     };
 
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     fn any(self) -> bool {
         self.copies || self.line_references
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Header {
+    #[cfg(feature = "simple-encoding")]
     fn byte(self) -> u8 {
         let copies = if self.sharing.copies { COPIES } else { 0 };
         let line_references = if self.sharing.line_references {
@@ -181,6 +239,7 @@ impl Header {
         self.guesses.bits() | copies | line_references | run_aligned
     }
 
+    #[cfg(feature = "decoding")]
     fn from_byte(byte: u8) -> MltResult<Self> {
         if byte & RESERVED != 0 {
             return Err(Malformed("reserved header bit set"));
@@ -196,7 +255,9 @@ impl Header {
     }
 }
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Tag {
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     const fn stream(self) -> usize {
         match self {
             Self::Start => 0,
@@ -210,15 +271,22 @@ impl Tag {
 }
 
 /// The vertices a payload shares instead of storing their residuals, and the ops and bits that say which.
+#[cfg(feature = "simple-encoding")]
 #[derive(Clone)]
 struct Plan {
+    #[cfg_attr(
+        not(feature = "full-encoding"),
+        expect(dead_code, reason = "the fast encoder shares no vertices")
+    )]
     sharing: Sharing,
     shared: Vec<bool>,
     ops: Vec<u8>,
     bits: Vec<u8>,
 }
 
+#[cfg(feature = "simple-encoding")]
 impl Plan {
+    #[cfg(feature = "simple-encoding")]
     fn unshared(vertex_count: usize) -> Self {
         Self {
             sharing: Sharing::NONE,
@@ -229,6 +297,7 @@ impl Plan {
     }
 
     /// The copies that save more of the zigzagged `residuals` than their ops take.
+    #[cfg(feature = "full-encoding")]
     fn copies<const D: usize>(vertices: &[i32], runs: &[Run], residuals: &[u32]) -> Self {
         let saved: Vec<usize> = residuals
             .as_chunks::<D>()
@@ -255,6 +324,7 @@ impl Plan {
     }
 
     /// This plan with a reference for every line part endpoint it does not share yet and an earlier line part holds.
+    #[cfg(feature = "full-encoding")]
     fn with_line_references<const D: usize>(&self, vertices: &[i32], runs: &[Run]) -> Self {
         let pos = |i: usize| vertices.as_chunks::<D>().0[i];
         let mut shared = self.shared.clone();
@@ -294,17 +364,20 @@ impl Plan {
     }
 
     /// The plan, or `None` when it shares no vertex.
+    #[cfg(feature = "full-encoding")]
     fn useful(self) -> Option<Self> {
         self.shared.contains(&true).then_some(self)
     }
 }
 
 /// The first and, when it differs, the last vertex of the line part `start..end`.
+#[cfg(feature = "full-encoding")]
 fn endpoints(start: usize, end: usize) -> impl Iterator<Item = usize> {
     std::iter::once(start).chain((end - 1 > start).then_some(end - 1))
 }
 
 /// The bits an index into `count` slots takes.
+#[cfg(any(feature = "decoding", feature = "full-encoding"))]
 fn index_bits(count: usize) -> u32 {
     if count <= 1 {
         0
@@ -314,11 +387,13 @@ fn index_bits(count: usize) -> u32 {
 }
 
 /// Writes bits most significant first.
+#[cfg(feature = "full-encoding")]
 struct BitWriter {
     bytes: Vec<u8>,
     used: u32,
 }
 
+#[cfg(feature = "full-encoding")]
 impl Default for BitWriter {
     fn default() -> Self {
         Self {
@@ -328,7 +403,9 @@ impl Default for BitWriter {
     }
 }
 
+#[cfg(feature = "full-encoding")]
 impl BitWriter {
+    #[cfg(feature = "full-encoding")]
     fn put(&mut self, value: usize, bits: u32) {
         for bit in (0..bits).rev() {
             if self.used == 8 {
@@ -343,12 +420,15 @@ impl BitWriter {
 }
 
 /// Reads bits most significant first.
+#[cfg(feature = "decoding")]
 struct BitReader<'a> {
     data: &'a [u8],
     at: usize,
 }
 
+#[cfg(feature = "decoding")]
 impl BitReader<'_> {
+    #[cfg(feature = "decoding")]
     fn take(&mut self, bits: u32) -> MltResult<usize> {
         let mut value = 0_usize;
         for _ in 0..bits {
@@ -362,6 +442,7 @@ impl BitReader<'_> {
     }
 
     /// Checks that only zero padding follows the last bit read.
+    #[cfg(feature = "decoding")]
     fn finish(&self) -> MltResult<()> {
         let padding_is_zero = self
             .data
@@ -376,6 +457,7 @@ impl BitReader<'_> {
 }
 
 /// Reads line part endpoint references while the vertices are decoded in order.
+#[cfg(feature = "decoding")]
 struct LineReferences<'a> {
     bits: BitReader<'a>,
     /// The first slot and the first vertex of every completed line part.
@@ -384,7 +466,9 @@ struct LineReferences<'a> {
     slots: usize,
 }
 
+#[cfg(feature = "decoding")]
 impl<'a> LineReferences<'a> {
+    #[cfg(feature = "decoding")]
     fn new(bits: &'a [u8], runs: &[Run], dec: &mut Decoder) -> MltResult<Self> {
         let lines = runs
             .iter()
@@ -398,11 +482,13 @@ impl<'a> LineReferences<'a> {
     }
 
     /// Whether a line part endpoint has an earlier line part to refer to.
+    #[cfg(feature = "decoding")]
     fn active(&self) -> bool {
         self.slots > 0
     }
 
     /// The vertex that a line part endpoint refers to, when its flag is set.
+    #[cfg(feature = "decoding")]
     fn reference<const D: usize>(&mut self, vertices: &[[i32; D]]) -> MltResult<Option<[i32; D]>> {
         if self.bits.take(1)? == 0 {
             return Ok(None);
@@ -417,6 +503,7 @@ impl<'a> LineReferences<'a> {
     }
 
     /// Takes the `len` vertices of the line part at `start` into the slots.
+    #[cfg(feature = "decoding")]
     fn completed(&mut self, start: usize, len: usize) {
         self.parts.push([self.slots, start]);
         self.slots += len;
@@ -424,12 +511,14 @@ impl<'a> LineReferences<'a> {
 }
 
 /// The header of a payload.
+#[cfg(feature = "decoding")]
 pub fn header(data: &[u8]) -> MltResult<Header> {
     let (&byte, _) = data.split_first().ok_or(Malformed("no header byte"))?;
     Header::from_byte(byte)
 }
 
 /// What the residuals of one class cost.
+#[cfg(feature = "simple-encoding")]
 #[derive(Clone, Copy)]
 struct ClassCost<const D: usize> {
     axes: [RiceCosts; D],
@@ -437,6 +526,7 @@ struct ClassCost<const D: usize> {
 }
 
 /// The parameters a class is written with.
+#[cfg(feature = "simple-encoding")]
 #[derive(Clone, Copy)]
 struct ClassParams<const D: usize> {
     ks: [u32; D],
@@ -444,13 +534,16 @@ struct ClassParams<const D: usize> {
     z_zero: bool,
 }
 
+#[cfg(feature = "simple-encoding")]
 impl<const D: usize> ClassCost<D> {
+    #[cfg(feature = "simple-encoding")]
     const NONE: Self = Self {
         axes: [RiceCosts::NONE; D],
         vertices: 0,
     };
 
     /// The parameter bytes of a class that holds a residual: one for `x` and `y`, and one for `z` on triples.
+    #[cfg(feature = "full-encoding")]
     const PARAM_BYTES: usize = D - 1;
 
     fn add(&mut self, residual: &[u32; D]) {
@@ -460,6 +553,7 @@ impl<const D: usize> ClassCost<D> {
         }
     }
 
+    #[cfg(feature = "full-encoding")]
     fn sub(&mut self, other: &Self) {
         for (axis, other) in self.axes.iter_mut().zip(&other.axes) {
             axis.sub(other);
@@ -485,6 +579,7 @@ impl<const D: usize> ClassCost<D> {
 }
 
 /// The cost of the vertices `keep` selects, per class.
+#[cfg(feature = "full-encoding")]
 fn class_costs<const D: usize>(
     residuals: &[u32],
     tags: &[Tag],
@@ -500,6 +595,7 @@ fn class_costs<const D: usize>(
 }
 
 /// The length `write` gives a payload, from the class costs of the vertices it stores and the `bytes` of its bit stream.
+#[cfg(feature = "full-encoding")]
 fn payload_len<const D: usize>(
     header: Header,
     plan: &Plan,
@@ -526,12 +622,14 @@ fn payload_len<const D: usize>(
 }
 
 /// The bytes of a bit stream padded once at the end, from the class costs of the vertices it stores.
+#[cfg(feature = "full-encoding")]
 fn packed_bytes<const D: usize>(stored: &[ClassCost<D>; CLASSES]) -> usize {
     let bits: u64 = stored.iter().map(|c| c.params().1).sum();
     usize::try_from(bits.div_ceil(8)).unwrap_or(usize::MAX)
 }
 
 /// The bytes of the bit stream the vertices `plan` stores take with `params`, padded before every vertex `aligned` marks.
+#[cfg(feature = "full-encoding")]
 fn aligned_bytes<const D: usize>(
     residuals: &[u32],
     tags: &[Tag],
@@ -558,6 +656,7 @@ fn aligned_bytes<const D: usize>(
 }
 
 /// Which vertices a run-aligned bit stream pads before: the first of every run and of every point feature outside the runs.
+#[cfg(feature = "full-encoding")]
 fn alignment(runs: &[Run], point_features: &[u32], vertex_count: usize) -> Vec<bool> {
     let mut aligned = vec![false; vertex_count];
     let mut in_run = vec![false; vertex_count];
@@ -576,6 +675,7 @@ fn alignment(runs: &[Run], point_features: &[u32], vertex_count: usize) -> Vec<b
 }
 
 /// The shortest payload so far.
+#[cfg(feature = "full-encoding")]
 struct Best {
     len: usize,
     header: Header,
@@ -585,11 +685,13 @@ struct Best {
 }
 
 /// The shortest payload for interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`, the lowest header byte on a tie.
+#[cfg(feature = "full-encoding")]
 pub fn encode<const D: usize>(vertices: &[i32], runs: &[Run]) -> MltResult<Vec<u8>> {
     encode_shortest::<D>(vertices, runs, None)
 }
 
 /// As [`encode`], with the bit stream padded to a byte before every run and before the first vertex of every point feature in `point_features`.
+#[cfg(feature = "full-encoding")]
 pub fn encode_run_aligned<const D: usize>(
     vertices: &[i32],
     runs: &[Run],
@@ -598,6 +700,7 @@ pub fn encode_run_aligned<const D: usize>(
     encode_shortest::<D>(vertices, runs, Some(point_features))
 }
 
+#[cfg(feature = "full-encoding")]
 fn encode_shortest<const D: usize>(
     vertices: &[i32],
     runs: &[Run],
@@ -671,9 +774,11 @@ fn encode_shortest<const D: usize>(
 }
 
 /// The guesses [`encode_fast`] writes with.
+#[cfg(feature = "simple-encoding")]
 const FAST_GUESSES: Guesses = Guesses::new(StartGuess::RunStart, LineGuess::ContinuedFromSix);
 
 /// The payload for interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`, with one fixed pair of guesses and no shared vertices.
+#[cfg(feature = "simple-encoding")]
 pub fn encode_fast<const D: usize>(vertices: &[i32], runs: &[Run]) -> MltResult<Vec<u8>> {
     let n = vertex_count::<D>(vertices)?;
     let header = Header {
@@ -693,7 +798,7 @@ pub fn encode_fast<const D: usize>(vertices: &[i32], runs: &[Run]) -> MltResult<
 }
 
 /// The payload for interleaved `D`-component `vertices` over `runs` and `point_features` with `header`.
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 fn encode_as<const D: usize>(
     vertices: &[i32],
     runs: &[Run],
@@ -723,6 +828,7 @@ fn encode_as<const D: usize>(
     ))
 }
 
+#[cfg(feature = "simple-encoding")]
 fn vertex_count<const D: usize>(vertices: &[i32]) -> MltResult<usize> {
     const { assert!(D == 2 || D == 3, "a vertex is a pair or a triple") };
     if vertices.len().is_multiple_of(D) {
@@ -735,6 +841,7 @@ fn vertex_count<const D: usize>(vertices: &[i32]) -> MltResult<usize> {
 }
 
 /// The zigzagged residual of every vertex, interleaved.
+#[cfg(feature = "simple-encoding")]
 fn residuals<const D: usize>(vertices: &[i32], tags: &[Tag], start: StartGuess) -> Vec<u32> {
     let vertices = vertices.as_chunks::<D>().0;
     let mut out = Vec::with_capacity(D * vertices.len());
@@ -750,6 +857,7 @@ fn residuals<const D: usize>(vertices: &[i32], tags: &[Tag], start: StartGuess) 
 }
 
 /// The payload of `residuals`, its bit stream padded before every vertex `aligned` marks.
+#[cfg(feature = "simple-encoding")]
 fn write<const D: usize>(
     residuals: &[u32],
     tags: &[Tag],
@@ -821,6 +929,7 @@ fn write<const D: usize>(
 /// Decode `vertex_count` interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`.
 ///
 /// `point_features` holds the first vertex of every point feature in order, which only a run-aligned payload reads.
+#[cfg(feature = "decoding")]
 pub fn decode<const D: usize>(
     data: &[u8],
     runs: &[Run],
@@ -839,6 +948,7 @@ pub fn decode<const D: usize>(
 }
 
 /// The body of [`decode`] after the header byte, padding to a byte before every run and point feature when `ALIGNED`.
+#[cfg(feature = "decoding")]
 fn decode_with<const D: usize, const ALIGNED: bool>(
     mut rest: &[u8],
     Header {
@@ -933,6 +1043,7 @@ fn decode_with<const D: usize, const ALIGNED: bool>(
 }
 
 /// The vertex count of every class, which only the topology decides.
+#[cfg(feature = "decoding")]
 fn class_lengths(runs: &[Run], vertex_count: usize) -> MltResult<[usize; CLASSES]> {
     let mut lengths = [0_usize; CLASSES];
     let mut covered = 0_usize;
@@ -969,6 +1080,7 @@ fn class_lengths(runs: &[Run], vertex_count: usize) -> MltResult<[usize; CLASSES
 }
 
 /// The decoder state between runs: the parameters of each class over the one bit data.
+#[cfg(feature = "decoding")]
 struct Walk<'a, const D: usize> {
     bits: Bits<'a>,
     params: [Params; CLASSES],
@@ -979,10 +1091,12 @@ struct Walk<'a, const D: usize> {
     run_start: [i32; D],
 }
 
+#[cfg(feature = "decoding")]
 impl<'a, const D: usize> Walk<'a, D> {
     /// Reads the parameters of the classes with `lengths` vertices off `data`, then locates the bit data.
     ///
     /// With `delimited`, a `byte_len` varint precedes the bit data, which otherwise runs to the end.
+    #[cfg(feature = "decoding")]
     fn new(
         data: &'a [u8],
         lengths: &[usize; CLASSES],
@@ -1185,14 +1299,21 @@ impl<'a, const D: usize> Walk<'a, D> {
     }
 }
 
+#[cfg(feature = "decoding")]
 const START: usize = Tag::Start.stream();
+#[cfg(feature = "decoding")]
 const POINT: usize = Tag::Point.stream();
+#[cfg(feature = "decoding")]
 const RING: usize = Tag::Ring.stream();
+#[cfg(feature = "decoding")]
 const CORNER: usize = Tag::Corner.stream();
+#[cfg(feature = "decoding")]
 const LINE_SECOND: usize = Tag::LineSecond.stream();
+#[cfg(feature = "decoding")]
 const LINE: usize = Tag::Line.stream();
 
 /// The guess for the fourth vertex of a ring of four, `p[0] + p[2] - p[1]`.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 fn corner<const D: usize>(run: &[[i32; D]]) -> [i32; D] {
     std::array::from_fn(|axis| {
         run[0][axis]
@@ -1202,21 +1323,26 @@ fn corner<const D: usize>(run: &[[i32; D]]) -> [i32; D] {
 }
 
 /// The vertex before `i`, or the origin for the first.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 fn previous<const D: usize>(vertices: &[[i32; D]], i: usize) -> [i32; D] {
     i.checked_sub(1).map_or([0; D], |p| vertices[p])
 }
 
+#[cfg(feature = "decoding")]
 fn add<const D: usize>(a: [i32; D], b: [i32; D]) -> [i32; D] {
     std::array::from_fn(|axis| a[axis].wrapping_add(b[axis]))
 }
 
 /// The first vertices of the point features, taken in order while the points are decoded.
+#[cfg(feature = "decoding")]
 struct PointFeatures<'a> {
     starts: &'a [u32],
 }
 
+#[cfg(feature = "decoding")]
 impl PointFeatures<'_> {
     /// Drops the starts before `at`, and takes the one at `at` if there is one.
+    #[cfg(feature = "decoding")]
     fn starts_at(&mut self, at: usize) -> bool {
         while let Some((&start, rest)) = self.starts.split_first()
             && start.into_usize() <= at
@@ -1230,12 +1356,14 @@ impl PointFeatures<'_> {
     }
 
     /// The next start, or `usize::MAX` when none is left.
+    #[cfg(feature = "decoding")]
     fn next(&self) -> usize {
         self.starts.first().map_or(usize::MAX, |&s| s.into_usize())
     }
 }
 
 /// The Rice bit data, read least significant bit first through a 64 bit buffer.
+#[cfg(feature = "decoding")]
 #[derive(Clone, Copy, Default)]
 struct Bits<'a> {
     data: &'a [u8],
@@ -1246,7 +1374,9 @@ struct Bits<'a> {
     filled: u32,
 }
 
+#[cfg(feature = "decoding")]
 impl Bits<'_> {
+    #[cfg(feature = "decoding")]
     #[inline]
     fn refill(&mut self) {
         if let Some(word) = self.data.get(self.at..).and_then(<[u8]>::first_chunk::<8>) {
@@ -1266,6 +1396,7 @@ impl Bits<'_> {
     }
 
     /// Skips the zero bits up to the next byte boundary.
+    #[cfg(feature = "decoding")]
     fn align(&mut self) -> MltResult<()> {
         let padding = self.filled % 8;
         if self.buf & ((1 << padding) - 1) != 0 {
@@ -1277,6 +1408,7 @@ impl Bits<'_> {
     }
 
     /// Checks that only zero padding follows the last codeword.
+    #[cfg(feature = "decoding")]
     fn finish(&self) -> MltResult<()> {
         if self.at != self.data.len() || self.filled >= 8 {
             return Err(Malformed("bytes after the last rice value"));
@@ -1289,6 +1421,7 @@ impl Bits<'_> {
 }
 
 /// The parameters of one class and the vertices it has left.
+#[cfg(feature = "decoding")]
 #[derive(Clone, Copy, Default)]
 struct Params {
     ks: [u32; 2],
@@ -1311,10 +1444,15 @@ struct Params {
 }
 
 /// Failure codes, one more than the index into `REASONS`.
+#[cfg(feature = "decoding")]
 const CUT_SHORT: u8 = 1;
+#[cfg(feature = "decoding")]
 const WIDE_ESCAPE: u8 = 2;
+#[cfg(feature = "decoding")]
 const PAST_U32: u8 = 3;
+#[cfg(feature = "decoding")]
 const DISAGREE: u8 = 4;
+#[cfg(feature = "decoding")]
 const REASONS: [&str; 4] = [
     "rice bits are cut short",
     "rice escape wider than 32 bits",
@@ -1322,8 +1460,10 @@ const REASONS: [&str; 4] = [
     "shared vertices disagree with the stream lengths",
 ];
 
+#[cfg(feature = "decoding")]
 impl Params {
     /// The parameters an `(x, y)` byte holds, for a class of `vertices`.
+    #[cfg(feature = "decoding")]
     fn new(byte: u8, vertices: usize) -> Self {
         let ks = [u32::from(byte & 0x0F), u32::from(byte >> 4)];
         Self {
@@ -1337,6 +1477,7 @@ impl Params {
     }
 
     /// Takes the parameter of `z` from its byte.
+    #[cfg(feature = "decoding")]
     fn set_z(&mut self, byte: u8) -> MltResult<()> {
         if byte & Z_RESERVED != 0 {
             return Err(Malformed("reserved z parameter bit set"));
@@ -1353,6 +1494,7 @@ impl Params {
     }
 
     /// Checks that every vertex of the class was read and none was malformed.
+    #[cfg(feature = "decoding")]
     fn finish(&self) -> MltResult<()> {
         if self.bad != 0 {
             return Err(Malformed(REASONS[usize::from(self.bad - 1)]));
@@ -1367,13 +1509,16 @@ impl Params {
 }
 
 /// The reader of one class: its parameters over the shared bit data.
+#[cfg(feature = "decoding")]
 struct Rice<'r, 'a, const D: usize> {
     bits: &'r mut Bits<'a>,
     p: &'r mut Params,
 }
 
+#[cfg(feature = "decoding")]
 impl<const D: usize> Rice<'_, '_, D> {
     /// Bits an escaped value takes at most, the largest read between two refills.
+    #[cfg(feature = "decoding")]
     const MAX_BITS: u32 = RICE_ESCAPE_Q + 6 + 32;
 
     /// Decodes each vertex of `run` after the first as the one before it plus its residual.
@@ -1622,6 +1767,7 @@ impl<const D: usize> Rice<'_, '_, D> {
     clippy::inline_always,
     reason = "the bulk loop and the single reader share one body"
 )]
+#[cfg(feature = "decoding")]
 #[inline(always)]
 fn fast_pair(p: &Params, buf: &mut u64, filled: &mut u32) -> Option<[i32; 2]> {
     let [kx, ky] = p.ks;
@@ -1648,6 +1794,7 @@ fn fast_pair(p: &Params, buf: &mut u64, filled: &mut u32) -> Option<[i32; 2]> {
     clippy::inline_always,
     reason = "the bulk loop and the single reader share one body"
 )]
+#[cfg(feature = "decoding")]
 #[inline(always)]
 fn fast_z(p: &Params, buf: &mut u64, filled: &mut u32) -> Option<i32> {
     let zz = buf.trailing_zeros();
@@ -1662,9 +1809,11 @@ fn fast_z(p: &Params, buf: &mut u64, filled: &mut u32) -> Option<i32> {
 }
 
 /// The unary quotient from which a Rice value escapes.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const RICE_ESCAPE_Q: u32 = 16;
 
 /// The bits `v` takes with parameter `k`.
+#[cfg(feature = "simple-encoding")]
 fn rice_cost(v: u32, k: u32) -> u64 {
     let q = v >> k;
     if q < RICE_ESCAPE_Q {
@@ -1676,6 +1825,7 @@ fn rice_cost(v: u32, k: u32) -> u64 {
 }
 
 /// The Rice cost of values for every parameter, gathered in one pass and additive over values.
+#[cfg(feature = "simple-encoding")]
 #[derive(Clone, Copy)]
 struct RiceCosts {
     /// The bits of the values wider than `k` bits, per `k`.
@@ -1684,7 +1834,9 @@ struct RiceCosts {
     widths: [u64; 33],
 }
 
+#[cfg(feature = "simple-encoding")]
 impl RiceCosts {
+    #[cfg(feature = "simple-encoding")]
     const NONE: Self = Self {
         wide: [0; 16],
         widths: [0; 33],
@@ -1698,6 +1850,7 @@ impl RiceCosts {
         }
     }
 
+    #[cfg(feature = "full-encoding")]
     fn sub(&mut self, other: &Self) {
         for (a, b) in self.wide.iter_mut().zip(&other.wide) {
             *a -= b;
@@ -1733,6 +1886,7 @@ impl RiceCosts {
 }
 
 /// Writes bits least significant first.
+#[cfg(feature = "simple-encoding")]
 #[derive(Default)]
 struct LsbBitWriter {
     bytes: Vec<u8>,
@@ -1740,8 +1894,10 @@ struct LsbBitWriter {
     held: u32,
 }
 
+#[cfg(feature = "simple-encoding")]
 impl LsbBitWriter {
     /// Appends the low `bits` (at most 32) of `value`.
+    #[cfg(feature = "simple-encoding")]
     fn put(&mut self, value: u64, bits: u32) {
         self.acc |= (value & ((1_u64 << bits) - 1)) << self.held;
         self.held += bits;
@@ -1768,6 +1924,7 @@ impl LsbBitWriter {
 }
 
 /// Appends the codeword of `v` with parameter `k`.
+#[cfg(feature = "simple-encoding")]
 fn put_rice(value: u32, k: u32, bits: &mut LsbBitWriter) {
     let quotient = value >> k;
     if quotient < RICE_ESCAPE_Q {
@@ -1784,6 +1941,7 @@ fn put_rice(value: u32, k: u32, bits: &mut LsbBitWriter) {
 }
 
 /// The tag of every vertex, which only the topology and the line guess decide.
+#[cfg(feature = "simple-encoding")]
 fn classify(runs: &[Run], vertex_count: usize, line: LineGuess) -> MltResult<Vec<Tag>> {
     let mut tags = vec![Tag::Point; vertex_count];
     let mut end = 0_usize;
@@ -1828,6 +1986,7 @@ fn classify(runs: &[Run], vertex_count: usize, line: LineGuess) -> MltResult<Vec
 }
 
 /// The guess for vertex `i`, every component from the same vertices.
+#[cfg(feature = "simple-encoding")]
 fn guess<const D: usize>(
     vertices: &[[i32; D]],
     i: usize,
@@ -1847,14 +2006,17 @@ fn guess<const D: usize>(
     }
 }
 
+#[cfg(feature = "simple-encoding")]
 fn zigzag(v: i32) -> u32 {
     (v.cast_unsigned() << 1) ^ (v >> 31).cast_unsigned()
 }
 
+#[cfg(feature = "decoding")]
 fn unzigzag(v: u32) -> i32 {
     (v >> 1).cast_signed() ^ -((v & 1).cast_signed())
 }
 
+#[cfg(feature = "simple-encoding")]
 pub(super) fn write_varint(mut v: usize, out: &mut Vec<u8>) {
     loop {
         #[expect(clippy::cast_possible_truncation, reason = "seven bits")]
@@ -1868,7 +2030,7 @@ pub(super) fn write_varint(mut v: usize, out: &mut Vec<u8>) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use proptest::prelude::*;
     use rstest::rstest;

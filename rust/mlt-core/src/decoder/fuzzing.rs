@@ -12,8 +12,8 @@ use crate::decoder::GeometryValues;
 )]
 use crate::*;
 
-#[cfg(fuzzing)]
 /// To make sure we serialize out in the same order as the original file, we need to store the order in which we parsed the columns
+#[cfg(fuzzing)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum LayerOrdering {

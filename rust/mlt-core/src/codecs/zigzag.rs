@@ -1,12 +1,19 @@
-use num_traits::{AsPrimitive, WrappingAdd, WrappingSub};
+#[cfg(feature = "simple-encoding")]
+use num_traits::WrappingSub;
+#[cfg(feature = "decoding")]
+use num_traits::{AsPrimitive, WrappingAdd};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use zigzag::ZigZag;
 
+#[cfg(feature = "decoding")]
 use crate::MltError::InvalidPairStreamSize;
+#[cfg(feature = "decoding")]
 use crate::{Decoder, MltResult};
 
 /// ZigZag-encode `data` into `target`.
 ///
 /// `target` is treated as a scratch buffer: cleared before writing.
+#[cfg(feature = "simple-encoding")]
 pub fn encode_zigzag<'a, T: ZigZag>(data: &[T], target: &'a mut Vec<T::UInt>) -> &'a [T::UInt] {
     target.clear();
     target.extend(data.iter().map(|&v| T::encode(v)));
@@ -17,6 +24,7 @@ pub fn encode_zigzag<'a, T: ZigZag>(data: &[T], target: &'a mut Vec<T::UInt>) ->
 ///
 /// `target` is treated as a scratch buffer: cleared before writing.
 /// Fuses the delta and zigzag steps to avoid an intermediate allocation.
+#[cfg(feature = "simple-encoding")]
 pub fn encode_zigzag_delta<'a, T: Copy + ZigZag + WrappingSub<Output = T>>(
     data: &[T],
     target: &'a mut Vec<T::UInt>,
@@ -38,6 +46,7 @@ pub fn encode_zigzag_delta<'a, T: Copy + ZigZag + WrappingSub<Output = T>>(
 ///
 /// `target` is treated as a scratch buffer: cleared before writing.
 /// This is the inverse of `decode_componentwise_delta_vec2s`.
+#[cfg(feature = "simple-encoding")]
 pub fn encode_componentwise_delta_vec2s<'a, T>(
     data: &[T],
     target: &'a mut Vec<T::UInt>,
@@ -58,7 +67,7 @@ where
 }
 
 /// Zigzag of the deltas of the deltas, both running from zero, so `[a, b, c]` becomes `[a, b - 2a, c - 2b + a]`.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 pub fn encode_zigzag_delta2<'a, T: Copy + ZigZag + WrappingSub<Output = T>>(
     data: &[T],
     target: &'a mut Vec<T::UInt>,
@@ -75,12 +84,14 @@ pub fn encode_zigzag_delta2<'a, T: Copy + ZigZag + WrappingSub<Output = T>>(
 }
 
 /// ZigZag-decode a slice, charging `dec` for the output allocation.
+#[cfg(feature = "decoding")]
 pub fn decode_zigzag<T: ZigZag>(data: &[T::UInt], dec: &mut Decoder) -> MltResult<Vec<T>> {
     dec.consume_items::<T>(data.len())?;
     Ok(data.iter().map(|&v| T::decode(v)).collect())
 }
 
 /// Decode a vector of ZigZag-encoded unsigned deltas, charging `dec` for the output allocation.
+#[cfg(feature = "decoding")]
 pub fn decode_zigzag_delta<T: Copy + ZigZag + WrappingAdd + AsPrimitive<U>, U: 'static + Copy>(
     data: &[T::UInt],
     dec: &mut Decoder,
@@ -96,6 +107,7 @@ pub fn decode_zigzag_delta<T: Copy + ZigZag + WrappingAdd + AsPrimitive<U>, U: '
 }
 
 /// Invert the zigzag deltas of the deltas by summing twice.
+#[cfg(feature = "decoding")]
 pub fn decode_zigzag_delta2<T: Copy + ZigZag + WrappingAdd + AsPrimitive<U>, U: 'static + Copy>(
     data: &[T::UInt],
     dec: &mut Decoder,
@@ -114,6 +126,7 @@ pub fn decode_zigzag_delta2<T: Copy + ZigZag + WrappingAdd + AsPrimitive<U>, U: 
 
 /// Decode ([`ZigZag`] + delta) for Vec2s, charging `dec` for the output allocation.
 // TODO: The encoded process is (delta + ZigZag) for each component
+#[cfg(feature = "decoding")]
 pub fn decode_componentwise_delta_vec2s<T: ZigZag + WrappingAdd>(
     data: &[T::UInt],
     dec: &mut Decoder,
@@ -140,7 +153,7 @@ pub fn decode_componentwise_delta_vec2s<T: ZigZag + WrappingAdd>(
     Ok(result)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use proptest::prelude::*;
 

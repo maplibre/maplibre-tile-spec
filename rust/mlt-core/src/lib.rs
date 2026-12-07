@@ -2,6 +2,7 @@
 extern crate core;
 
 /// Validates stream metadata in constructors (crate-internal).
+#[cfg(feature = "decoding")]
 macro_rules! validate_stream {
     ($stream:expr, $expected:pat $(,)?) => {
         if !matches!($stream.meta.stream_type, $expected) {
@@ -35,28 +36,44 @@ pub use geo_types;
 pub(crate) mod codecs;
 pub(crate) mod convert;
 pub(crate) mod decoder;
+#[cfg(feature = "decoding")]
 pub mod dump;
+#[cfg(feature = "simple-encoding")]
 pub mod encoder;
 pub(crate) mod errors;
+#[cfg(feature = "simple-encoding")]
 pub(crate) mod layer_writer;
 pub(crate) mod tile;
 pub(crate) mod utils;
 
+#[cfg(feature = "decoding")]
 pub(crate) use errors::MltRefResult;
 
 pub use crate::convert::{InferredKind, geojson, mvt};
+#[cfg(feature = "decoding")]
 pub use crate::decoder::{
-    ColNames, ColumnRef, Decoder, FeatureRef, GeometryLayout, GeometryType, GeometryValues, Layer,
-    Layer01, Layer01FeatureIter, LendingIterator, ParsedId, ParsedLayer, ParsedLayer01,
-    ParsedProperty, ParsedScalar, ParsedSharedDict, ParsedSharedDictItem, ParsedStrings, Parser,
-    PropName, PropNamesIter, PropValueRef, Unknown,
+    ColNames, ColumnRef, Decoder, FeatureRef, Layer01FeatureIter, LendingIterator, Parser,
+    PropName, PropNamesIter,
+};
+pub use crate::decoder::{
+    GeometryLayout, GeometryType, GeometryValues, Layer, Layer01, ParsedId, ParsedLayer,
+    ParsedLayer01, ParsedProperty, ParsedScalar, ParsedSharedDict, ParsedSharedDictItem,
+    ParsedStrings, Unknown,
 };
 // Crate-internal re-exports: allow internal modules to use `crate::Lazy` etc.
 // without exposing these implementation details to external users.
-pub(crate) use crate::decoder::{
-    ColumnType, DictRange, DictionaryType, LengthType, OffsetType, RawPresence, RawSharedDict,
-    RawSharedDictItem, StreamType,
-};
+#[cfg(all(
+    not(feature = "decoding"),
+    any(feature = "decoding", feature = "simple-encoding")
+))]
+pub(crate) use crate::decoder::Decoder;
+#[cfg(feature = "decoding")]
+pub(crate) use crate::decoder::RawPresence;
+#[cfg(feature = "decoding")]
+pub(crate) use crate::decoder::RawSharedDictItem;
+#[cfg(feature = "full-encoding")]
+pub(crate) use crate::decoder::{ColumnType, DictionaryType, LengthType, OffsetType, StreamType};
+pub(crate) use crate::decoder::{DictRange, RawSharedDict};
 #[cfg(feature = "unstable-v2")]
 pub use crate::decoder::{
     Layer02, MValueColumn, MValueSpans, MValues, Nested, ParsedInterior, ParsedLayer02, ParsedLeaf,
@@ -64,17 +81,20 @@ pub use crate::decoder::{
     RawLeaf, RawList, RawMValue, RawMap, RawNested, RawNode, RawStruct,
 };
 pub use crate::errors::{MltError, MltResult};
+#[cfg(feature = "simple-encoding")]
 pub use crate::layer_writer::{FeatureWriter, LayerWriter};
 pub use crate::tile::{
-    ColumnRole, Extent, PropKind, PropValue, PropertyKey, TileFeature, TileFeatureBuilder,
-    TileLayer, TileLayerBuilder, stored_ring_len,
+    ColumnRole, Extent, PropKind, PropValue, PropValueRef, PropertyKey, TileFeature,
+    TileFeatureBuilder, TileLayer, TileLayerBuilder, stored_ring_len,
 };
 #[cfg(feature = "unstable-v2")]
 pub use crate::tile::{
     HeightMode, MValue, MValueKey, MValueScope, NestedKey, NestedKind, NestedValue, ZAxis, ZStep,
 };
 pub(crate) use crate::utils::analyze::{Analyze, StatType};
-pub(crate) use crate::utils::lazy_state::{Decode, DecodeState, Lazy, LazyParsed, Parsed};
+#[cfg(feature = "decoding")]
+pub(crate) use crate::utils::lazy_state::Decode;
+pub(crate) use crate::utils::lazy_state::{DecodeState, Lazy, LazyParsed, Parsed};
 pub use crate::utils::{PresenceOptIter, PresentValues};
 
 /// Wire-level encoding metadata - for tile analysis and tooling.
@@ -96,11 +116,17 @@ pub mod wire {
     pub use crate::utils::analyze::{Analyze, StatType};
 }
 
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 pub use crate::utils::test_helpers;
 
 /// Private re-exports for benchmarks and integration tests. Not part of the public API.
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 #[doc(hidden)]
 pub mod __private {
     pub use crate::codecs::*;
