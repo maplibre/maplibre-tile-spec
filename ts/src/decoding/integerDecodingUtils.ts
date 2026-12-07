@@ -4,10 +4,10 @@ import {
     decodeFastPforInt32,
     ensureFastPforWireEncodedWordsCapacity,
     type FastPforWireDecodeWorkspace,
-} from "./fastPforDecoder.ts";
-import { decodeBigEndianInt32sInto } from "./bigEndianDecode.ts";
-export type { FastPforWireDecodeWorkspace } from "./fastPforDecoder.ts";
-export { createFastPforWireDecodeWorkspace } from "./fastPforDecoder.ts";
+} from "../codecs/fastpfor/fastPforDecoder.ts";
+import { decodeBigEndianInt32sInto } from "../codecs/fastpfor/bigEndianDecode.ts";
+export type { FastPforWireDecodeWorkspace } from "../codecs/fastpfor/fastPforDecoder.ts";
+export { createFastPforWireDecodeWorkspace } from "../codecs/fastpfor/fastPforDecoder.ts";
 
 //based on https://github.com/mapbox/pbf/blob/main/index.js
 export function decodeVarintInt32(buf: Uint8Array, bufferOffset: IntWrapper, numValues: number): Uint32Array {

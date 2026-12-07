@@ -1,4 +1,4 @@
-import { bswap32 } from "../decoding/fastPforShared.ts";
+import { bswap32 } from "./fastPforShared.ts";
 
 /**
  * Serializes an `Int32Array` to a big-endian byte stream.

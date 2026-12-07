@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { convertGeometryVector } from "./geometryVectorConverter.ts";
 import { GEOMETRY_TYPE } from "./geometryType.ts";
 import { VertexBufferType } from "./vertexBufferType.ts";
-import { encodeZOrderCurve } from "../../encoding/zOrderCurveEncoder.ts";
+import { encodeZOrderCurve } from "../../codecs/zOrderCurveEncoder.ts";
 import type { GeometryVector, MortonSettings } from "./geometryVector.ts";
 import {
     encodeLineStringGeometryVector,

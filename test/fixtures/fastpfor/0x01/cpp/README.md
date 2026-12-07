@@ -24,6 +24,6 @@ For each `N` from 1 to 4:
 ## Where they are used
 
 - `rust/mlt-synthetics/src/fastpfor.rs` embeds them with `include_bytes!`. It checks that mlt-core decodes and encodes them as C++ does, then writes them to the parent folder as the cases `cpp_vector1` to `cpp_vector4`. If you move these files, update those paths.
-- `ts/src/decoding/fastPforCrossLanguage.spec.ts` reads them directly.
+- `ts/src/codecs/fastpfor/fastPforCrossLanguage.spec.ts` reads them directly.
 
 The generator does not write these files. Change them only if the C++ vectors change.

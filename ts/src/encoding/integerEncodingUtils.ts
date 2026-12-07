@@ -1,6 +1,9 @@
 import IntWrapper from "../decoding/intWrapper.ts";
-import { createFastPforEncoderWorkspace, encodeFastPforInt32WithWorkspace } from "./fastPforEncoder.ts";
-import { encodeBigEndianInt32s } from "./bigEndianEncode.ts";
+import {
+    createFastPforEncoderWorkspace,
+    encodeFastPforInt32WithWorkspace,
+} from "../codecs/fastpfor/fastPforEncoder.ts";
+import { encodeBigEndianInt32s } from "../codecs/fastpfor/bigEndianEncode.ts";
 
 export function encodeVarintInt32Value(value: number, dst: Uint8Array, offset: IntWrapper): void {
     let v = value;

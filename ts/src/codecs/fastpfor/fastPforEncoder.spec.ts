@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeFastPforInt32 } from "../decoding/fastPforDecoder.ts";
-import { BLOCK_SIZE } from "../decoding/fastPforShared.ts";
+import { decodeFastPforInt32 } from "./fastPforDecoder.ts";
+import { BLOCK_SIZE } from "./fastPforShared.ts";
 import { createFastPforEncoderWorkspace, encodeFastPforInt32WithWorkspace } from "./fastPforEncoder.ts";
 
 const GROWTH_MULTIPLIER = 3;
