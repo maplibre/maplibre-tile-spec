@@ -11,7 +11,6 @@ const CASES_THE_DECODER_STILL_ACCEPTS = [
     "blocks_written_as_tail",
     "exception_array_larger_than_a_page",
     "exception_array_of_an_earlier_page",
-    "metadata_size_near_4_gib",
     "more_tail_values_than_the_stream",
     "tail_value_after_whole_blocks",
     "zero_values_with_a_payload",
