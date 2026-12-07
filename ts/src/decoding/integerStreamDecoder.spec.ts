@@ -35,9 +35,8 @@ import {
     encodeVarintFloat64,
     encodeVarintInt32,
     encodeVarintInt64,
-    encodeZigZagInt32Value,
-    encodeZigZagInt64Value,
 } from "../encoding/integerEncodingUtils.ts";
+import { encodeZigZagInt32Value, encodeZigZagInt64Value } from "../codecs/zigZag.ts";
 
 function createInt32PhysicalNoneMetadata(
     numValues: number,

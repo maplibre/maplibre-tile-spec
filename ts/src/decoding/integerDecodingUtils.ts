@@ -8,6 +8,7 @@ import {
 import { decodeBigEndianInt32sInto } from "../codecs/fastpfor/bigEndianDecode.ts";
 export type { FastPforWireDecodeWorkspace } from "../codecs/fastpfor/fastPforDecoder.ts";
 export { createFastPforWireDecodeWorkspace } from "../codecs/fastpfor/fastPforDecoder.ts";
+import { decodeZigZagFloat64Value, decodeZigZagInt32Value, decodeZigZagInt64Value } from "../codecs/zigZag.ts";
 
 //based on https://github.com/mapbox/pbf/blob/main/index.js
 export function decodeVarintInt32(buf: Uint8Array, bufferOffset: IntWrapper, numValues: number): Uint32Array {
@@ -185,40 +186,6 @@ export function decodeFastPforWithWorkspace(
     );
     offset.add(encodedByteLength);
     return decodedValues;
-}
-
-export function decodeZigZagInt32Value(encoded: number): number {
-    return (encoded >>> 1) ^ -(encoded & 1);
-}
-
-export function decodeZigZagInt64Value(encoded: bigint): bigint {
-    return (encoded >> 1n) ^ -(encoded & 1n);
-}
-
-export function decodeZigZagFloat64Value(encoded: number): number {
-    return encoded % 2 === 1 ? (encoded + 1) / -2 : encoded / 2;
-}
-
-export function decodeZigZagInt32(encodedData: Uint32Array): Int32Array {
-    const decodedValues = new Int32Array(encodedData.length);
-    for (let i = 0; i < encodedData.length; i++) {
-        decodedValues[i] = decodeZigZagInt32Value(encodedData[i]);
-    }
-    return decodedValues;
-}
-
-export function decodeZigZagInt64(encodedData: BigUint64Array): BigInt64Array {
-    const decodedValues = new BigInt64Array(encodedData.length);
-    for (let i = 0; i < encodedData.length; i++) {
-        decodedValues[i] = decodeZigZagInt64Value(encodedData[i]);
-    }
-    return decodedValues;
-}
-
-export function decodeZigZagFloat64(encodedData: Float64Array): void {
-    for (let i = 0; i < encodedData.length; i++) {
-        encodedData[i] = decodeZigZagFloat64Value(encodedData[i]);
-    }
 }
 
 export function decodeUnsignedRleInt32(

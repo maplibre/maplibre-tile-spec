@@ -2,17 +2,14 @@ import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
 import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
 import {
     encodeDeltaRleInt32,
-    encodeZigZagInt32,
     encodeZigZagRleInt32,
     encodeUnsignedRleInt32,
     encodeDeltaInt32,
     encodeUnsignedRleFloat64,
     encodeZigZagDeltaFloat64,
-    encodeZigZagFloat64,
     encodeZigZagRleFloat64,
     encodeVarintInt32,
     encodeVarintInt64,
-    encodeZigZagInt64Value,
     encodeFastPfor,
     encodeComponentwiseDeltaVec2,
     encodeComponentwiseDeltaVec2Scaled,
@@ -23,6 +20,7 @@ import { packNullable } from "./packNullableUtils.ts";
 import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
 import type GeometryScaling from "../decoding/geometryScaling.ts";
 import { encodeUint32sLE } from "./encodingUtils.ts";
+import { encodeZigZagInt32, encodeZigZagFloat64, encodeZigZagInt64Value } from "../codecs/zigZag.ts";
 
 export function encodeSignedInt32Stream(
     values: Int32Array,
