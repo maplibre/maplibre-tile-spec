@@ -1,32 +1,16 @@
 import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
 import IntWrapper from "./intWrapper.ts";
 import {
-    decodeComponentwiseDeltaVec2,
-    decodeComponentwiseDeltaVec2Scaled,
-    decodeDeltaRleInt32,
-    decodeDeltaRleInt64,
     decodeFastPfor,
-    decodeUnsignedComponentwiseDeltaVec2,
-    decodeUnsignedComponentwiseDeltaVec2Scaled,
     decodeUnsignedConstRleInt32,
     decodeUnsignedConstRleInt64,
     decodeUnsignedRleInt32,
     decodeUnsignedRleInt64,
     decodeUnsignedRleFloat64,
-    decodeUnsignedZigZagDeltaInt32,
-    decodeUnsignedZigZagDeltaInt64,
     decodeZigZagConstRleInt32,
     decodeZigZagConstRleInt64,
-    decodeZigZagDeltaInt32,
-    decodeZigZagDeltaInt64,
-    decodeZigZagDeltaFloat64,
     decodeZigZagSequenceRleInt32,
     decodeZigZagSequenceRleInt64,
-    fastInverseDelta,
-    inverseDelta,
-    decodeRleDeltaInt32,
-    decodeZigZagDeltaOfDeltaInt32,
-    decodeZigZagRleDeltaInt32,
     decodeZigZagRleInt32,
     decodeZigZagRleInt64,
     decodeZigZagRleFloat64,
@@ -46,6 +30,26 @@ import {
     decodeZigZagInt64Value,
 } from "../codecs/zigZag.ts";
 import { decodeVarintInt32, decodeVarintInt64, decodeVarintFloat64 } from "../codecs/varint.ts";
+import {
+    decodeDeltaRleInt32,
+    decodeDeltaRleInt64,
+    decodeUnsignedZigZagDeltaInt32,
+    decodeUnsignedZigZagDeltaInt64,
+    decodeZigZagDeltaInt32,
+    decodeZigZagDeltaInt64,
+    decodeZigZagDeltaFloat64,
+    fastInverseDelta,
+    inverseDelta,
+    decodeRleDeltaInt32,
+    decodeZigZagDeltaOfDeltaInt32,
+    decodeZigZagRleDeltaInt32,
+} from "../codecs/delta/delta.ts";
+import {
+    decodeComponentwiseDeltaVec2,
+    decodeComponentwiseDeltaVec2Scaled,
+    decodeUnsignedComponentwiseDeltaVec2,
+    decodeUnsignedComponentwiseDeltaVec2Scaled,
+} from "../codecs/delta/componentwiseDelta.ts";
 
 export function decodeSignedInt32Stream(
     data: Uint8Array,
