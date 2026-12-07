@@ -1,8 +1,8 @@
 use bytemuck::{NoUninit, cast_slice};
 #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
-use fastpfor::FastPFor128;
+use fastpfor::FastPForSequential32x128;
 #[cfg(feature = "full-encoding")]
-use fastpfor::FastPFor256;
+use fastpfor::FastPForSequential32x256;
 
 use crate::codecs::bytes::encode_bools_to_bytes;
 use crate::codecs::float::FloatValue;
@@ -60,9 +60,9 @@ pub struct PhysicalCodecs {
     pub(crate) u32_tmp: Vec<u32>,
     pub(crate) u8_tmp: Vec<u8>,
     #[cfg(feature = "full-encoding")]
-    pub(crate) fastpfor256: FastPFor256,
+    pub(crate) fastpfor256: FastPForSequential32x256,
     #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
-    pub(crate) fastpfor128: FastPFor128,
+    pub(crate) fastpfor128: FastPForSequential32x128,
 }
 
 #[derive(Default)]

@@ -38,19 +38,6 @@ For example, `one_value.bin` is `00000000 0000822c`: the second word is `0x00008
 `cpp_vector1` to `cpp_vector4` are the four vectors from the C++ FastPFOR tests, stored in [`cpp/`](cpp/README.md).
 mlt-core decodes and encodes them exactly as C++ does.
 
-## Where these cases differ from the spec
-
-The cases follow mlt-core, which accepts these payloads that the spec does not allow:
-
-| Case | mlt-core accepts |
-|---|---|
-| `tail_fifth_byte_without_end_bit` | A tail value that ends at its fifth byte without bit 7 set. |
-| `packed_blocks_end_before_the_metadata` | A gap between the packed blocks and `meta_offset`. The metadata starts at `meta_offset`. |
-| `metadata_inside_a_width_0_block` | Metadata that lies inside the packed blocks. `meta_offset` is not checked against them. |
-| `packed_block_runs_over_the_metadata` | A packed block that reads past `meta_offset` into the metadata. |
-| `meta_offset_0` | A `meta_offset` of 0, which makes the offset word its own metadata size of 0. |
-| `metadata_read_past_its_size` | Blocks that read metadata past the metadata size, up to the end of the payload. |
-
 ## Regenerating the cases
 
 Do not edit the cases by hand.

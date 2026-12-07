@@ -1,6 +1,6 @@
 #[cfg(feature = "unstable-v2")]
-use fastpfor::FastPFor128;
-use fastpfor::{AnyLenCodec as _, FastPFor256};
+use fastpfor::FastPForSequential32x128;
+use fastpfor::{AnyLenCodec as _, FastPForSequential32x256};
 use usize_cast::IntoUsize as _;
 
 use crate::decoder::FastPForKind;
@@ -42,12 +42,12 @@ pub fn decode_fastpfor(
     match kind {
         FastPForKind::Block256Be => {
             let input: Vec<u32> = words.iter().copied().map(u32::from_be_bytes).collect();
-            FastPFor256::default().decode(&input, &mut result, Some(num_values))?;
+            FastPForSequential32x256::default().decode(&input, &mut result, Some(num_values))?;
         }
         #[cfg(feature = "unstable-v2")]
         FastPForKind::Block128Le => {
             let input: Vec<u32> = words.iter().copied().map(u32::from_le_bytes).collect();
-            FastPFor128::default().decode(&input, &mut result, Some(num_values))?;
+            FastPForSequential32x128::default().decode(&input, &mut result, Some(num_values))?;
         }
     }
 
@@ -75,12 +75,16 @@ mod tests {
         let mut words = Vec::new();
         match kind {
             FastPForKind::Block256Be => {
-                FastPFor256::default().encode(data, &mut words).unwrap();
+                FastPForSequential32x256::default()
+                    .encode(data, &mut words)
+                    .unwrap();
                 words.iter().flat_map(|w| w.to_be_bytes()).collect()
             }
             #[cfg(feature = "unstable-v2")]
             FastPForKind::Block128Le => {
-                FastPFor128::default().encode(data, &mut words).unwrap();
+                FastPForSequential32x128::default()
+                    .encode(data, &mut words)
+                    .unwrap();
                 words.iter().flat_map(|w| w.to_le_bytes()).collect()
             }
         }

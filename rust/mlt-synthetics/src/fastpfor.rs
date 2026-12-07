@@ -9,7 +9,7 @@
 use std::fs;
 use std::path::Path;
 
-use fastpfor::{AnyLenCodec as _, FastPFor128, FastPFor256};
+use fastpfor::{AnyLenCodec as _, FastPForSequential32x128, FastPForSequential32x256};
 use mlt_core::__private::FastPForKind;
 use mlt_core::__private::fastpfor::decode_fastpfor;
 use mlt_core::Decoder;
@@ -79,8 +79,12 @@ impl Variant {
         let mut words = Vec::new();
         if !values.is_empty() {
             match self.kind {
-                FastPForKind::Block256Be => FastPFor256::default().encode(values, &mut words),
-                FastPForKind::Block128Le => FastPFor128::default().encode(values, &mut words),
+                FastPForKind::Block256Be => {
+                    FastPForSequential32x256::default().encode(values, &mut words)
+                }
+                FastPForKind::Block128Le => {
+                    FastPForSequential32x128::default().encode(values, &mut words)
+                }
             }
             .expect("FastPFOR encodes any u32 slice");
         }
@@ -344,23 +348,16 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
             n,
             words(&[n, 0x8000_0000, 0, 0], &[]),
         ),
-        // meta_offset is not checked against the packed blocks, so metadata may sit inside them.
-        (
-            "metadata_inside_a_width_0_block",
-            Accept,
-            n,
-            words(&[n, 1, 2, 0, 0], &[]),
-        ),
-        // The metadata starts where meta_offset says, wherever the packed blocks end.
+        // The packed blocks end exactly at meta_offset, with no gap and no overlap.
         (
             "packed_blocks_end_before_the_metadata",
-            Accept,
+            Reject,
             n,
             words(&[n, 2, 0, 2, byte_word([0, 0, 0, 0]), 0], &[]),
         ),
         (
             "packed_block_runs_over_the_metadata",
-            Accept,
+            Reject,
             into_metadata_values,
             words(&into_metadata, &[]),
         ),
@@ -370,12 +367,12 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
             into_metadata_values - 4,
             words(one_word_past, &[]),
         ),
-        // A meta_offset of 0 makes the offset word its own metadata size, 0.
-        ("meta_offset_0", Accept, n, words(&[n, 0, 0], &[])),
-        // The metadata size is not checked against the metadata the blocks read.
+        // meta_offset counts from its own word, so 0 would make that word its own metadata size.
+        ("meta_offset_0", Reject, n, words(&[n, 0, 0], &[])),
+        // Blocks read no metadata past meta_size.
         (
             "metadata_read_past_its_size",
-            Accept,
+            Reject,
             n,
             words(&[n, 1, 1, byte_word([0, 0, 0, 0]), 0], &[]),
         ),
@@ -474,12 +471,14 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
             patch_meta(1, 34),
         ),
         // The tail
+        // A u32 takes at most five bytes, so the fifth must end the value.
         (
             "tail_fifth_byte_without_end_bit",
-            Accept,
+            Reject,
             1,
             words(&[0], &[0x7f, 0x7f, 0x7f, 0x7f, 0x7f]),
         ),
+        // The fifth byte carries the top 4 bits, and its other bits are ignored.
         (
             "tail_fifth_byte_high_bits_ignored",
             Accept,

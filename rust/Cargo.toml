@@ -34,7 +34,7 @@ diplomat-runtime = "0.16.0"
 earcut = "0.4.10"
 enum_dispatch = "0.3"
 fast-mvt = "0.8.0"
-fastpfor = { version = "0.9", features = ["rust"] }
+fastpfor = { version = "0.10.1", features = ["rust"] }
 flate2 = "1"
 fsst-rs = "0.7"
 futures = "0.3"
