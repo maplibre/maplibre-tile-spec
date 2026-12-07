@@ -12,8 +12,6 @@ const SYNTHETIC_CASES = new URL("../../../../test/fixtures/fastpfor/0x01/", impo
 const TESTS_THE_CODEC_STILL_FAILS = new Set([
     "blocks_written_as_tail: rejects",
     "decoding every case in turn with one workspace",
-    "empty: encodes to the same bytes",
-    "encoding every non-empty case in turn with one workspace",
     "exception_array_larger_than_a_page: rejects",
     "exception_array_of_an_earlier_page: rejects",
     "meta_offset_0: decodes",
@@ -25,7 +23,6 @@ const TESTS_THE_CODEC_STILL_FAILS = new Set([
     "so a block cannot take exceptions decoded by an earlier call",
     "tail_fifth_byte_without_end_bit: decodes",
     "tail_value_after_whole_blocks: rejects",
-    "two_pages_and_a_tail: encodes to the same bytes",
     "zero_values_with_a_payload: rejects",
 ]);
 
