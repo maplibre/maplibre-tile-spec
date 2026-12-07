@@ -550,7 +550,7 @@ fn push_linestrings<'a>(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use geo_types::{LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon, wkt};
     use insta::assert_snapshot;

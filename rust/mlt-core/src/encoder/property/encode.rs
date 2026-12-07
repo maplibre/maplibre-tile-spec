@@ -63,6 +63,7 @@ pub(crate) fn write_prop(
             enc.write_column_header(ColumnType::OptStr, &v.name)?;
             codecs.write_str_col(v, Some(v), enc)
         }
+        #[cfg(feature = "full-encoding")]
         D::SharedDict(v) => codecs.write_shared_dict(v, enc),
     }
 }
@@ -274,6 +275,7 @@ impl StagedProperty {
             Self::OptF32(v) => &v.name,
             Self::OptF64(v) => &v.name,
             Self::Str(v) | Self::OptStr(v) => &v.name,
+            #[cfg(feature = "full-encoding")]
             Self::SharedDict(v) => &v.prefix,
         }
     }

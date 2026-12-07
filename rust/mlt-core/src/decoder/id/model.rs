@@ -1,6 +1,8 @@
 use std::ops::Deref;
 
-use crate::decoder::{ColumnDecl, RawPresence, RawStream};
+#[cfg(feature = "decoding")]
+use crate::decoder::ColumnDecl;
+use crate::decoder::{RawPresence, RawStream};
 use crate::utils::PresentValues;
 use crate::utils::analyze::AnalyzeViaDeref;
 use crate::{DecodeState, Lazy};
@@ -20,6 +22,10 @@ pub struct RawId<'a> {
 
 /// A sequence of raw ID values, either 32-bit or 64-bit unsigned integers
 #[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub enum RawIdValue<'a> {
     Id32(RawStream<'a>),
     Id64(RawStream<'a>),
@@ -27,6 +33,7 @@ pub enum RawIdValue<'a> {
 
 impl RawId<'_> {
     /// What this column declares, the id width included.
+    #[cfg(feature = "decoding")]
     pub(crate) fn decl(&self) -> ColumnDecl {
         ColumnDecl::Id {
             wide: matches!(self.value, RawIdValue::Id64(_)),

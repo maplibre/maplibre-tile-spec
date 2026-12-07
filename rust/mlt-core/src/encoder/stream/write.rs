@@ -1,23 +1,27 @@
 use bytemuck::{NoUninit, cast_slice};
+#[cfg(feature = "full-encoding")]
 use fastpfor::AnyLenCodec as _;
 use integer_encoding::VarInt;
 use num_traits::{PrimInt, WrappingSub};
 use zigzag::ZigZag;
 
+#[cfg(feature = "full-encoding")]
 use crate::MltError::UnsupportedPhysicalEncoding;
 #[cfg(feature = "unstable-v2")]
 use crate::MltError::UnsupportedPhysicalEncodingForType;
 use crate::MltResult;
 #[cfg(feature = "unstable-v2")]
 use crate::codecs::bitpack;
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::codecs::zigzag::encode_zigzag_delta2;
 use crate::codecs::zigzag::{encode_zigzag, encode_zigzag_delta};
+#[cfg(feature = "full-encoding")]
+use crate::decoder::FastPForKind;
 use crate::decoder::stream::header01;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::stream::header02;
 use crate::decoder::{
-    FastPForKind, IntLogical, LogicalEncoding, PhysicalEncoding, RleLayout, StreamMeta, StreamType,
+    IntLogical, LogicalEncoding, PhysicalEncoding, RleLayout, StreamMeta, StreamType,
 };
 use crate::encoder::Encoder;
 use crate::encoder::model::StreamCtx;
@@ -56,6 +60,7 @@ pub(crate) fn write_stream_payload(
 
 pub(crate) trait PhysicalIntStreamKind {
     type Value: Into<u64> + NoUninit + PrimInt + WrappingSub;
+    #[cfg(feature = "full-encoding")]
     const FASTPFOR_ALLOWED: bool;
 
     #[cfg(target_endian = "little")]
@@ -67,6 +72,7 @@ pub(crate) trait PhysicalIntStreamKind {
         compile_error!("PhysicalEncoding::none is not implemented for non-little-endian targets");
     }
 
+    #[cfg(feature = "full-encoding")]
     fn fastpfor<'a>(
         physical: &'a mut PhysicalCodecs,
         kind: FastPForKind,
@@ -103,6 +109,7 @@ impl PhysicalCodecs {
         Some(&self.u8_tmp)
     }
 
+    #[cfg(feature = "full-encoding")]
     pub(crate) fn fastpfor(&mut self, kind: FastPForKind, values: &[u32]) -> MltResult<&[u8]> {
         self.u32_tmp.clear();
         if !values.is_empty() {
@@ -153,6 +160,7 @@ impl PhysicalCodecs {
                     )
                 })?,
             ),
+            #[cfg(feature = "full-encoding")]
             PhysicalEncoder::FastPFOR => {
                 #[cfg(feature = "unstable-v2")]
                 let kind = enc.config().wire_version().fastpfor_kind();
@@ -171,7 +179,7 @@ impl PhysicalCodecs {
         values: &[P::Value],
         logical: LogicalEncoding,
         stream_type: StreamType,
-        fastpfor: Option<PhysicalEncoding>,
+        #[cfg(feature = "full-encoding")] fastpfor: Option<PhysicalEncoding>,
         #[cfg(feature = "unstable-v2")] bitpacked: bool,
     ) -> MltResult<()> {
         use PhysicalEncoding as PE;
@@ -192,6 +200,7 @@ impl PhysicalCodecs {
         // `fastpfor` is the caller's runtime preference, already resolved to this layer's codec.
         // v2's interleaved RLE is a varint pair stream, so it admits no other physical encoding.
         // All three must hold to try FastPFOR.
+        #[cfg(feature = "full-encoding")]
         if P::FASTPFOR_ALLOWED
             && !logical.scans_to_end()
             && let Some(pe @ PE::FastPFor(kind)) = fastpfor
@@ -210,8 +219,10 @@ impl PhysicalCodecs {
 
 impl PhysicalIntStreamKind for [u32] {
     type Value = u32;
+    #[cfg(feature = "full-encoding")]
     const FASTPFOR_ALLOWED: bool = true;
 
+    #[cfg(feature = "full-encoding")]
     fn fastpfor<'a>(
         physical: &'a mut PhysicalCodecs,
         kind: FastPForKind,
@@ -223,8 +234,10 @@ impl PhysicalIntStreamKind for [u32] {
 
 impl PhysicalIntStreamKind for [u64] {
     type Value = u64;
+    #[cfg(feature = "full-encoding")]
     const FASTPFOR_ALLOWED: bool = false;
 
+    #[cfg(feature = "full-encoding")]
     fn fastpfor<'a>(
         _physical: &'a mut PhysicalCodecs,
         _kind: FastPForKind,
@@ -245,7 +258,7 @@ pub(crate) trait LogicalIntCodec<T: LogicalIntStreamKind + ?Sized> {
 
     fn delta<'a>(&'a mut self, values: &'a T) -> &'a [<T::Output as PhysicalIntStreamKind>::Value];
 
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     fn delta2<'a>(&'a mut self, values: &'a T)
     -> &'a [<T::Output as PhysicalIntStreamKind>::Value];
 
@@ -303,7 +316,7 @@ impl LogicalIntStreamKind for [u8] {
 }
 
 impl LogicalIntCodec<[u8]> for LogicalCodecs {
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     fn delta2<'a>(&'a mut self, values: &'a [u8]) -> &'a [u32] {
         let wide: Vec<i32> = values.iter().map(|&v| i32::from(v)).collect();
         encode_zigzag_delta2(&wide, &mut self.u32_tmp)
@@ -348,7 +361,7 @@ impl LogicalIntStreamKind for [i8] {
 }
 
 impl LogicalIntCodec<[i8]> for LogicalCodecs {
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     fn delta2<'a>(&'a mut self, values: &'a [i8]) -> &'a [u32] {
         let wide: Vec<i32> = values.iter().map(|&v| i32::from(v)).collect();
         encode_zigzag_delta2(&wide, &mut self.u32_tmp)
@@ -393,7 +406,7 @@ impl LogicalIntStreamKind for [u32] {
 }
 
 impl LogicalIntCodec<[u32]> for LogicalCodecs {
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     fn delta2<'a>(&'a mut self, values: &'a [u32]) -> &'a [u32] {
         encode_zigzag_delta2(cast_slice::<u32, i32>(values), &mut self.u32_tmp)
     }
@@ -436,7 +449,7 @@ impl LogicalIntStreamKind for [i32] {
 }
 
 impl LogicalIntCodec<[i32]> for LogicalCodecs {
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     fn delta2<'a>(&'a mut self, values: &'a [i32]) -> &'a [u32] {
         encode_zigzag_delta2(values, &mut self.u32_tmp)
     }
@@ -480,7 +493,7 @@ impl LogicalIntStreamKind for [u64] {
 }
 
 impl LogicalIntCodec<[u64]> for LogicalCodecs {
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     fn delta2<'a>(&'a mut self, values: &'a [u64]) -> &'a [u64] {
         encode_zigzag_delta2(cast_slice::<u64, i64>(values), &mut self.u64_tmp)
     }
@@ -523,7 +536,7 @@ impl LogicalIntStreamKind for [i64] {
 }
 
 impl LogicalIntCodec<[i64]> for LogicalCodecs {
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     fn delta2<'a>(&'a mut self, values: &'a [i64]) -> &'a [u64] {
         encode_zigzag_delta2(values, &mut self.u64_tmp)
     }

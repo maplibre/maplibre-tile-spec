@@ -29,51 +29,92 @@
 //! from the count context.
 //!
 
+#[cfg(feature = "simple-encoding")]
 use std::io;
 
+#[cfg(feature = "simple-encoding")]
 use integer_encoding::VarIntWriter as _;
 use num_enum::TryFromPrimitive;
+#[cfg(feature = "decoding")]
 use strum::IntoEnumIterator as _;
+#[cfg(feature = "simple-encoding")]
 use usize_cast::IntoUsize as _;
 
-use crate::codecs::presence_coding::{self, PresenceCoding};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::MltError;
+#[cfg(feature = "decoding")]
+use crate::MltRefResult;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::MltResult;
+#[cfg(feature = "decoding")]
+use crate::Parser;
+#[cfg(feature = "decoding")]
+use crate::codecs::presence_coding;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::codecs::presence_coding::PresenceCoding;
+#[cfg(feature = "decoding")]
 use crate::codecs::varint::parse_varint;
+#[cfg(feature = "decoding")]
+use crate::decoder::RawStream;
+#[cfg(feature = "decoding")]
+use crate::decoder::{Alp, AlpScale, Morton};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::decoder::{
-    Alp, AlpScale, BoolLogical, DataType02, DictLayout, DictionaryType, FastPForKind, FloatLogical,
-    IntEncoding, IntLogical, LengthType, LogicalEncoding, Morton, OffsetType, PhysicalEncoding,
-    RawStream, RleMeta, StreamMeta, StreamType, VertexLogical,
+    BoolLogical, FastPForKind, FloatLogical, IntEncoding, IntLogical, LogicalEncoding,
+    PhysicalEncoding, RleMeta, StreamMeta, VertexLogical,
 };
-use crate::errors::{AsMltError as _, fail_if_invalid_stream_size};
+use crate::decoder::{DataType02, DictLayout};
+use crate::decoder::{DictionaryType, LengthType};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::decoder::{OffsetType, StreamType};
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use crate::errors::AsMltError as _;
+#[cfg(feature = "simple-encoding")]
+use crate::errors::fail_if_invalid_stream_size;
+#[cfg(feature = "decoding")]
 use crate::tile::ZAxis;
-use crate::utils::{BinarySerializer as _, parse_u8, take};
-use crate::{MltError, MltRefResult, MltResult, Parser};
+#[cfg(feature = "simple-encoding")]
+use crate::utils::BinarySerializer as _;
+#[cfg(feature = "decoding")]
+use crate::utils::parse_u8;
+#[cfg(feature = "decoding")]
+use crate::utils::take;
 
 /// Bit 7 of the encoding byte: an explicit count varint follows.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) const HAS_EXPLICIT_COUNT: u8 = 0b1000_0000;
 
 /// Mask of the encoding byte holding the logical field.
+#[cfg(feature = "decoding")]
 pub(crate) const LOGICAL_MASK: u8 = 0b0111_0000;
 
 /// Bit position of the logical field's low bit.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const LOGICAL_SHIFT: u32 = 4;
 
 /// Mask of the encoding byte holding the physical field.
+#[cfg(feature = "decoding")]
 pub(crate) const PHYSICAL_MASK: u8 = 0b0000_1100;
 
 /// Bit position of the physical field's low bit.
+#[cfg(feature = "decoding")]
 const PHYSICAL_SHIFT: u32 = 2;
 
 /// Mask of the encoding byte holding the per-encoding extension field.
+#[cfg(feature = "decoding")]
 pub(crate) const EXTENSION_MASK: u8 = 0b0000_0011;
 
 /// Extension bit of a vertex stream whose vertices are `(x, y, z)` triples, a z axis byte then following the byte length.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) const XYZ: u8 = 0b0000_0001;
 
 /// Physical field of a raw stream that leaves its byte length unwritten, the same pattern in every family.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const NO_LEN: u8 = 0b0000_0000;
 
 /// Every logical encoding a v2 encoding byte can name, in the canonical order families number from.
 /// New encodings append to it, so no family's existing codes move.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::Display, strum::EnumCount, strum::EnumIter)]
 pub(crate) enum Logical {
     None,
@@ -90,6 +131,10 @@ pub(crate) enum Logical {
 
 /// How a string column lays its streams out, named by the extension bits of its leading stream.
 /// The two bits have exactly four patterns, so every one of them is a layout.
+#[cfg_attr(
+    not(any(feature = "decoding", feature = "full-encoding")),
+    expect(dead_code, reason = "the fast encoder writes no FSST layout")
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub(crate) enum StrLayout {
@@ -106,6 +151,7 @@ pub(crate) enum StrLayout {
 
 impl StrLayout {
     /// The layout an encoding byte's extension field names.
+    #[cfg(feature = "decoding")]
     pub(crate) fn from_bits(enc_byte: u8) -> Self {
         match enc_byte & EXTENSION_MASK {
             0b00 => Self::Plain,
@@ -118,6 +164,13 @@ impl StrLayout {
 
 /// The width of the words a raw stream stores, fixed by the type its context decodes into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(
+    not(any(feature = "decoding", feature = "simple-encoding")),
+    expect(
+        dead_code,
+        reason = "only the parser and the encoder build this wire form"
+    )
+)]
 pub(crate) enum WordWidth {
     /// Four bytes, for a 32-bit or narrower type.
     #[default]
@@ -128,6 +181,7 @@ pub(crate) enum WordWidth {
 
 impl WordWidth {
     /// How many bytes one word takes.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     const fn bytes(self) -> u32 {
         match self {
             Self::W32 => 4,
@@ -165,6 +219,7 @@ impl Default for Family {
 
 impl Family {
     /// The encodings this family has, in [`Logical`]'s canonical order, indexed by their wire code.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     const fn members(self) -> &'static [Logical] {
         use Logical as L;
         match self {
@@ -184,11 +239,13 @@ impl Family {
     }
 
     /// The encoding this family numbers at `code`.
+    #[cfg(feature = "decoding")]
     fn logical(self, code: u8) -> Option<Logical> {
         self.members().get(usize::from(code)).copied()
     }
 
     /// The code this family numbers `logical` at, or [`None`] if it has no such member.
+    #[cfg(feature = "simple-encoding")]
     fn code(self, logical: Logical) -> Option<u8> {
         let index = self.members().iter().position(|&m| m == logical)?;
         u8::try_from(index).ok()
@@ -196,6 +253,7 @@ impl Family {
 
     /// The byte length of `count` untransformed elements, which every family but a blob's fixes.
     /// A blob's count is its byte length, so nothing else could give it.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     fn raw_byte_length(self, count: u32) -> MltResult<Option<u32>> {
         let words = |width: WordWidth| count.checked_mul(width.bytes()).or_overflow().map(Some);
         match self {
@@ -211,6 +269,7 @@ impl Family {
 ///
 /// Which of the two a stream was written against is what the encoding byte's
 /// `has_explicit_count` bit records, so one choice drives both directions.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Count02 {
     /// The count context implies: the layer's `feature_count`, or the presence
@@ -228,6 +287,10 @@ pub(crate) enum Count02 {
 /// What a v2 stream holds.
 /// The context that fixes both its [`Family`] and the [`StreamType`] its position implies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the parser builds this raw form")
+)]
 pub(crate) enum StreamCtx02 {
     /// A scalar column's data stream, typed by the column's data type.
     /// A string column's streams have their own contexts, since their roles follow its [`StrLayout`].
@@ -262,6 +325,7 @@ pub(crate) enum StreamCtx02 {
 
 impl StreamCtx02 {
     /// The family this stream's logical field is numbered in.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     pub(crate) fn family(self) -> Family {
         use DataType02 as D;
         match self {
@@ -292,6 +356,7 @@ impl StreamCtx02 {
     }
 
     /// The stream role this position implies, which v2 does not store on the wire.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     pub(crate) fn stream_type(self) -> StreamType {
         match self {
             Self::Property(_) | Self::NestedShapeIds => StreamType::Data(DictionaryType::None),
@@ -319,6 +384,7 @@ impl StreamCtx02 {
 
 impl DictLayout {
     /// The [`Family::Bytes`] encoding this layout is named by on the wire.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     const fn logical(self) -> Logical {
         match self {
             Self::Plain => Logical::None,
@@ -329,6 +395,7 @@ impl DictLayout {
     /// The layout a byte blob's encoding byte names, read before the stream itself is parsed.
     ///
     /// Returns [`None`] for a code this version does not have, which parsing the stream then reports.
+    #[cfg(feature = "decoding")]
     pub(crate) fn from_bits(enc_byte: u8) -> Option<Self> {
         let logical = Family::Bytes.logical((enc_byte & LOGICAL_MASK) >> LOGICAL_SHIFT)?;
         Self::iter().find(|layout| layout.logical() == logical)
@@ -337,6 +404,7 @@ impl DictLayout {
 
 /// Write a byte blob's stream header, whose `layout` names how its bytes are arranged.
 /// A blob's value count is its byte length, so no count varint is ever written.
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn write_blob_meta<W: io::Write>(
     writer: &mut W,
     layout: DictLayout,
@@ -361,6 +429,7 @@ pub(crate) enum PhysicalInt {
 }
 
 /// Physical field of a stream of untransformed integer words, the one integer stream that may leave its byte length unwritten.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RawInt {
     /// The words as they are, their byte length following from their count and width.
@@ -368,8 +437,10 @@ pub(crate) enum RawInt {
     WithLen(PhysicalInt),
 }
 
+#[cfg(feature = "decoding")]
 impl RawInt {
     /// What the physical field said, named for tooling.
+    #[cfg(feature = "decoding")]
     fn label(self) -> &'static str {
         match self {
             Self::NoneNoLen => "NoneNoLen",
@@ -388,6 +459,7 @@ pub(crate) enum PhysicalBits {
 }
 
 /// Logical encoding of an integer-valued stream, carrying the physical field each of its members admits.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LogicalInt {
     None(RawInt),
@@ -404,10 +476,12 @@ pub(crate) enum LogicalInt {
 
 /// Logical encoding of a bool column's data stream, which is the way a presence bitfield is coded.
 /// The physical field is reserved, since every coding delimits itself.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LogicalBool(pub(crate) PresenceCoding);
 
 /// Logical encoding of a float column's data stream.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LogicalFloat {
     /// Fixed-width little-endian values, one per element.
@@ -420,6 +494,7 @@ pub(crate) enum LogicalFloat {
 
 /// Logical encoding of an opaque byte blob.
 /// A blob's count is its byte length, so every member writes one and none carries a physical field.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LogicalBytes {
     /// The bytes as they are.
@@ -430,6 +505,7 @@ pub(crate) enum LogicalBytes {
 }
 
 /// Logical encoding of a geometry vertex stream.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LogicalVertex {
     /// Deltas between the Morton codes of a sorted vertex dictionary.
@@ -440,6 +516,7 @@ pub(crate) enum LogicalVertex {
 }
 
 /// One encoding byte's logical and physical fields, read in its family's terms.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Encoding02 {
     Int(LogicalInt),
@@ -455,12 +532,14 @@ pub(crate) enum Encoding02 {
 }
 
 /// Read the physical field as an integer codec, for an encoding that always writes its byte length.
+#[cfg(feature = "decoding")]
 fn physical_int(enc_byte: u8) -> MltResult<PhysicalInt> {
     PhysicalInt::try_from(enc_byte & PHYSICAL_MASK)
         .map_err(|_| MltError::ParsingEncodingByte(enc_byte))
 }
 
 /// Read the physical field of untransformed integer words, which alone may leave the byte length unwritten.
+#[cfg(feature = "decoding")]
 fn raw_int(enc_byte: u8) -> MltResult<RawInt> {
     if enc_byte & PHYSICAL_MASK == NO_LEN {
         Ok(RawInt::NoneNoLen)
@@ -470,12 +549,14 @@ fn raw_int(enc_byte: u8) -> MltResult<RawInt> {
 }
 
 /// Read the physical field of a fixed-width element stream.
+#[cfg(feature = "decoding")]
 fn physical_bits(enc_byte: u8) -> MltResult<PhysicalBits> {
     PhysicalBits::try_from(enc_byte & PHYSICAL_MASK)
         .map_err(|_| MltError::ParsingEncodingByte(enc_byte))
 }
 
 /// Require the physical field to be `bits`, for an encoding that admits one pattern.
+#[cfg(feature = "decoding")]
 fn require_physical(enc_byte: u8, bits: u8) -> MltResult<()> {
     if enc_byte & PHYSICAL_MASK == bits {
         Ok(())
@@ -485,11 +566,13 @@ fn require_physical(enc_byte: u8, bits: u8) -> MltResult<()> {
 }
 
 /// Require the physical field to be zero, for an encoding that implies it.
+#[cfg(feature = "decoding")]
 fn no_physical(enc_byte: u8) -> MltResult<()> {
     require_physical(enc_byte, 0)
 }
 
 /// Require the extension field to be zero, for an encoding that defines nothing in it.
+#[cfg(feature = "decoding")]
 fn no_extension(enc_byte: u8) -> MltResult<()> {
     if enc_byte & EXTENSION_MASK == 0 {
         Ok(())
@@ -499,12 +582,14 @@ fn no_extension(enc_byte: u8) -> MltResult<()> {
 }
 
 /// Read a bool stream's logical field, whose physical field is reserved.
+#[cfg(feature = "decoding")]
 fn logical_bool(enc_byte: u8, coding: PresenceCoding) -> MltResult<LogicalBool> {
     no_physical(enc_byte)?;
     Ok(LogicalBool(coding))
 }
 
 /// Read an integer stream's logical field, in the terms the integer and string families share.
+#[cfg(feature = "decoding")]
 fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<LogicalInt> {
     Ok(match logical {
         Logical::None => LogicalInt::None(raw_int(enc_byte)?),
@@ -528,8 +613,10 @@ fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<Logi
     })
 }
 
+#[cfg(feature = "decoding")]
 impl Encoding02 {
     /// Read the logical, physical and extension fields in `family`'s terms.
+    #[cfg(feature = "decoding")]
     fn parse(family: Family, enc_byte: u8) -> MltResult<Self> {
         let code = (enc_byte & LOGICAL_MASK) >> LOGICAL_SHIFT;
         #[expect(
@@ -632,6 +719,7 @@ impl Encoding02 {
     }
 
     /// The canonical encoding this byte named.
+    #[cfg(feature = "decoding")]
     fn logical(self) -> Logical {
         match self {
             Self::Str(logical, _) => Self::Int(logical).logical(),
@@ -654,6 +742,7 @@ impl Encoding02 {
     }
 
     /// What the physical field said, named for tooling.
+    #[cfg(feature = "decoding")]
     fn physical_label(self) -> &'static str {
         match self {
             Self::Str(logical, _) => Self::Int(logical).physical_label(),
@@ -674,6 +763,7 @@ impl Encoding02 {
     }
 
     /// The words one counted value spans, which only a vertex stream makes more than one.
+    #[cfg(feature = "decoding")]
     fn words_per_value(self) -> u32 {
         match self {
             Self::PredictedXyz => 3,
@@ -689,6 +779,7 @@ impl Encoding02 {
 
     /// Whether the header leaves `byte_length` out, which only a raw stream's physical `00` says.
     /// The length then follows from the count and the element width the family fixes.
+    #[cfg(feature = "decoding")]
     fn omits_byte_length(self) -> bool {
         match self {
             Self::Str(logical, _) => Self::Int(logical).omits_byte_length(),
@@ -707,6 +798,7 @@ impl Encoding02 {
     ///
     /// `num_values` is the expanded element count, which the RLE members need.
     /// Parameters follow the byte length, as v1 writes Morton's and RLE's.
+    #[cfg(feature = "decoding")]
     fn to_model(self, input: &[u8], num_values: u32) -> MltRefResult<'_, IntEncoding> {
         let rle = || RleMeta::Interleaved {
             num_rle_values: num_values,
@@ -788,11 +880,13 @@ impl Encoding02 {
 }
 
 /// A family only resolves a code to one of its own members, so any other pairing is a bug in [`Family::members`].
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 fn unreachable_member(family: Family, logical: Logical) -> ! {
     unreachable!("{family:?} does not list {logical:?}")
 }
 
 /// Map an integer stream's physical field to the flat shared encoding.
+#[cfg(feature = "decoding")]
 fn flat_int(physical: PhysicalInt) -> PhysicalEncoding {
     match physical {
         PhysicalInt::NoneWithLen => PhysicalEncoding::None,
@@ -803,6 +897,7 @@ fn flat_int(physical: PhysicalInt) -> PhysicalEncoding {
 
 /// Map an untransformed integer stream's physical field to the flat shared encoding.
 /// Whether the byte length was written is a property of the header, not of the words.
+#[cfg(feature = "decoding")]
 fn flat_raw_int(raw: RawInt) -> PhysicalEncoding {
     match raw {
         RawInt::NoneNoLen => PhysicalEncoding::None,
@@ -811,6 +906,7 @@ fn flat_raw_int(raw: RawInt) -> PhysicalEncoding {
 }
 
 /// The physical field bits for a stream of integers, whatever the column's own type is.
+#[cfg(feature = "simple-encoding")]
 fn physical_int_field(physical: PhysicalEncoding) -> MltResult<u8> {
     Ok(match physical {
         PhysicalEncoding::None => PhysicalInt::NoneWithLen as u8,
@@ -833,6 +929,7 @@ fn physical_int_field(physical: PhysicalEncoding) -> MltResult<u8> {
 }
 
 /// The header fields an encoding is written as, the reverse of [`Encoding02::to_model`].
+#[cfg(feature = "simple-encoding")]
 struct WireFields {
     logical: Logical,
     physical_bits: u8,
@@ -843,6 +940,7 @@ struct WireFields {
 /// The logical encoding and physical field bits `encoding` is written as, in `family`'s numbering.
 /// The caller checks the logical against the family, which is where an illegal pairing is caught.
 /// A raw stream of `num_words` elements whose width `family` fixes gets physical `00` and no `byte_length`.
+#[cfg(feature = "simple-encoding")]
 fn wire_fields(
     encoding: IntEncoding,
     family: Family,
@@ -976,6 +1074,7 @@ fn wire_fields(
 ///
 /// Reserves an upper-bound estimate of decoded bytes (eight per word) on the
 /// parser, mirroring the v1 codec.
+#[cfg(feature = "decoding")]
 pub(crate) fn parse_stream<'a>(
     input: &'a [u8],
     ctx: StreamCtx02,
@@ -1051,6 +1150,7 @@ pub(crate) fn parse_stream<'a>(
 /// Serialize a v2 stream header for `meta`, numbering its logical field in `family`.
 /// `count` is what the decoder will read this stream against, so a count varint is written only when the stream's own differs.
 /// A raw stream whose element width `family` fixes gets physical `00` and no `byte_length` varint.
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn write_stream_meta<W: io::Write>(
     meta: &StreamMeta,
     writer: &mut W,
@@ -1111,16 +1211,19 @@ pub(crate) fn write_stream_meta<W: io::Write>(
 
 /// Whether a header starting with `enc_byte` leaves `byte_length` out, for tooling that re-walks one.
 /// A byte that does not parse in `family` omits nothing, since parsing the stream already failed on it.
+#[cfg(feature = "decoding")]
 pub(crate) fn omits_byte_length(family: Family, enc_byte: u8) -> bool {
     Encoding02::parse(family, enc_byte).is_ok_and(Encoding02::omits_byte_length)
 }
 
 /// The byte a shared bitfield leads with: a `Bool`-family encoding byte, which needs no count.
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn shared_coding_byte(coding: PresenceCoding) -> u8 {
     (coding as u8) << LOGICAL_SHIFT
 }
 
 /// The coding a shared bitfield's leading byte names, or [`None`] if it names none.
+#[cfg(feature = "decoding")]
 pub(crate) fn shared_coding(byte: u8) -> Option<PresenceCoding> {
     if byte & HAS_EXPLICIT_COUNT != 0 {
         return None;
@@ -1129,6 +1232,7 @@ pub(crate) fn shared_coding(byte: u8) -> Option<PresenceCoding> {
 }
 
 /// The coding a `Bool`-family encoding byte names, or [`None`] if it names none.
+#[cfg(feature = "decoding")]
 pub(crate) fn bool_coding(enc_byte: u8) -> Option<PresenceCoding> {
     match Encoding02::parse(Family::Bool, enc_byte) {
         Ok(Encoding02::Bool(LogicalBool(coding))) => Some(coding),
@@ -1138,6 +1242,7 @@ pub(crate) fn bool_coding(enc_byte: u8) -> Option<PresenceCoding> {
 
 /// Name an encoding byte's logical and physical fields in `family`'s terms, for tooling that annotates a byte.
 /// The extension field is masked off, since whether those bits are set says nothing about what the other two name.
+#[cfg(feature = "decoding")]
 pub(crate) fn describe_encoding(family: Family, byte: u8) -> (String, String) {
     let code = (byte & LOGICAL_MASK) >> LOGICAL_SHIFT;
     let physical = (byte & PHYSICAL_MASK) >> PHYSICAL_SHIFT;
@@ -1161,7 +1266,7 @@ pub(crate) fn describe_encoding(family: Family, byte: u8) -> (String, String) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

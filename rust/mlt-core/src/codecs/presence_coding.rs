@@ -1,21 +1,32 @@
 //! The two ways a v2 layer says which features have a value: a bitmap, or that bitmap through ORC byte RLE.
 
+#[cfg(feature = "decoding")]
 use std::borrow::Cow;
 
+#[cfg(feature = "decoding")]
 use bitvec::order::Lsb0;
+#[cfg(feature = "decoding")]
 use bitvec::slice::BitSlice;
+#[cfg(feature = "decoding")]
 use bitvec::vec::BitVec;
+#[cfg(feature = "decoding")]
 use bitvec::view::BitView as _;
+#[cfg(feature = "decoding")]
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
 use crate::MltError::{self, PresenceRunOverflow};
+#[cfg(feature = "simple-encoding")]
 use crate::codecs::rle::encode_byte_rle;
 use crate::decoder::BoolLogical;
+#[cfg(feature = "decoding")]
 use crate::utils::take;
+#[cfg(feature = "decoding")]
 use crate::{MltRefResult, MltResult};
 
 /// Charges the bits a coding builds, so a tile cannot ask for an allocation far larger
 /// than the bytes it spent asking.
+#[cfg(feature = "decoding")]
 pub(crate) trait PresenceBudget {
     /// Reserve room for `count` bits, or fail rather than allocate it.
     fn reserve_bits(&mut self, count: u32) -> MltResult<()>;
@@ -23,8 +34,10 @@ pub(crate) trait PresenceBudget {
 
 /// For the readers that hold no budget of their own - the dump walker and the renderer,
 /// which are handed a payload whose length already bounds what it can name.
+#[cfg(feature = "decoding")]
 pub(crate) struct Unmetered;
 
+#[cfg(feature = "decoding")]
 impl PresenceBudget for Unmetered {
     fn reserve_bits(&mut self, _count: u32) -> MltResult<()> {
         Ok(())
@@ -45,9 +58,11 @@ pub enum PresenceCoding {
 
 impl PresenceCoding {
     /// Every coding, in the order a tie between them is broken.
+    #[cfg(feature = "simple-encoding")]
     pub(crate) const ALL: [Self; 2] = [Self::Bitmap, Self::ByteRle];
 
     /// The coding a `Bool` stream's logical field numbers `code`, or [`None`] for one this version has no meaning for.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn from_code(code: u8) -> Option<Self> {
         match code {
@@ -58,6 +73,7 @@ impl PresenceCoding {
     }
 
     /// The coding a bool stream's logical encoding names, or [`None`] for v1's header-counted byte-RLE.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn of_logical(logical: BoolLogical) -> Option<Self> {
         match logical {
@@ -78,6 +94,7 @@ impl From<PresenceCoding> for BoolLogical {
 }
 
 /// Append `bits` to `out` as the `ceil(N/8)` bytes of a bitmap.
+#[cfg(feature = "simple-encoding")]
 fn pack_into(out: &mut Vec<u8>, bits: &[bool]) {
     let start = out.len();
     out.resize(start + bits.len().div_ceil(8), 0);
@@ -89,6 +106,7 @@ fn pack_into(out: &mut Vec<u8>, bits: &[bool]) {
 }
 
 /// `bits` as the `ceil(N/8)` bytes of a bitmap.
+#[cfg(feature = "simple-encoding")]
 fn packed(bits: &[bool]) -> Vec<u8> {
     let mut bytes = Vec::new();
     pack_into(&mut bytes, bits);
@@ -96,6 +114,7 @@ fn packed(bits: &[bool]) -> Vec<u8> {
 }
 
 /// Write `bits` in `coding`, appending to `out`.
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn write(out: &mut Vec<u8>, bits: &[bool], coding: PresenceCoding) {
     match coding {
         PresenceCoding::Bitmap => pack_into(out, bits),
@@ -107,6 +126,7 @@ pub(crate) fn write(out: &mut Vec<u8>, bits: &[bool], coding: PresenceCoding) {
 }
 
 /// What `bits` would take in `coding`, without writing it.
+#[cfg(feature = "simple-encoding")]
 #[must_use]
 pub(crate) fn size(bits: &[bool], coding: PresenceCoding) -> usize {
     match coding {
@@ -121,6 +141,7 @@ pub(crate) fn size(bits: &[bool], coding: PresenceCoding) -> usize {
 /// The smallest coding for `bits`, ties broken toward the lowest code so that the same
 /// mask always leaves the same bytes.
 /// Without `allow_rle` that is always [`PresenceCoding::Bitmap`].
+#[cfg(feature = "simple-encoding")]
 #[must_use]
 pub(crate) fn smallest(bits: &[bool], allow_rle: bool) -> PresenceCoding {
     if !allow_rle {
@@ -133,12 +154,15 @@ pub(crate) fn smallest(bits: &[bool], allow_rle: bool) -> PresenceCoding {
 }
 
 /// One ORC byte-RLE run, as it sits in the input.
+#[cfg(feature = "decoding")]
 enum Run<'a> {
     Literal(&'a [u8]),
     Repeat { value: u8, copies: usize },
 }
 
+#[cfg(feature = "decoding")]
 impl Run<'_> {
+    #[cfg(feature = "decoding")]
     fn len(&self) -> usize {
         match self {
             Run::Literal(bytes) => bytes.len(),
@@ -149,6 +173,7 @@ impl Run<'_> {
 
 /// Take the next run of a Boolean RLE payload that still has `remaining` bytes to produce.
 /// A run that would produce more than that overflows the `count` features the payload covers.
+#[cfg(feature = "decoding")]
 fn next_run(input: &[u8], remaining: usize, count: u32) -> MltRefResult<'_, Run<'_>> {
     let (&control, rest) = input.split_first().ok_or(MltError::BufferUnderflow(1, 0))?;
     let (rest, run) = if control >= 128 {
@@ -173,6 +198,7 @@ fn next_run(input: &[u8], remaining: usize, count: u32) -> MltRefResult<'_, Run<
 /// A bitmap is borrowed from the tile bytes, and needs `ceil(count/8)` of them to be there
 /// at all, so the input bounds it. Boolean RLE is built, and two bytes can expand to 130,
 /// so the allocation is reserved before it is made rather than trusted.
+#[cfg(feature = "decoding")]
 pub(crate) fn read<'a>(
     input: &'a [u8],
     count: u32,
@@ -210,6 +236,7 @@ pub(crate) fn read<'a>(
 /// Split off the bytes `count` bits take in `coding`, without building them.
 ///
 /// Every coding delimits itself, so this is how a reader finds where a stream's payload ends.
+#[cfg(feature = "decoding")]
 pub(crate) fn split(input: &[u8], count: u32, coding: PresenceCoding) -> MltRefResult<'_, &[u8]> {
     let total = count.into_usize().div_ceil(8);
     let len = match coding {
@@ -232,6 +259,7 @@ pub(crate) fn split(input: &[u8], count: u32, coding: PresenceCoding) -> MltRefR
 /// How many of `count` bits `payload` marks present, without building them.
 ///
 /// `payload` is exactly what [`split`] returned for `count` and `coding`.
+#[cfg(feature = "decoding")]
 pub(crate) fn popcount(payload: &[u8], count: u32, coding: PresenceCoding) -> MltResult<u32> {
     let n = count.into_usize();
     let total = n.div_ceil(8);
@@ -274,7 +302,7 @@ pub(crate) fn popcount(payload: &[u8], count: u32, coding: PresenceCoding) -> Ml
     Ok(u32::try_from(bits)?)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

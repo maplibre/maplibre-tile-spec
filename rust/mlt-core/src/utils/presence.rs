@@ -21,12 +21,14 @@ pub struct PresentValues<'a, T: Copy> {
 
 impl<'a, T: Copy> PresentValues<'a, T> {
     /// Every feature has a value: `values` holds one per feature.
+    #[cfg(feature = "decoding")]
     pub(crate) fn all_present(values: Vec<T>) -> Self {
         Self { bits: None, values }
     }
 
     /// Only the features whose bit is set have a value.
     /// The caller checks that `values` holds one per set bit.
+    #[cfg(feature = "decoding")]
     pub(crate) fn with_bits(bits: Cow<'a, BitSlice<u8, Lsb0>>, values: Vec<T>) -> Self {
         Self {
             bits: Some(bits),
@@ -200,7 +202,7 @@ impl<T: Copy> ExactSizeIterator for PresenceOptIter<'_, T> {
 
 impl<T: Copy> FusedIterator for PresenceOptIter<'_, T> {}
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use bitvec::bitvec;
     use rstest::rstest;

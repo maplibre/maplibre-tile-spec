@@ -255,7 +255,7 @@ fn convert(kind: PropKind, val: MvtValueRef<'_>) -> PropValue {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use std::num::NonZeroU32;
 

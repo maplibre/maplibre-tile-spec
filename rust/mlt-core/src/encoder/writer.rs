@@ -1,18 +1,26 @@
+#[cfg(feature = "full-encoding")]
 use std::collections::HashMap;
-use std::{io, mem};
+use std::io;
+#[cfg(feature = "full-encoding")]
+use std::mem;
 
+#[cfg(feature = "full-encoding")]
 use fsst::Compressor;
 use integer_encoding::VarIntWriter as _;
 
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::LayerHeader02;
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
+use crate::decoder::stream::header02::WordWidth;
 #[cfg(feature = "unstable-v2")]
-use crate::decoder::stream::header02::{Count02, Family, WordWidth};
+use crate::decoder::stream::header02::{Count02, Family};
 use crate::decoder::{ColumnType, Morton};
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::encoder::model::FloatEncoding;
 use crate::encoder::model::{CurveParams, ExplicitEncoder, StrEncoding, StreamCtx};
-use crate::encoder::{EncoderConfig, IntEncoder, Network, Profile, VertexBufferType};
+use crate::encoder::{EncoderConfig, IntEncoder, VertexBufferType};
+#[cfg(feature = "full-encoding")]
+use crate::encoder::{Network, Profile};
 use crate::utils::BinarySerializer as _;
 use crate::{MltError, MltResult};
 
@@ -123,6 +131,7 @@ pub struct Encoder {
     /// Cached FSST compressor per string column, keyed by column name.
     /// `None` means training found FSST not viable for that column.
     /// Trained on deduplicated values on the first sort trial, reused on subsequent trials.
+    #[cfg(feature = "full-encoding")]
     pub(crate) fsst_cache: HashMap<String, Option<Compressor>>,
 
     /// What a v2 decoder will read the stream being written against: the layer's
@@ -172,6 +181,7 @@ impl Encoder {
             data: Vec::new(),
             morton_cache: None,
             hilbert_cache: None,
+            #[cfg(feature = "full-encoding")]
             fsst_cache: HashMap::new(),
             #[cfg(feature = "unstable-v2")]
             count_context: Count02::default(),
@@ -182,6 +192,7 @@ impl Encoder {
     }
 
     /// An encoder on the v1 wire whose `explicit` callbacks pick every stream encoding.
+    #[cfg(feature = "full-encoding")]
     #[inline]
     #[must_use]
     pub fn explicit(explicit: ExplicitEncoder) -> Self {
@@ -202,6 +213,7 @@ impl Encoder {
 
     /// Ensure this encoder is in the good state, and moves results to a new instance.
     /// This allows current instance to be reused for other experiment, avoiding repeat of some operations.
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub(crate) fn preserve_results(&mut self) -> Self {
         assert_eq!(self.alt_stack.len(), 0, "Alternatives stack is not empty");
@@ -215,6 +227,7 @@ impl Encoder {
             data: mem::take(&mut self.data),
             morton_cache: None,
             hilbert_cache: None,
+            #[cfg(feature = "full-encoding")]
             fsst_cache: HashMap::new(),
             #[cfg(feature = "unstable-v2")]
             count_context: Count02::Explicit,
@@ -257,6 +270,7 @@ impl Encoder {
         &self.meta
     }
 
+    #[cfg(feature = "full-encoding")]
     #[inline]
     pub(crate) fn meta_mut(&mut self) -> &mut Vec<u8> {
         &mut self.meta
@@ -349,6 +363,7 @@ impl Encoder {
 
     /// When [`Self::explicit`] is [`Some`], returns the callback-chosen [`FloatEncoding`].
     /// [`None`] means cost the float encodings the config allows against each other.
+    #[cfg(feature = "full-encoding")]
     #[inline]
     #[cfg(feature = "unstable-v2")]
     pub(crate) fn override_float_enc(&self, name: &str) -> Option<FloatEncoding> {
@@ -383,6 +398,7 @@ impl Encoder {
     /// Empty the output buffers so this encoder can be reused for the next sort trial.
     /// Keeps allocated capacity and the seeded curve/FSST caches.
     /// Used when a trial loses; [`Self::preserve_results`] handles the winning case instead.
+    #[cfg(feature = "full-encoding")]
     pub(crate) fn clear_results(&mut self) {
         debug_assert!(self.alt_stack.is_empty(), "Alternatives stack is not empty");
         self.hdr.clear();
@@ -622,7 +638,7 @@ impl io::Write for Encoder {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use super::*;
     use crate::encoder::{EncoderConfig, Network, Profile};

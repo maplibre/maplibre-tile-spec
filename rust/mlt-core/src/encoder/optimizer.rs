@@ -4,15 +4,19 @@ use std::ops::{Deref, DerefMut};
 use bitvec::vec::BitVec;
 
 use crate::decoder::Morton;
+#[cfg(feature = "full-encoding")]
 use crate::encoder::cost::{ClientCost, Cost, Earcut};
 use crate::encoder::model::{CurveParams, StagedLayer};
+#[cfg(feature = "full-encoding")]
 use crate::encoder::property::group_string_properties;
-use crate::encoder::sort::{curve_params, sort_order};
-use crate::encoder::source::LayerSource;
+use crate::encoder::sort::curve_params;
+#[cfg(feature = "full-encoding")]
+use crate::encoder::sort::sort_order;
+use crate::encoder::source::{LayerSource, Order};
 use crate::encoder::tile::{StageOptions, stage_layer};
-use crate::encoder::{
-    Client, Codecs, Encoder, EncoderConfig, Network, SortStrategy, Tessellation, encode01,
-};
+#[cfg(feature = "full-encoding")]
+use crate::encoder::{Client, Network, SortStrategy, Tessellation};
+use crate::encoder::{Codecs, Encoder, EncoderConfig, encode01};
 #[cfg(feature = "unstable-v2")]
 use crate::encoder::{WireVersion, encode02};
 use crate::tile::TileLayer;
@@ -116,98 +120,161 @@ pub(crate) fn encode_layer(source: &impl LayerSource, cfg: EncoderConfig) -> Mlt
         return Ok(Vec::new());
     }
 
-    let mut sort_by = vec![SortStrategy::Unsorted];
-    if cfg.attempt_spatial_morton_sort() {
-        sort_by.push(SortStrategy::SpatialMorton);
-    }
-    if cfg.attempt_spatial_hilbert_sort() {
-        sort_by.push(SortStrategy::SpatialHilbert);
-    }
-    if cfg.attempt_chain_sort() {
-        sort_by.push(SortStrategy::Chain);
-    }
-    // A stable sort of ascending (or absent) IDs is the source order.
-    if cfg.attempt_id_sort() && !(0..len).map(|f| source.id(f)).is_sorted() {
-        sort_by.push(SortStrategy::Id);
-    }
-
-    let stats = analyze(source, cfg.allow_shared_dict())?;
     // Bounds are order-invariant, so this scan is shared across every
     // sort trial and the encoder's Hilbert/Morton dictionary builders.
     let curve_params = curve_params(source);
-    let vertex_sort = cfg.vertex_sort();
-    let stage = |sort, tessellate| {
-        let order = sort_order(source, sort, curve_params, vertex_sort);
-        stage_layer(source, &order, &stats, StageOptions::new(cfg, tessellate))
-    };
-
     // `Encoder::preserve_results` clears caches only on the moved-out
     // archive, so a single seeding here serves every trial that reuses
     // `enc`.
     let mut enc = Encoder::new(cfg);
     seed_curve_caches(&mut enc, curve_params);
     let mut codecs = PooledCodecs::take();
-    let earcut = Earcut::of(source);
-    // Trials that store the same triangles differ only in bytes, so any client and network rank them alike.
-    let bytes_only = (Client::Native, Network::Offline);
-    let (tessellations, (client, network)): (&[bool], _) = match cfg.tessellation() {
-        Tessellation::Always => (&[true], bytes_only),
-        // FIXME: GL JS ignores stored triangles.
-        // Remove the GL JS pattern once it reads them.
-        Tessellation::Off | Tessellation::Auto(Client::GlJs, _) => (&[false], bytes_only),
-        // A layer without polygons has no triangles to store.
-        Tessellation::Auto(..) if earcut.is_empty() => (&[false], bytes_only),
-        Tessellation::Auto(client, network) => (&[false, true], (client, network)),
-    };
-    if let ([sort], [tessellate]) = (&sort_by[..], tessellations) {
-        return stage(*sort, *tessellate)
-            .encode_into(enc, &mut codecs)?
-            .into_layer_bytes();
+
+    #[cfg(feature = "full-encoding")]
+    if let Some(trials) = Trials::of(source, cfg)? {
+        return trials.encode(source, cfg, curve_params, enc, &mut codecs);
     }
-    let client = ClientCost::new(client, network, cfg);
-    let mut best: Option<Best> = None;
-    for &sort in &sort_by {
-        // Triangles add about the same bytes in every order, so the source order alone decides on them.
-        let tessellations: &[bool] = match best.as_ref().map(|best| best.tessellated) {
-            None => tessellations,
-            Some(true) => &[true],
-            Some(false) => &[false],
-        };
-        for &tessellate in tessellations {
-            let layer = stage(sort, tessellate);
-            let price = if tessellate {
-                client.price(&layer.geometry)
-            } else {
-                client.price(&earcut)
-            };
-            // Even at the size of the layer without them, triangles that spare no client CPU would lose.
-            if let Some(best) = &best
-                && tessellate != best.tessellated
-                && price.at(best.enc.total_len()) >= best.cost
-            {
-                continue;
-            }
-            enc = layer.encode_into(enc, &mut codecs)?;
-            let cost = price.at(enc.total_len());
-            if best.as_ref().is_none_or(|best| cost < best.cost) {
-                let enc = enc.preserve_results();
-                best = Some(Best {
-                    cost,
-                    tessellated: tessellate,
-                    enc,
-                });
-            } else {
-                // Drop the losing trial's bytes, or the next trial would append to them and overcount its total_len.
-                enc.clear_results();
-            }
-        }
-    }
-    best.expect("the source order is always tried")
-        .enc
+    // One pass in the stored order, without triangles or shared dictionaries.
+    let stats = analyze(source)?;
+    stage_layer(source, &Order::Stored(len), &stats, StageOptions::new(cfg))
+        .encode_into(enc, &mut codecs)?
         .into_layer_bytes()
 }
 
+/// The stagings of a layer that a config asks to try beyond the single pass.
+#[cfg(feature = "full-encoding")]
+struct Trials {
+    sort_by: Vec<SortStrategy>,
+    tessellations: &'static [bool],
+    /// The client and network that rank trials storing different triangles.
+    client: (Client, Network),
+    stats: LayerStats,
+    earcut: Earcut,
+}
+
+#[cfg(feature = "full-encoding")]
+impl Trials {
+    /// The trials `cfg` asks for, or `None` when it asks for nothing but the single pass.
+    fn of(source: &impl LayerSource, cfg: EncoderConfig) -> MltResult<Option<Self>> {
+        let mut sort_by = vec![SortStrategy::Unsorted];
+        if cfg.attempt_spatial_morton_sort() {
+            sort_by.push(SortStrategy::SpatialMorton);
+        }
+        if cfg.attempt_spatial_hilbert_sort() {
+            sort_by.push(SortStrategy::SpatialHilbert);
+        }
+        if cfg.attempt_chain_sort() {
+            sort_by.push(SortStrategy::Chain);
+        }
+        // A stable sort of ascending (or absent) IDs is the source order.
+        let len = source.feature_count();
+        if cfg.attempt_id_sort() && !(0..len).map(|f| source.id(f)).is_sorted() {
+            sort_by.push(SortStrategy::Id);
+        }
+
+        let earcut = Earcut::of(source);
+        // Trials that store the same triangles differ only in bytes, so any client and network rank them alike.
+        let bytes_only = (Client::Native, Network::Offline);
+        let (tessellations, client): (&[bool], _) = match cfg.tessellation() {
+            Tessellation::Always => (&[true], bytes_only),
+            // FIXME: GL JS ignores stored triangles.
+            // Remove the GL JS pattern once it reads them.
+            Tessellation::Off | Tessellation::Auto(Client::GlJs, _) => (&[false], bytes_only),
+            // A layer without polygons has no triangles to store.
+            Tessellation::Auto(..) if earcut.is_empty() => (&[false], bytes_only),
+            Tessellation::Auto(client, network) => (&[false, true], (client, network)),
+        };
+        if sort_by.len() == 1
+            && tessellations == [false]
+            && !cfg.allow_shared_dict()
+            && !cfg.vertex_sort()
+        {
+            return Ok(None);
+        }
+        let mut stats = analyze(source)?;
+        if cfg.allow_shared_dict() {
+            group_string_properties(source, &mut stats.properties);
+        }
+        Ok(Some(Self {
+            sort_by,
+            tessellations,
+            client,
+            stats,
+            earcut,
+        }))
+    }
+
+    /// Encode every trial into `enc` and keep the cheapest.
+    fn encode(
+        self,
+        source: &impl LayerSource,
+        cfg: EncoderConfig,
+        curve_params: CurveParams,
+        mut enc: Encoder,
+        codecs: &mut Codecs,
+    ) -> MltResult<Vec<u8>> {
+        let vertex_sort = cfg.vertex_sort();
+        let stage = |sort, tessellate| {
+            let order = sort_order(source, sort, curve_params, vertex_sort);
+            let options = StageOptions {
+                tessellate,
+                vertex_sort,
+                ..StageOptions::new(cfg)
+            };
+            stage_layer(source, &order, &self.stats, options)
+        };
+        if let ([sort], [tessellate]) = (&self.sort_by[..], self.tessellations) {
+            return stage(*sort, *tessellate)
+                .encode_into(enc, codecs)?
+                .into_layer_bytes();
+        }
+        let (client, network) = self.client;
+        let client = ClientCost::new(client, network, cfg);
+        let mut best: Option<Best> = None;
+        for &sort in &self.sort_by {
+            // Triangles add about the same bytes in every order, so the source order alone decides on them.
+            let tessellations: &[bool] = match best.as_ref().map(|best| best.tessellated) {
+                None => self.tessellations,
+                Some(true) => &[true],
+                Some(false) => &[false],
+            };
+            for &tessellate in tessellations {
+                let layer = stage(sort, tessellate);
+                let price = if tessellate {
+                    client.price(&layer.geometry)
+                } else {
+                    client.price(&self.earcut)
+                };
+                // Even at the size of the layer without them, triangles that spare no client CPU would lose.
+                if let Some(best) = &best
+                    && tessellate != best.tessellated
+                    && price.at(best.enc.total_len()) >= best.cost
+                {
+                    continue;
+                }
+                enc = layer.encode_into(enc, codecs)?;
+                let cost = price.at(enc.total_len());
+                if best.as_ref().is_none_or(|best| cost < best.cost) {
+                    let enc = enc.preserve_results();
+                    best = Some(Best {
+                        cost,
+                        tessellated: tessellate,
+                        enc,
+                    });
+                } else {
+                    // Drop the losing trial's bytes, or the next trial would append to them and overcount its total_len.
+                    enc.clear_results();
+                }
+            }
+        }
+        best.expect("the source order is always tried")
+            .enc
+            .into_layer_bytes()
+    }
+}
+
 /// The cheapest trial so far.
+#[cfg(feature = "full-encoding")]
 struct Best {
     cost: Cost,
     tessellated: bool,
@@ -254,8 +321,10 @@ pub enum SharedDictRole {
     /// The property is encoded as a standalone column.
     None,
     /// The property is the first column in this group and emits the shared dictionary with this prefix.
+    #[cfg(feature = "full-encoding")]
     Owner(String),
     /// The property is emitted by the group owner at this property index.
+    #[cfg(feature = "full-encoding")]
     Member(usize),
 }
 
@@ -329,6 +398,7 @@ impl PropertyTypedStats {
         }
     }
 
+    #[cfg(feature = "full-encoding")]
     pub(crate) fn set_shared_dict(&mut self, role: SharedDictRole) {
         match self {
             Self::String { shared_dict, .. } => *shared_dict = role,
@@ -446,23 +516,27 @@ impl PropertyTypedStats {
     }
 }
 
-#[cfg(any(test, feature = "__private"))]
+#[cfg(any(
+    all(test, feature = "decoding", feature = "full-encoding"),
+    feature = "__private"
+))]
 impl TileLayer {
     /// Analyze a [`TileLayer`] and return reusable ID/property facts for the optimizer.
     pub(crate) fn analyze(&self, allow_shared_dict: bool) -> MltResult<LayerStats> {
-        analyze(self, allow_shared_dict)
+        let mut stats = analyze(self)?;
+        if allow_shared_dict {
+            group_string_properties(self, &mut stats.properties);
+        }
+        Ok(stats)
     }
 }
 
 /// Analyze the layer `source` provides and return reusable ID/property facts for the optimizer.
 #[hotpath::measure]
-pub(crate) fn analyze(source: &impl LayerSource, allow_shared_dict: bool) -> MltResult<LayerStats> {
+pub(crate) fn analyze(source: &impl LayerSource) -> MltResult<LayerStats> {
     let mut property_bits = Vec::with_capacity(source.property_count());
-    let mut properties = analyze_properties(source, &mut property_bits)?;
+    let properties = analyze_properties(source, &mut property_bits)?;
     let id = analyze_ids(source, &property_bits);
-    if allow_shared_dict {
-        group_string_properties(source, &mut properties);
-    }
     Ok(LayerStats { id, properties })
 }
 

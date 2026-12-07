@@ -63,7 +63,7 @@ pub fn decode_fastpfor(
     Ok(result)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use proptest::prelude::*;
     use rstest::rstest;

@@ -1,8 +1,13 @@
 use std::any::type_name;
-use std::{fmt, mem};
+use std::fmt;
+#[cfg(feature = "decoding")]
+use std::mem;
 
-use crate::{Decoder, MltError, MltResult};
+#[cfg(feature = "decoding")]
+use crate::Decoder;
+use crate::{MltError, MltResult};
 
+#[cfg(feature = "decoding")]
 pub trait Decode<Parsed>: Sized {
     fn decode(self, decoder: &mut Decoder) -> MltResult<Parsed>;
 }
@@ -60,6 +65,7 @@ pub enum LazyParsed<Raw, Parsed> {
     ParsingFailed,
 }
 
+#[cfg(feature = "decoding")]
 impl<Raw: Decode<Parsed>, Parsed> LazyParsed<Raw, Parsed> {
     /// Decode in place, replacing the raw value with the parsed result.
     pub fn decode(&mut self, decoder: &mut Decoder) -> MltResult<&mut Parsed> {
@@ -87,7 +93,9 @@ impl<Raw: Decode<Parsed>, Parsed> LazyParsed<Raw, Parsed> {
             Self::ParsingFailed => Err(MltError::PriorParseFailure),
         }
     }
+}
 
+impl<Raw, Parsed> LazyParsed<Raw, Parsed> {
     #[must_use]
     pub const fn as_raw(&self) -> Option<&Raw> {
         match self {
@@ -105,7 +113,7 @@ impl<Raw: Decode<Parsed>, Parsed> LazyParsed<Raw, Parsed> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use super::*;
 

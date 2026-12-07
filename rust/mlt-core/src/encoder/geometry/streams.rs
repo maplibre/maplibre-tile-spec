@@ -473,6 +473,13 @@ pub(super) fn encode_predicted_xyz_vertex_stream02(
 
 /// The predicted payload of `D`-component `vertices`, written the way the config's [`PredictedVertices`] says.
 #[cfg(feature = "unstable-v2")]
+#[cfg_attr(
+    not(feature = "full-encoding"),
+    expect(
+        unused_variables,
+        reason = "only run-aligned residuals pad before a point feature"
+    )
+)]
 fn predicted_payload<const D: usize>(
     vertices: &[i32],
     runs: &[Run],
@@ -481,7 +488,9 @@ fn predicted_payload<const D: usize>(
 ) -> MltResult<Vec<u8>> {
     match enc.config().predicted_vertices() {
         PredictedVertices::Fast => predicted::encode_fast::<D>(vertices, runs),
+        #[cfg(feature = "full-encoding")]
         PredictedVertices::Smallest => predicted::encode::<D>(vertices, runs),
+        #[cfg(feature = "full-encoding")]
         PredictedVertices::RunAligned => {
             predicted::encode_run_aligned::<D>(vertices, runs, point_features)
         }
@@ -618,8 +627,10 @@ fn write_geo_precomputed_stream(
         let meta = StreamMeta::new2(ctx.stream_type, logical, PE::None, 0)?;
         write_stream_payload(enc, meta, false, &[])?;
     } else {
+        #[cfg(feature = "full-encoding")]
         let fastpfor = enc.config().fastpfor();
         let mut alt = enc.try_alternatives();
+        #[cfg(feature = "full-encoding")]
         if let Some(pe @ PE::FastPFor(kind)) = fastpfor {
             alt.with(|enc| {
                 let vals = physical.fastpfor(kind, data)?;
@@ -645,7 +656,7 @@ fn encode_morton_deltas<'a>(codes: &[u32], buffer: &'a mut Vec<u32>) -> &'a mut 
     buffer
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use super::*;
     use crate::decoder::GeometryType::Polygon;

@@ -569,7 +569,7 @@ impl<'layer> LendingIterator for Layer01FeatureIter<'layer, '_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use serde_json::Value;
 

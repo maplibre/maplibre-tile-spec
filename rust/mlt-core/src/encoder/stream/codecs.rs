@@ -1,32 +1,35 @@
 use bytemuck::{NoUninit, cast_slice};
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 use fastpfor::FastPFor128;
+#[cfg(feature = "full-encoding")]
 use fastpfor::FastPFor256;
 
 use crate::codecs::bytes::encode_bools_to_bytes;
 use crate::codecs::float::FloatValue;
 use crate::codecs::rle::encode_byte_rle;
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
+use crate::decoder::FloatLogical;
+#[cfg(feature = "unstable-v2")]
+use crate::decoder::OffsetType;
 #[cfg(not(feature = "unstable-v2"))]
 use crate::decoder::RleLayout;
 use crate::decoder::{
     BoolLogical, IntLogical, LogicalEncoding, PhysicalEncoding, RleMeta, StreamMeta, StreamType,
     ValueKind,
 };
-#[cfg(feature = "unstable-v2")]
-use crate::decoder::{FloatLogical, OffsetType};
 use crate::encoder;
 use crate::encoder::Encoder;
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::encoder::WireVersion;
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::encoder::model::FloatEncoding;
 use crate::encoder::model::StreamCtx;
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::encoder::stream::float_alp::AlpStream;
 use crate::encoder::stream::logical::LogicalEncoder;
 use crate::encoder::stream::optimizer::DataProfile;
 use crate::encoder::write::{LogicalIntCodec, LogicalIntStreamKind, PhysicalIntStreamKind};
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::errors::MltError;
 use crate::errors::MltResult;
 
@@ -56,8 +59,9 @@ impl Codecs {
 pub struct PhysicalCodecs {
     pub(crate) u32_tmp: Vec<u32>,
     pub(crate) u8_tmp: Vec<u8>,
+    #[cfg(feature = "full-encoding")]
     pub(crate) fastpfor256: FastPFor256,
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     pub(crate) fastpfor128: FastPFor128,
 }
 
@@ -118,7 +122,7 @@ impl Codecs {
     }
 
     #[cfg_attr(
-        not(feature = "unstable-v2"),
+        not(all(feature = "full-encoding", feature = "unstable-v2")),
         expect(
             clippy::unused_self,
             reason = "kept as a Codecs method to match the other stream writers"
@@ -134,7 +138,7 @@ impl Codecs {
         compile_error!("not implemented for non-little-endian targets");
 
         // v1 has no way to write ALP, and one `Layer` is encoded as both versions.
-        #[cfg(feature = "unstable-v2")]
+        #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
         if enc.config().wire_version() != WireVersion::V01 {
             match enc.override_float_enc(&ctx.qualified()) {
                 // A pinned encoding is written as asked, with nothing costed against it.
@@ -166,7 +170,7 @@ impl Codecs {
     }
 
     /// Write a float column as Framed, Exception-Free ALP integers, its parameters in the header.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     fn write_alp_stream(
         &mut self,
         alp: &AlpStream,
@@ -251,13 +255,14 @@ impl Codecs {
             return encoder::write_stream_payload(enc, meta, false, payload);
         }
 
+        #[cfg(feature = "full-encoding")]
         let fastpfor = enc.config().fastpfor();
         // Bit packing earns its width byte on a dictionary's codes, whose alphabet is small
         // and known; every other stream would only pay for the measurement.
         #[cfg(feature = "unstable-v2")]
         let bitpacked = enc.config().allow_packed_dict_codes()
             && matches!(ctx.stream_type, StreamType::Offset(OffsetType::String));
-        #[cfg(feature = "unstable-v2")]
+        #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
         let delta2 = enc.config().allow_delta2();
         let mut alt = enc.try_alternatives();
 
@@ -273,6 +278,7 @@ impl Codecs {
                 values,
                 logical_enc,
                 ctx.stream_type,
+                #[cfg(feature = "full-encoding")]
                 fastpfor,
                 #[cfg(feature = "unstable-v2")]
                 bitpacked,
@@ -285,12 +291,13 @@ impl Codecs {
                 values,
                 LE::Int(IntLogical::Delta),
                 ctx.stream_type,
+                #[cfg(feature = "full-encoding")]
                 fastpfor,
                 #[cfg(feature = "unstable-v2")]
                 bitpacked,
             )?;
         }
-        #[cfg(feature = "unstable-v2")]
+        #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
         if delta2 && profile.delta_is_beneficial() {
             let values = logical.delta2(values);
             physical.write_alternatives::<Output<T>>(
@@ -298,6 +305,7 @@ impl Codecs {
                 values,
                 LE::Int(IntLogical::Delta2),
                 ctx.stream_type,
+                #[cfg(feature = "full-encoding")]
                 fastpfor,
                 bitpacked,
             )?;
@@ -309,6 +317,7 @@ impl Codecs {
                 values,
                 logical_enc,
                 ctx.stream_type,
+                #[cfg(feature = "full-encoding")]
                 fastpfor,
                 #[cfg(feature = "unstable-v2")]
                 bitpacked,
@@ -320,6 +329,7 @@ impl Codecs {
             values,
             LE::Int(IntLogical::None),
             ctx.stream_type,
+            #[cfg(feature = "full-encoding")]
             fastpfor,
             #[cfg(feature = "unstable-v2")]
             bitpacked,

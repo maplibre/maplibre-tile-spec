@@ -4,10 +4,12 @@
 //! `0x02` layers - the two differ only in wire format, which lives in
 //! [`super::model01`] and `model02`.
 
+#[cfg(feature = "decoding")]
+use crate::MltResult;
 use crate::decoder::model01::Layer01;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::model02::Layer02;
-use crate::{DecodeState, Lazy, MltResult, Parsed};
+use crate::{DecodeState, Lazy, Parsed};
 
 /// A layer that can be one of the known types, or an unknown.
 ///
@@ -31,6 +33,7 @@ pub enum Layer<'a, S: DecodeState = Lazy> {
 pub type ParsedLayer<'a> = Layer<'a, Parsed>;
 
 /// Every layer starts with a one-byte tag that its size varint counts.
+#[cfg(feature = "decoding")]
 const TAG_LEN: u32 = 1;
 
 /// The bytes a layer spends on the wire, by what they hold.
@@ -47,6 +50,7 @@ pub struct LayerBytes {
 
 impl LayerBytes {
     /// Start counting a layer whose body is `body_len` bytes.
+    #[cfg(feature = "decoding")]
     pub(crate) fn of_body(body_len: usize) -> Self {
         Self {
             // The body never exceeds the u32 size varint that framed it.
@@ -56,18 +60,21 @@ impl LayerBytes {
     }
 
     /// Count `spent` bytes against the geometry.
+    #[cfg(feature = "decoding")]
     pub(crate) fn add_geometry(&mut self, spent: usize) -> MltResult<()> {
         self.geometry += u32::try_from(spent)?;
         Ok(())
     }
 
     /// Count `spent` bytes against the id column.
+    #[cfg(feature = "decoding")]
     pub(crate) fn add_ids(&mut self, spent: usize) -> MltResult<()> {
         self.ids += u32::try_from(spent)?;
         Ok(())
     }
 
     /// Count `spent` bytes against the properties.
+    #[cfg(feature = "decoding")]
     pub(crate) fn add_properties(&mut self, spent: usize) -> MltResult<()> {
         self.properties += u32::try_from(spent)?;
         Ok(())

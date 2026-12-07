@@ -72,6 +72,7 @@ pub enum MValueScope {
 #[cfg(feature = "unstable-v2")]
 impl MValueScope {
     /// The scope byte a `Meshes` layer writes after an m-value column's type byte.
+    #[cfg(feature = "simple-encoding")]
     #[must_use]
     pub(crate) fn to_byte(self) -> u8 {
         match self {
@@ -81,6 +82,7 @@ impl MValueScope {
     }
 
     /// The scope a scope byte names, rejecting the reserved bytes `2`-`255`.
+    #[cfg(feature = "decoding")]
     pub(crate) fn from_byte(byte: u8) -> MltResult<Self> {
         match byte {
             0 => Ok(Self::Vertex),
@@ -119,6 +121,7 @@ impl ZStep {
     }
 
     /// The low three bits of the z byte, `exponent + 3`.
+    #[cfg(feature = "simple-encoding")]
     fn code(self) -> u8 {
         (self.0 - Self::MIN_EXPONENT).cast_unsigned()
     }
@@ -207,9 +210,11 @@ pub struct ZAxis {
 #[cfg(feature = "unstable-v2")]
 impl ZAxis {
     /// Bit 3 of the z byte.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     const RELATIVE_TO_GROUND: u8 = 0b1000;
 
     /// The byte a vertex stream stores this axis as, the step in bits 2-0 and the mode in bit 3.
+    #[cfg(feature = "simple-encoding")]
     pub(crate) fn code(self) -> u8 {
         let mode = match self.mode {
             HeightMode::Absolute => 0,
@@ -219,6 +224,7 @@ impl ZAxis {
     }
 
     /// The axis a vertex stream's z byte names.
+    #[cfg(feature = "decoding")]
     pub(crate) fn from_code(code: u8) -> MltResult<Self> {
         if code & !0b1111 != 0 {
             return Err(MltError::InvalidZCode(code));
@@ -339,6 +345,7 @@ pub struct TileFeature {
 pub struct PropertyKey(usize);
 
 impl PropertyKey {
+    #[cfg(feature = "simple-encoding")]
     pub(crate) const fn new(index: usize) -> Self {
         Self(index)
     }
@@ -356,6 +363,7 @@ pub struct MValueKey(usize);
 
 #[cfg(feature = "unstable-v2")]
 impl MValueKey {
+    #[cfg(feature = "simple-encoding")]
     pub(crate) const fn new(index: usize) -> Self {
         Self(index)
     }
@@ -373,6 +381,7 @@ pub struct NestedKey(usize);
 
 #[cfg(feature = "unstable-v2")]
 impl NestedKey {
+    #[cfg(feature = "simple-encoding")]
     pub(crate) const fn new(index: usize) -> Self {
         Self(index)
     }
@@ -692,7 +701,7 @@ impl TileLayer {
 
     /// Name the m-value columns the features already carry and give their scopes, as
     /// [`Self::from_parts`] names the property columns.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "decoding", feature = "unstable-v2"))]
     pub(crate) fn with_m_value_names(
         mut self,
         names: Vec<String>,
@@ -758,7 +767,7 @@ impl TileLayer {
     }
 
     /// Give the features, which already carry their z coordinates and meshes, the kind of the layer.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "decoding", feature = "unstable-v2"))]
     pub(crate) fn with_kind(mut self, meshes: bool, axis: Option<ZAxis>) -> MltResult<Self> {
         self.kind = match (meshes, axis) {
             (true, Some(axis)) => LayerKind::Meshes(axis),
@@ -813,7 +822,7 @@ impl TileLayer {
 
     /// Name and shape the nested columns the features already carry, as
     /// [`Self::from_parts`] names the property columns.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "decoding", feature = "unstable-v2"))]
     pub(crate) fn with_nested(
         mut self,
         names: Vec<String>,
@@ -1602,6 +1611,7 @@ macro_rules! kind_mappings {
             }
 
             /// Moves each value with its vertex.
+            #[cfg(feature = "simple-encoding")]
             pub(crate) fn reorder(&mut self, moves: &VertexMoves) {
                 fn run<T: Clone>(values: &mut Option<Vec<T>>, moves: &VertexMoves) {
                     if let Some(v) = values {
@@ -1726,6 +1736,7 @@ pub fn stored_ring_len(ring: &LineString<i32>) -> usize {
 }
 
 /// Where each vertex a feature stores came from in its source.
+#[cfg(feature = "simple-encoding")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum VertexMoves {
     /// Every vertex kept its place.
@@ -1734,10 +1745,11 @@ pub(crate) enum VertexMoves {
     Moved(Vec<usize>),
 }
 
+#[cfg(feature = "simple-encoding")]
 impl VertexMoves {
     /// Appends `run`, a value per source vertex, to `out` in stored order, each converted.
     /// A run of another length than the moves is appended as it is.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
     pub(crate) fn extend<S, T>(&self, out: &mut Vec<T>, run: &[S], convert: impl Fn(&S) -> T) {
         match self {
             Self::Moved(order) if order.len() == run.len() => {
@@ -1945,7 +1957,7 @@ fn validate_kinds<T: FeatureColumn>(kinds: &[PropKind], feature: &TileFeature) -
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use geo_types::{Geometry, Point};
     use rstest::rstest;

@@ -60,13 +60,13 @@ use crate::decoder::stream::header02::{
     Count02, HAS_EXPLICIT_COUNT, StrLayout, StreamCtx02, shared_coding,
 };
 use crate::decoder::{
-    Column02, ColumnCounts, ColumnKind02, ColumnType02, DataType02, Decoder, DictLayout,
-    DictionaryType, FloatLogical, GeoLayout, GeoTypes, GeometryType, Id, IdWidth02, IndexBase,
-    Layer01, Layer02, LayerBytes, LayerHeader02, LayerLayout, LengthType, LogicalEncoding, MValues,
-    Nested, Presence02, RawFloats, RawFloatsEncoding, RawFsstData, RawGeometry, RawId, RawIdValue,
-    RawMValue, RawPlainData, RawPresence, RawProperty, RawScalar, RawSharedDict,
-    RawSharedDictEncoding, RawSharedDictItem, RawStream, RawStrings, RawStringsEncoding,
-    SharedDictKind, ValueType02, ValuesColumn02,
+    Column02, ColumnCounts, ColumnKind02, ColumnType02, ColumnValues, DataType02, Decoder,
+    DictLayout, DictionaryType, FloatLogical, GeoLayout, GeoTypes, GeometryType, Id, IdWidth02,
+    IndexBase, Layer01, Layer02, LayerBytes, LayerHeader02, LayerLayout, LengthType,
+    LogicalEncoding, MValues, Nested, Presence02, RawFloats, RawFloatsEncoding, RawFsstData,
+    RawGeometry, RawId, RawIdValue, RawMValue, RawPlainData, RawPresence, RawProperty, RawScalar,
+    RawSharedDict, RawSharedDictEncoding, RawSharedDictItem, RawStream, RawStrings,
+    RawStringsEncoding, SharedDictKind, ValueType02, ValuesColumn02,
 };
 use crate::tile::{ColumnRole, Extent, reject_taken_name};
 use crate::utils::{SetOptionOnce as _, parse_string, parse_u8};
@@ -279,46 +279,6 @@ fn reject_column_name(
         role,
         columns.iter().map(|(seen, taken_by)| (&**seen, *taken_by)),
     )
-}
-
-/// Container that holds the streams its value type names.
-///
-/// Every column of values is one of these, and a column of any of the ten value
-/// types is one of them, so both the properties and the m-values of a layer are
-/// built from it without either having to name a type the other holds.
-#[expect(
-    clippy::large_enum_variant,
-    reason = "boxing the string streams would add an allocation per string column"
-)]
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum ColumnValues<'a> {
-    Bool(RawScalar<'a>),
-    I8(RawScalar<'a>),
-    U8(RawScalar<'a>),
-    I32(RawScalar<'a>),
-    U32(RawScalar<'a>),
-    I64(RawScalar<'a>),
-    U64(RawScalar<'a>),
-    F32(RawFloats<'a>),
-    F64(RawFloats<'a>),
-    Str(RawStrings<'a>),
-}
-
-impl<'a> From<ColumnValues<'a>> for RawProperty<'a> {
-    fn from(values: ColumnValues<'a>) -> Self {
-        match values {
-            ColumnValues::Bool(v) => Self::Bool(v),
-            ColumnValues::I8(v) => Self::I8(v),
-            ColumnValues::U8(v) => Self::U8(v),
-            ColumnValues::I32(v) => Self::I32(v),
-            ColumnValues::U32(v) => Self::U32(v),
-            ColumnValues::I64(v) => Self::I64(v),
-            ColumnValues::U64(v) => Self::U64(v),
-            ColumnValues::F32(v) => Self::F32(v),
-            ColumnValues::F64(v) => Self::F64(v),
-            ColumnValues::Str(v) => Self::Str(v),
-        }
-    }
 }
 
 impl<'a> ColumnValues<'a> {

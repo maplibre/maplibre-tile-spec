@@ -18,7 +18,7 @@ use crate::{
     TileLayer,
 };
 // proptest_derive::Arbitrary is only derived for these types inside the crate
-// under #[cfg(test)], so we write the strategies by hand here.
+// under #[cfg(all(test, feature = "decoding", feature = "full-encoding"))], so we write the strategies by hand here.
 
 fn arb_logical_encoder() -> impl Strategy<Value = LogicalEncoder> {
     prop_oneof![

@@ -1,11 +1,14 @@
 //! Front coding, which stores a sorted dictionary as shared-prefix lengths and the suffixes that follow them.
 
+#[cfg(feature = "decoding")]
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
 use crate::MltError::{
     FrontCodedOddLengthCount, FrontCodedPrefixTooLong, FrontCodedSuffixOutOfBounds,
     FrontCodedTrailingSuffixBytes,
 };
+#[cfg(feature = "decoding")]
 use crate::{Decoder, MltResult};
 
 /// A sorted dictionary with each entry's prefix shared with its predecessor factored out.
@@ -14,6 +17,7 @@ use crate::{Decoder, MltResult};
 /// `i - 1` followed by its own suffix.
 /// Prefixes are measured in bytes and may split a character, since only the concatenation
 /// has to be valid UTF-8.
+#[cfg(feature = "simple-encoding")]
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct FrontCoded {
     /// Bytes entry `i` shares with entry `i - 1`, always `0` for the first entry.
@@ -24,8 +28,10 @@ pub(crate) struct FrontCoded {
     pub suffixes: Vec<u8>,
 }
 
+#[cfg(feature = "simple-encoding")]
 impl FrontCoded {
     /// The two length runs as one stream, all prefix lengths then all suffix lengths.
+    #[cfg(feature = "simple-encoding")]
     pub(crate) fn to_lengths(&self) -> Vec<u32> {
         let mut lengths = Vec::with_capacity(self.prefix_lengths.len() * 2);
         lengths.extend_from_slice(&self.prefix_lengths);
@@ -37,6 +43,7 @@ impl FrontCoded {
 /// Factor out each entry's prefix shared with its predecessor.
 ///
 /// `sorted` is expected in lexicographic order, which is what makes neighbours share prefixes.
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn front_code(sorted: &[&str]) -> FrontCoded {
     let mut coded = FrontCoded {
         prefix_lengths: Vec::with_capacity(sorted.len()),
@@ -64,14 +71,17 @@ pub(crate) fn front_code(sorted: &[&str]) -> FrontCoded {
 ///
 /// [`Self::split`] is the only place the stream's even count is checked, so walking the pairs
 /// cannot meet a prefix length that has no suffix length beside it.
+#[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct FrontLengths<'a> {
     prefixes: &'a [u32],
     suffixes: &'a [u32],
 }
 
+#[cfg(feature = "decoding")]
 impl<'a> FrontLengths<'a> {
     /// Split the combined stream [`FrontCoded::to_lengths`] wrote back into its two runs.
+    #[cfg(feature = "decoding")]
     pub(crate) fn split(lengths: &'a [u32]) -> MltResult<Self> {
         if !lengths.len().is_multiple_of(2) {
             return Err(FrontCodedOddLengthCount(lengths.len()));
@@ -81,11 +91,13 @@ impl<'a> FrontLengths<'a> {
     }
 
     /// How many entries the dictionary holds.
+    #[cfg(feature = "decoding")]
     fn count(self) -> usize {
         self.prefixes.len()
     }
 
     /// Each entry's shared prefix length beside its suffix length.
+    #[cfg(feature = "decoding")]
     fn pairs(self) -> impl Iterator<Item = (usize, usize)> + 'a {
         self.prefixes
             .iter()
@@ -98,6 +110,7 @@ impl<'a> FrontLengths<'a> {
 ///
 /// Each copied prefix is charged to `dec` before it is copied, since repeated long prefixes
 /// can grow the entries far beyond the suffix blob.
+#[cfg(feature = "decoding")]
 pub(crate) fn front_decode(
     lengths: FrontLengths<'_>,
     suffixes: &[u8],
@@ -150,11 +163,12 @@ pub(crate) fn front_decode(
 }
 
 /// How many leading bytes two entries share.
+#[cfg(feature = "simple-encoding")]
 fn common_prefix_len(a: &[u8], b: &[u8]) -> usize {
     a.iter().zip(b).take_while(|(x, y)| x == y).count()
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

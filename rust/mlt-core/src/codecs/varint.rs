@@ -1,13 +1,19 @@
+#[cfg(feature = "decoding")]
 use integer_encoding::VarInt;
+#[cfg(feature = "decoding")]
 use usize_cast::IntoUsize as _;
 
-use crate::{Decoder, MltError, MltRefResult, MltResult};
+#[cfg(feature = "decoding")]
+use crate::{Decoder, MltResult};
+#[cfg(feature = "decoding")]
+use crate::{MltError, MltRefResult};
 
 /// Parse a single varint (variable-length integer) from the input, returning
 /// the remaining bytes and the decoded value.
 ///
 /// Validates canonical encoding: a multibyte varint must not have a trailing
 /// zero byte (which would mean it could have been encoded in fewer bytes).
+#[cfg(feature = "decoding")]
 #[inline]
 pub fn parse_varint<T: VarInt>(input: &[u8]) -> MltRefResult<'_, T> {
     match T::decode_var(input) {
@@ -30,6 +36,7 @@ pub fn parse_varint<T: VarInt>(input: &[u8]) -> MltRefResult<'_, T> {
 
 /// Parse `size` varints of wire type `T` into a `Vec<T>`, charging `dec` for
 /// the output allocation.
+#[cfg(feature = "decoding")]
 pub fn parse_varint_vec<'a, T: VarInt + From<u8>>(
     mut input: &'a [u8],
     size: u32,
@@ -63,6 +70,7 @@ pub fn parse_varint_vec<'a, T: VarInt + From<u8>>(
 /// stored on the wire - the data is scanned to the stream's `byte_length`.
 /// Every varint occupies at least one byte, so `input.len()` bounds the
 /// element count for the budget pre-charge.
+#[cfg(feature = "decoding")]
 pub fn parse_varint_vec_all<T: VarInt>(mut input: &[u8], dec: &mut Decoder) -> MltResult<Vec<T>> {
     let alloc_size = input.len();
     let mut values = dec.alloc::<T>(alloc_size)?;
@@ -77,7 +85,7 @@ pub fn parse_varint_vec_all<T: VarInt>(mut input: &[u8], dec: &mut Decoder) -> M
     Ok(values)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

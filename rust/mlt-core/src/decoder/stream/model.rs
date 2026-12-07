@@ -3,6 +3,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 use derive_debug::Dbg;
 use num_enum::TryFromPrimitive;
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::errors::AsMltError as _;
 #[cfg(feature = "unstable-v2")]
 use crate::tile::ZAxis;
@@ -70,7 +71,7 @@ pub enum RleMeta {
 
 impl RleMeta {
     /// The total expanded element count, common to both layouts.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
     #[must_use]
     pub(crate) fn num_rle_values(self) -> u32 {
         match self {
@@ -123,17 +124,19 @@ pub struct Alp {
 impl AlpScale {
     /// Largest exponent the codes can carry, past which `v * 10^e` leaves the `i64` range.
     /// The codes themselves are bounded tighter, to `2^53 - 1`, by the encoder.
+    #[cfg(any(feature = "decoding", feature = "full-encoding"))]
     pub(crate) const MAX_EXPONENT: u8 = 18;
 
     /// Net power of ten the codes carry, which fixes their magnitude and so their stored size.
     /// The order [`candidates`](crate::codecs::alp::candidates) walks, and so what lets the
     /// encoder stop at the first scale that fits; only the tests holding that invariant name it.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
     pub(crate) fn net(self) -> u8 {
         self.e - self.f
     }
 
     /// The header byte naming this scale, the pairs with `f <= e` numbered row by row.
+    #[cfg(feature = "simple-encoding")]
     pub(crate) fn to_byte(self) -> u8 {
         Self::row_start(self.e) + self.f
     }
@@ -143,6 +146,7 @@ impl AlpScale {
         clippy::unnecessary_lazy_evaluations,
         reason = "an eager error is dropped on every success"
     )]
+    #[cfg(feature = "decoding")]
     pub(crate) fn from_byte(byte: u8) -> MltResult<Self> {
         (0..=Self::MAX_EXPONENT)
             .find_map(|e| {
@@ -153,6 +157,7 @@ impl AlpScale {
     }
 
     /// First byte of the row for `e`, which is `e * (e + 1) / 2`.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     fn row_start(e: u8) -> u8 {
         (1..=e).sum()
     }
@@ -171,7 +176,7 @@ impl std::fmt::Debug for Alp {
 
 #[cfg(feature = "unstable-v2")]
 impl Alp {
-    #[cfg(test)]
+    #[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
     pub(crate) fn new(e: u8, f: u8, base: i64) -> MltResult<Self> {
         if e <= AlpScale::MAX_EXPONENT && f <= e {
             Ok(Self {
@@ -190,6 +195,7 @@ impl Alp {
         clippy::cast_sign_loss,
         reason = "the bit pattern is the point; `code_at` casts it back"
     )]
+    #[cfg(feature = "full-encoding")]
     pub(crate) fn offset_of(self, code: i64) -> u64 {
         (code as u64).wrapping_sub(self.base as u64)
     }
@@ -200,6 +206,7 @@ impl Alp {
         clippy::cast_sign_loss,
         reason = "the bit pattern is the point; inverts `offset_of` exactly"
     )]
+    #[cfg(feature = "decoding")]
     pub(crate) fn code_at(self, offset: u64) -> i64 {
         (self.base as u64).wrapping_add(offset) as i64
     }
@@ -291,7 +298,36 @@ pub enum LogicalEncoding {
 }
 
 impl LogicalEncoding {
+    /// Whether the physical word count is unknown up front and the payload is
+    /// scanned to its end: v2 interleaved-RLE stores no run count on the wire, and
+    /// `num_values` holds the *decoded* count instead of the encoded word count.
+    #[cfg(all(
+        feature = "unstable-v2",
+        any(feature = "decoding", feature = "full-encoding")
+    ))]
+    pub(crate) fn scans_to_end(self) -> bool {
+        matches!(
+            self,
+            Self::Int(
+                IntLogical::Rle(RleMeta::Interleaved { .. })
+                    | IntLogical::DeltaRle(RleMeta::Interleaved { .. })
+            )
+        )
+    }
+
+    /// Without `unstable-v2`, no logical encoding ever scans to end: v1's RLE
+    /// always carries an explicit run count.
+    #[cfg(all(
+        not(feature = "unstable-v2"),
+        any(feature = "decoding", feature = "full-encoding")
+    ))]
+    #[expect(clippy::unused_self, reason = "tmp because feature gate")]
+    pub(crate) fn scans_to_end(self) -> bool {
+        false
+    }
+
     /// The 32-bit words one counted value spans, which only a vertex stream makes more than one.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     pub(crate) fn words_per_value(self) -> u32 {
         match self {
@@ -312,6 +348,7 @@ impl LogicalEncoding {
     }
 
     /// The identity encoding for `kind`, i.e. values stored as they are.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     pub(crate) fn none(kind: ValueKind) -> Self {
         match kind {
@@ -324,6 +361,7 @@ impl LogicalEncoding {
 
     /// Whether the stream's own logical pass is a no-op, so the physical words are already the output.
     /// Not true for Framed, Exception-Free ALP, whose offsets still need the frame of reference added back.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn is_identity(self) -> bool {
         matches!(
@@ -341,6 +379,7 @@ impl LogicalEncoding {
 /// Construct with [`LogicalValue::new`] after the physical decode pass fills a
 /// `&[u32]` or `&[u64]` buffer, then call the appropriate `decode_*` method,
 /// passing that slice as `data`.
+#[cfg(feature = "decoding")]
 #[derive(Debug, PartialEq)]
 pub struct LogicalValue {
     pub(crate) meta: StreamMeta,
@@ -437,11 +476,13 @@ pub struct IntEncoding {
 }
 
 impl IntEncoding {
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     pub(crate) const fn new(logical: LogicalEncoding, physical: PhysicalEncoding) -> Self {
         Self { logical, physical }
     }
 
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[must_use]
     pub(crate) fn none(kind: ValueKind) -> Self {
         Self::new(LogicalEncoding::none(kind), PhysicalEncoding::None)
@@ -459,6 +500,7 @@ pub struct StreamMeta {
 }
 
 impl StreamMeta {
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[inline]
     pub(crate) fn new(stream_type: StreamType, encoding: IntEncoding, num_values: u32) -> Self {
         Self {
@@ -469,6 +511,7 @@ impl StreamMeta {
     }
 
     /// A meta for a stream of `num_words` physical words, which a vertex stream counts in vertices.
+    #[cfg(feature = "simple-encoding")]
     #[inline]
     pub(crate) fn new2(
         stream_type: StreamType,
@@ -486,6 +529,7 @@ impl StreamMeta {
     }
 
     /// The physical words the stream's values span.
+    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     #[inline]
     pub(crate) fn num_words(&self) -> MltResult<u32> {
         self.num_values
@@ -493,6 +537,7 @@ impl StreamMeta {
             .or_overflow()
     }
 
+    #[cfg(feature = "simple-encoding")]
     #[inline]
     pub(crate) fn new_none(
         stream_type: StreamType,
@@ -513,6 +558,7 @@ pub struct RawStream<'a> {
 }
 
 impl<'a> RawStream<'a> {
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn new(meta: StreamMeta, data: &'a [u8]) -> Self {
         Self { meta, data }
@@ -636,7 +682,7 @@ impl Display for PhysicalEncoding {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
     use usize_cast::IntoUsize as _;

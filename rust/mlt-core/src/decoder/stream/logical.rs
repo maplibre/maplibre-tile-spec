@@ -239,7 +239,7 @@ impl LogicalValue {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use super::*;
     use crate::MltError::InvalidDecodingStreamSize;

@@ -6,13 +6,18 @@
 //! cycles    per tree of n triangles: the root's from and to, then n apexes in in-order
 //! ```
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use usize_cast::IntoUsize as _;
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::MltError::MalformedTriangles;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::errors::AsMltError as _;
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::{Decoder, MltResult};
 
 /// A tessellation as tree symbols and tree cycles.
+#[cfg(feature = "simple-encoding")]
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct TriTrees {
     pub(crate) symbols: Vec<u32>,
@@ -22,6 +27,7 @@ pub(crate) struct TriTrees {
 }
 
 /// Code the triangles of each feature as trees, `tri_offsets` cumulative in triangles.
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn encode_trees(indices: &[u32], tri_offsets: &[u32]) -> TriTrees {
     let mut out = TriTrees::default();
     let mut forest = Forest::default();
@@ -51,20 +57,24 @@ pub(crate) fn encode_trees(indices: &[u32], tri_offsets: &[u32]) -> TriTrees {
 }
 
 /// No side: the twin of a side that joins nothing.
+#[cfg(feature = "simple-encoding")]
 const NO_TWIN: u32 = u32::MAX;
 
 /// The side after side `side` of its triangle, side `3 * tri + k` running from vertex `k` to the next.
+#[cfg(feature = "simple-encoding")]
 fn next(side: u32) -> u32 {
     if side % 3 == 2 { side - 2 } else { side + 1 }
 }
 
 /// The other two sides of the triangle, in winding order after this one.
+#[cfg(feature = "simple-encoding")]
 fn other_sides(side: u32) -> [u32; 2] {
     let after = next(side);
     [after, next(after)]
 }
 
 /// A spanning forest over the triangles of one feature, its buffers kept for the next feature.
+#[cfg(feature = "simple-encoding")]
 #[derive(Default)]
 struct Forest<'a> {
     indices: &'a [u32],
@@ -84,10 +94,12 @@ struct Forest<'a> {
     stack: Vec<u32>,
 }
 
+#[cfg(feature = "simple-encoding")]
 impl<'a> Forest<'a> {
     /// Claim a tree from each unclaimed triangle in turn.
     ///
     /// A side joins the first unclaimed triangle holding the same edge reversed.
+    #[cfg(feature = "simple-encoding")]
     fn grow(&mut self, indices: &'a [u32]) {
         self.indices = indices;
         let triangles = u32::try_from(indices.len() / 3).expect("fewer than 2^32 triangles");
@@ -234,6 +246,7 @@ impl<'a> Forest<'a> {
 /// Rebuild three vertex indices per symbol from the trees.
 ///
 /// Branch-free over the symbols: a node's flags move the stack pointer instead of choosing a path.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) fn decode_trees(
     symbols: &[u32],
     mut cycles: &[u32],
@@ -272,6 +285,7 @@ pub(crate) fn decode_trees(
 ///
 /// A node's left subtree starts right after it and its right subtree right after that.
 /// No stack is needed: walking backwards, both are sized already.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 fn subtree_sizes(symbols: &[u32]) -> MltResult<Vec<u32>> {
     let end = symbols.len();
     let mut sizes = vec![0u32; end + 1];
@@ -294,6 +308,7 @@ fn subtree_sizes(symbols: &[u32]) -> MltResult<Vec<u32>> {
 }
 
 /// A subtree still to unfold: the edge it is entered across, and where its apexes start.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Default)]
 struct Frame {
     entry: [u32; 2],
@@ -303,6 +318,7 @@ struct Frame {
 /// Append the tree at `root`, entered across `from -> to`, taking each apex by the left subtree's size.
 ///
 /// The frames pop in preorder, so the node a frame enters is the next one.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 fn unfold(
     symbols: &[u32],
     sizes: &[u32],
@@ -346,6 +362,7 @@ fn unfold(
 }
 
 /// Whether both buffers hold the same triangles per feature, up to order and rotation.
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn same_triangles(a: &[u32], b: &[u32], tri_offsets: &[u32]) -> bool {
     a.len() == b.len()
         && tri_offsets.array_windows().all(|&[lo, hi]| {
@@ -355,6 +372,7 @@ pub(crate) fn same_triangles(a: &[u32], b: &[u32], tri_offsets: &[u32]) -> bool 
 }
 
 /// The triangles each rotated to start lexicographically smallest, then sorted.
+#[cfg(feature = "simple-encoding")]
 fn canonical(indices: &[u32]) -> Vec<[u32; 3]> {
     let mut tris: Vec<_> = indices
         .as_chunks::<3>()
@@ -375,7 +393,7 @@ fn canonical(indices: &[u32]) -> Vec<[u32; 3]> {
     tris
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use super::*;
     use crate::test_helpers::{dec, starved_dec};

@@ -12,10 +12,6 @@ use crate::codecs::rle::decode_byte_rle;
 use crate::codecs::varint::{parse_varint_vec, parse_varint_vec_all};
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::Alp;
-#[cfg(feature = "unstable-v2")]
-use crate::decoder::IntLogical;
-#[cfg(feature = "unstable-v2")]
-use crate::decoder::RleMeta;
 use crate::decoder::{
     BoolLogical, FloatLogical, LogicalEncoding, LogicalValue, PhysicalEncoding, RawStream,
 };
@@ -255,7 +251,7 @@ pub trait DecodeInt: Sized {
         dec: &mut Decoder,
     ) -> MltResult<Vec<Self>>;
 
-    /// Fast path for [`IntLogical::None`]:
+    /// Fast path for [`IntLogical::None`](crate::decoder::IntLogical::None):
     /// for unsigned types the physical words are already the output, so decode straight into a fresh `Vec`.
     /// Signed types return `None` (zigzag transform always required), so they fall through to the general path.
     fn decode_none_passthrough(
@@ -332,31 +328,7 @@ impl DecodeInt for u64 {
     }
 }
 
-impl LogicalEncoding {
-    /// Whether the physical word count is unknown up front and the payload is
-    /// scanned to its end: v2 interleaved-RLE stores no run count on the wire, and
-    /// `num_values` holds the *decoded* count instead of the encoded word count.
-    #[cfg(feature = "unstable-v2")]
-    pub(crate) fn scans_to_end(self) -> bool {
-        matches!(
-            self,
-            Self::Int(
-                IntLogical::Rle(RleMeta::Interleaved { .. })
-                    | IntLogical::DeltaRle(RleMeta::Interleaved { .. })
-            )
-        )
-    }
-
-    /// Without `unstable-v2`, no logical encoding ever scans to end: v1's RLE
-    /// always carries an explicit run count.
-    #[cfg(not(feature = "unstable-v2"))]
-    #[expect(clippy::unused_self, reason = "tmp because feature gate")]
-    pub(crate) fn scans_to_end(self) -> bool {
-        false
-    }
-}
-
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use proptest::prelude::*;
     use rstest::rstest;

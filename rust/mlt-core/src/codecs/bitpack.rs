@@ -3,17 +3,22 @@
 //! The payload is `[u8 width][ceil(count * width / 8) bytes]`, the values laid
 //! LSB-first end to end, so value `i` occupies bits `i * width ..` of the byte run.
 
+#[cfg(feature = "decoding")]
 use crate::MltError::{InvalidDecodingStreamSize, ParsingBitWidth};
+#[cfg(feature = "decoding")]
 use crate::MltResult;
+#[cfg(feature = "decoding")]
 use crate::codecs::bytes::PhysicalWord;
 
 /// Largest width the codec packs, which is what keeps the shift accumulator in range.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) const MAX_WIDTH: u32 = 32;
 
 /// How many bits every value of `values` needs, or [`None`] when bit packing cannot express them.
 ///
 /// An empty stream and a stream of zeros both take one bit, since a width of zero
 /// would leave the value count as the only thing the payload says.
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn bit_width<T: Copy + Into<u64>>(values: &[T]) -> Option<u32> {
     let max = values.iter().copied().map(Into::into).max().unwrap_or(0);
     let width = max.bit_width().max(1);
@@ -21,6 +26,7 @@ pub(crate) fn bit_width<T: Copy + Into<u64>>(values: &[T]) -> Option<u32> {
 }
 
 /// The byte length [`pack`] produces for `count` values of `width` bits, the leading byte included.
+#[cfg(feature = "decoding")]
 pub(crate) fn packed_len(count: usize, width: u32) -> usize {
     1 + (count * width as usize).div_ceil(8)
 }
@@ -30,6 +36,7 @@ pub(crate) fn packed_len(count: usize, width: u32) -> usize {
     clippy::cast_possible_truncation,
     reason = "the low byte of the accumulator is what is being written"
 )]
+#[cfg(feature = "simple-encoding")]
 pub(crate) fn pack<T: Copy + Into<u64>>(values: &[T], width: u32, out: &mut Vec<u8>) {
     debug_assert!((1..=MAX_WIDTH).contains(&width));
     out.push(u8::try_from(width).expect("width is at most MAX_WIDTH"));
@@ -50,6 +57,7 @@ pub(crate) fn pack<T: Copy + Into<u64>>(values: &[T], width: u32, out: &mut Vec<
 }
 
 /// Read `count` values back out of a packed payload.
+#[cfg(feature = "decoding")]
 pub fn unpack<T: PhysicalWord>(data: &[u8], count: u32) -> MltResult<Vec<T>> {
     #[expect(
         clippy::unnecessary_lazy_evaluations,
@@ -87,7 +95,7 @@ pub fn unpack<T: PhysicalWord>(data: &[u8], count: u32) -> MltResult<Vec<T>> {
     Ok(values)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 

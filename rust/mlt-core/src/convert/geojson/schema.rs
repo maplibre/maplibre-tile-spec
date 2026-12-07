@@ -113,7 +113,7 @@ fn convert(kind: PropKind, name: &str, value: &Value) -> MltResult<PropValue> {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use std::collections::BTreeMap;
 

@@ -4,9 +4,13 @@ use std::collections::HashSet;
 
 use derive_debug::Dbg;
 
+#[cfg(feature = "full-encoding")]
+use crate::decoder::FastPForKind;
+#[cfg(feature = "full-encoding")]
+use crate::decoder::PhysicalEncoding;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::RleLayout;
-use crate::decoder::{DictionaryType, FastPForKind, GeometryValues, PhysicalEncoding, StreamType};
+use crate::decoder::{DictionaryType, GeometryValues, StreamType};
 use crate::encoder::geometry::VertexBufferType;
 use crate::encoder::{IntEncoder, StagedId, StagedProperty};
 #[cfg(feature = "unstable-v2")]
@@ -235,20 +239,21 @@ fn validate_staged<'p>(
                 actual,
             });
         }
+        #[cfg(feature = "full-encoding")]
         if let StagedProperty::SharedDict(sd) = property {
             for item in &sd.items {
                 let name = format!("{}{}", sd.prefix, item.suffix);
                 reject_taken_name(&name, ColumnRole::Property, property_columns(&columns))?;
                 columns.push(Cow::Owned(name));
             }
-        } else {
-            reject_taken_name(
-                property.name(),
-                ColumnRole::Property,
-                property_columns(&columns),
-            )?;
-            columns.push(Cow::Borrowed(property.name()));
+            continue;
         }
+        reject_taken_name(
+            property.name(),
+            ColumnRole::Property,
+            property_columns(&columns),
+        )?;
+        columns.push(Cow::Borrowed(property.name()));
     }
     Ok((name, extent, columns))
 }
@@ -405,6 +410,7 @@ impl WireVersion {
     }
 
     /// The `FastPFor` block size and word order used by this format.
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub(crate) fn fastpfor_kind(self) -> FastPForKind {
         match self {
@@ -434,6 +440,7 @@ impl WireVersion {
 }
 
 /// When the encoder stores the earcut triangles of a layer's polygons.
+#[cfg(feature = "full-encoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(all(not(test), feature = "arbitrary"), derive(arbitrary::Arbitrary))]
 pub enum Tessellation {
@@ -446,33 +453,46 @@ pub enum Tessellation {
 }
 
 /// How the encoder writes a plain v2 vertex stream as predicted residuals.
+///
+/// Only [`Self::Fast`] exists without the `full-encoding` feature.
 #[cfg(feature = "unstable-v2")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(all(not(test), feature = "arbitrary"), derive(arbitrary::Arbitrary))]
+#[non_exhaustive]
 pub enum PredictedVertices {
     /// With one fixed pair of guesses and no shared vertices.
     Fast,
     /// With the guesses, copies and line part endpoint references that store the fewest bytes.
+    #[cfg(feature = "full-encoding")]
     Smallest,
     /// As [`Self::Smallest`], with the bit stream padded to a byte before every run and point feature, so an edit stays local in a binary diff.
+    #[cfg(feature = "full-encoding")]
     RunAligned,
 }
 
 /// Encoder defaults for one kind of tile consumer, which explicit settings override.
+///
+/// Only [`Self::FastEncoding`] exists without the `full-encoding` feature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Profile {
     /// `MapLibre GL JS`: no triangles, which it ignores, and no `FastPFOR` or `FSST` unless [`Network::Offline`], since they lose bytes after HTTP compression, and under v2 no Boolean RLE presence.
+    #[cfg(feature = "full-encoding")]
     Web(Network),
     /// `MapLibre Native`: [`Tessellation::Auto`] on this network and every codec.
+    #[cfg(feature = "full-encoding")]
     Native(Network),
     /// The fewest stored bytes: no triangles, Hilbert and feature-ID sort, and under v2 ALP floats, second-order deltas and Boolean RLE presence.
+    #[cfg(feature = "full-encoding")]
     MinSize,
     /// Small binary diffs between releases: no triangles, no `FSST`, `FastPFOR` or shared dictionaries, and under v2 second-order deltas and run-aligned predicted vertices but no Boolean RLE presence.
+    #[cfg(feature = "full-encoding")]
     Diffable,
     /// The quickest encode: no triangles, sorts or optional codecs, so tiles come out larger, and under v2 predicted vertices from one fixed pair of guesses.
     FastEncoding,
 }
 
+#[cfg(feature = "full-encoding")]
 impl Default for Profile {
     fn default() -> Self {
         Self::Native(Network::default())
@@ -480,6 +500,7 @@ impl Default for Profile {
 }
 
 /// The renderer that draws the tiles.
+#[cfg(feature = "full-encoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(all(not(test), feature = "arbitrary"), derive(arbitrary::Arbitrary))]
 pub enum Client {
@@ -490,6 +511,7 @@ pub enum Client {
 }
 
 /// How tiles reach the client, which prices a stored byte against the client CPU time it spares.
+#[cfg(feature = "full-encoding")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(all(not(test), feature = "arbitrary"), derive(arbitrary::Arbitrary))]
 pub enum Network {
@@ -515,25 +537,34 @@ pub struct EncoderConfig {
     #[cfg(feature = "unstable-v2")]
     wire_version: WireVersion,
     /// When to store the triangles of polygons and multi-polygons.
+    #[cfg(feature = "full-encoding")]
     tessellation: Tessellation,
     /// Try sorting features by the Z-order (Morton) curve index of their first vertex.
+    #[cfg(feature = "full-encoding")]
     attempt_spatial_morton_sort: bool,
     /// Try sorting features by the Hilbert curve index of their first vertex.
+    #[cfg(feature = "full-encoding")]
     attempt_spatial_hilbert_sort: bool,
     /// Try sorting features by their feature ID in ascending order.
+    #[cfg(feature = "full-encoding")]
     attempt_id_sort: bool,
     /// Try chaining features, each starting nearest where the previous one ended.
+    #[cfg(feature = "full-encoding")]
     attempt_chain_sort: bool,
     /// Start each feature's rings, lines and points near where the previous feature ended.
+    #[cfg(feature = "full-encoding")]
     vertex_sort: bool,
     /// Allow `FSST` string compression
+    #[cfg(feature = "full-encoding")]
     allow_fsst: bool,
     /// Allow `FastPFOR` integer compression
+    #[cfg(feature = "full-encoding")]
     allow_fastpfor: bool,
     /// Allow string grouping into shared dictionaries
+    #[cfg(feature = "full-encoding")]
     allow_shared_dict: bool,
     /// Allow the v2-only Framed, Exception-Free ALP float encoding
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     allow_float_alp: bool,
     /// Allow the v2-only bit-packed physical encoding for dictionary code streams
     #[cfg(feature = "unstable-v2")]
@@ -545,7 +576,7 @@ pub struct EncoderConfig {
     #[cfg(feature = "unstable-v2")]
     allow_triangles_only: bool,
     /// Allow the v2-only second-order delta encodings of integer streams
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     allow_delta2: bool,
     /// Allow the v2-only Boolean RLE coding of presence and bool bitfields
     #[cfg(feature = "unstable-v2")]
@@ -560,6 +591,7 @@ impl EncoderConfig {
     pub fn from_profile(profile: Profile) -> Self {
         // ALP is on only in `MinSize`.
         match profile {
+            #[cfg(feature = "full-encoding")]
             Profile::Native(network) => Self {
                 #[cfg(feature = "unstable-v2")]
                 wire_version: WireVersion::V01,
@@ -587,6 +619,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 predicted_vertices: PredictedVertices::Smallest,
             },
+            #[cfg(feature = "full-encoding")]
             Profile::Web(network) => Self {
                 #[cfg(feature = "unstable-v2")]
                 wire_version: WireVersion::V01,
@@ -614,6 +647,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 predicted_vertices: PredictedVertices::Smallest,
             },
+            #[cfg(feature = "full-encoding")]
             Profile::MinSize => Self {
                 #[cfg(feature = "unstable-v2")]
                 wire_version: WireVersion::V01,
@@ -641,6 +675,7 @@ impl EncoderConfig {
                 #[cfg(feature = "unstable-v2")]
                 predicted_vertices: PredictedVertices::Smallest,
             },
+            #[cfg(feature = "full-encoding")]
             Profile::Diffable => Self {
                 #[cfg(feature = "unstable-v2")]
                 wire_version: WireVersion::V01,
@@ -671,16 +706,25 @@ impl EncoderConfig {
             Profile::FastEncoding => Self {
                 #[cfg(feature = "unstable-v2")]
                 wire_version: WireVersion::V01,
+                #[cfg(feature = "full-encoding")]
                 tessellation: Tessellation::Off,
+                #[cfg(feature = "full-encoding")]
                 attempt_spatial_morton_sort: false,
+                #[cfg(feature = "full-encoding")]
                 attempt_spatial_hilbert_sort: false,
+                #[cfg(feature = "full-encoding")]
                 attempt_id_sort: false,
+                #[cfg(feature = "full-encoding")]
                 attempt_chain_sort: false,
+                #[cfg(feature = "full-encoding")]
                 vertex_sort: false,
+                #[cfg(feature = "full-encoding")]
                 allow_fsst: false,
+                #[cfg(feature = "full-encoding")]
                 allow_fastpfor: false,
+                #[cfg(feature = "full-encoding")]
                 allow_shared_dict: false,
-                #[cfg(feature = "unstable-v2")]
+                #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
                 allow_float_alp: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_row_shapes: false,
@@ -688,7 +732,7 @@ impl EncoderConfig {
                 allow_packed_dict_codes: true,
                 #[cfg(feature = "unstable-v2")]
                 allow_triangles_only: false,
-                #[cfg(feature = "unstable-v2")]
+                #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
                 allow_delta2: false,
                 #[cfg(feature = "unstable-v2")]
                 allow_presence_rle: false,
@@ -704,47 +748,56 @@ impl EncoderConfig {
         self.wire_version
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn tessellation(self) -> Tessellation {
         self.tessellation
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn attempt_spatial_morton_sort(self) -> bool {
         self.attempt_spatial_morton_sort
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn attempt_spatial_hilbert_sort(self) -> bool {
         self.attempt_spatial_hilbert_sort
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn attempt_id_sort(self) -> bool {
         self.attempt_id_sort
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn attempt_chain_sort(self) -> bool {
         self.attempt_chain_sort
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn vertex_sort(self) -> bool {
         self.vertex_sort
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn allow_fsst(self) -> bool {
         self.allow_fsst
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn allow_fastpfor(self) -> bool {
         self.allow_fastpfor
     }
 
     /// The `FastPFor` encoding to race, or `None` when `FastPFor` is switched off.
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub(crate) fn fastpfor(self) -> Option<PhysicalEncoding> {
         #[cfg(feature = "unstable-v2")]
@@ -755,6 +808,7 @@ impl EncoderConfig {
             .then_some(PhysicalEncoding::FastPFor(kind))
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn allow_shared_dict(self) -> bool {
         self.allow_shared_dict
@@ -768,7 +822,7 @@ impl EncoderConfig {
     }
 
     /// Let a nested struct or map replace per-field presence and per-entry keys with row shapes.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     #[must_use]
     pub fn with_row_shapes(mut self, enabled: bool) -> Self {
         self.allow_row_shapes = enabled;
@@ -785,7 +839,7 @@ impl EncoderConfig {
     }
 
     /// Whether float columns may use Framed, Exception-Free ALP, which only v2 can express.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     #[must_use]
     pub fn allow_float_alp(self) -> bool {
         self.allow_float_alp && self.wire_version != WireVersion::V01
@@ -798,6 +852,7 @@ impl EncoderConfig {
         self
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_tessellation(mut self, tessellation: Tessellation) -> Self {
         self.tessellation = tessellation;
@@ -813,7 +868,7 @@ impl EncoderConfig {
 
     /// Let a tessellated layer of only polygons, with no m-values, store its triangles without the outlines.
     /// Each of its polygons then decodes as the triangles it was cut into.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     #[must_use]
     pub fn with_triangles_only(mut self, enabled: bool) -> Self {
         self.allow_triangles_only = enabled;
@@ -821,14 +876,14 @@ impl EncoderConfig {
     }
 
     /// Whether integer streams may store the deltas of their deltas, which only v2 can express.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     #[must_use]
     pub fn allow_delta2(self) -> bool {
         self.allow_delta2 && self.wire_version != WireVersion::V01
     }
 
     /// Allow integer streams to store the deltas of their deltas.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     #[must_use]
     pub fn with_delta2(mut self, enabled: bool) -> Self {
         self.allow_delta2 = enabled;
@@ -843,25 +898,28 @@ impl EncoderConfig {
     }
 
     /// Allow presence and bool bitfields to be stored as Boolean RLE.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     #[must_use]
     pub fn with_presence_rle(mut self, enabled: bool) -> Self {
         self.allow_presence_rle = enabled;
         self
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_spatial_morton_sort(mut self, enabled: bool) -> Self {
         self.attempt_spatial_morton_sort = enabled;
         self
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_spatial_hilbert_sort(mut self, enabled: bool) -> Self {
         self.attempt_spatial_hilbert_sort = enabled;
         self
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_id_sort(mut self, enabled: bool) -> Self {
         self.attempt_id_sort = enabled;
@@ -869,6 +927,7 @@ impl EncoderConfig {
     }
 
     /// Order features greedily, each the one whose first vertex is nearest where the previous one ended.
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_chain_sort(mut self, enabled: bool) -> Self {
         self.attempt_chain_sort = enabled;
@@ -879,24 +938,28 @@ impl EncoderConfig {
     /// Rings are rotated without changing their winding, lines may be reversed, and the points of a `MultiPoint` are chained nearest first.
     /// The z and m-values of each vertex move with it.
     /// No profile turns it on, because line direction, ring start and point order can carry meaning the encoder cannot see.
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_vertex_sort(mut self, enabled: bool) -> Self {
         self.vertex_sort = enabled;
         self
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_fsst(mut self, enabled: bool) -> Self {
         self.allow_fsst = enabled;
         self
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_fastpfor(mut self, enabled: bool) -> Self {
         self.allow_fastpfor = enabled;
         self
     }
 
+    #[cfg(feature = "full-encoding")]
     #[must_use]
     pub fn with_shared_dict(mut self, enabled: bool) -> Self {
         self.allow_shared_dict = enabled;
@@ -904,7 +967,7 @@ impl EncoderConfig {
     }
 
     /// Allow float columns to store each value as a decimal-scaled integer.
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     #[must_use]
     pub fn with_float_alp(mut self, enabled: bool) -> Self {
         self.allow_float_alp = enabled;
@@ -948,9 +1011,12 @@ impl EncoderConfig {
 pub enum StrEncoding {
     Plain,
     Dict,
+    #[cfg(feature = "full-encoding")]
     Fsst,
+    #[cfg(feature = "full-encoding")]
     FsstDict,
     FrontDict,
+    #[cfg(feature = "full-encoding")]
     FsstFrontDict,
 }
 
@@ -958,7 +1024,7 @@ pub enum StrEncoding {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FloatEncoding {
     None,
-    #[cfg(feature = "unstable-v2")]
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     Alp,
 }
 
@@ -1091,7 +1157,12 @@ pub struct ExplicitEncoder {
     pub get_float_encoding: Box<dyn Fn(&str) -> FloatEncoding>,
 }
 
-#[cfg(all(test, feature = "unstable-v2"))]
+#[cfg(all(
+    test,
+    feature = "decoding",
+    feature = "full-encoding",
+    feature = "unstable-v2"
+))]
 mod tests {
     use insta::assert_snapshot;
 

@@ -138,7 +138,7 @@ fn header_bytes(params: Alp) -> usize {
     ENCODING_BYTE + SCALE_BYTE + varint_len(params.base)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use proptest::prelude::*;
 

@@ -1,9 +1,13 @@
+#[cfg(feature = "decoding")]
 use usize_cast::IntoUsize as _;
 
+#[cfg(feature = "decoding")]
 use crate::decoder::RawFsstData;
+#[cfg(feature = "decoding")]
 use crate::{Decoder, MltError, MltResult};
 
 /// The corpus byte announcing that the next byte is a literal.
+#[cfg(feature = "decoding")]
 const ESCAPE_MARKER: u8 = 0xFF;
 
 /// Decode an FSST-compressed byte sequence into the original bytes and value lengths,
@@ -20,12 +24,14 @@ const ESCAPE_MARKER: u8 = 0xFF;
 /// - Any other byte `idx < symbol_lengths.len()`: expand the symbol at that index.
 ///
 /// Returns `(decompressed_utf8_string, value_lengths)`.
+#[cfg(feature = "decoding")]
 pub fn decode_fsst(raw: RawFsstData<'_>, dec: &mut Decoder) -> MltResult<(String, Vec<u32>)> {
     let (corpus, lengths) = decode_fsst_bytes(raw, dec)?;
     Ok((String::from_utf8(corpus)?, lengths))
 }
 
 /// As [`decode_fsst`], for a corpus that is only valid UTF-8 once its caller reassembles it.
+#[cfg(feature = "decoding")]
 pub fn decode_fsst_bytes(
     raw: RawFsstData<'_>,
     dec: &mut Decoder,
@@ -46,15 +52,18 @@ pub fn decode_fsst_bytes(
 }
 
 /// Symbols are at most this long, so each one expands with a single fixed-width copy.
+#[cfg(feature = "decoding")]
 const MAX_SYMBOL_LEN: usize = 8;
 
 /// Each symbol padded to [`MAX_SYMBOL_LEN`] bytes beside its real length, indexed by its code.
+#[cfg(feature = "decoding")]
 struct SymbolTable {
     words: [[u8; MAX_SYMBOL_LEN]; 256],
     lens: [u8; 256],
     count: usize,
 }
 
+#[cfg(feature = "decoding")]
 impl SymbolTable {
     fn new(sym_lens: &[u32], symbols: &[u8]) -> MltResult<Self> {
         let mut table = Self {
@@ -122,6 +131,7 @@ impl SymbolTable {
 }
 
 /// An FSST symbol table and the corpus it compresses.
+#[cfg(feature = "full-encoding")]
 pub struct FsstBlob {
     /// Per-symbol byte lengths (`Length(Symbol)` stream).
     pub symbol_lengths: Vec<u32>,
@@ -135,6 +145,7 @@ pub struct FsstBlob {
 ///
 /// Pass to the string encoder's `write_fsst_data` helper to write these
 /// streams directly to an [`Encoder`](crate::encoder::Encoder).
+#[cfg(feature = "full-encoding")]
 pub struct FsstRawData {
     /// symbol table and the compressed corpus.
     pub blob: FsstBlob,
@@ -143,6 +154,7 @@ pub struct FsstRawData {
 }
 
 /// A compressor's symbol table as the two streams that carry it: per-symbol lengths and their bytes.
+#[cfg(feature = "full-encoding")]
 fn symbol_table_parts(compressor: &fsst::Compressor) -> (Vec<u32>, Vec<u8>) {
     let symbols = compressor.symbol_table();
     let mut symbol_bytes = Vec::new();
@@ -162,7 +174,7 @@ fn symbol_table_parts(compressor: &fsst::Compressor) -> (Vec<u32>, Vec<u8>) {
 /// FSST over a corpus whose pieces are not individually valid UTF-8, such as front-coded suffixes.
 ///
 /// `parts` are trained on separately, then compressed as one buffer.
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 #[must_use]
 pub(crate) fn compress_fsst_bytes(parts: &Vec<&[u8]>, corpus: &[u8]) -> FsstBlob {
     let compressor = fsst::Compressor::train(parts);
@@ -188,6 +200,7 @@ pub(crate) fn compress_fsst_bytes(parts: &Vec<&[u8]>, corpus: &[u8]) -> FsstBlob
 /// Note: The FSST algorithm implementation may differ from Java's, so the
 /// compressed output may not be byte-for-byte identical. Both implementations
 /// are semantically compatible and can decode each other's output.
+#[cfg(feature = "full-encoding")]
 pub fn compress_fsst<S: AsRef<str>>(values: &[S]) -> FsstRawData {
     let byte_slices: Vec<&[u8]> = values.iter().map(|s| s.as_ref().as_bytes()).collect();
     let compressor = fsst::Compressor::train(&byte_slices);
@@ -195,6 +208,7 @@ pub fn compress_fsst<S: AsRef<str>>(values: &[S]) -> FsstRawData {
 }
 
 /// Like [`compress_fsst`] but reuses an already-trained [`fsst::Compressor`].
+#[cfg(feature = "full-encoding")]
 pub fn compress_fsst_with<S: AsRef<str>>(
     values: &[S],
     compressor: &fsst::Compressor,
@@ -227,7 +241,7 @@ pub fn compress_fsst_with<S: AsRef<str>>(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
 
     use rstest::rstest;

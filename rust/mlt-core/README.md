@@ -163,6 +163,25 @@ flowchart TB
 | `StagedLayer` | Owned columnar data ready for compression/encoding |
 | `EncodedLayer01` | Wire-ready columnar data; written by `write_to()` with size + tag prefix |
 
+## Cargo features
+
+All three are on by default. Each adds to the others, so turning one on never changes what the
+rest do.
+
+| Feature | Adds |
+|---------|------|
+| `decoding` | Parsing and decoding tiles: `Parser`, `Decoder`, feature iteration, `dump` |
+| `simple-encoding` | Encoding with `Profile::FastEncoding`: one pass in the stored feature order, without `FastPFOR`, FSST, ALP or shared dictionaries |
+| `full-encoding` | Every other profile and encoder setting: feature sorts, tessellation, `FastPFOR`, FSST, ALP, shared dictionaries and pinned stream encodings. Implies `simple-encoding` |
+
+A crate that only reads tiles can depend on `mlt-core` with `default-features = false` and
+`features = ["decoding"]`. A writer that only needs the fast pass can use `["simple-encoding"]`.
+Without `full-encoding`, `Profile` has only the `FastEncoding` variant, so `Profile` and
+`PredictedVertices` are `#[non_exhaustive]`.
+
+`simple-encoding` depends on `earcut`: a polygon pushed into a tessellated `GeometryValues`
+must store its triangles in every build, even though only `full-encoding` chooses to tessellate.
+
 ## Tools
 
 See the `mlt` tool for various ways to interact with the parser and decoder.

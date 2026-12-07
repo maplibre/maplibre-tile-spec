@@ -55,7 +55,7 @@ pub fn stage_tile(
     StagedLayer::from_tile(tile, sort, &analysis, tessellate, curve_params)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod invariant_tests {
     use crate::decoder::GeometryValues;
     #[cfg(feature = "unstable-v2")]

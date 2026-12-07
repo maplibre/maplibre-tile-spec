@@ -3,24 +3,34 @@
 //! v2 replaces both types below with `model02::ColumnType02` and
 //! `model02::GeoLayout`; the resulting [`super::Layer01`] is shared.
 
+#[cfg(feature = "simple-encoding")]
 use std::io;
+#[cfg(feature = "simple-encoding")]
 use std::io::Write;
 
 use num_enum::TryFromPrimitive;
 
+#[cfg(feature = "decoding")]
 use crate::MltError::ParsingColumnType;
 use crate::decoder::{
     Geometry, GeometryValues, Id, LayerBytes, ParsedId, ParsedProperty, Property,
 };
 use crate::tile::Extent;
-use crate::utils::{BinarySerializer as _, parse_string, parse_u8};
-use crate::{DecodeState, Lazy, MltRefResult, Parsed, Parser};
+#[cfg(feature = "simple-encoding")]
+use crate::utils::BinarySerializer as _;
+#[cfg(feature = "decoding")]
+use crate::utils::{parse_string, parse_u8};
+use crate::{DecodeState, Lazy, Parsed};
+#[cfg(feature = "decoding")]
+use crate::{MltRefResult, Parser};
 
 /// Bit 0 of the column type byte: the column has a presence stream.
+#[cfg(feature = "decoding")]
 pub(crate) const OPTIONAL_FLAG: u8 = 0b0000_0001;
 
 /// Mask of the column type byte holding the base [`ColumnType`], i.e. everything
 /// [`OPTIONAL_FLAG`] does not claim.
+#[cfg(feature = "decoding")]
 pub(crate) const BASE_TYPE_MASK: u8 = 0b1111_1110;
 
 /// Representation of an MLT feature table layer during decoding.
@@ -101,6 +111,7 @@ impl ParsedLayer01<'_> {
 }
 
 /// Column definition
+#[cfg(feature = "decoding")]
 #[derive(Debug, PartialEq)]
 pub struct Column<'a> {
     pub(crate) typ: ColumnType,
@@ -136,6 +147,7 @@ pub enum ColumnType {
     SharedDict = 0b0001_1110,
 }
 
+#[cfg(feature = "decoding")]
 impl Column<'_> {
     /// Parse a single column definition
     pub(crate) fn from_bytes<'a>(
@@ -164,12 +176,14 @@ impl Column<'_> {
 
 impl ColumnType {
     /// Parse a column type from u8
+    #[cfg(feature = "decoding")]
     pub(crate) fn from_bytes(input: &[u8]) -> MltRefResult<'_, Self> {
         let (input, value) = parse_u8(input)?;
         let value = Self::try_from(value).or(Err(ParsingColumnType(value)))?;
         Ok((input, value))
     }
 
+    #[cfg(feature = "simple-encoding")]
     pub(crate) fn write_to<W: Write>(self, writer: &mut W) -> io::Result<()> {
         writer.write_u8(self as u8)?;
         Ok(())
@@ -177,6 +191,7 @@ impl ColumnType {
 
     /// Returns true if the column definition includes a name field in the serialized format.
     /// Note: ID and Geometry columns use implicit naming and do not include a name field.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn has_name(self) -> bool {
         !matches!(
@@ -186,6 +201,7 @@ impl ColumnType {
     }
 
     /// Check if the column holds the feature ids.
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn is_id(self) -> bool {
         matches!(
@@ -195,13 +211,14 @@ impl ColumnType {
     }
 
     /// Check if the column type has a presence stream
+    #[cfg(feature = "decoding")]
     #[must_use]
     pub(crate) fn is_optional(self) -> bool {
         (self as u8) & OPTIONAL_FLAG != 0
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
     use rstest::rstest;
 
