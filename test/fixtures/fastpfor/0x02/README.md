@@ -44,7 +44,6 @@ The cases also follow mlt-core where it accepts payloads that the spec does not 
 |---|---|
 | `tail_fifth_byte_without_end_bit` | A tail value that ends at its fifth byte without bit 7 set. |
 | `packed_blocks_end_before_the_metadata` | A gap between the packed blocks and `meta_offset`. The metadata starts at `meta_offset`. |
-| `metadata_inside_a_width_0_block` | Metadata that lies inside the packed blocks. `meta_offset` is not checked against them. |
 | `packed_block_runs_over_the_metadata` | A packed block that reads past `meta_offset` into the metadata. |
 | `meta_offset_0` | A `meta_offset` of 0, which makes the offset word its own metadata size of 0. |
 | `metadata_read_past_its_size` | Blocks that read metadata past the metadata size, up to the end of the payload. |
