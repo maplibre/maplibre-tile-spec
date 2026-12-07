@@ -1,13 +1,13 @@
-import type IntWrapper from "./intWrapper.ts";
+import type IntWrapper from "../../decoding/intWrapper.ts";
 import {
     createFastPforWireDecodeWorkspace,
     decodeFastPforInt32,
     ensureFastPforWireEncodedWordsCapacity,
     type FastPforWireDecodeWorkspace,
-} from "../codecs/fastpfor/fastPforDecoder.ts";
-import { decodeBigEndianInt32sInto } from "../codecs/fastpfor/bigEndianDecode.ts";
-export type { FastPforWireDecodeWorkspace } from "../codecs/fastpfor/fastPforDecoder.ts";
-export { createFastPforWireDecodeWorkspace } from "../codecs/fastpfor/fastPforDecoder.ts";
+} from "./fastPforDecoder.ts";
+import { decodeBigEndianInt32sInto } from "./bigEndianDecode.ts";
+import { createFastPforEncoderWorkspace, encodeFastPforInt32WithWorkspace } from "./fastPforEncoder.ts";
+import { encodeBigEndianInt32s } from "./bigEndianEncode.ts";
 
 export function decodeFastPfor(
     encodedBytes: Uint8Array,
@@ -44,4 +44,10 @@ export function decodeFastPforWithWorkspace(
     );
     offset.add(encodedByteLength);
     return decodedValues;
+}
+
+export function encodeFastPfor(values: Uint32Array): Uint8Array {
+    const encoderWorkspace = createFastPforEncoderWorkspace();
+    const encodedWords = encodeFastPforInt32WithWorkspace(values, encoderWorkspace);
+    return encodeBigEndianInt32s(encodedWords);
 }

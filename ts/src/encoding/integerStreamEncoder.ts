@@ -1,6 +1,5 @@
 import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
 import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
-import { encodeFastPfor } from "./integerEncodingUtils.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import { packNullable } from "./packNullableUtils.ts";
 import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
@@ -24,6 +23,7 @@ import {
     encodeUnsignedRleFloat64,
     encodeZigZagRleFloat64,
 } from "../codecs/rle/rle.ts";
+import { encodeFastPfor } from "../codecs/fastpfor/fastPfor.ts";
 
 export function encodeSignedInt32Stream(
     values: Int32Array,

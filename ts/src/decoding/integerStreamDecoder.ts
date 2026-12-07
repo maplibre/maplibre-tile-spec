@@ -1,6 +1,5 @@
 import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
 import IntWrapper from "./intWrapper.ts";
-import { decodeFastPfor } from "./integerDecodingUtils.ts";
 import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
 import type { StreamMetadata, RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
 import BitVector from "../vector/flat/bitVector.ts";
@@ -50,6 +49,7 @@ import {
     decodeZigZagRleInt64,
     decodeZigZagRleFloat64,
 } from "../codecs/rle/rle.ts";
+import { decodeFastPfor } from "../codecs/fastpfor/fastPfor.ts";
 
 export function decodeSignedInt32Stream(
     data: Uint8Array,
