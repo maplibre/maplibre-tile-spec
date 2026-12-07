@@ -16,7 +16,6 @@ const TESTS_THE_CODEC_STILL_FAILS = new Set([
     "exception_array_of_an_earlier_page: rejects",
     "meta_offset_0: decodes",
     "metadata_read_past_its_size: decodes",
-    "metadata_size_near_4_gib: rejects",
     "more_tail_values_than_the_stream: rejects",
     "packed_block_runs_over_the_metadata: decodes",
     "packed_blocks_end_before_the_metadata: decodes",
