@@ -1,5 +1,5 @@
 import { convertGeometryVector } from "./geometryVectorConverter.ts";
-import { decodeZOrderCurve } from "./zOrderCurve.ts";
+import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import type Point from "@mapbox/point-geometry";
 import type { GEOMETRY_TYPE } from "./geometryType.ts";
 import type { VertexBufferType } from "./vertexBufferType.ts";
