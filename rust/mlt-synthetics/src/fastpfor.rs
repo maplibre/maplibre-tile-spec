@@ -4,7 +4,8 @@
 //! Each case is written to `test/fixtures/fastpfor/<tag>` as `<name>.bin`, the payload, and `<name>.json`:
 //! `{ "num_values": n, "values": [...] }` where `mlt-core` decodes it, or `{ "num_values": n, "error": "..." }`
 //! where it rejects it. `"encoded": true` marks payloads written by the encoder from `values`.
-//! Every other implementation must decode, reject and encode them exactly as `mlt-core` does.
+//! Every other implementation must decode, reject and encode them exactly as `mlt-core` does, except
+//! [`Expect::Inconsistent`] payloads, which are written as rejected.
 
 use std::fs;
 use std::path::Path;
@@ -41,6 +42,12 @@ const V2: Variant = Variant {
 enum Expect {
     Accept,
     Reject,
+    /// A payload that contradicts itself, so it is not decoded, with the rule it breaks.
+    /// The `fastpfor` crate still decodes these payloads, so `mlt-core` does too: the case records
+    /// this error instead. Generation checks that `mlt-core` still decodes them, so it fails once a
+    /// `fastpfor` release rejects them (<https://github.com/fast-pack/FastPFOR-rs>).
+    /// Then mark them `Reject` and remove this variant.
+    Inconsistent(&'static str),
 }
 
 /// A fixed scramble of `i` (murmur3's finaliser), for values that look random but never change.
@@ -225,7 +232,7 @@ fn page_end(words: &[u32], start: usize) -> (usize, usize) {
 
 /// Payloads written by hand to reach one decoder branch each.
 fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
-    use Expect::{Accept, Reject};
+    use Expect::{Accept, Inconsistent, Reject};
     let n = v.n;
     let nu = n as usize;
     // Words a block packs at `width` bits.
@@ -344,23 +351,15 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
             n,
             words(&[n, 0x8000_0000, 0, 0], &[]),
         ),
-        // meta_offset is not checked against the packed blocks, so metadata may sit inside them.
-        (
-            "metadata_inside_a_width_0_block",
-            Accept,
-            n,
-            words(&[n, 1, 2, 0, 0], &[]),
-        ),
-        // The metadata starts where meta_offset says, wherever the packed blocks end.
         (
             "packed_blocks_end_before_the_metadata",
-            Accept,
+            Inconsistent("FastPFOR: the packed blocks end before meta_offset"),
             n,
             words(&[n, 2, 0, 2, byte_word([0, 0, 0, 0]), 0], &[]),
         ),
         (
             "packed_block_runs_over_the_metadata",
-            Accept,
+            Inconsistent("FastPFOR: a packed block runs past meta_offset"),
             into_metadata_values,
             words(&into_metadata, &[]),
         ),
@@ -370,12 +369,16 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
             into_metadata_values - 4,
             words(one_word_past, &[]),
         ),
-        // A meta_offset of 0 makes the offset word its own metadata size, 0.
-        ("meta_offset_0", Accept, n, words(&[n, 0, 0], &[])),
-        // The metadata size is not checked against the metadata the blocks read.
+        // A meta_offset of 0 would make the offset word its own metadata size, 0.
+        (
+            "meta_offset_0",
+            Inconsistent("FastPFOR: meta_offset 0 points at itself, not past the packed blocks"),
+            n,
+            words(&[n, 0, 0], &[]),
+        ),
         (
             "metadata_read_past_its_size",
-            Accept,
+            Inconsistent("FastPFOR: the blocks read more metadata bytes than the metadata size"),
             n,
             words(&[n, 1, 1, byte_word([0, 0, 0, 0]), 0], &[]),
         ),
@@ -476,7 +479,7 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
         // The tail
         (
             "tail_fifth_byte_without_end_bit",
-            Accept,
+            Inconsistent("FastPFOR: a tail value does not end by its fifth byte"),
             1,
             words(&[0], &[0x7f, 0x7f, 0x7f, 0x7f, 0x7f]),
         ),
@@ -530,12 +533,14 @@ fn write(
     payload: &[u8],
     num_values: u32,
     encoded: bool,
+    error: Option<&str>,
 ) -> Result<Vec<u32>, String> {
     let result = v.decode(payload, num_values);
     let mut doc = json!({ "num_values": num_values });
-    match &result {
-        Ok(values) => doc["values"] = json!(values),
-        Err(error) => doc["error"] = json!(error),
+    match (error, &result) {
+        (Some(error), _) => doc["error"] = json!(error),
+        (None, Ok(values)) => doc["values"] = json!(values),
+        (None, Err(error)) => doc["error"] = json!(error),
     }
     if encoded {
         doc["encoded"] = json!(true);
@@ -569,6 +574,7 @@ fn generate_variant(v: Variant, dir: &Path) {
             &v.to_bytes(&v.encode(&values), &[]),
             num_values,
             true,
+            None,
         );
         assert_eq!(
             decoded.as_deref(),
@@ -577,7 +583,11 @@ fn generate_variant(v: Variant, dir: &Path) {
         );
     }
     for (name, expect, num_values, payload) in crafted_cases(v) {
-        let got = if write(v, dir, name, &payload, num_values, false).is_ok() {
+        let (error, expect) = match expect {
+            Expect::Inconsistent(error) => (Some(error), Expect::Accept),
+            Expect::Accept | Expect::Reject => (None, expect),
+        };
+        let got = if write(v, dir, name, &payload, num_values, false, error).is_ok() {
             Expect::Accept
         } else {
             Expect::Reject
@@ -620,7 +630,7 @@ fn generate_cpp_vectors(dir: &Path) {
         let num_values = u32::try_from(values.len()).expect("fits u32");
         let name = format!("cpp_vector{}", i + 1);
         let encoded = V1.to_bytes(&V1.encode(&values), &[]) == *payload;
-        let result = write(V1, dir, &name, payload, num_values, encoded);
+        let result = write(V1, dir, &name, payload, num_values, encoded, None);
         assert_eq!(
             result.as_deref(),
             Ok(&values[..]),
