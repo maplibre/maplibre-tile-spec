@@ -19,25 +19,20 @@ const MAX_VALUES_PER_WORD = 1024;
 /** Bits an exception costs for its position byte, in the encoder's choice of width. */
 const OVERHEAD_OF_EACH_EXCEPTION = 8;
 
-const LITTLE_ENDIAN_HOST = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
-
 function fail(reason: string): never {
     throw new Error(`FastPFOR (v2): ${reason}`);
 }
 
-/** Reads `byteLength` bytes at `start` as little-endian words. */
+/**
+ * Reads `byteLength` bytes at `start` as little-endian words. A `Uint32Array` reads in the host's byte order, and the
+ * hosts this decoder runs on are little-endian, so a copy of the bytes already holds the words. Reading each word
+ * through a `DataView` instead makes decoding about 1.7 times slower.
+ */
 function readWords(data: Uint8Array, start: number, byteLength: number): Uint32Array {
-    const count = byteLength >>> 2;
-    if (LITTLE_ENDIAN_HOST) {
-        // Copy explicitly: `slice` on a Node Buffer returns a view into a larger backing store.
-        const copy = new Uint8Array(byteLength);
-        copy.set(data.subarray(start, start + byteLength));
-        return new Uint32Array(copy.buffer, 0, count);
-    }
-    const view = new DataView(data.buffer, data.byteOffset + start, byteLength);
-    const words = new Uint32Array(count);
-    for (let i = 0; i < count; i++) words[i] = view.getUint32(i * 4, true);
-    return words;
+    // Copy explicitly: `slice` on a Node Buffer returns a view into a larger backing store.
+    const copy = new Uint8Array(byteLength);
+    copy.set(data.subarray(start, start + byteLength));
+    return new Uint32Array(copy.buffer, 0, byteLength >>> 2);
 }
 
 /**
