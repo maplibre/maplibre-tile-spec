@@ -526,7 +526,7 @@ fn layer(
     let mut builder = TileLayer::builder(spec.name.clone(), extent)?;
     builder.set_meshes(ZAxis {
         step: z_step,
-        mode: HeightMode::RelativeToGround,
+        mode: HeightMode::Ground,
     })?;
     let gml_id = builder.add_property(GML_ID, PropKind::Str)?;
     let attributes = spec

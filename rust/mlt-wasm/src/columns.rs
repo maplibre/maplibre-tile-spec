@@ -138,7 +138,7 @@ fn geometry_object(geometry: &GeometryValues) -> Result<Object, JsError> {
         set(&object, "zStep", &axis.step.exponent().into());
         let mode = match axis.mode {
             HeightMode::Absolute => "absolute",
-            HeightMode::RelativeToGround => "relativeToGround",
+            HeightMode::Ground => "ground",
         };
         set(&object, "heightMode", &mode.into());
     }

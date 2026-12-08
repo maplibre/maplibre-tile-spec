@@ -97,7 +97,7 @@ lose precision.
 A 3D layer's `zStep` is the power of ten of its z grid's step in metres; `toElevation(z, zStep)`
 converts one z to metres, exactly as `mlt-core` does.
 Its `heightMode` says what a z of `0` stands for: `"absolute"` is mean sea level and
-`"relativeToGround"` the terrain under each vertex.
+`"ground"` the terrain under each vertex.
 
 A v2 layer's `vertexValues` hold its m-value columns over the vertices, and a `Meshes` layer's
 `triangleValues` its m-value columns over the triangles. Every other layer has both, empty.
@@ -111,7 +111,7 @@ do the same on `decodeTile` and `decodeTile3D`.
 a feature that has none, such as a point of a tessellated layer.
 A `Meshes` layer's features are all `MltGeometryType.Mesh`, and `geometryOffsets` starts each feature's
 run of vertices.
-A mesh in the `"relativeToGround"` height mode meets the terrain at the centre of its vertices'
+A mesh in the `"ground"` height mode meets the terrain at the centre of its vertices'
 `(x, y)` bounding box.
 
 ### Features

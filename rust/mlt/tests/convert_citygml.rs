@@ -87,7 +87,7 @@ fn a_tile_holds_one_meshes_layer_named_after_the_input_with_centimetre_heights_a
         layer.z_axis(),
         Some(ZAxis {
             step: ZStep::new(-2).unwrap(),
-            mode: HeightMode::RelativeToGround,
+            mode: HeightMode::Ground,
         })
     );
     assert_eq!(layer.property_names(), ["gml_id"]);

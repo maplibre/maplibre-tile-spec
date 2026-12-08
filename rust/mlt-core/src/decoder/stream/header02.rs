@@ -1602,18 +1602,18 @@ mod tests {
         3,
         VERTEX
     )]
-    #[case::xyz_relative_to_ground(
-        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(-1).unwrap(), mode: HeightMode::RelativeToGround }), PE::None, 3),
+    #[case::xyz_ground(
+        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(-1).unwrap(), mode: HeightMode::Ground }), PE::None, 3),
         3,
         VERTEX
     )]
     #[case::xyz_finest_height(
-        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(-3).unwrap(), mode: HeightMode::RelativeToGround }), PE::None, 3),
+        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(-3).unwrap(), mode: HeightMode::Ground }), PE::None, 3),
         3,
         VERTEX
     )]
     #[case::xyz_coarsest_height(
-        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(4).unwrap(), mode: HeightMode::RelativeToGround }), PE::None, 3),
+        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(4).unwrap(), mode: HeightMode::Ground }), PE::None, 3),
         3,
         VERTEX
     )]
@@ -1842,7 +1842,7 @@ mod tests {
     #[rstest]
     #[case::bit_4(0x10)]
     #[case::high_bit(0x80)]
-    #[case::high_bit_relative_to_ground(0x88)]
+    #[case::high_bit_ground(0x88)]
     fn parse_rejects_a_z_byte_with_a_reserved_bit(#[case] code: u8) {
         let buf = [0b0001_0001, 0, code];
         let err = parse_stream(&buf, VERTEX, Count02::Implied(0), &mut parser()).unwrap_err();

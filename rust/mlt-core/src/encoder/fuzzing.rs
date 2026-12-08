@@ -98,7 +98,7 @@ impl Arbitrary<'_> for StagedLayer {
                     u.int_in_range(crate::ZStep::MIN_EXPONENT..=crate::ZStep::MAX_EXPONENT)?;
                 let step = crate::ZStep::new(exponent).map_err(|_| IncorrectFormat)?;
                 let mode = if u.arbitrary()? {
-                    crate::HeightMode::RelativeToGround
+                    crate::HeightMode::Ground
                 } else {
                     crate::HeightMode::Absolute
                 };

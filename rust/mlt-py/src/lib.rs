@@ -35,7 +35,7 @@ struct MltLayer {
     /// The power of ten of the z grid's step in metres, or `None` when the vertices carry no z.
     #[pyo3(get)]
     z_step: Option<i8>,
-    /// What a z of `0` stands for, `"absolute"` or `"relative_to_ground"`, or `None` when the vertices carry no z.
+    /// What a z of `0` stands for, `"absolute"` or `"ground"`, or `None` when the vertices carry no z.
     #[pyo3(get)]
     height_mode: Option<&'static str>,
     #[pyo3(get)]
@@ -279,7 +279,7 @@ fn build_features(
 fn height_mode_name(mode: HeightMode) -> &'static str {
     match mode {
         HeightMode::Absolute => "absolute",
-        HeightMode::RelativeToGround => "relative_to_ground",
+        HeightMode::Ground => "ground",
     }
 }
 
