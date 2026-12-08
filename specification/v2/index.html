@@ -32,7 +32,7 @@
       
       
       <link rel="icon" href="https://maplibre.org/favicon.ico">
-      <meta name="generator" content="zensical-0.1.5">
+      <meta name="generator" content="zensical-0.1.6">
     
     
       
@@ -43,7 +43,7 @@
       
         
       
-      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.66234c7e.min.css">
       
         
           
@@ -72,7 +72,7 @@
     
       <link rel="stylesheet" href="../../assets/diagrams.css">
     
-    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
 
@@ -2850,7 +2850,7 @@ A triangle that encloses no area MAY wind either way, and decoders MAY rely on w
 Bit 0 of the extension field of its <a href="#encoding-byte">encoding byte</a> is <code>1</code> for triples and <code>0</code> for pairs.
 The z axis byte is the stream's <a href="#parameters">parameter</a>.
 <code>byte_length</code> does not count it.</p>
-<p><svg class="mlt-diagram" viewBox="0 0 710 330" role="img" aria-label="The z axis byte 0x0A: bits 7 to 4 are reserved and 0, bit 3 is 1 for relative to ground, bits 2 to 0 hold 2 for a 1 dm step. Below, z = 400 at 1 dm is 40 m: byte 0x02 puts the vertex 40 m above sea level, byte 0x0A puts it 40 m above the terrain, and a layer without z sits on the terrain" xmlns="http://www.w3.org/2000/svg">
+<p><svg class="mlt-diagram" viewBox="0 0 710 330" role="img" aria-label="The z axis byte 0x0A: bits 7 to 4 are reserved and 0, bit 3 is 1 for ground, bits 2 to 0 hold 2 for a 1 dm step. Below, z = 400 at 1 dm is 40 m: byte 0x02 puts the vertex 40 m above sea level, byte 0x0A puts it 40 m above the terrain, and a layer without z sits on the terrain" xmlns="http://www.w3.org/2000/svg">
 <text class="row" x="0" y="54">z_axis</text>
 <text class="muted small" x="0" y="82">bit</text>
 <text class="row" x="0" y="112">reads</text>
@@ -2888,16 +2888,16 @@ The z axis byte is the stream's <a href="#parameters">parameter</a>.
 <path class="bracket" d="M130 92V98H372V92"/>
 <text class="small mid muted" x="251" y="112">MUST be 0</text>
 <path class="bracket t1" d="M378 92V98H434V92"/>
-<text class="small mid t1" x="406" y="112">relativeToGround</text>
+<text class="small mid t1" x="406" y="112">ground</text>
 <path class="bracket t0" d="M440 92V98H620V92"/>
 <text class="small mid t0" x="530" y="112">2 = 1 dm</text>
 <text class="row" x="0" y="150">z = 400</text>
 <text class="muted small" x="0" y="168">40 m at 1 dm</text>
 <text class="bold mid t0" x="290" y="150">absolute</text>
 <text class="small mid muted" x="290" y="168">byte 0x02</text>
-<text class="bold mid t1" x="460" y="150">relativeToGround</text>
+<text class="bold mid t1" x="460" y="150">ground</text>
 <text class="small mid muted" x="460" y="168">byte 0x0A</text>
-<text class="bold mid" x="630" y="150">clampToGround</text>
+<text class="bold mid" x="630" y="150">none</text>
 <text class="small mid muted" x="630" y="168">no z</text>
 <rect class="sea" x="130" y="290" width="70" height="30"/>
 <path class="land" d="M200 320V290L260 275L320 262L400 245L460 225L540 210L600 222L660 214L700 218V320Z"/>
@@ -2958,7 +2958,7 @@ Bits 7-4 are reserved, and a byte with any of them set MUST be rejected.</p>
 </tr>
 </tbody>
 </table>
-<p>The height mode says what <code>z = 0</code> stands for, with the names of KML's <code>altitudeMode</code>.</p>
+<p>The height mode says what <code>z = 0</code> stands for.</p>
 <table>
 <thead>
 <tr>
@@ -2975,15 +2975,15 @@ Bits 7-4 are reserved, and a byte with any of them set MUST be rejected.</p>
 </tr>
 <tr>
 <td><code>1</code></td>
-<td><code>relativeToGround</code></td>
+<td><code>ground</code></td>
 <td>the terrain under the vertex, or <a href="#heights-above-the-ground">under the mesh's center</a> on <a href="#meshes"><code>Meshes</code></a></td>
 </tr>
 </tbody>
 </table>
-<p>A layer without <code>z</code> is <code>clampToGround</code>, and its vertices lie on the terrain.
-A renderer with no terrain reads the terrain as sea level, so <code>relativeToGround</code> reads as <code>absolute</code>.</p>
+<p>A layer without <code>z</code> has the height mode <code>none</code>, and its vertices lie on the terrain.
+A renderer with no terrain reads the terrain as sea level, so <code>ground</code> reads as <code>absolute</code>.</p>
 <p><a class="inspector-example" href="../../inspector/app/?fixture=0x02%2Fz_height_absolute.mlt&amp;at=vertices" target="_blank">View example</a> - a line 412 m to 418 m above sea level, bit 3 clear.</p>
-<p><a class="inspector-example" href="../../inspector/app/?fixture=0x02%2Fz_height_relative_to_ground.mlt&amp;at=vertices" target="_blank">View example</a> - a line 12 m to 18 m above the terrain, bit 3 set.</p>
+<p><a class="inspector-example" href="../../inspector/app/?fixture=0x02%2Fz_height_ground.mlt&amp;at=vertices" target="_blank">View example</a> - a line 12 m to 18 m above the terrain, bit 3 set.</p>
 <p><a class="inspector-example" href="../../inspector/app/?fixture=0x02%2Fz_poly_hole.mlt&amp;at=vertices" target="_blank">View example</a> - a polygon with a hole at a <code>z_step</code> of <code>-1</code>, one unit per decimeter.</p>
 <p><code>z</code> is a signed 32-bit word like <code>x</code> and <code>y</code>, so a point below its base has a negative <code>z</code>.
 At the finest step the grid spans about 2147 km either side of the base.</p>
@@ -3054,7 +3054,7 @@ A power-of-ten step represents such values exactly.
 A layer without <code>z</code> is unaffected, since the extension bit marks which vertex streams carry it.</p>
 </details>
 <h4 id="heights-above-the-ground">Heights Above the Ground<a class="headerlink" href="#heights-above-the-ground" title="Link to this section">&para;</a></h4>
-<p>Bit 3 of the z axis byte (<code>8</code>-<code>15</code>, where <span class="arithmatex">\(\mathit{z\_step} = \mathit{byte} - 11\)</span>) marks <code>z</code> as a <code>relativeToGround</code> height above the ground instead of a sea-level elevation:</p>
+<p>Bit 3 of the z axis byte (<code>8</code>-<code>15</code>, where <span class="arithmatex">\(\mathit{z\_step} = \mathit{byte} - 11\)</span>) marks <code>z</code> as a <code>ground</code> height above the terrain instead of a sea-level elevation:</p>
 <div class="arithmatex">\[
 \text{height} = z \cdot 10^{\,\mathit{z\_step}}\,\text{m}
 \]</div>
@@ -6072,7 +6072,7 @@ The lengths stream counts elements per feature, and it and every stream below it
       <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","search.suggest","navigation.instant","navigation.instant.prefetch","navigation.instant.progress","navigation.path","navigation.tracking","navigation.sections","navigation.footer","navigation.top","content.action.edit","toc.follow","toc.integrate","header.autohide"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      <script src="../../assets/javascripts/bundle.6e080b7b.min.js"></script>
       
       
         <script src="../../assets/mathjax.js"></script>

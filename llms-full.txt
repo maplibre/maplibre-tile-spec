@@ -1633,18 +1633,18 @@ Bits 2-0 hold `z_step + 3`, and bit 3 holds the height mode. Bits 7-4 are reserv
 | Bits 2-0 | `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` |
 | Step | 1 mm | 1 cm | 1 dm | 1 m | 10 m | 100 m | 1 km | 10 km |
 
-The height mode says what `z = 0` stands for, with the names of KML's `altitudeMode`.
+The height mode says what `z = 0` stands for.
 
 | Bit 3 | Mode | `z = 0` is |
 | --- | --- | --- |
 | `0` | `absolute` | mean sea level |
-| `1` | `relativeToGround` | the terrain under the vertex, or [under the mesh's center](<#heights-above-the-ground>) on [`Meshes`](<#meshes>) |
+| `1` | `ground` | the terrain under the vertex, or [under the mesh's center](<#heights-above-the-ground>) on [`Meshes`](<#meshes>) |
 
-A layer without `z` is `clampToGround`, and its vertices lie on the terrain. A renderer with no terrain reads the terrain as sea level, so `relativeToGround` reads as `absolute`.
+A layer without `z` has the height mode `none`, and its vertices lie on the terrain. A renderer with no terrain reads the terrain as sea level, so `ground` reads as `absolute`.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fz_height_absolute.mlt&at=vertices>) - a line 412 m to 418 m above sea level, bit 3 clear.
 
-[View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fz_height_relative_to_ground.mlt&at=vertices>) - a line 12 m to 18 m above the terrain, bit 3 set.
+[View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fz_height_ground.mlt&at=vertices>) - a line 12 m to 18 m above the terrain, bit 3 set.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fz_poly_hole.mlt&at=vertices>) - a polygon with a hole at a `z_step` of `-1`, one unit per decimeter.
 
@@ -1681,7 +1681,7 @@ A decoder that renders in 2D MAY read `x` and `y` and step over `z`.
 
 #### Heights Above the Ground
 
-Bit 3 of the z axis byte (`8`-`15`, where \\(\\mathit{z\\\_step} = \\mathit{byte} - 11\\)) marks `z` as a `relativeToGround` height above the ground instead of a sea-level elevation:
+Bit 3 of the z axis byte (`8`-`15`, where \\(\\mathit{z\\\_step} = \\mathit{byte} - 11\\)) marks `z` as a `ground` height above the terrain instead of a sea-level elevation:
 
 \\\[ \\text{height} = z \\cdot 10^{\\,\\mathit{z\\\_step}}\\,\\text{m} \\\]
 
