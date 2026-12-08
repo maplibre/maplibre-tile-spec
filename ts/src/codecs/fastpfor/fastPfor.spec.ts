@@ -9,8 +9,6 @@ const SYNTHETIC_CASES = new URL("../../../../test/fixtures/fastpfor/0x01/", impo
 
 const CASES_THE_DECODER_STILL_ACCEPTS = [
     "blocks_written_as_tail",
-    "exception_array_larger_than_a_page",
-    "exception_array_of_an_earlier_page",
     "more_tail_values_than_the_stream",
     "tail_value_after_whole_blocks",
     "zero_values_with_a_payload",
@@ -141,7 +139,7 @@ describe("decodeFastPforWithWorkspace", () => {
         },
     );
 
-    it.fails("rejects exception_array_not_in_the_bitmap after the workspace decoded exception_array_33", () => {
+    it("rejects exception_array_not_in_the_bitmap after the workspace decoded exception_array_33", () => {
         const workspace = createFastPforWireDecodeWorkspace();
         const earlier = readCase<ValidCase>("exception_array_33");
         decodeFastPforWithWorkspace(
