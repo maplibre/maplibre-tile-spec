@@ -1,4 +1,4 @@
-package org.maplibre.mlt_ffi
+package org.maplibre.mlt_ffi;
 
 import com.sun.jna.JNIEnv
 import com.sun.jna.Library
@@ -616,9 +616,8 @@ class FFIUint64(
 class Slice :
     Structure(),
     Structure.ByValue {
-    @JvmField var data: Pointer = Pointer(0)
+    @JvmField var data: Pointer = Pointer(0) // Pointer to const char
 
-        // Pointer to const char
     @JvmField var len: FFISizet = FFISizet() // FFISizet of 0
 
     // Define the fields of the struct
