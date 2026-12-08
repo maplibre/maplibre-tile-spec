@@ -1,5 +1,5 @@
 #[cfg(feature = "unstable-v2")]
-use fastpfor::FastPForSequential32x128;
+use fastpfor::FastPForInterleaved32x128;
 use fastpfor::{AnyLenCodec as _, FastPForSequential32x256};
 use usize_cast::IntoUsize as _;
 
@@ -47,7 +47,7 @@ pub fn decode_fastpfor(
         #[cfg(feature = "unstable-v2")]
         FastPForKind::Block128Le => {
             let input: Vec<u32> = words.iter().copied().map(u32::from_le_bytes).collect();
-            FastPForSequential32x128::default().decode(&input, &mut result, Some(num_values))?;
+            FastPForInterleaved32x128::default().decode(&input, &mut result, Some(num_values))?;
         }
     }
 
@@ -82,7 +82,7 @@ mod tests {
             }
             #[cfg(feature = "unstable-v2")]
             FastPForKind::Block128Le => {
-                FastPForSequential32x128::default()
+                FastPForInterleaved32x128::default()
                     .encode(data, &mut words)
                     .unwrap();
                 words.iter().flat_map(|w| w.to_le_bytes()).collect()

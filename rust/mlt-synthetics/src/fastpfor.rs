@@ -1,5 +1,6 @@
 //! Synthetic payloads of the `FastPFOR` codec, one per branch of the decoder and of the encoder's
-//! choices, for both variants: v1 (256-value big-endian blocks) and v2 (128-value little-endian blocks).
+//! choices, for both variants: v1 (256-value big-endian blocks, packed 32 values at a time) and v2
+//! (128-value little-endian blocks, packed 128 values at a time across four lanes).
 //!
 //! Each case is written to `test/fixtures/fastpfor/<tag>` as `<name>.bin`, the payload, and `<name>.json`:
 //! `{ "num_values": n, "values": [...] }` where `mlt-core` decodes it, or `{ "num_values": n, "error": "..." }`
@@ -9,7 +10,7 @@
 use std::fs;
 use std::path::Path;
 
-use fastpfor::{AnyLenCodec as _, FastPForSequential32x128, FastPForSequential32x256};
+use fastpfor::{AnyLenCodec as _, FastPForInterleaved32x128, FastPForSequential32x256};
 use mlt_core::__private::FastPForKind;
 use mlt_core::__private::fastpfor::decode_fastpfor;
 use mlt_core::Decoder;
@@ -83,7 +84,7 @@ impl Variant {
                     FastPForSequential32x256::default().encode(values, &mut words)
                 }
                 FastPForKind::Block128Le => {
-                    FastPForSequential32x128::default().encode(values, &mut words)
+                    FastPForInterleaved32x128::default().encode(values, &mut words)
                 }
             }
             .expect("FastPFOR encodes any u32 slice");
@@ -126,10 +127,30 @@ fn encoded_cases(v: Variant) -> Vec<(&'static str, Vec<u32>)> {
     example[n as usize] = 5;
     example[n as usize + 1] = 200;
     let tail_lengths = [0, 127, 128, 16383, 16384, 1 << 21, 1 << 28, u32::MAX];
-    // Exceptions one bit wider cost a position byte each, and the block a byte for its max width:
-    // below `(n - 8) / 8` of them that beats widening the block, and at exactly that many it ties.
-    let one_bit_tie = (n - 8) / 8;
-    vec![
+    let one_bit_wider = |count: u32| fill(n, move |i| if i < count { 0b111 } else { 0b11 });
+    // Exceptions cost a position byte each, plus their extra bits, and the block a byte for its max
+    // width. v1's encoder does not count the extra bit of an exception one bit wider, which needs no
+    // exception array; v2's does. A tie keeps the wider block, which has no exceptions.
+    let width_cases = if v.kind == FastPForKind::Block128Le {
+        // 13 exceptions one bit wider cost 13 * 9 + 8 = 125 bits, less than the 128 of widening the
+        // block, and 14 cost 134. Four bits wider, 42 cost 42 * 12 + 8 = 512 bits, as much as widening by 4.
+        vec![
+            ("exceptions_one_bit_wider", one_bit_wider(13)),
+            ("one_bit_wider_widens_the_block", one_bit_wider(14)),
+            (
+                "four_bits_wider_at_equal_cost",
+                fill(n, |i| if i < 42 { 0b11_1111 } else { 0b11 }),
+            ),
+        ]
+    } else {
+        // 30 exceptions one bit wider cost 30 * 8 + 8 = 248 bits, less than the 256 of widening the
+        // block, and 31 cost 256.
+        vec![
+            ("exceptions_one_bit_wider", one_bit_wider(30)),
+            ("one_bit_wider_at_equal_cost", one_bit_wider(31)),
+        ]
+    };
+    let mut cases = vec![
         ("empty", vec![]),
         ("one_value", vec![300]),
         (
@@ -143,15 +164,6 @@ fn encoded_cases(v: Variant) -> Vec<(&'static str, Vec<u32>)> {
         ("block_widths_0_to_32", fill(n * 33, |i| low(mix(i), i / n))),
         // A block whose values all share a width has no cheaper width with exceptions.
         ("block_of_one_width", fill(n, |i| exact(mix(i), 9))),
-        (
-            "exceptions_one_bit_wider",
-            fill(n, |i| if i < one_bit_tie - 1 { 0b111 } else { 0b11 }),
-        ),
-        // A tie keeps the wider block, which has no exceptions.
-        (
-            "one_bit_wider_at_equal_cost",
-            fill(n, |i| if i < one_bit_tie { 0b111 } else { 0b11 }),
-        ),
         (
             "exceptions_at_first_and_last",
             fill(2 * n, |i| {
@@ -210,7 +222,9 @@ fn encoded_cases(v: Variant) -> Vec<(&'static str, Vec<u32>)> {
                 }
             }),
         ),
-    ]
+    ];
+    cases.extend(width_cases);
+    cases
 }
 
 /// The word after the page starting at word `start`: past its packed blocks, metadata, bitmap and
@@ -517,6 +531,17 @@ fn crafted_cases(v: Variant) -> Vec<(&'static str, Expect, u32, Vec<u8>)> {
             Reject,
             n,
             patch_meta(3, outside),
+        ));
+    }
+    // Only v2 packs exception arrays in interleaved groups of 128. Two blocks of 64 exceptions 9 bits
+    // wider fill array 9 with exactly one such group, at the end of the payload.
+    if v.kind == FastPForKind::Block128Le {
+        let one_group = v.encode(&fill(2 * n, |i| if i % n < 64 { 1 << 10 } else { 3 }));
+        cases.push((
+            "exception_array_group_of_128_cut_short",
+            Reject,
+            2 * n,
+            v.to_bytes(&one_group[..one_group.len() - 1], &[]),
         ));
     }
     cases

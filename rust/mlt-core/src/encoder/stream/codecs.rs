@@ -1,6 +1,6 @@
 use bytemuck::{NoUninit, cast_slice};
 #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
-use fastpfor::FastPForSequential32x128;
+use fastpfor::FastPForInterleaved32x128;
 #[cfg(feature = "full-encoding")]
 use fastpfor::FastPForSequential32x256;
 
@@ -62,7 +62,7 @@ pub struct PhysicalCodecs {
     #[cfg(feature = "full-encoding")]
     pub(crate) fastpfor256: FastPForSequential32x256,
     #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
-    pub(crate) fastpfor128: FastPForSequential32x128,
+    pub(crate) fastpfor128: FastPForInterleaved32x128,
 }
 
 #[derive(Default)]

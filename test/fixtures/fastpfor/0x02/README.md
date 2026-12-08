@@ -33,11 +33,6 @@ The payload is a sequence of little-endian 32-bit words.
 Metadata bytes and tail bytes come from each word's value, least significant byte first, so they are in file order.
 For example, `one_value.bin` is `00000000 2c820000`: its tail bytes are `2c 82`, the variable-byte encoding of 300.
 
-## Where these cases differ from the spec
-
-mlt-core packs blocks and exception arrays in sequential groups of 32 values, where the spec uses interleaved groups of 128.
-Every case uses mlt-core's packing.
-
 ## Regenerating the cases
 
 Do not edit the cases by hand.
