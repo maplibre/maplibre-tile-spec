@@ -598,7 +598,13 @@ function decodeAlignedPages(
 }
 
 /**
- * Decodes the VariableByte tail (MSB=1 terminator, opposite of Protobuf Varint).
+ * Decodes the VariableByte tail, which fills every word after the pages. A byte with bit 7 set ends a value,
+ * the opposite of a Protobuf varint. A u32 takes at most five bytes, so a fifth byte must end its value, and its
+ * bits past 32 are dropped.
+ *
+ * @remarks
+ * Trailing bytes that end no value, such as the zero padding of the last word, are ignored.
+ * The tail must hold exactly `expectedCount` values.
  */
 function decodeVByte(
     inValues: Uint32Array,
@@ -607,48 +613,38 @@ function decodeVByte(
     out: Uint32Array,
     outPos: number,
     expectedCount: number,
-): number {
-    if (expectedCount === 0) return inPos;
-
-    let bitOffset = 0;
-    let wordIndex = inPos;
+): void {
     const finalWordIndex = inPos + inLength;
-    const outPos0 = outPos;
-    let tmpOutPos = outPos;
-    const targetOut = outPos + expectedCount;
-
+    let count = 0;
     let accumulator = 0;
     let accumulatorShift = 0;
 
-    while (wordIndex < finalWordIndex && tmpOutPos < targetOut) {
+    for (let wordIndex = inPos; wordIndex < finalWordIndex; wordIndex++) {
         const word = inValues[wordIndex];
-        const byte = (word >>> bitOffset) & 0xff;
-        bitOffset += 8;
-        wordIndex += bitOffset >>> 5;
-        bitOffset &= 31;
-
-        accumulator |= (byte & 0x7f) << accumulatorShift;
-        if ((byte & 0x80) !== 0) {
-            out[tmpOutPos++] = accumulator | 0;
-            accumulator = 0;
-            accumulatorShift = 0;
-        } else {
-            accumulatorShift += 7;
-            if (accumulatorShift > 28) {
-                throw new Error(
-                    `FastPFOR VByte: unterminated value (expected MSB=1 terminator within 5 bytes; shift=${accumulatorShift}, partial=${accumulator}, decoded=${tmpOutPos - outPos0}/${expectedCount}, inPos=${wordIndex}, inEnd=${finalWordIndex})`,
-                );
+        for (let bitOffset = 0; bitOffset < 32; bitOffset += 8) {
+            const byte = (word >>> bitOffset) & 0xff;
+            accumulator |= (byte & 0x7f) << accumulatorShift;
+            if ((byte & 0x80) !== 0) {
+                if (count < expectedCount) out[outPos + count] = accumulator;
+                count++;
+                accumulator = 0;
+                accumulatorShift = 0;
+            } else {
+                accumulatorShift += 7;
+                if (accumulatorShift > 28) {
+                    throw new Error(
+                        `FastPFOR VByte: unterminated value (expected MSB=1 terminator within 5 bytes; shift=${accumulatorShift}, partial=${accumulator}, decoded=${count}/${expectedCount}, inPos=${wordIndex}, inEnd=${finalWordIndex})`,
+                    );
+                }
             }
         }
     }
 
-    if (tmpOutPos !== targetOut) {
+    if (count !== expectedCount) {
         throw new Error(
-            `FastPFOR VByte: truncated stream (decoded=${tmpOutPos - outPos0}, expected=${expectedCount}, consumedWords=${wordIndex - inPos}/${inLength}, vbyteStart=${inPos}, vbyteEnd=${finalWordIndex})`,
+            `FastPFOR VByte: the tail holds ${count} values, expected ${expectedCount} (vbyteStart=${inPos}, vbyteEnd=${finalWordIndex})`,
         );
     }
-
-    return wordIndex;
 }
 
 /**
@@ -671,35 +667,25 @@ export function decodeFastPforInt32(
         );
     }
 
-    let inPos = 0;
-    let outPos = 0;
     const decoded = new Uint32Array(numValues);
-
+    if (encoded.length === 0) return decoded;
     const decoderWorkspace = workspace ?? createDecoderWorkspace();
 
-    if (encoded.length > 0) {
-        const alignedLength = encoded[inPos] | 0;
-        inPos = (inPos + 1) | 0;
-
-        if ((alignedLength & (BLOCK_SIZE - 1)) !== 0) {
-            throw new Error(
-                `FastPFOR decode: invalid alignedLength=${alignedLength} (expected multiple of ${BLOCK_SIZE})`,
-            );
-        }
-
-        if (outPos + alignedLength > decoded.length) {
-            throw new Error(
-                `FastPFOR decode: output buffer too small (outPos=${outPos}, alignedLength=${alignedLength}, out.length=${decoded.length})`,
-            );
-        }
-
-        inPos = decodeAlignedPages(encoded, decoded, inPos, outPos, alignedLength, decoderWorkspace);
-        outPos = (outPos + alignedLength) | 0;
+    // The pages hold every whole block and the tail holds the rest, so alignedLength must be numValues
+    // rounded down to a multiple of BLOCK_SIZE.
+    const alignedLength = encoded[0] >>> 0;
+    const expectedAlignedLength = greatestMultiple(numValues, BLOCK_SIZE);
+    if (alignedLength !== expectedAlignedLength) {
+        throw new Error(
+            `FastPFOR decode: invalid alignedLength=${alignedLength} (expected ${expectedAlignedLength} for ${numValues} values in blocks of ${BLOCK_SIZE})`,
+        );
     }
 
-    const remainingLength = (encoded.length - inPos) | 0;
-    const expectedTail = (numValues - outPos) | 0;
-    decodeVByte(encoded, inPos, remainingLength, decoded, outPos, expectedTail);
+    let inPos = 1;
+    if (alignedLength > 0) {
+        inPos = decodeAlignedPages(encoded, decoded, inPos, 0, alignedLength, decoderWorkspace);
+    }
+    decodeVByte(encoded, inPos, encoded.length - inPos, decoded, alignedLength, numValues - alignedLength);
 
     return decoded;
 }

@@ -7,13 +7,6 @@ import { createFastPforWireDecodeWorkspace } from "./fastPforDecoder.ts";
 
 const SYNTHETIC_CASES = new URL("../../../../test/fixtures/fastpfor/0x01/", import.meta.url);
 
-const CASES_THE_DECODER_STILL_ACCEPTS = [
-    "blocks_written_as_tail",
-    "more_tail_values_than_the_stream",
-    "tail_value_after_whole_blocks",
-    "zero_values_with_a_payload",
-];
-
 type ValidCase = { name: string; payload: Uint8Array; num_values: number; values: number[]; encoded?: true };
 type InvalidCase = { name: string; payload: Uint8Array; num_values: number; error: string };
 
@@ -30,19 +23,22 @@ const validCases = cases.filter((testCase) => "values" in testCase);
 const invalidCases = cases.filter((testCase) => "error" in testCase);
 const encodedCases = validCases.filter((testCase) => testCase.encoded);
 
-const invalidCasesTheDecoderRejects = invalidCases.filter(
-    (testCase) => !CASES_THE_DECODER_STILL_ACCEPTS.includes(testCase.name),
-);
-const invalidCasesTheDecoderStillAccepts = invalidCases.filter((testCase) =>
-    CASES_THE_DECODER_STILL_ACCEPTS.includes(testCase.name),
-);
-
 describe("decodeFastPfor", () => {
     it("should reject FastPFOR byte lengths that are not multiple of 4", () => {
         const encoded = new Uint8Array([0x01, 0x02, 0x03]);
         const offset = new IntWrapper(0);
 
         expect(() => decodeFastPfor(encoded, 0, encoded.length, offset)).toThrow(/invalid encodedByteLength=3/);
+        expect(offset.get()).toBe(0);
+    });
+
+    it("rejects an encodedByteLength longer than the bytes left", () => {
+        const encoded = new Uint8Array(8);
+        const offset = new IntWrapper(0);
+
+        expect(() => decodeFastPfor(encoded, 1, 2 ** 29, offset)).toThrow(
+            "FastPFOR: encodedByteLength=536870912 at offset=0 runs past the end of encodedBytes (length=8)",
+        );
         expect(offset.get()).toBe(0);
     });
 
@@ -55,11 +51,7 @@ describe("decodeFastPfor", () => {
         expect(offset.get()).toBe(payload.length);
     });
 
-    it.each(invalidCasesTheDecoderRejects)("rejects $name", ({ num_values, payload }) => {
-        expect(() => decodeFastPfor(payload, num_values, payload.length, new IntWrapper(0))).toThrow(/^FastPFOR/);
-    });
-
-    it.fails.each(invalidCasesTheDecoderStillAccepts)("rejects $name", ({ num_values, payload }) => {
+    it.each(invalidCases)("rejects $name", ({ num_values, payload }) => {
         expect(() => decodeFastPfor(payload, num_values, payload.length, new IntWrapper(0))).toThrow(/^FastPFOR/);
     });
 });
@@ -74,6 +66,17 @@ describe("decodeFastPforWithWorkspace", () => {
             /invalid encodedByteLength=3/,
         );
         expect(offset.get()).toBe(0);
+    });
+
+    it("rejects an encodedByteLength longer than the bytes left after the offset", () => {
+        const encoded = new Uint8Array(8);
+        const offset = new IntWrapper(4);
+        const workspace = createFastPforWireDecodeWorkspace();
+
+        expect(() => decodeFastPforWithWorkspace(encoded, 1, 8, offset, workspace)).toThrow(
+            "FastPFOR: encodedByteLength=8 at offset=4 runs past the end of encodedBytes (length=8)",
+        );
+        expect(offset.get()).toBe(4);
     });
 
     it.each(validCases)(
@@ -101,26 +104,7 @@ describe("decodeFastPforWithWorkspace", () => {
         },
     );
 
-    it.each(invalidCasesTheDecoderRejects)(
-        "rejects $name after the workspace decoded exception_arrays_of_every_width",
-        ({ num_values, payload }) => {
-            const workspace = createFastPforWireDecodeWorkspace();
-            const earlier = readCase<ValidCase>("exception_arrays_of_every_width");
-            decodeFastPforWithWorkspace(
-                earlier.payload,
-                earlier.num_values,
-                earlier.payload.length,
-                new IntWrapper(0),
-                workspace,
-            );
-
-            expect(() =>
-                decodeFastPforWithWorkspace(payload, num_values, payload.length, new IntWrapper(0), workspace),
-            ).toThrow(/^FastPFOR/);
-        },
-    );
-
-    it.fails.each(invalidCasesTheDecoderStillAccepts)(
+    it.each(invalidCases)(
         "rejects $name after the workspace decoded exception_arrays_of_every_width",
         ({ num_values, payload }) => {
             const workspace = createFastPforWireDecodeWorkspace();
@@ -153,7 +137,9 @@ describe("decodeFastPforWithWorkspace", () => {
 
         expect(() =>
             decodeFastPforWithWorkspace(payload, num_values, payload.length, new IntWrapper(0), workspace),
-        ).toThrow(/^FastPFOR/);
+        ).toThrow(
+            "FastPFOR decode: exception stream overflow for exceptionBitWidth=9 (ptr=0, need 33, size=0) at block 0",
+        );
     });
 });
 
