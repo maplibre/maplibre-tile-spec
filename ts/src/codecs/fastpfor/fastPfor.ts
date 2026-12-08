@@ -15,6 +15,8 @@ export function decodeFastPfor(
     encodedByteLength: number,
     offset: IntWrapper,
 ): Uint32Array {
+    // The workspace is sized from encodedByteLength, so check it against the buffer before allocating.
+    checkEncodedByteLength(encodedBytes, encodedByteLength, offset.get());
     const workspace = createFastPforWireDecodeWorkspace(encodedByteLength >>> 2);
     return decodeFastPforWithWorkspace(encodedBytes, expectedValueCount, encodedByteLength, offset, workspace);
 }
@@ -27,11 +29,7 @@ export function decodeFastPforWithWorkspace(
     workspace: FastPforWireDecodeWorkspace,
 ): Uint32Array {
     const inputByteOffset = offset.get();
-    if ((encodedByteLength & 3) !== 0) {
-        throw new Error(
-            `FastPFOR: invalid encodedByteLength=${encodedByteLength} at offset=${inputByteOffset} (encodedBytes.length=${encodedBytes.length}; expected a multiple of 4 bytes for an int32 big-endian word stream)`,
-        );
-    }
+    checkEncodedByteLength(encodedBytes, encodedByteLength, inputByteOffset);
 
     // The encoders write no values as an empty payload, so any bytes here are corrupt.
     if (expectedValueCount === 0 && encodedByteLength !== 0) {
@@ -51,6 +49,20 @@ export function decodeFastPforWithWorkspace(
     );
     offset.add(encodedByteLength);
     return decodedValues;
+}
+
+function checkEncodedByteLength(encodedBytes: Uint8Array, encodedByteLength: number, inputByteOffset: number): void {
+    if ((encodedByteLength & 3) !== 0) {
+        throw new Error(
+            `FastPFOR: invalid encodedByteLength=${encodedByteLength} at offset=${inputByteOffset} (encodedBytes.length=${encodedBytes.length}; expected a multiple of 4 bytes for an int32 big-endian word stream)`,
+        );
+    }
+    // encodedByteLength comes from the stream metadata, and the word buffer is sized from it.
+    if (encodedByteLength > encodedBytes.length - inputByteOffset) {
+        throw new Error(
+            `FastPFOR: encodedByteLength=${encodedByteLength} at offset=${inputByteOffset} runs past the end of encodedBytes (length=${encodedBytes.length})`,
+        );
+    }
 }
 
 export function encodeFastPfor(values: Uint32Array): Uint8Array {

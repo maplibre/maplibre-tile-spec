@@ -32,6 +32,16 @@ describe("decodeFastPfor", () => {
         expect(offset.get()).toBe(0);
     });
 
+    it("rejects an encodedByteLength longer than the bytes left", () => {
+        const encoded = new Uint8Array(8);
+        const offset = new IntWrapper(0);
+
+        expect(() => decodeFastPfor(encoded, 1, 2 ** 29, offset)).toThrow(
+            "FastPFOR: encodedByteLength=536870912 at offset=0 runs past the end of encodedBytes (length=8)",
+        );
+        expect(offset.get()).toBe(0);
+    });
+
     it.each(validCases)("decodes $name to its values", ({ num_values, values, payload }) => {
         const offset = new IntWrapper(0);
 
@@ -56,6 +66,17 @@ describe("decodeFastPforWithWorkspace", () => {
             /invalid encodedByteLength=3/,
         );
         expect(offset.get()).toBe(0);
+    });
+
+    it("rejects an encodedByteLength longer than the bytes left after the offset", () => {
+        const encoded = new Uint8Array(8);
+        const offset = new IntWrapper(4);
+        const workspace = createFastPforWireDecodeWorkspace();
+
+        expect(() => decodeFastPforWithWorkspace(encoded, 1, 8, offset, workspace)).toThrow(
+            "FastPFOR: encodedByteLength=8 at offset=4 runs past the end of encodedBytes (length=8)",
+        );
+        expect(offset.get()).toBe(4);
     });
 
     it.each(validCases)(
