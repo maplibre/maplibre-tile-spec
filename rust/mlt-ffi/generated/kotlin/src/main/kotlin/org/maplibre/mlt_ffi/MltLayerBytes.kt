@@ -15,31 +15,31 @@ internal class MltLayerBytesNative :
      * The value of the layer's size varint: the tag and the body, without the varint itself.
      */
     @JvmField
-    internal var size: FFIUint32 = FFIUint32()
+    internal var size: FFIUint32 = FFIUint32();
 
     /**
      * The geometry column, or the v2 geometry section.
      */
     @JvmField
-    internal var geometry: FFIUint32 = FFIUint32()
+    internal var geometry: FFIUint32 = FFIUint32();
 
     /**
      * Every column that is neither geometry nor the id.
      */
     @JvmField
-    internal var properties: FFIUint32 = FFIUint32()
+    internal var properties: FFIUint32 = FFIUint32();
 
     /**
      * The id column.
      */
     @JvmField
-    internal var ids: FFIUint32 = FFIUint32()
+    internal var ids: FFIUint32 = FFIUint32();
 
     /**
      * What is left of `size` once every column is taken out.
      */
     @JvmField
-    internal var metadata: FFIUint32 = FFIUint32()
+    internal var metadata: FFIUint32 = FFIUint32();
 
     // Define the fields of the struct
     override fun getFieldOrder(): List<String> = listOf("size", "geometry", "properties", "ids", "metadata")

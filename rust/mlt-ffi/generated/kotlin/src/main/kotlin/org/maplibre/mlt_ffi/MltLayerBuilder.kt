@@ -1,4 +1,4 @@
-package org.maplibre.mlt_ffi
+package org.maplibre.mlt_ffi;
 import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -183,14 +183,13 @@ class MltLayerBuilder internal constructor(
         val commandsSliceMemory = PrimitiveArrayTools.borrow(commands)
 
         val returnVal =
-            lib.MltLayerBuilder_begin_mvt_feature(
-                handle,
-                geometry.toNative(),
-                commandsSliceMemory.slice,
-                id?.let {
-                    OptionFFIUint64.some(FFIUint64(it))
-                } ?: OptionFFIUint64.none(),
-            )
+            lib
+                .MltLayerBuilder_begin_mvt_feature(
+                    handle,
+                    geometry.toNative(),
+                    commandsSliceMemory.slice,
+                    id?.let { OptionFFIUint64.some(FFIUint64(it)) } ?: OptionFFIUint64.none(),
+                )
         try {
             val nativeOkVal = returnVal.getNativeOk()
             if (nativeOkVal != null) {
@@ -315,11 +314,12 @@ class MltLayerBuilder internal constructor(
         out: MltBuffer,
     ): Result<Unit> {
         val returnVal =
-            lib.MltLayerBuilder_encode_into(
-                handle,
-                options.handle,
-                out.handle, // note this is a mutable reference. Think carefully about using, especially concurrently
-            )
+            lib
+                .MltLayerBuilder_encode_into(
+                    handle,
+                    options.handle,
+                    out.handle, // note this is a mutable reference. Think carefully about using, especially concurrently
+                )
         val nativeOkVal = returnVal.getNativeOk()
         if (nativeOkVal != null) {
             return Unit.ok()
