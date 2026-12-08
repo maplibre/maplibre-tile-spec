@@ -116,7 +116,9 @@ describe("decodeFastPforWithWorkspace", () => {
 
         expect(() =>
             decodeFastPforWithWorkspace(payload, num_values, payload.length, new IntWrapper(0), workspace),
-        ).toThrow(/^FastPFOR/);
+        ).toThrow(
+            "FastPFOR decode: exception stream overflow for exceptionBitWidth=9 (ptr=0, need 33, size=0) at block 0",
+        );
     });
 });
 
