@@ -189,6 +189,9 @@ function materializeByteContainer(
 function unpackExceptionStreams(inValues: Uint32Array, inExcept: number, workspace: FastPforDecoderWorkspace): number {
     const bitmap = inValues[inExcept++] | 0;
     const dataToBePacked = workspace.dataToBePacked;
+    // The exception arrays hold this page's exceptions only. Clear the sizes an earlier page or decode call
+    // left, so a block cannot apply exceptions this page never wrote.
+    workspace.exceptionSizes.fill(0);
 
     for (let bitWidth = 2; bitWidth <= MAX_BIT_WIDTH; bitWidth = (bitWidth + 1) | 0) {
         if (((bitmap >>> (bitWidth - 1)) & 1) === 0) continue;
@@ -205,6 +208,13 @@ function unpackExceptionStreams(inValues: Uint32Array, inExcept: number, workspa
         if (inExcept + wordsNeeded > inValues.length) {
             throw new Error(
                 `FastPFOR decode: truncated exception stream (bitWidth=${bitWidth}, size=${size}, streamWordIndex=${inExcept}, needWords=${wordsNeeded}, availableWords=${inValues.length - inExcept}, encodedWords=${inValues.length})`,
+            );
+        }
+
+        // An exception array holds at most a full page of values, even when this page is shorter.
+        if (size > PAGE_SIZE) {
+            throw new Error(
+                `FastPFOR decode: exception stream of ${size} values for bitWidth=${bitWidth} exceeds the page size ${PAGE_SIZE}`,
             );
         }
 
