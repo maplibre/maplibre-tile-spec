@@ -95,10 +95,7 @@ describe("the mesh tiles", () => {
 
     it("reads each mesh's vertices, triangles and parts through decodeTile", () => {
       const layer2d = decodeTile(data).layers.buildings;
-      expect([layer2d.zStep, layer2d.heightMode]).toEqual([
-        -2,
-        "ground",
-      ]);
+      expect([layer2d.zStep, layer2d.heightMode]).toEqual([-2, "ground"]);
       expect(layer2d.vertexValues).toEqual([]);
       expect(layer2d.triangleValues.map((c) => c.name)).toEqual(["part"]);
       expected.forEach((feature, f) => {
@@ -124,10 +121,7 @@ describe("the mesh tiles", () => {
 
     it("reads each mesh's vertices, triangles and parts through decodeTile3D", () => {
       const layer3d = decodeTile3D(data).layers.buildings;
-      expect([layer3d.zStep, layer3d.heightMode]).toEqual([
-        -2,
-        "ground",
-      ]);
+      expect([layer3d.zStep, layer3d.heightMode]).toEqual([-2, "ground"]);
       expect(layer3d.vertexValues).toEqual([]);
       expect(layer3d.triangleValues.map((c) => c.name)).toEqual(["part"]);
       expected.forEach((feature, f) => {
