@@ -51,6 +51,28 @@ describe("FastPFOR decoder", () => {
         expect(() => decodeFastPforInt32(new Uint32Array([BLOCK_SIZE]), 10)).toThrow(/output buffer too small/);
     });
 
+    it("throws before allocating more values than the payload can hold", () => {
+        expect(() => decodeFastPforInt32(new Uint32Array([0]), 2 ** 30)).toThrow(/cannot hold/);
+    });
+
+    it("throws before allocating an exception array the payload cannot hold", () => {
+        const alignedLength = BLOCK_SIZE;
+        const whereMeta = 1;
+        const metadataByteSize = 2;
+        const blockHeaderBitWidth0NoExceptions = 0;
+        const bitmapWithBitWidth2 = 1 << 1;
+        const exceptionArraySize = 2 ** 31;
+        const encoded = new Uint32Array([
+            alignedLength,
+            whereMeta,
+            metadataByteSize,
+            blockHeaderBitWidth0NoExceptions,
+            bitmapWithBitWidth2,
+            exceptionArraySize,
+        ]);
+        expect(() => decodeFastPforInt32(encoded, BLOCK_SIZE)).toThrow(/truncated exception stream/);
+    });
+
     it("round-trips empty input", () => {
         const values = new Uint32Array(0);
         const encoded = encodeFastPforInt32WithWorkspace(values, createFastPforEncoderWorkspace());

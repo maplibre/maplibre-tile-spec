@@ -71,6 +71,11 @@ const BIT_WIDTH_SLOTS = MAX_BIT_WIDTH + 1;
 
 const PAGE_SIZE = normalizePageSize(DEFAULT_PAGE_SIZE);
 const BYTE_CONTAINER_SIZE = ((3 * PAGE_SIZE) / BLOCK_SIZE + PAGE_SIZE) | 0;
+/**
+ * An upper bound on the values one payload word can encode. Each block of 256 values costs at least its
+ * 2-byte header, so a word of metadata covers at most 512 values, and a tail word holds at most 4.
+ */
+const MAX_VALUES_PER_WORD = 1024;
 
 /**
  * Creates an isolated workspace for decoding.
@@ -196,7 +201,7 @@ function unpackExceptionStreams(inValues: Uint32Array, inExcept: number, workspa
         const size = inValues[inExcept++] >>> 0;
         const roundedUp = roundUpToMultipleOf32(size);
 
-        const wordsNeeded = (size * bitWidth + 31) >>> 5;
+        const wordsNeeded = Math.ceil((size * bitWidth) / 32);
         if (inExcept + wordsNeeded > inValues.length) {
             throw new Error(
                 `FastPFOR decode: truncated exception stream (bitWidth=${bitWidth}, size=${size}, streamWordIndex=${inExcept}, needWords=${wordsNeeded}, availableWords=${inValues.length - inExcept}, encodedWords=${inValues.length})`,
@@ -525,7 +530,7 @@ function decodePage(
     const packedEnd = (pageStart + whereMeta) | 0;
 
     const byteSize = inValues[packedEnd] >>> 0;
-    const metaInts = (byteSize + 3) >>> 2;
+    const metaInts = Math.ceil(byteSize / 4);
     const byteContainerStart = packedEnd + 1;
     const bitmapPos = byteContainerStart + metaInts;
 
@@ -648,6 +653,14 @@ export function decodeFastPforInt32(
     numValues: number,
     workspace?: FastPforDecoderWorkspace,
 ): Uint32Array {
+    // numValues comes from the stream metadata. Bound it by the payload size before allocating, so a corrupt
+    // count cannot allocate gigabytes.
+    if (numValues > encoded.length * MAX_VALUES_PER_WORD) {
+        throw new Error(
+            `FastPFOR decode: ${encoded.length} words cannot hold ${numValues} values (at most ${MAX_VALUES_PER_WORD} per word)`,
+        );
+    }
+
     let inPos = 0;
     let outPos = 0;
     const decoded = new Uint32Array(numValues);
