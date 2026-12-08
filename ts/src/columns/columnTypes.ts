@@ -1,4 +1,4 @@
-interface MltColumnValuesByType {
+type MltColumnValuesByType = {
     bool: Uint8Array;
     i8: Int8Array;
     u8: Uint8Array;
@@ -9,17 +9,17 @@ interface MltColumnValuesByType {
     f32: Float32Array;
     f64: Float64Array;
     string: string[];
-}
+};
 
 export type MltColumnType = keyof MltColumnValuesByType;
 
 export type MltColumnValues = MltColumnValuesByType[MltColumnType];
 
 /** `present`: one bit per feature, LSB-first, left out when every feature has a value. */
-export interface MltColumn<V extends MltColumnValues = MltColumnValues> {
+export type MltColumn<V extends MltColumnValues = MltColumnValues> = {
     readonly values: V;
     readonly present?: Uint8Array;
-}
+};
 
 export type MltValueColumn = {
     [T in MltColumnType]: MltColumn<MltColumnValuesByType[T]> & {
@@ -28,13 +28,13 @@ export type MltValueColumn = {
     };
 }[MltColumnType];
 
-export interface MltStringCodesColumn {
+export type MltStringCodesColumn = {
     readonly name: string;
     readonly type: "string";
     readonly codes: Uint32Array;
     readonly dictionary: readonly string[];
     readonly present?: Uint8Array;
-}
+};
 
 export type MltNamedColumn = MltValueColumn | MltStringCodesColumn;
 
@@ -46,49 +46,49 @@ export type MltGeometryLayout = MltGeometryColumns["layout"];
  */
 export type MltGeometryColumns = MltGeometryColumns2D;
 
-export type MltGeometryColumns2D = (MltOutlines | MltTessPolygons | MltTessPolygonsWithOutlines) & {
+export type MltGeometryColumns2D = MltGeometryColumnsBase & {
     readonly dimension: 2;
     readonly zStep?: undefined;
     readonly heightMode?: undefined;
 };
 
-interface MltGeometryColumnsBase {
+type MltGeometryColumnsBase = MltGeometryLayoutColumns & {
     readonly types: Uint8Array;
     /** `dimension` values per vertex; a polygon ring's closing vertex is not stored. */
     readonly vertices: Int32Array;
-}
+};
 
-interface MltOffsets {
+type MltGeometryLayoutColumns = MltOutlines | MltTessPolygons | MltTessPolygonsWithOutlines;
+
+type MltOffsets = {
     readonly geometryOffsets?: Uint32Array;
     readonly partOffsets?: Uint32Array;
     readonly ringOffsets?: Uint32Array;
-}
+};
 
-interface MltTriangles {
+type MltTriangles = {
     /** One entry per feature, plus one. */
     readonly triangleOffsets: Uint32Array;
     /** Counted from the layer's first vertex. */
     readonly indexBuffer: Uint32Array;
-}
+};
 
-interface MltOutlines extends MltGeometryColumnsBase, MltOffsets {
+type MltOutlines = {
     readonly layout: "outlines";
     readonly triangleOffsets?: undefined;
     readonly indexBuffer?: undefined;
-}
+} & MltOffsets;
 
-interface MltTessPolygons extends MltGeometryColumnsBase, MltTriangles {
+type MltTessPolygons = {
     readonly layout: "tessPolygons";
     readonly geometryOffsets?: undefined;
     readonly partOffsets?: undefined;
     readonly ringOffsets?: undefined;
-}
+} & MltTriangles;
 
-interface MltTessPolygonsWithOutlines extends MltGeometryColumnsBase, MltOffsets, MltTriangles {
-    readonly layout: "tessPolygonsWithOutlines";
-}
+type MltTessPolygonsWithOutlines = MltOffsets & MltTriangles & { readonly layout: "tessPolygonsWithOutlines" };
 
-export interface MltColumnLayer {
+export type MltColumnLayer = {
     readonly name: string;
     readonly extent: number;
     readonly version: 1;
@@ -96,14 +96,14 @@ export interface MltColumnLayer {
     readonly geometry: MltGeometryColumns;
     readonly ids?: MltColumn<Float64Array>;
     readonly properties: readonly MltNamedColumn[];
-}
+};
 
-export interface MltColumnTile {
+export type MltColumnTile = {
     readonly layers: readonly MltColumnLayer[];
-}
+};
 
-export interface DecodeTileColumnsOptions {
+export type DecodeTileColumnsOptions = {
     readonly layers?: readonly string[];
     readonly properties?: readonly string[];
     readonly stringCodes?: boolean;
-}
+};
