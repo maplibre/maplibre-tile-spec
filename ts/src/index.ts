@@ -19,3 +19,13 @@ export type {
     PropertyValue,
     StringEncoding,
 } from "./encoding/mltEncoder.ts";
+export type {
+    DecodeTileColumnsOptions,
+    MltColumn,
+    MltColumnLayer,
+    MltColumnTile,
+    MltColumnType,
+    MltGeometryColumns,
+    MltGeometryLayout,
+    MltNamedColumn,
+} from "./columns/columnTypes.ts";
