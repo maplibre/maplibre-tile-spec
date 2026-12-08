@@ -47,6 +47,9 @@ export function decodeFastPforWithWorkspace(
 }
 
 export function encodeFastPfor(values: Uint32Array): Uint8Array {
+    // The stream metadata already says there are no values, so the payload is empty. The word encoder
+    // would write a lone alignedLength word of 0.
+    if (values.length === 0) return new Uint8Array(0);
     const encoderWorkspace = createFastPforEncoderWorkspace();
     const encodedWords = encodeFastPforInt32WithWorkspace(values, encoderWorkspace);
     return encodeBigEndianInt32s(encodedWords);
