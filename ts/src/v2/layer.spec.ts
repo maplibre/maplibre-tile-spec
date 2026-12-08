@@ -5,7 +5,7 @@ import { decodeVarintInt32 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { decodeLayerHeader02, GEOMETRY_TYPE_MESH, GeoLayout02, type LayerHeader02 } from "./layerHeader.ts";
+import { decodeLayer02, GEOMETRY_TYPE_MESH, GeoLayout02, type LayerHeader02 } from "./layer.ts";
 import { encodeLayerHeader02 } from "./layerHeaderEncoder.ts";
 
 const V2_SYNTHETICS = path.resolve(__dirname, "../../../test/synthetic/0x02");
@@ -72,17 +72,17 @@ describe("v2 layer header", () => {
             [0x00, 0x10],
         ],
     ])("round-trips %s", (_, header, rest) => {
-        expect(decodeLayerHeader02(withRest(header, rest))).toEqual({ header, rest: new Uint8Array(rest) });
+        expect(decodeLayer02(withRest(header, rest))).toEqual({ header, rest: new Uint8Array(rest) });
     });
 
     it("rejects the unassigned geometry layout 0xF", () => {
         const body = withLayoutByte(POINTS, 0x0f);
-        expect(() => decodeLayerHeader02(body)).toThrow(/unassigned/);
+        expect(() => decodeLayer02(body)).toThrow(/unassigned/);
     });
 
     it("rejects a shared encoding flag without shared presence fields", () => {
         const body = withLayoutByte(POINTS, 0x80 | GeoLayout02.Points);
-        expect(() => decodeLayerHeader02(body)).toThrow(/shared presence/);
+        expect(() => decodeLayer02(body)).toThrow(/shared presence/);
     });
 
     it.each<[string, Partial<LayerHeader02>, RegExp]>([
@@ -110,7 +110,7 @@ describe("v2 layer header", () => {
         ["Meshes with a types stream", { uniformGeometryType: null, geometryLayout: GeoLayout02.Meshes }, /mesh/i],
     ])("rejects a header and layout that disagree: %s", (_, fields, error) => {
         const body = encodeLayerHeader02({ ...POINTS, ...fields });
-        expect(() => decodeLayerHeader02(body)).toThrow(error);
+        expect(() => decodeLayer02(body)).toThrow(error);
     });
 
     describe("matches the name, extent and feature count of every synthetic", () => {
@@ -132,7 +132,7 @@ describe("v2 layer header", () => {
                 }
             }
 
-            const headers = v2LayerBodies(tile).map((body) => decodeLayerHeader02(body).header);
+            const headers = v2LayerBodies(tile).map((body) => decodeLayer02(body).header);
             for (const [name, { extent }] of expectedLayers) {
                 expect(headers.find((header) => header.name === name)?.extent).toBe(extent);
             }

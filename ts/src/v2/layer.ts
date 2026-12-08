@@ -48,12 +48,19 @@ export const SHARED_ENCODED_BIT = 0x80;
 /** The uniform geometry type nibble naming no type: the geometry section leads with a types stream. */
 export const TYPES_STREAM = 0;
 
-/**
- * Reads the start of a v2 layer body, the bytes after the `0x02` tag.
- *
- * @returns The header fields and the rest of the body, from the shared presence fields on.
- */
-export function decodeLayerHeader02(body: Uint8Array): { header: LayerHeader02; rest: Uint8Array } {
+/** A v2 layer body, decoded as far as this decoder goes so far. */
+export interface Layer02 {
+    header: LayerHeader02;
+    /**
+     * The bytes not decoded yet, from the shared presence fields on. A view into the input, not a copy.
+     *
+     * TODO: replace with the decoded sections as they are implemented.
+     */
+    rest: Uint8Array;
+}
+
+/** Reads a v2 layer body, the bytes after the `0x02` tag. */
+export function decodeLayer02(body: Uint8Array): Layer02 {
     let pos = 0;
     const readU8 = (what: string): number => {
         if (pos >= body.length) {

@@ -8,7 +8,7 @@ import {
     M_VALUES_BIT,
     SHARED_ENCODED_BIT,
     TYPES_STREAM,
-} from "./layerHeader.ts";
+} from "./layer.ts";
 
 const MAX_EXTENT_CODE = 0xf;
 const MAX_SHARED_PRESENCE_COUNT = 7;
