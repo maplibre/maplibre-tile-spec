@@ -18,13 +18,16 @@ function readCase<Case extends ValidCase | InvalidCase>(name: string): Case {
 const cases = readdirSync(SYNTHETIC_CASES)
     .filter((file) => file.endsWith(".json"))
     .map((file) => readCase(file.slice(0, -".json".length)));
-const validCases = cases.filter((c) => "values" in c);
-const invalidCases = cases.filter((c) => "error" in c);
+const validCases = cases.filter((testCase) => "values" in testCase);
+const invalidCases = cases.filter((testCase) => "error" in testCase);
 
-describe("FastPFOR v2 synthetic cases", () => {
-    it.each(validCases)("decodes $name", ({ num_values, values, payload }) => {
+describe("decodeFastPfor128", () => {
+    it.each(validCases)("decodes $name to its values", ({ num_values, values, payload }) => {
         const offset = new IntWrapper(0);
-        expect(decodeFastPfor128(payload, num_values, payload.length, offset)).toEqual(Uint32Array.from(values));
+
+        const decoded = decodeFastPfor128(payload, num_values, payload.length, offset);
+
+        expect(decoded).toEqual(Uint32Array.from(values));
         expect(offset.get()).toBe(payload.length);
     });
 
@@ -34,28 +37,37 @@ describe("FastPFOR v2 synthetic cases", () => {
         );
     });
 
-    it.each(validCases)("round-trips the values of $name through encode and decode", ({ values }) => {
-        const original = Uint32Array.from(values);
-        const encoded = encodeFastPfor128(original);
-        const offset = new IntWrapper(0);
-        expect(decodeFastPfor128(encoded, original.length, encoded.length, offset)).toEqual(original);
-        expect(offset.get()).toBe(encoded.length);
-    });
-});
+    it("decodes a payload at an unaligned offset inside a larger Node Buffer", () => {
+        const { num_values, values, payload } = readCase<ValidCase>("exception_arrays_of_every_width");
+        const prefix = Buffer.alloc(3, 0xee);
+        const suffix = Buffer.alloc(5, 0xee);
+        const buffer = Buffer.concat([prefix, payload, suffix]);
+        const offset = new IntWrapper(prefix.length);
 
-describe("FastPFOR v2 reads only its own bytes", () => {
-    const { num_values, values, payload } = readCase<ValidCase>("exception_arrays_of_every_width");
+        const decoded = decodeFastPfor128(buffer, num_values, payload.length, offset);
 
-    it("from a Node Buffer at an unaligned offset", () => {
-        const buffer = Buffer.concat([Buffer.alloc(3, 0xee), Buffer.from(payload), Buffer.alloc(5, 0xee)]);
-        const offset = new IntWrapper(3);
-        expect(decodeFastPfor128(buffer, num_values, payload.length, offset)).toEqual(Uint32Array.from(values));
-        expect(offset.get()).toBe(3 + payload.length);
+        expect(decoded).toEqual(Uint32Array.from(values));
+        expect(offset.get()).toBe(prefix.length + payload.length);
     });
 
-    it("and rejects a payload that overruns its buffer", () => {
+    it("rejects a byte length that runs past the end of the buffer", () => {
+        const { num_values, payload } = readCase<ValidCase>("exception_arrays_of_every_width");
+
         expect(() => decodeFastPfor128(payload, num_values, payload.length + 4, new IntWrapper(0))).toThrow(
             /^FastPFOR \(v2\):/,
         );
+    });
+});
+
+describe("encodeFastPfor128", () => {
+    it.each(validCases)("round-trips the values of $name through decodeFastPfor128", ({ values }) => {
+        const original = Uint32Array.from(values);
+        const offset = new IntWrapper(0);
+
+        const encoded = encodeFastPfor128(original);
+        const decoded = decodeFastPfor128(encoded, original.length, encoded.length, offset);
+
+        expect(decoded).toEqual(original);
+        expect(offset.get()).toBe(encoded.length);
     });
 });
