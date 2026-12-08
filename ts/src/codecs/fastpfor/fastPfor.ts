@@ -33,6 +33,13 @@ export function decodeFastPforWithWorkspace(
         );
     }
 
+    // The encoders write no values as an empty payload, so any bytes here are corrupt.
+    if (expectedValueCount === 0 && encodedByteLength !== 0) {
+        throw new Error(
+            `FastPFOR: expected no values, but encodedByteLength=${encodedByteLength} at offset=${inputByteOffset}`,
+        );
+    }
+
     const encodedWordCount = encodedByteLength >>> 2;
     const encodedWordBuffer = ensureFastPforWireEncodedWordsCapacity(workspace, encodedWordCount);
     decodeBigEndianInt32sInto(encodedBytes, inputByteOffset, encodedByteLength, encodedWordBuffer);

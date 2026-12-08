@@ -7,13 +7,6 @@ import { createFastPforWireDecodeWorkspace } from "./fastPforDecoder.ts";
 
 const SYNTHETIC_CASES = new URL("../../../../test/fixtures/fastpfor/0x01/", import.meta.url);
 
-const CASES_THE_DECODER_STILL_ACCEPTS = [
-    "blocks_written_as_tail",
-    "more_tail_values_than_the_stream",
-    "tail_value_after_whole_blocks",
-    "zero_values_with_a_payload",
-];
-
 type ValidCase = { name: string; payload: Uint8Array; num_values: number; values: number[]; encoded?: true };
 type InvalidCase = { name: string; payload: Uint8Array; num_values: number; error: string };
 
@@ -29,13 +22,6 @@ const cases = readdirSync(SYNTHETIC_CASES)
 const validCases = cases.filter((testCase) => "values" in testCase);
 const invalidCases = cases.filter((testCase) => "error" in testCase);
 const encodedCases = validCases.filter((testCase) => testCase.encoded);
-
-const invalidCasesTheDecoderRejects = invalidCases.filter(
-    (testCase) => !CASES_THE_DECODER_STILL_ACCEPTS.includes(testCase.name),
-);
-const invalidCasesTheDecoderStillAccepts = invalidCases.filter((testCase) =>
-    CASES_THE_DECODER_STILL_ACCEPTS.includes(testCase.name),
-);
 
 describe("decodeFastPfor", () => {
     it("should reject FastPFOR byte lengths that are not multiple of 4", () => {
@@ -55,11 +41,7 @@ describe("decodeFastPfor", () => {
         expect(offset.get()).toBe(payload.length);
     });
 
-    it.each(invalidCasesTheDecoderRejects)("rejects $name", ({ num_values, payload }) => {
-        expect(() => decodeFastPfor(payload, num_values, payload.length, new IntWrapper(0))).toThrow(/^FastPFOR/);
-    });
-
-    it.fails.each(invalidCasesTheDecoderStillAccepts)("rejects $name", ({ num_values, payload }) => {
+    it.each(invalidCases)("rejects $name", ({ num_values, payload }) => {
         expect(() => decodeFastPfor(payload, num_values, payload.length, new IntWrapper(0))).toThrow(/^FastPFOR/);
     });
 });
@@ -101,26 +83,7 @@ describe("decodeFastPforWithWorkspace", () => {
         },
     );
 
-    it.each(invalidCasesTheDecoderRejects)(
-        "rejects $name after the workspace decoded exception_arrays_of_every_width",
-        ({ num_values, payload }) => {
-            const workspace = createFastPforWireDecodeWorkspace();
-            const earlier = readCase<ValidCase>("exception_arrays_of_every_width");
-            decodeFastPforWithWorkspace(
-                earlier.payload,
-                earlier.num_values,
-                earlier.payload.length,
-                new IntWrapper(0),
-                workspace,
-            );
-
-            expect(() =>
-                decodeFastPforWithWorkspace(payload, num_values, payload.length, new IntWrapper(0), workspace),
-            ).toThrow(/^FastPFOR/);
-        },
-    );
-
-    it.fails.each(invalidCasesTheDecoderStillAccepts)(
+    it.each(invalidCases)(
         "rejects $name after the workspace decoded exception_arrays_of_every_width",
         ({ num_values, payload }) => {
             const workspace = createFastPforWireDecodeWorkspace();
