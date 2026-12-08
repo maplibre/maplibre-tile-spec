@@ -674,7 +674,7 @@ export function decodeFastPforInt32(
     // The pages hold every whole block and the tail holds the rest, so alignedLength must be numValues
     // rounded down to a multiple of BLOCK_SIZE.
     const alignedLength = encoded[0] >>> 0;
-    const expectedAlignedLength = numValues - (numValues % BLOCK_SIZE);
+    const expectedAlignedLength = greatestMultiple(numValues, BLOCK_SIZE);
     if (alignedLength !== expectedAlignedLength) {
         throw new Error(
             `FastPFOR decode: invalid alignedLength=${alignedLength} (expected ${expectedAlignedLength} for ${numValues} values in blocks of ${BLOCK_SIZE})`,
