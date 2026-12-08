@@ -71,7 +71,7 @@ describe("indexFixtures", () => {
             "point",
           ],
           "heightMode": [
-            "clamp-to-ground",
+            "none",
           ],
           "logical": [
             "predicted",

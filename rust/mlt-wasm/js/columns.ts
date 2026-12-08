@@ -101,7 +101,7 @@ interface MltGeometryColumnsBase {
  * What a z of `0` stands for: mean sea level, or the terrain under each vertex. A `Meshes`
  * layer's terrain is the one at the centre of each mesh's `(x, y)` bounding box.
  */
-export type HeightMode = "absolute" | "relativeToGround";
+export type HeightMode = "absolute" | "ground";
 
 /** `(x, y)` vertices, which sit on the ground. */
 export interface MltGeometryColumns2D extends MltGeometryColumnsBase {

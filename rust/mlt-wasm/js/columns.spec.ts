@@ -42,10 +42,10 @@ describe("decodeTileColumns", () => {
     expect(Array.from(geometry.vertices)).toEqual([13, 42, 120]);
   });
 
-  it("reads bit 3 of the z axis byte as relativeToGround", () => {
-    const { geometry } = onlyLayer("0x02/z_height_relative_to_ground");
+  it("reads bit 3 of the z axis byte as ground", () => {
+    const { geometry } = onlyLayer("0x02/z_height_ground");
     if (geometry.dimension !== 3) throw new Error("expected 3D vertices");
-    expect(geometry.heightMode).toBe("relativeToGround");
+    expect(geometry.heightMode).toBe("ground");
   });
 
   it("marks absent ids in a bitmap and leaves their slots at 0", () => {

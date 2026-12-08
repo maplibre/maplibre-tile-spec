@@ -31,7 +31,7 @@ impl Arbitrary<'_> for ZInput {
         let step = ZStep::new(u.int_in_range(ZStep::MIN_EXPONENT..=ZStep::MAX_EXPONENT)?)
             .map_err(|_| arbitrary::Error::IncorrectFormat)?;
         let mode = if u.arbitrary()? {
-            HeightMode::RelativeToGround
+            HeightMode::Ground
         } else {
             HeightMode::Absolute
         };

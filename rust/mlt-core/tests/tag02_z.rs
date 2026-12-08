@@ -226,11 +226,11 @@ fn the_vertex_stream_header_names_its_axis() {
 }
 
 #[test]
-fn a_relative_to_ground_layer_sets_bit_3_of_the_z_axis_byte() {
+fn a_ground_layer_sets_bit_3_of_the_z_axis_byte() {
     let mut builder = TileLayer::builder("z", 4096).unwrap();
     let axis = ZAxis {
         step: step(),
-        mode: HeightMode::RelativeToGround,
+        mode: HeightMode::Ground,
     };
     builder.set_z_axis(axis).unwrap();
     let mut feature = builder.feature(pt(1, 2));
@@ -247,7 +247,7 @@ fn a_relative_to_ground_layer_sets_bit_3_of_the_z_axis_byte() {
       physical = implied
       xyz = true -> (x, y, z) triples, a z axis byte follows
     byte_length = 5
-    z_axis = 1 dm, relative to ground
+    z_axis = 1 dm, ground
     ");
 }
 

@@ -699,7 +699,7 @@ mod z {
     }
 
     #[test]
-    fn relative_to_ground_altitudes_keep_their_mode() {
+    fn ground_altitudes_keep_their_mode() {
         let geojson = collection(&[feature(
             &json!({ "type": "Point", "coordinates": [0, 0, 12] }),
             &json!({}),
@@ -712,12 +712,12 @@ mod z {
                 "--z-step",
                 "0",
                 "--height-mode",
-                "relative-to-ground",
+                "ground",
             ],
         );
         let fc = decode(&output, "0/0/0.mlt");
         let f = &features(&fc)[0];
-        assert_eq!(f["properties"]["_height_mode"], json!("relative_to_ground"));
+        assert_eq!(f["properties"]["_height_mode"], json!("ground"));
         assert_eq!(coordinates(f), &json!([2048, 2048, 12]));
     }
 
@@ -748,10 +748,7 @@ mod z {
             &json!({ "type": "Point", "coordinates": [0, 0] }),
             &json!({}),
         )]);
-        let stderr = run_failing(
-            &geojson,
-            &["--max-zoom", "0", "--height-mode", "relative-to-ground"],
-        );
+        let stderr = run_failing(&geojson, &["--max-zoom", "0", "--height-mode", "ground"]);
         insta::assert_snapshot!(stderr, @"Error: --height-mode says what an altitude measures from, so it needs --z-step");
     }
 }

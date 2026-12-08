@@ -5,7 +5,7 @@
       "type": "Feature",
       "properties": {
         "_extent": 64,
-        "_height_mode": "relative_to_ground",
+        "_height_mode": "ground",
         "_layer": "layer1",
         "_z_step": -1
       },
