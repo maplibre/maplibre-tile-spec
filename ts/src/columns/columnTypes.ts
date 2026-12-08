@@ -73,18 +73,18 @@ type MltTriangles = {
     readonly indexBuffer: Uint32Array;
 };
 
-type MltOutlines = {
+type MltOutlines = MltOffsets & {
     readonly layout: "outlines";
     readonly triangleOffsets?: undefined;
     readonly indexBuffer?: undefined;
-} & MltOffsets;
+};
 
-type MltTessPolygons = {
+type MltTessPolygons = MltTriangles & {
     readonly layout: "tessPolygons";
     readonly geometryOffsets?: undefined;
     readonly partOffsets?: undefined;
     readonly ringOffsets?: undefined;
-} & MltTriangles;
+};
 
 type MltTessPolygonsWithOutlines = MltOffsets & MltTriangles & { readonly layout: "tessPolygonsWithOutlines" };
 
