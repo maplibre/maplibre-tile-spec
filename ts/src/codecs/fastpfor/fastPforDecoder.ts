@@ -211,7 +211,7 @@ function unpackExceptionStreams(inValues: Uint32Array, inExcept: number, workspa
             );
         }
 
-        // A page holds at most one exception per value.
+        // An exception array holds at most a full page of values, even when this page is shorter.
         if (size > PAGE_SIZE) {
             throw new Error(
                 `FastPFOR decode: exception stream of ${size} values for bitWidth=${bitWidth} exceeds the page size ${PAGE_SIZE}`,
