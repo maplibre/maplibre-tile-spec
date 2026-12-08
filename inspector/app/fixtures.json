@@ -54807,7 +54807,7 @@
   {
     "name": "10_518_352.mlt",
     "directory": "0x02-amazon",
-    "bytes": 71431,
+    "bytes": 71435,
     "facets": {
       "extent": [
         "4096"
@@ -55168,7 +55168,7 @@
   {
     "name": "5_8_12.mlt",
     "directory": "0x02-amazon",
-    "bytes": 202044,
+    "bytes": 202048,
     "facets": {
       "extent": [
         "4096"
@@ -55763,7 +55763,7 @@
   {
     "name": "5_16_10.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 83225,
+    "bytes": 83229,
     "facets": {
       "extent": [
         "4096"
@@ -56002,7 +56002,7 @@
   {
     "name": "4-12-6.mlt",
     "directory": "0x02-bing",
-    "bytes": 149218,
+    "bytes": 149222,
     "facets": {
       "extent": [
         "4096"
@@ -56073,7 +56073,7 @@
   {
     "name": "4-13-6.mlt",
     "directory": "0x02-bing",
-    "bytes": 147365,
+    "bytes": 147369,
     "facets": {
       "extent": [
         "4096"
@@ -56149,7 +56149,7 @@
   {
     "name": "4-8-5.mlt",
     "directory": "0x02-bing",
-    "bytes": 145728,
+    "bytes": 145732,
     "facets": {
       "extent": [
         "4096"
@@ -56225,7 +56225,7 @@
   {
     "name": "4-9-5.mlt",
     "directory": "0x02-bing",
-    "bytes": 49962,
+    "bytes": 49958,
     "facets": {
       "extent": [
         "4096"
@@ -56301,7 +56301,7 @@
   {
     "name": "5-15-10.mlt",
     "directory": "0x02-bing",
-    "bytes": 66067,
+    "bytes": 66071,
     "facets": {
       "extent": [
         "4096"
@@ -56379,7 +56379,7 @@
   {
     "name": "5-16-11.mlt",
     "directory": "0x02-bing",
-    "bytes": 117138,
+    "bytes": 117134,
     "facets": {
       "extent": [
         "4096"
@@ -56915,7 +56915,7 @@
   {
     "name": "6-33-22.mlt",
     "directory": "0x02-bing",
-    "bytes": 52704,
+    "bytes": 52709,
     "facets": {
       "extent": [
         "4096"
@@ -56992,7 +56992,7 @@
   {
     "name": "7-65-42.mlt",
     "directory": "0x02-bing",
-    "bytes": 87467,
+    "bytes": 87471,
     "facets": {
       "extent": [
         "4096"
@@ -57069,7 +57069,7 @@
   {
     "name": "7-66-42.mlt",
     "directory": "0x02-bing",
-    "bytes": 89994,
+    "bytes": 89998,
     "facets": {
       "extent": [
         "4096"
@@ -57300,7 +57300,7 @@
   {
     "name": "0_0_0.mlt",
     "directory": "0x02-omt",
-    "bytes": 38448,
+    "bytes": 38452,
     "facets": {
       "extent": [
         "4096"
@@ -57653,7 +57653,7 @@
   {
     "name": "10_531_683.mlt",
     "directory": "0x02-omt",
-    "bytes": 71976,
+    "bytes": 71980,
     "facets": {
       "extent": [
         "4096"
@@ -57941,7 +57941,7 @@
   {
     "name": "10_532_684.mlt",
     "directory": "0x02-omt",
-    "bytes": 37212,
+    "bytes": 37216,
     "facets": {
       "extent": [
         "4096"
@@ -58085,7 +58085,7 @@
   {
     "name": "10_533_683.mlt",
     "directory": "0x02-omt",
-    "bytes": 62826,
+    "bytes": 62830,
     "facets": {
       "extent": [
         "4096"
@@ -58300,7 +58300,7 @@
   {
     "name": "11_1062_1367.mlt",
     "directory": "0x02-omt",
-    "bytes": 25764,
+    "bytes": 25772,
     "facets": {
       "extent": [
         "4096"
@@ -59073,7 +59073,7 @@
   {
     "name": "12_2130_2733.mlt",
     "directory": "0x02-omt",
-    "bytes": 75235,
+    "bytes": 75239,
     "facets": {
       "extent": [
         "4096"
@@ -59213,7 +59213,7 @@
   {
     "name": "12_2131_2733.mlt",
     "directory": "0x02-omt",
-    "bytes": 55007,
+    "bytes": 55015,
     "facets": {
       "extent": [
         "4096"
@@ -59570,7 +59570,7 @@
   {
     "name": "12_2133_2734.mlt",
     "directory": "0x02-omt",
-    "bytes": 47971,
+    "bytes": 47975,
     "facets": {
       "extent": [
         "4096"
@@ -59780,7 +59780,7 @@
   {
     "name": "12_3229_2032_big_transportation.mlt",
     "directory": "0x02-omt",
-    "bytes": 140049,
+    "bytes": 140053,
     "facets": {
       "extent": [
         "4096"
@@ -59931,7 +59931,7 @@
   {
     "name": "13_1369_3194_big_landuse_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 96444,
+    "bytes": 96452,
     "facets": {
       "extent": [
         "4096"
@@ -60002,7 +60002,7 @@
   {
     "name": "13_1369_3194_big_landuse_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 78141,
+    "bytes": 78145,
     "facets": {
       "extent": [
         "4096"
@@ -60685,7 +60685,7 @@
   {
     "name": "14_13668_7135_big_housenumber_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 379538,
+    "bytes": 379546,
     "facets": {
       "extent": [
         "4096"
@@ -60755,7 +60755,7 @@
   {
     "name": "14_13668_7135_big_housenumber_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 180430,
+    "bytes": 180434,
     "facets": {
       "extent": [
         "4096"
@@ -60828,7 +60828,7 @@
   {
     "name": "14_14553_6450_big_poi_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 646395,
+    "bytes": 646427,
     "facets": {
       "extent": [
         "4096"
@@ -60901,7 +60901,7 @@
   {
     "name": "14_14553_6450_big_poi_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 615942,
+    "bytes": 615978,
     "facets": {
       "extent": [
         "4096"
@@ -61124,7 +61124,7 @@
   {
     "name": "14_6435_8361_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 645295,
+    "bytes": 645319,
     "facets": {
       "extent": [
         "4096"
@@ -61196,7 +61196,7 @@
   {
     "name": "14_6435_8361_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 467807,
+    "bytes": 467815,
     "facets": {
       "extent": [
         "4096"
@@ -61269,7 +61269,7 @@
   {
     "name": "14_6435_8363_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 571619,
+    "bytes": 571635,
     "facets": {
       "extent": [
         "4096"
@@ -61341,7 +61341,7 @@
   {
     "name": "14_6435_8363_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 439867,
+    "bytes": 439883,
     "facets": {
       "extent": [
         "4096"
@@ -61415,7 +61415,7 @@
   {
     "name": "14_6435_8364_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 573820,
+    "bytes": 573836,
     "facets": {
       "extent": [
         "4096"
@@ -61487,7 +61487,7 @@
   {
     "name": "14_6435_8364_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 452457,
+    "bytes": 452477,
     "facets": {
       "extent": [
         "4096"
@@ -61561,7 +61561,7 @@
   {
     "name": "14_6436_8361_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 587394,
+    "bytes": 587406,
     "facets": {
       "extent": [
         "4096"
@@ -61633,7 +61633,7 @@
   {
     "name": "14_6436_8361_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 445506,
+    "bytes": 445514,
     "facets": {
       "extent": [
         "4096"
@@ -61707,7 +61707,7 @@
   {
     "name": "14_6437_8362_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 612140,
+    "bytes": 612160,
     "facets": {
       "extent": [
         "4096"
@@ -61780,7 +61780,7 @@
   {
     "name": "14_6437_8362_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 482243,
+    "bytes": 482251,
     "facets": {
       "extent": [
         "4096"
@@ -61855,7 +61855,7 @@
   {
     "name": "14_8290_6118_big_building_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 622686,
+    "bytes": 622690,
     "facets": {
       "extent": [
         "4096"
@@ -61928,7 +61928,7 @@
   {
     "name": "14_8290_6118_big_building_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 544297,
+    "bytes": 544305,
     "facets": {
       "extent": [
         "4096"
@@ -62003,7 +62003,7 @@
   {
     "name": "14_8296_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 202680,
+    "bytes": 202688,
     "facets": {
       "extent": [
         "4096"
@@ -62074,7 +62074,7 @@
   {
     "name": "14_8296_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 182113,
+    "bytes": 182117,
     "facets": {
       "extent": [
         "4096"
@@ -62145,7 +62145,7 @@
   {
     "name": "14_8297_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 237836,
+    "bytes": 237852,
     "facets": {
       "extent": [
         "4096"
@@ -62218,7 +62218,7 @@
   {
     "name": "14_8297_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 246264,
+    "bytes": 246272,
     "facets": {
       "extent": [
         "4096"
@@ -62289,7 +62289,7 @@
   {
     "name": "14_8298_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 359513,
+    "bytes": 359517,
     "facets": {
       "extent": [
         "4096"
@@ -62361,7 +62361,7 @@
   {
     "name": "14_8298_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 312271,
+    "bytes": 312279,
     "facets": {
       "extent": [
         "4096"
@@ -62433,7 +62433,7 @@
   {
     "name": "14_8299_10748.mlt",
     "directory": "0x02-omt",
-    "bytes": 350189,
+    "bytes": 350193,
     "facets": {
       "extent": [
         "4096"
@@ -62507,7 +62507,7 @@
   {
     "name": "14_8299_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 236783,
+    "bytes": 236795,
     "facets": {
       "extent": [
         "4096"
@@ -62652,7 +62652,7 @@
   {
     "name": "14_8300_10749.mlt",
     "directory": "0x02-omt",
-    "bytes": 161217,
+    "bytes": 161221,
     "facets": {
       "extent": [
         "4096"
@@ -62725,7 +62725,7 @@
   {
     "name": "14_8414_5384_big_housenumber_not_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 473919,
+    "bytes": 473923,
     "facets": {
       "extent": [
         "4096"
@@ -62798,7 +62798,7 @@
   {
     "name": "14_8414_5384_big_housenumber_optimized.mlt",
     "directory": "0x02-omt",
-    "bytes": 370753,
+    "bytes": 370761,
     "facets": {
       "extent": [
         "4096"
@@ -63157,7 +63157,7 @@
   {
     "name": "1_1_1.mlt",
     "directory": "0x02-omt",
-    "bytes": 120381,
+    "bytes": 120385,
     "facets": {
       "extent": [
         "4096"
@@ -63230,7 +63230,7 @@
   {
     "name": "2_2_1_big_place.mlt",
     "directory": "0x02-omt",
-    "bytes": 518690,
+    "bytes": 518714,
     "facets": {
       "extent": [
         "4096"
@@ -63303,7 +63303,7 @@
   {
     "name": "2_2_2.mlt",
     "directory": "0x02-omt",
-    "bytes": 197126,
+    "bytes": 197134,
     "facets": {
       "extent": [
         "4096"
@@ -63376,7 +63376,7 @@
   {
     "name": "3_4_5.mlt",
     "directory": "0x02-omt",
-    "bytes": 152935,
+    "bytes": 152931,
     "facets": {
       "extent": [
         "4096"
@@ -63522,7 +63522,7 @@
   {
     "name": "4_8_10.mlt",
     "directory": "0x02-omt",
-    "bytes": 194097,
+    "bytes": 194101,
     "facets": {
       "extent": [
         "4096"
@@ -63593,7 +63593,7 @@
   {
     "name": "5_16_11.mlt",
     "directory": "0x02-omt",
-    "bytes": 117612,
+    "bytes": 117616,
     "facets": {
       "extent": [
         "4096"
@@ -63668,7 +63668,7 @@
   {
     "name": "5_16_20.mlt",
     "directory": "0x02-omt",
-    "bytes": 117612,
+    "bytes": 117616,
     "facets": {
       "extent": [
         "4096"
@@ -64261,7 +64261,7 @@
   {
     "name": "6_33_42.mlt",
     "directory": "0x02-omt",
-    "bytes": 128752,
+    "bytes": 128760,
     "facets": {
       "extent": [
         "4096"
@@ -64409,7 +64409,7 @@
   {
     "name": "6_34_42.mlt",
     "directory": "0x02-omt",
-    "bytes": 89797,
+    "bytes": 89801,
     "facets": {
       "extent": [
         "4096"
@@ -64622,7 +64622,7 @@
   {
     "name": "7_66_85.mlt",
     "directory": "0x02-omt",
-    "bytes": 131794,
+    "bytes": 131798,
     "facets": {
       "extent": [
         "4096"
@@ -64762,7 +64762,7 @@
   {
     "name": "7_67_84.mlt",
     "directory": "0x02-omt",
-    "bytes": 94790,
+    "bytes": 94794,
     "facets": {
       "extent": [
         "4096"
@@ -64905,7 +64905,7 @@
   {
     "name": "7_68_83.mlt",
     "directory": "0x02-omt",
-    "bytes": 87724,
+    "bytes": 87728,
     "facets": {
       "extent": [
         "4096"
@@ -65046,7 +65046,7 @@
   {
     "name": "7_68_85.mlt",
     "directory": "0x02-omt",
-    "bytes": 80240,
+    "bytes": 80244,
     "facets": {
       "extent": [
         "4096"
@@ -65256,7 +65256,7 @@
   {
     "name": "8_133_170.mlt",
     "directory": "0x02-omt",
-    "bytes": 100979,
+    "bytes": 100983,
     "facets": {
       "extent": [
         "4096"
@@ -65611,7 +65611,7 @@
   {
     "name": "8_135_171.mlt",
     "directory": "0x02-omt",
-    "bytes": 72922,
+    "bytes": 72926,
     "facets": {
       "extent": [
         "4096"
@@ -65686,7 +65686,7 @@
   {
     "name": "8_69_107_big_landuse.mlt",
     "directory": "0x02-omt",
-    "bytes": 210793,
+    "bytes": 210797,
     "facets": {
       "extent": [
         "4096"
@@ -65831,7 +65831,7 @@
   {
     "name": "9_264_341.mlt",
     "directory": "0x02-omt",
-    "bytes": 55400,
+    "bytes": 55404,
     "facets": {
       "extent": [
         "4096"
@@ -65970,7 +65970,7 @@
   {
     "name": "9_265_340.mlt",
     "directory": "0x02-omt",
-    "bytes": 106268,
+    "bytes": 106272,
     "facets": {
       "extent": [
         "4096"
@@ -66183,7 +66183,7 @@
   {
     "name": "9_266_340.mlt",
     "directory": "0x02-omt",
-    "bytes": 83863,
+    "bytes": 83867,
     "facets": {
       "extent": [
         "4096"
