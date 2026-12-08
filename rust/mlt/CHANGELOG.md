@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.9.2...rust-mlt-v0.9.3) - 2026-12-08
+
+### Other
+
+- update Cargo.lock dependencies
+
 ## [0.9.2](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.9.1...rust-mlt-v0.9.2) - 2026-12-06
 
 ### Fixed
