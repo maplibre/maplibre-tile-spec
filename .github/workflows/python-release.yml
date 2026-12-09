@@ -206,6 +206,10 @@ jobs:
         with:
           command: sdist
           args: --out dist --manifest-path rust/mlt-py/Cargo.toml
+      - name: Verify type stub is at the sdist root
+        shell: bash
+        run: |
+          tar -tzf dist/*.tar.gz | grep -xE '[^/]+/maplibre_tiles\.pyi'
       - name: Upload sdist
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: 'wheels-sdist', path: 'dist' }
