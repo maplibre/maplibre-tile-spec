@@ -207,12 +207,12 @@ fn logical_token(logical: StatLogicalCodec) -> Option<&'static str> {
     })
 }
 
-/// `None` is a layer whose vertices carry no z, which the spec reads as clampToGround.
+/// `None` is a layer whose vertices carry no z, which the spec names `none`.
 fn height_mode_token(mode: Option<HeightMode>) -> &'static str {
     match mode {
         Some(HeightMode::Absolute) => "absolute",
-        Some(HeightMode::RelativeToGround) => "relative-to-ground",
-        None => "clamp-to-ground",
+        Some(HeightMode::Ground) => "ground",
+        None => "none",
     }
 }
 
@@ -397,7 +397,7 @@ pub struct Facets {
     /// The step of the elevation a vertex stream carries, as the spec's table names it.
     /// v2 only, and empty for a tile whose vertices are `(x, y)` pairs.
     pub z_step: BTreeSet<&'static str>,
-    /// What each layer's z is measured from, `clamp-to-ground` for a layer without z.
+    /// What each layer's z is measured from, `none` for a layer without z.
     pub height_mode: BTreeSet<&'static str>,
     /// Each feature-scoped column as a type paired with its nullability, `i32!` or
     /// `i32?`, the id column included.

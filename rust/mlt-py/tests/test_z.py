@@ -102,8 +102,8 @@ def test_a_transformed_z_reads_as_metres():
 
 @pytest.mark.parametrize(
     ("height_mode", "decoded"),
-    [(None, "absolute"), ("absolute", "absolute"), ("relative_to_ground", "relative_to_ground")],
-    ids=["default", "absolute", "relative_to_ground"],
+    [(None, "absolute"), ("absolute", "absolute"), ("ground", "ground")],
+    ids=["default", "absolute", "ground"],
 )
 def test_the_height_mode_roundtrips(height_mode, decoded):
     blob = mlt.encode_geojson(
@@ -155,12 +155,12 @@ def test_z_and_z_step_must_agree(geometry, z_step, message):
 @pytest.mark.parametrize(
     ("coordinates", "z_step", "height_mode", "message"),
     [
-        ([1, 2], None, "relative_to_ground", r"'height_mode' needs a 'z_step'"),
+        ([1, 2], None, "ground", r"'height_mode' needs a 'z_step'"),
         (
             [1, 2, 3],
             0,
-            "clamp_to_ground",
-            r"'height_mode' must be 'absolute' or 'relative_to_ground', not \"clamp_to_ground\"",
+            "sideways",
+            r"'height_mode' must be 'absolute' or 'ground', not \"sideways\"",
         ),
     ],
     ids=["height_mode_without_z_step", "unknown_height_mode"],

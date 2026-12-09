@@ -2682,8 +2682,8 @@ fn generate_z(w: &mut SynthWriter) {
     geo_varint()
         .geo(line1())
         .z(-1, decimetres(&[12, 15, 18]))
-        .height_mode(HeightMode::RelativeToGround)
-        .write(w, "z_height_relative_to_ground");
+        .height_mode(HeightMode::Ground)
+        .write(w, "z_height_ground");
     geo_varint()
         .geos([P0, P1])
         .z(-3, vec![0, 1])
@@ -2718,8 +2718,8 @@ fn generate_meshes(w: &mut SynthWriter) {
         .write(w, "mesh_roof_wall");
     geo_varint()
         .meshes(-1, [roof()])
-        .height_mode(HeightMode::RelativeToGround)
-        .write(w, "mesh_relative_to_ground");
+        .height_mode(HeightMode::Ground)
+        .write(w, "mesh_height_ground");
     // Null on the wall, which therefore stores no values at all.
     geo_varint()
         .meshes(0, [roof(), wall()])

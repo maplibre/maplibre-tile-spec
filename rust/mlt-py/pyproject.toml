@@ -38,3 +38,5 @@ Changelog = "https://github.com/maplibre/maplibre-tile-spec/blob/master/rust/mlt
 [tool.maturin]
 manifest-path = "Cargo.toml"
 module-name = "maplibre_tiles"
+# Maturin moves pyproject.toml to the sdist root and looks for the stub there.
+include = [{ path = "maplibre_tiles.pyi", format = "sdist" }]

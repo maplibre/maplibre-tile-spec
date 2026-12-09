@@ -4,7 +4,8 @@ import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
 import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
 import type { StreamMetadata, RleEncodedStreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { encodeBooleanRle, encodeFloatsLE, encodeDoubleLE } from "./encodingUtils.ts";
+import { encodeFloatsLE, encodeDoubleLE } from "./encodingUtils.ts";
+import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeZigZagInt32Value, encodeZigZagInt64Value, encodeZigZagInt32 } from "../codecs/zigZag.ts";
 import { encodeVarintInt32Value, encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
 
@@ -241,7 +242,7 @@ export function encodeDoubleNullableColumn(values: (number | null)[]): Uint8Arra
  * Encodes BOOLEAN values
  */
 export function encodeBooleanColumn(values: boolean[]): Uint8Array {
-    const encodedData = encodeBooleanRle(values);
+    const encodedData = encodePresence(values, PresenceCoding.ByteRle);
     const streamMetadata = createBooleanStreamMetadata(values.length);
     return buildEncodedStream(streamMetadata, encodedData);
 }
@@ -267,7 +268,7 @@ export function encodePresentStream(present: boolean[]): Uint8Array {
         physicalStreamType: PhysicalStreamType.PRESENT,
         logicalStreamType: {},
     };
-    return buildEncodedStream(metadata, encodeBooleanRle(present));
+    return buildEncodedStream(metadata, encodePresence(present, PresenceCoding.ByteRle));
 }
 
 /**

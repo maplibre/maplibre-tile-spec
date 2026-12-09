@@ -179,7 +179,7 @@ export const AXES: Axis[] = [
     key: "heightMode",
     label: "height",
     section: "Geometry",
-    vocabulary: ["absolute", "relative-to-ground", "clamp-to-ground"],
+    vocabulary: ["absolute", "ground", "none"],
     of: field("heightMode"),
   },
   {

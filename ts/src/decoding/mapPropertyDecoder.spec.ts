@@ -10,7 +10,8 @@ import { MapControlValue } from "../metadata/tile/mapControlValue.ts";
 import { MapMask } from "../metadata/tile/mapMask.ts";
 import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
 import { createStream } from "./decodingTestUtils.ts";
-import { concatenateBuffers, encodeBooleanRle } from "../encoding/encodingUtils.ts";
+import { concatenateBuffers } from "../encoding/encodingUtils.ts";
+import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeInt32NoneColumn, encodeUint32Column } from "../encoding/propertyEncoder.ts";
 import { encodePlainStrings } from "../encoding/stringEncoder.ts";
 
@@ -337,9 +338,13 @@ function encodeRawMapColumn(parts: {
     if (presence) {
         mask |= MapMask.PRESENCE;
         streams.push(
-            createStream(presenceStreamType ?? PhysicalStreamType.PRESENT, encodeBooleanRle(presence), {
-                count: presence.length,
-            }),
+            createStream(
+                presenceStreamType ?? PhysicalStreamType.PRESENT,
+                encodePresence(presence, PresenceCoding.ByteRle),
+                {
+                    count: presence.length,
+                },
+            ),
         );
         numStreams++;
     }

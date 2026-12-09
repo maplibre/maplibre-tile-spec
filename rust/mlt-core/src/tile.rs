@@ -184,9 +184,9 @@ impl std::fmt::Display for ZStep {
     }
 }
 
-/// What a z of `0` stands for, after KML's `altitudeMode`.
+/// What a z of `0` stands for.
 ///
-/// A layer without z is clamped to the ground, so it needs no mode.
+/// A layer without z lies on the ground, so it needs no mode.
 #[cfg(feature = "unstable-v2")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, strum::Display)]
 pub enum HeightMode {
@@ -195,8 +195,8 @@ pub enum HeightMode {
     #[strum(serialize = "absolute")]
     Absolute,
     /// Heights above the terrain under each vertex.
-    #[strum(serialize = "relative to ground")]
-    RelativeToGround,
+    #[strum(serialize = "ground")]
+    Ground,
 }
 
 /// How a layer's z coordinates read as heights: their step and what `0` stands for.
@@ -211,14 +211,14 @@ pub struct ZAxis {
 impl ZAxis {
     /// Bit 3 of the z byte.
     #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-    const RELATIVE_TO_GROUND: u8 = 0b1000;
+    const GROUND: u8 = 0b1000;
 
     /// The byte a vertex stream stores this axis as, the step in bits 2-0 and the mode in bit 3.
     #[cfg(feature = "simple-encoding")]
     pub(crate) fn code(self) -> u8 {
         let mode = match self.mode {
             HeightMode::Absolute => 0,
-            HeightMode::RelativeToGround => Self::RELATIVE_TO_GROUND,
+            HeightMode::Ground => Self::GROUND,
         };
         self.step.code() | mode
     }
@@ -229,10 +229,10 @@ impl ZAxis {
         if code & !0b1111 != 0 {
             return Err(MltError::InvalidZCode(code));
         }
-        let mode = if code & Self::RELATIVE_TO_GROUND == 0 {
+        let mode = if code & Self::GROUND == 0 {
             HeightMode::Absolute
         } else {
-            HeightMode::RelativeToGround
+            HeightMode::Ground
         };
         let exponent = (code & 0b111).cast_signed() + ZStep::MIN_EXPONENT;
         Ok(Self {
@@ -253,7 +253,7 @@ impl From<ZStep> for ZAxis {
     }
 }
 
-/// The axis as a dump names it, e.g. `1 dm, relative to ground`.
+/// The axis as a dump names it, e.g. `1 dm, ground`.
 #[cfg(feature = "unstable-v2")]
 impl std::fmt::Display for ZAxis {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

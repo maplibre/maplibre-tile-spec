@@ -166,7 +166,7 @@ fn rows(layer: &TileLayer) -> Vec<FeatureRow> {
 fn height() -> ZAxis {
     ZAxis {
         step: ZStep::new(-2).unwrap(),
-        mode: HeightMode::RelativeToGround,
+        mode: HeightMode::Ground,
     }
 }
 
@@ -395,7 +395,7 @@ fn geojson_writes_a_mesh_as_a_multi_point_with_triangles() {
         .unwrap();
     let json =
         serde_json::to_string(&FeatureCollection::from_layers(layers, &mut dec).unwrap()).unwrap();
-    assert_snapshot!(json, @r#"{"type":"FeatureCollection","features":[{"type":"Feature","id":0,"properties":{"_extent":16384,"_height_mode":"relative_to_ground","_layer":"landmarks","_z_step":-2,"m:face":[0],"m:part":["ground","ground","roof"],"name":"mesh 0"},"geometry":{"type":"MultiPoint","coordinates":[[0,0,0],[10,0,0],[0,-10,250]]},"triangles":[[0,1,2]]}]}"#);
+    assert_snapshot!(json, @r#"{"type":"FeatureCollection","features":[{"type":"Feature","id":0,"properties":{"_extent":16384,"_height_mode":"ground","_layer":"landmarks","_z_step":-2,"m:face":[0],"m:part":["ground","ground","roof"],"name":"mesh 0"},"geometry":{"type":"MultiPoint","coordinates":[[0,0,0],[10,0,0],[0,-10,250]]},"triangles":[[0,1,2]]}]}"#);
 }
 
 #[test]

@@ -1,5 +1,3 @@
-import { encodeByteRle } from "../codecs/rle/byteRle.ts";
-
 export function encodeFloatsLE(values: Float32Array): Uint8Array {
     const buffer = new Uint8Array(values.length * 4);
     const view = new DataView(buffer.buffer);
@@ -38,22 +36,6 @@ export function encodeUint64sLE(values: BigUint64Array): Uint8Array {
         view.setBigUint64(i * BigUint64Array.BYTES_PER_ELEMENT, values[i], true);
     }
     return buffer;
-}
-
-export function encodeBooleanRle(values: boolean[]): Uint8Array {
-    // Pack booleans into bytes (8 booleans per byte)
-    const numBytes = Math.ceil(values.length / 8);
-    const packed = new Uint8Array(numBytes);
-
-    for (let i = 0; i < values.length; i++) {
-        if (values[i]) {
-            const byteIndex = Math.floor(i / 8);
-            const bitIndex = i % 8;
-            packed[byteIndex] |= 1 << bitIndex;
-        }
-    }
-
-    return encodeByteRle(packed);
 }
 
 /** The encoder every string of the module goes through. */

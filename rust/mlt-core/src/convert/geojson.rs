@@ -83,8 +83,8 @@ impl FeatureCollection {
                 #[cfg(feature = "unstable-v2")]
                 if let Some(axis) = z_axis {
                     properties.insert("_z_step".into(), axis.step.exponent().into());
-                    if axis.mode == HeightMode::RelativeToGround {
-                        properties.insert("_height_mode".into(), "relative_to_ground".into());
+                    if axis.mode == HeightMode::Ground {
+                        properties.insert("_height_mode".into(), "ground".into());
                     }
                 }
                 #[cfg(feature = "unstable-v2")]

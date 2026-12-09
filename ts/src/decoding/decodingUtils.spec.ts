@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-    encodeBooleanRle,
     encodeDoubleLE,
     encodeFloatsLE,
     encodeUint32sLE,
@@ -8,6 +7,7 @@ import {
     encodeStrings,
 } from "../encoding/encodingUtils.ts";
 import BitVector from "../vector/flat/bitVector.ts";
+import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import {
     decodeBooleanRle,
     decodeDoublesLE,
@@ -131,7 +131,7 @@ describe("decodingUtils", () => {
         it("should decode boolean RLE", () => {
             // Create 8 true boolean values
             const data = [true, true, true, true, true, true, true, true];
-            const encoded = encodeBooleanRle(data);
+            const encoded = encodePresence(data, PresenceCoding.ByteRle);
             const offset = new IntWrapper(0);
             const result = decodeBooleanRle(encoded, 8, encoded.length, offset);
 
@@ -142,7 +142,7 @@ describe("decodingUtils", () => {
         it("should round trip more booleans than one literal run can hold", () => {
             // 1032 booleans pack into 129 bytes, one more than a literal run can carry
             const data = Array.from({ length: 1032 }, (_, i) => i % 3 === 0);
-            const encoded = encodeBooleanRle(data);
+            const encoded = encodePresence(data, PresenceCoding.ByteRle);
             const offset = new IntWrapper(0);
             const bits = new BitVector(decodeBooleanRle(encoded, data.length, encoded.length, offset), data.length);
 

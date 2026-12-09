@@ -39,7 +39,7 @@ use super::shared::{encoder_config, val_err};
 /// `fastpfor` allows `FastPFOR` integer compression.
 /// `z_step` is the power of ten of the z grid's step in metres, from -3 to 4.
 /// It takes `[x, y, z]` positions with z on that grid, and writes the experimental v2 format.
-/// `height_mode` is what a z of `0` stands for, `"absolute"` (mean sea level, the default) or `"relative_to_ground"`.
+/// `height_mode` is what a z of `0` stands for, `"absolute"` (mean sea level, the default) or `"ground"`.
 /// See the module docs.
 #[gen_stub_pyfunction]
 #[pyfunction]
@@ -65,7 +65,7 @@ pub fn encode_geojson(
     fastpfor: bool,
     z_step: Option<i8>,
     #[gen_stub(override_type(
-        type_repr = "typing.Optional[typing.Literal['absolute', 'relative_to_ground']]"
+        type_repr = "typing.Optional[typing.Literal['absolute', 'ground']]"
     ))]
     height_mode: Option<&str>,
 ) -> PyResult<Py<PyBytes>> {
@@ -78,10 +78,10 @@ pub fn encode_geojson(
         .map_err(|e| val_err(e.to_string()))?;
     let mode = match height_mode {
         None | Some("absolute") => HeightMode::Absolute,
-        Some("relative_to_ground") => HeightMode::RelativeToGround,
+        Some("ground") => HeightMode::Ground,
         Some(other) => {
             return Err(val_err(format!(
-                "'height_mode' must be 'absolute' or 'relative_to_ground', not {other:?}"
+                "'height_mode' must be 'absolute' or 'ground', not {other:?}"
             )));
         }
     };

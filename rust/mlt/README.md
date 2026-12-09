@@ -60,7 +60,7 @@ a power of ten in metres from `-3` (1 mm) to `4` (10 km):
 mlt convert power_lines.geojson tiles --mlt-version 2 --max-zoom 14 --z-step -1
 ```
 
-An altitude is metres above mean sea level unless `--height-mode relative-to-ground` makes it metres above the terrain.
+An altitude is metres above mean sea level unless `--height-mode ground` makes it metres above the terrain.
 
 ### Tiling buildings
 
@@ -82,7 +82,7 @@ parts and installations, in `CityJSON` its child objects, are part of its mesh. 
 stored whole, in the tile of each zoom that holds the centre of its Web Mercator `(x, y)` bounding
 box. Its z values are heights
 above its ground at that centre: its `lodNTerrainIntersection` there, or else its `GroundSurface`
-there, or else its lowest vertex. They use the `relativeToGround` height mode and a 1 cm grid
+there, or else its lowest vertex. They use the `ground` height mode and a 1 cm grid
 unless `--z-step` says otherwise. Each triangle carries the `part` m-value (wall, roof, ground,
 window or door), and surfaces of different parts share their vertices. Each feature has a
 `gml_id` property, the `gml:id` of a `CityGML` building or the key of a `CityJSON` one, and the

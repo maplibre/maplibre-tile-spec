@@ -843,7 +843,7 @@ mod tests {
         layer
             .set_meshes(mlt_core::ZAxis {
                 step: mlt_core::ZStep::new(0).unwrap(),
-                mode: mlt_core::HeightMode::RelativeToGround,
+                mode: mlt_core::HeightMode::Ground,
             })
             .unwrap();
         let face = layer

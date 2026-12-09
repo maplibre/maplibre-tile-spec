@@ -62,21 +62,21 @@ impl ContainerFormat {
     }
 }
 
-/// What a `GeoJSON` altitude of `0` stands for, after KML's `altitudeMode`.
+/// What a `GeoJSON` altitude of `0` stands for.
 #[derive(Clone, Copy, Default, ValueEnum, Debug, PartialEq, Eq)]
 enum HeightModeArg {
     /// Above mean sea level
     #[default]
     Absolute,
     /// Above the terrain under each vertex
-    RelativeToGround,
+    Ground,
 }
 
 impl From<HeightModeArg> for mlt_core::HeightMode {
     fn from(mode: HeightModeArg) -> Self {
         match mode {
             HeightModeArg::Absolute => Self::Absolute,
-            HeightModeArg::RelativeToGround => Self::RelativeToGround,
+            HeightModeArg::Ground => Self::Ground,
         }
     }
 }

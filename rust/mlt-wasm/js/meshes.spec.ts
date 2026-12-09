@@ -58,7 +58,7 @@ describe("the mesh tiles", () => {
       expect(geometry.dimension).toBe(3);
       expect(
         geometry.dimension === 3 && [geometry.zStep, geometry.heightMode],
-      ).toEqual([-2, "relativeToGround"]);
+      ).toEqual([-2, "ground"]);
       expect([...geometry.types]).toEqual(
         expected.map(() => MltGeometryType.Mesh),
       );
@@ -95,16 +95,13 @@ describe("the mesh tiles", () => {
 
     it("reads each mesh's vertices, triangles and parts through decodeTile", () => {
       const layer2d = decodeTile(data).layers.buildings;
-      expect([layer2d.zStep, layer2d.heightMode]).toEqual([
-        -2,
-        "relativeToGround",
-      ]);
+      expect([layer2d.zStep, layer2d.heightMode]).toEqual([-2, "ground"]);
       expect(layer2d.vertexValues).toEqual([]);
       expect(layer2d.triangleValues.map((c) => c.name)).toEqual(["part"]);
       expected.forEach((feature, f) => {
         const decoded = layer2d.feature(f);
         expect(decoded.id).toBe(feature.id);
-        expect(decoded.heightMode).toBe("relativeToGround");
+        expect(decoded.heightMode).toBe("ground");
         expect(decoded.properties.gml_id).toBe(feature.properties.gml_id);
         expect(decoded.loadGeometry()[0]?.map((p) => [p.x, p.y])).toEqual(
           feature.geometry.coordinates.map(([x, y]) => [x, y]),
@@ -124,16 +121,13 @@ describe("the mesh tiles", () => {
 
     it("reads each mesh's vertices, triangles and parts through decodeTile3D", () => {
       const layer3d = decodeTile3D(data).layers.buildings;
-      expect([layer3d.zStep, layer3d.heightMode]).toEqual([
-        -2,
-        "relativeToGround",
-      ]);
+      expect([layer3d.zStep, layer3d.heightMode]).toEqual([-2, "ground"]);
       expect(layer3d.vertexValues).toEqual([]);
       expect(layer3d.triangleValues.map((c) => c.name)).toEqual(["part"]);
       expected.forEach((feature, f) => {
         const decoded = layer3d.feature(f);
         expect(decoded.id).toBe(feature.id);
-        expect(decoded.heightMode).toBe("relativeToGround");
+        expect(decoded.heightMode).toBe("ground");
         expect(decoded.properties.gml_id).toBe(feature.properties.gml_id);
         expect(decoded.loadGeometry()).toEqual([feature.geometry.coordinates]);
         expect(triples(decoded.loadTriangles())).toEqual(feature.triangles);

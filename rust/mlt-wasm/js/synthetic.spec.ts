@@ -87,8 +87,8 @@ function tileToFeatureCollection(
       if (feature.zStep !== undefined) {
         properties._z_step = feature.zStep;
       }
-      if (mltLayer.heightMode === "relativeToGround") {
-        properties._height_mode = "relative_to_ground";
+      if (mltLayer.heightMode === "ground") {
+        properties._height_mode = "ground";
       }
 
       const geojsonFeature: GeoJSON.Feature = {
