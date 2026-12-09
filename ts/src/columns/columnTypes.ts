@@ -104,6 +104,6 @@ export type MltColumnTile = {
 
 export type DecodeTileColumnsOptions = {
     readonly layers?: readonly string[];
-    readonly properties?: readonly string[];
+    readonly properties?: ReadonlyMap<string, readonly string[]>;
     readonly stringCodes?: boolean;
 };
