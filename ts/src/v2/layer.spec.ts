@@ -33,6 +33,8 @@ function withLayoutByte(header: LayerHeader02, layoutByte: number): Uint8Array {
 }
 
 describe("v2 layer header", () => {
+    // Round trips cover the edge values the synthetics lack. The synthetics test below checks the spec.
+    // The appended bytes are filler: the decoder must stop right after the layout byte.
     it.each<[string, LayerHeader02, number[]]>([
         ["a uniform point layer", POINTS, [0xde, 0xad, 0xbe, 0xef]],
         [
