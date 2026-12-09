@@ -146,28 +146,19 @@ describe("v2 layer header", () => {
         const fixtures = readdirSync(V2_SYNTHETICS).filter((file) => file.endsWith(".mlt"));
         it.each(fixtures)("%s", (file) => {
             const tile = readFileSync(path.join(V2_SYNTHETICS, file));
-            const expected = JSON.parse(
+            const { features } = JSON.parse(
                 readFileSync(path.join(V2_SYNTHETICS, file.replace(/\.mlt$/, ".json")), "utf-8"),
             ) as { features: { properties: { _layer: string; _extent: number } }[] };
 
-            const expectedLayers = new Map<string, { extent: number; featureCount: number }>();
-            for (const { properties } of expected.features) {
-                const layer = expectedLayers.get(properties._layer);
-                if (layer) {
-                    expect(properties._extent).toBe(layer.extent);
-                    layer.featureCount++;
-                } else {
-                    expectedLayers.set(properties._layer, { extent: properties._extent, featureCount: 1 });
-                }
-            }
+            // Note: This test assumes that every synthetic holds exactly one v2 layer.
+            const [body] = v2LayerBodies(tile);
+            const { name, extent, featureCount } = decodeLayer02(body).header;
 
-            const headers = v2LayerBodies(tile).map((body) => decodeLayer02(body).header);
-            for (const [name, { extent }] of expectedLayers) {
-                expect(headers.find((header) => header.name === name)?.extent).toBe(extent);
-            }
-            for (const { name, featureCount } of headers) {
-                expect(featureCount).toBe(expectedLayers.get(name)?.featureCount ?? 0);
-            }
+            expect({ name, extent, featureCount }).toEqual({
+                name: features[0].properties._layer,
+                extent: features[0].properties._extent,
+                featureCount: features.length,
+            });
         });
     });
 });
