@@ -1,0 +1,98 @@
+import type IntWrapper from "../decoding/intWrapper.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import { encodeByteRle } from "./rle/byteRle.ts";
+
+/** How a v2 one-bit-per-value field is stored, numbered as the `Bool` stream family numbers them. */
+export enum PresenceCoding {
+    /** `ceil(N/8)` bytes, LSB-first. Bits past `N` are padding and are ignored. */
+    Bitmap = 0,
+    /** The bitmap's `ceil(N/8)` bytes through ORC byte RLE, ending as soon as they are all produced. */
+    ByteRle = 1,
+}
+
+/** The most bitmap bytes one payload byte can expand to: a 2-byte repeated run makes 130. */
+const MAX_BYTES_PER_PAYLOAD_BYTE = 65;
+
+/**
+ * Read `count` bits stored in `coding` from `buffer` at `offset`, and move `offset` past them.
+ *
+ * A bitmap is a view into `buffer`, not a copy.
+ */
+export function decodePresence(
+    buffer: Uint8Array,
+    offset: IntWrapper,
+    count: number,
+    coding: PresenceCoding,
+): BitVector {
+    const total = Math.ceil(count / 8);
+    const start = offset.get();
+    if (coding === PresenceCoding.Bitmap) {
+        if (start + total > buffer.length) {
+            throw new Error(
+                `A bitmap of ${count} bits needs ${total} bytes, but only ${buffer.length - start} are left`,
+            );
+        }
+        offset.add(total);
+        return new BitVector(buffer.subarray(start, start + total), count);
+    }
+
+    if (total > (buffer.length - start) * MAX_BYTES_PER_PAYLOAD_BYTE) {
+        throw new Error(`Boolean RLE of ${count} bits ends before all ${total} bytes are produced`);
+    }
+    const bytes = new Uint8Array(total);
+    let pos = start;
+    let produced = 0;
+    while (produced < total) {
+        if (pos >= buffer.length) {
+            throw new Error(`Boolean RLE of ${count} bits ends after ${produced} of ${total} bytes`);
+        }
+        const control = buffer[pos++];
+        if (control < 128) {
+            const copies = control + 3;
+            if (pos >= buffer.length) {
+                throw new Error(`Boolean RLE of ${count} bits ends before the value of a repeated run`);
+            }
+            if (produced + copies > total) {
+                throw new Error(`Boolean RLE has a run past the ${total} bytes of its ${count} bits`);
+            }
+            bytes.fill(buffer[pos++], produced, produced + copies);
+            produced += copies;
+        } else {
+            const length = 256 - control;
+            if (pos + length > buffer.length) {
+                throw new Error(`Boolean RLE of ${count} bits ends inside a literal run of ${length} bytes`);
+            }
+            if (produced + length > total) {
+                throw new Error(`Boolean RLE has a run past the ${total} bytes of its ${count} bits`);
+            }
+            bytes.set(buffer.subarray(pos, pos + length), produced);
+            pos += length;
+            produced += length;
+        }
+    }
+    offset.set(pos);
+    return new BitVector(bytes, count);
+}
+
+/** `bits` stored in `coding`. */
+export function encodePresence(bits: readonly boolean[], coding: PresenceCoding): Uint8Array {
+    const bitmap = new Uint8Array(Math.ceil(bits.length / 8));
+    for (let i = 0; i < bits.length; i++) {
+        if (bits[i]) {
+            bitmap[i >> 3] |= 1 << (i & 7);
+        }
+    }
+    return coding === PresenceCoding.Bitmap ? bitmap : encodeByteRle(bitmap);
+}
+
+/**
+ * `bits` in the coding that takes the fewest bytes. A tie goes to {@link PresenceCoding.Bitmap}, so the same bits
+ * always give the same bytes.
+ */
+export function encodeSmallestPresence(bits: readonly boolean[]): { coding: PresenceCoding; bytes: Uint8Array } {
+    const bitmap = encodePresence(bits, PresenceCoding.Bitmap);
+    const rle = encodeByteRle(bitmap);
+    return rle.length < bitmap.length
+        ? { coding: PresenceCoding.ByteRle, bytes: rle }
+        : { coding: PresenceCoding.Bitmap, bytes: bitmap };
+}
