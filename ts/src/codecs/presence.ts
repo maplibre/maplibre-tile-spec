@@ -86,10 +86,13 @@ export function encodePresence(bits: readonly boolean[], coding: PresenceCoding)
 }
 
 /**
- * The coding that stores `bits` in the fewest bytes. A tie goes to {@link PresenceCoding.Bitmap}, so the same bits
+ * `bits` in the coding that takes the fewest bytes. A tie goes to {@link PresenceCoding.Bitmap}, so the same bits
  * always give the same bytes.
  */
-export function smallestPresenceCoding(bits: readonly boolean[]): PresenceCoding {
-    const rleLength = encodePresence(bits, PresenceCoding.ByteRle).length;
-    return rleLength < Math.ceil(bits.length / 8) ? PresenceCoding.ByteRle : PresenceCoding.Bitmap;
+export function encodeSmallestPresence(bits: readonly boolean[]): { coding: PresenceCoding; bytes: Uint8Array } {
+    const bitmap = encodePresence(bits, PresenceCoding.Bitmap);
+    const rle = encodeByteRle(bitmap);
+    return rle.length < bitmap.length
+        ? { coding: PresenceCoding.ByteRle, bytes: rle }
+        : { coding: PresenceCoding.Bitmap, bytes: bitmap };
 }

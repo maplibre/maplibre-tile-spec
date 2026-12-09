@@ -6,7 +6,8 @@ import { LengthType } from "../metadata/tile/lengthType.ts";
 import { OffsetType } from "../metadata/tile/offsetType.ts";
 import IntWrapper from "./intWrapper.ts";
 import { type Column, type Field, ColumnScope, ComplexType, ScalarType } from "../metadata/tileset/tilesetMetadata.ts";
-import { encodeBooleanRle, encodeUtf8Strings } from "../encoding/encodingUtils.ts";
+import { encodeUtf8Strings } from "../encoding/encodingUtils.ts";
+import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import {
     decodeStreamMetadata,
     type RleEncodedStreamMetadata,
@@ -130,10 +131,14 @@ export function encodeFsstStrings(): Uint8Array {
     const numValues = 3;
 
     return concatenateBuffers(
-        createStream(PhysicalStreamType.PRESENT, encodeBooleanRle(new Array(numValues).fill(true)), {
-            technique: PhysicalLevelTechnique.VARINT,
-            count: numValues,
-        }),
+        createStream(
+            PhysicalStreamType.PRESENT,
+            encodePresence(new Array(numValues).fill(true), PresenceCoding.ByteRle),
+            {
+                technique: PhysicalLevelTechnique.VARINT,
+                count: numValues,
+            },
+        ),
         createStream(PhysicalStreamType.DATA, symbolTable, {
             logical: { dictionaryType: DictionaryType.FSST },
         }),
@@ -250,7 +255,7 @@ function createPresentStream(presentValues: boolean[]): Uint8Array {
         byteLength: 0,
         decompressedCount: presentValues.length,
     };
-    return buildEncodedStream(metadata, encodeBooleanRle(presentValues));
+    return buildEncodedStream(metadata, encodePresence(presentValues, PresenceCoding.ByteRle));
 }
 
 function createOffsetStream(offsetIndices: number[]): Uint8Array {

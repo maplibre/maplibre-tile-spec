@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
-import { decodePresence, encodePresence, PresenceCoding, smallestPresenceCoding } from "./presence.ts";
+import { decodePresence, encodePresence, encodeSmallestPresence, PresenceCoding } from "./presence.ts";
 
 function bitsOf(vector: BitVector): boolean[] {
     return Array.from({ length: vector.size() }, (_, i) => vector.get(i));
@@ -188,35 +188,50 @@ describe("presence round trip", () => {
     });
 });
 
-describe("smallestPresenceCoding", () => {
+describe("encodeSmallestPresence", () => {
     it("picks Boolean RLE for all absent bits", () => {
-        expect(smallestPresenceCoding(new Array(4096).fill(false))).toBe(PresenceCoding.ByteRle);
+        expect(encodeSmallestPresence(new Array(4096).fill(false))).toEqual({
+            coding: PresenceCoding.ByteRle,
+            bytes: new Uint8Array([0x7f, 0x00, 0x7f, 0x00, 0x7f, 0x00, 0x77, 0x00]),
+        });
     });
 
     it("picks Boolean RLE for long blocks of absent and present bits", () => {
         const bits = [...new Array(40).fill(false), ...new Array(40).fill(true)];
 
-        expect(smallestPresenceCoding(bits)).toBe(PresenceCoding.ByteRle);
+        expect(encodeSmallestPresence(bits)).toEqual({
+            coding: PresenceCoding.ByteRle,
+            bytes: new Uint8Array([0x02, 0x00, 0x02, 0xff]),
+        });
     });
 
     it("picks the bitmap for bits without long runs", () => {
         const bits = [true, false, false, true, true, false, true, false, false, false, true];
 
-        expect(smallestPresenceCoding(bits)).toBe(PresenceCoding.Bitmap);
+        expect(encodeSmallestPresence(bits)).toEqual({
+            coding: PresenceCoding.Bitmap,
+            bytes: new Uint8Array([0x59, 0x04]),
+        });
     });
 
     it("picks the bitmap for a single bit", () => {
-        expect(smallestPresenceCoding([true])).toBe(PresenceCoding.Bitmap);
+        expect(encodeSmallestPresence([true])).toEqual({
+            coding: PresenceCoding.Bitmap,
+            bytes: new Uint8Array([0x01]),
+        });
     });
 
     it("picks the bitmap when both codings take the same bytes", () => {
         const bits = [...new Array(24).fill(true), ...new Array(8).fill(false)];
 
         expect(encodePresence(bits, PresenceCoding.ByteRle)).toHaveLength(4);
-        expect(smallestPresenceCoding(bits)).toBe(PresenceCoding.Bitmap);
+        expect(encodeSmallestPresence(bits)).toEqual({
+            coding: PresenceCoding.Bitmap,
+            bytes: new Uint8Array([0xff, 0xff, 0xff, 0x00]),
+        });
     });
 
     it("picks the bitmap for no bits", () => {
-        expect(smallestPresenceCoding([])).toBe(PresenceCoding.Bitmap);
+        expect(encodeSmallestPresence([])).toEqual({ coding: PresenceCoding.Bitmap, bytes: new Uint8Array([]) });
     });
 });
