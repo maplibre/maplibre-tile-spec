@@ -10,7 +10,7 @@ import { encodeLayerHeader02 } from "./layerHeaderEncoder.ts";
 
 const V2_SYNTHETICS = path.resolve(__dirname, "../../../test/synthetic/0x02");
 
-const POINTS: LayerHeader02 = {
+const POINTS_HEADER: LayerHeader02 = {
     name: "layer1",
     extent: 4096,
     uniformGeometryType: GEOMETRY_TYPE.POINT,
@@ -35,84 +35,111 @@ function withLayoutByte(header: LayerHeader02, layoutByte: number): Uint8Array {
 describe("v2 layer header", () => {
     // Round trips cover the edge values the synthetics lack. The synthetics test below checks the spec.
     // The appended bytes are filler: the decoder must stop right after the layout byte.
-    it.each<[string, LayerHeader02, number[]]>([
-        ["a uniform point layer", POINTS, [0xde, 0xad, 0xbe, 0xef]],
-        [
-            "a layer with a types stream and the smallest extent",
-            {
-                ...POINTS,
-                extent: 64,
-                uniformGeometryType: null,
-                featureCount: 0,
-                geometryLayout: GeoLayout02.MultiPolygons,
-            },
-            [],
-        ],
-        [
-            "a line layer with m-values, encoded shared presence and the largest extent and feature count",
-            {
-                name: "道路",
-                extent: 2097152,
-                uniformGeometryType: GEOMETRY_TYPE.LINESTRING,
-                hasMValues: true,
-                featureCount: 0xffffffff,
-                sharedPresenceCount: 7,
-                sharedPresenceEncoded: true,
-                geometryLayout: GeoLayout02.Lines,
-            },
-            [0x01],
-        ],
-        [
-            "a mesh layer",
-            {
-                ...POINTS,
-                uniformGeometryType: GEOMETRY_TYPE_MESH,
-                hasMValues: true,
-                sharedPresenceCount: 1,
-                geometryLayout: GeoLayout02.Meshes,
-            },
-            [0x00, 0x10],
-        ],
-    ])("round-trips %s", (_, header, rest) => {
+    it("round-trips a uniform point layer", () => {
+        const rest = [0xde, 0xad, 0xbe, 0xef];
+        expect(decodeLayer02(withRest(POINTS_HEADER, rest))).toEqual({
+            header: POINTS_HEADER,
+            rest: new Uint8Array(rest),
+        });
+    });
+
+    it("round-trips a layer with a types stream and the smallest extent", () => {
+        const header: LayerHeader02 = {
+            ...POINTS_HEADER,
+            extent: 64,
+            uniformGeometryType: null,
+            featureCount: 0,
+            geometryLayout: GeoLayout02.MultiPolygons,
+        };
+        expect(decodeLayer02(withRest(header, []))).toEqual({ header, rest: new Uint8Array() });
+    });
+
+    it("round-trips a line layer with m-values, encoded shared presence and the largest extent and feature count", () => {
+        const header: LayerHeader02 = {
+            name: "道路",
+            extent: 2097152,
+            uniformGeometryType: GEOMETRY_TYPE.LINESTRING,
+            hasMValues: true,
+            featureCount: 0xffffffff,
+            sharedPresenceCount: 7,
+            sharedPresenceEncoded: true,
+            geometryLayout: GeoLayout02.Lines,
+        };
+        const rest = [0x01];
+        expect(decodeLayer02(withRest(header, rest))).toEqual({ header, rest: new Uint8Array(rest) });
+    });
+
+    it("round-trips a mesh layer", () => {
+        const header: LayerHeader02 = {
+            ...POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE_MESH,
+            hasMValues: true,
+            sharedPresenceCount: 1,
+            geometryLayout: GeoLayout02.Meshes,
+        };
+        const rest = [0x00, 0x10];
         expect(decodeLayer02(withRest(header, rest))).toEqual({ header, rest: new Uint8Array(rest) });
     });
 
     it("rejects the unassigned geometry layout 0xF", () => {
-        const body = withLayoutByte(POINTS, 0x0f);
+        const body = withLayoutByte(POINTS_HEADER, 0x0f);
         expect(() => decodeLayer02(body)).toThrow(/unassigned/);
     });
 
     it("rejects a shared encoding flag without shared presence fields", () => {
-        const body = withLayoutByte(POINTS, 0x80 | GeoLayout02.Points);
+        const body = withLayoutByte(POINTS_HEADER, 0x80 | GeoLayout02.Points);
         expect(() => decodeLayer02(body)).toThrow(/shared presence/);
     });
 
-    it.each<[string, Partial<LayerHeader02>, RegExp]>([
-        ["m-values in Points", { hasMValues: true, geometryLayout: GeoLayout02.Points }, /m-values/i],
-        ["m-values in PointsDict", { hasMValues: true, geometryLayout: GeoLayout02.PointsDict }, /m-values/i],
-        [
-            "m-values in TessPolygons",
-            {
-                hasMValues: true,
-                uniformGeometryType: GEOMETRY_TYPE.POLYGON,
-                geometryLayout: GeoLayout02.TessPolygons,
-            },
-            /m-values/i,
-        ],
-        [
-            "a uniform Mesh outside Meshes",
-            { uniformGeometryType: GEOMETRY_TYPE_MESH, geometryLayout: GeoLayout02.Lines },
-            /mesh/i,
-        ],
-        [
-            "Meshes without a uniform Mesh",
-            { uniformGeometryType: GEOMETRY_TYPE.POLYGON, geometryLayout: GeoLayout02.Meshes },
-            /mesh/i,
-        ],
-        ["Meshes with a types stream", { uniformGeometryType: null, geometryLayout: GeoLayout02.Meshes }, /mesh/i],
-    ])("rejects a header and layout that disagree: %s", (_, fields, error) => {
-        const body = encodeLayerHeader02({ ...POINTS, ...fields });
-        expect(() => decodeLayer02(body)).toThrow(error);
+    it("rejects m-values in the Points layout", () => {
+        const body = encodeLayerHeader02({ ...POINTS_HEADER, hasMValues: true, geometryLayout: GeoLayout02.Points });
+        expect(() => decodeLayer02(body)).toThrow(/m-values/i);
+    });
+
+    it("rejects m-values in the PointsDict layout", () => {
+        const body = encodeLayerHeader02({
+            ...POINTS_HEADER,
+            hasMValues: true,
+            geometryLayout: GeoLayout02.PointsDict,
+        });
+        expect(() => decodeLayer02(body)).toThrow(/m-values/i);
+    });
+
+    it("rejects m-values in the TessPolygons layout", () => {
+        const body = encodeLayerHeader02({
+            ...POINTS_HEADER,
+            hasMValues: true,
+            uniformGeometryType: GEOMETRY_TYPE.POLYGON,
+            geometryLayout: GeoLayout02.TessPolygons,
+        });
+        expect(() => decodeLayer02(body)).toThrow(/m-values/i);
+    });
+
+    it("rejects a uniform Mesh outside the Meshes layout", () => {
+        const body = encodeLayerHeader02({
+            ...POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE_MESH,
+            geometryLayout: GeoLayout02.Lines,
+        });
+        expect(() => decodeLayer02(body)).toThrow(/mesh/i);
+    });
+
+    it("rejects the Meshes layout without a uniform Mesh", () => {
+        const body = encodeLayerHeader02({
+            ...POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE.POLYGON,
+            geometryLayout: GeoLayout02.Meshes,
+        });
+        expect(() => decodeLayer02(body)).toThrow(/mesh/i);
+    });
+
+    it("rejects the Meshes layout with a types stream", () => {
+        const body = encodeLayerHeader02({
+            ...POINTS_HEADER,
+            uniformGeometryType: null,
+            geometryLayout: GeoLayout02.Meshes,
+        });
+        expect(() => decodeLayer02(body)).toThrow(/mesh/i);
     });
 
     describe("matches the name, extent and feature count of every synthetic", () => {
