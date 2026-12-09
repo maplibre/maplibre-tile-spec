@@ -1,0 +1,150 @@
+import { decodeString } from "../decoding/decodingUtils.ts";
+import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+
+/** Geometry type `6`, which v1 lacks and only the {@link GeoLayout02.Meshes} layout holds. */
+export const GEOMETRY_TYPE_MESH = 6;
+
+export type GeometryType02 = GEOMETRY_TYPE | typeof GEOMETRY_TYPE_MESH;
+
+/** The geometry layout, the low nibble of the layer layout byte. `0xF` is unassigned. */
+export enum GeoLayout02 {
+    Points = 0x0,
+    PointsDict = 0x1,
+    MultiPoints = 0x2,
+    MultiPointsDict = 0x3,
+    Lines = 0x4,
+    LinesDict = 0x5,
+    MultiLines = 0x6,
+    MultiLinesDict = 0x7,
+    Polygons = 0x8,
+    PolygonsDict = 0x9,
+    MultiPolygons = 0xa,
+    MultiPolygonsDict = 0xb,
+    TessPolygons = 0xc,
+    TessPolygonsWithOutlines = 0xd,
+    Meshes = 0xe,
+}
+
+/** The fields a v2 layer body starts with: its name, header byte, feature count and layout byte. */
+export interface LayerHeader02 {
+    name: string;
+    /** A power of two in `64..=2097152`. */
+    extent: number;
+    /** The type every feature has, or `null` when the geometry section leads with a types stream. */
+    uniformGeometryType: GeometryType02 | null;
+    /** An m-value section ends the body. */
+    hasMValues: boolean;
+    featureCount: number;
+    /** How many shared presence fields follow the layout byte, `0`-`7`. */
+    sharedPresenceCount: number;
+    /** Each shared presence field leads with a byte naming its encoding. */
+    sharedPresenceEncoded: boolean;
+    geometryLayout: GeoLayout02;
+}
+
+export const EXTENT_EXPONENT_OFFSET = 6;
+export const M_VALUES_BIT = 0x80;
+export const SHARED_ENCODED_BIT = 0x80;
+/** The uniform geometry type nibble naming no type: the geometry section leads with a types stream. */
+export const TYPES_STREAM = 0;
+
+/** A v2 layer body, decoded as far as this decoder goes so far. */
+export interface Layer02 {
+    header: LayerHeader02;
+    /**
+     * The bytes not decoded yet, from the shared presence fields on. A view into the input, not a copy.
+     *
+     * TODO: replace with the decoded sections as they are implemented.
+     */
+    rest: Uint8Array;
+}
+
+/** Reads a v2 layer body, the bytes after the `0x02` tag. */
+export function decodeLayer02(body: Uint8Array): Layer02 {
+    let pos = 0;
+    const readU8 = (what: string): number => {
+        if (pos >= body.length) {
+            throw new Error(`The v2 layer body ends before its ${what}`);
+        }
+        return body[pos++];
+    };
+    /** Reads a varint the way `decodeVarintInt32` does, but stops at the end of the body. */
+    const readVarint = (what: string): number => {
+        let value = 0;
+        for (let shift = 0; ; shift += 7) {
+            if (pos >= body.length) {
+                throw new Error(`The v2 layer body ends inside its ${what}`);
+            }
+            const byte = body[pos++];
+            if (shift === 28) {
+                return (value | ((byte & 0x0f) << 28)) >>> 0;
+            }
+            value |= (byte & 0x7f) << shift;
+            if (byte < 0x80) {
+                return value >>> 0;
+            }
+        }
+    };
+
+    const nameLength = readVarint("layer name length");
+    if (nameLength === 0) {
+        throw new Error("A v2 layer name must not be empty");
+    }
+    const nameEnd = pos + nameLength;
+    if (nameEnd > body.length) {
+        throw new Error(`The v2 layer name overruns the layer body: ${nameEnd} > ${body.length}`);
+    }
+    const name = decodeString(body, pos, nameEnd);
+    pos = nameEnd;
+
+    const headerByte = readU8("layer header byte");
+    const typeNibble = (headerByte >> 4) & 0x7;
+    const hasMValues = (headerByte & M_VALUES_BIT) !== 0;
+    const uniformGeometryType = typeNibble === TYPES_STREAM ? null : ((typeNibble - 1) as GeometryType02);
+    const extent = 2 ** ((headerByte & 0xf) + EXTENT_EXPONENT_OFFSET);
+
+    const featureCount = readVarint("feature count");
+
+    const layoutByte = readU8("layer layout byte");
+    const sharedPresenceEncoded = (layoutByte & SHARED_ENCODED_BIT) !== 0;
+    const sharedPresenceCount = (layoutByte >> 4) & 0x7;
+    const geometryLayout = (layoutByte & 0xf) as GeoLayout02;
+    if (sharedPresenceEncoded && sharedPresenceCount === 0) {
+        throw new Error(
+            `Layer layout byte 0x${layoutByte.toString(16)} flags shared presence encodings but declares no shared presence field`,
+        );
+    }
+    if (geometryLayout > GeoLayout02.Meshes) {
+        throw new Error(`Geometry layout 0x${geometryLayout.toString(16)} is unassigned`);
+    }
+
+    if (hasMValues && !allowsMValues(geometryLayout)) {
+        throw new Error(`M-values need a geometry layout with vertex counts, not ${GeoLayout02[geometryLayout]}`);
+    }
+    if ((uniformGeometryType === GEOMETRY_TYPE_MESH) !== (geometryLayout === GeoLayout02.Meshes)) {
+        throw new Error(
+            `Uniform geometry type nibble ${typeNibble} and geometry layout ${GeoLayout02[geometryLayout]} disagree: ` +
+                "a uniform Mesh goes with the Meshes layout and nothing else",
+        );
+    }
+
+    return {
+        header: {
+            name,
+            extent,
+            uniformGeometryType,
+            hasMValues,
+            featureCount,
+            sharedPresenceCount,
+            sharedPresenceEncoded,
+            geometryLayout,
+        },
+        // TODO: decode the shared presence fields, the geometry section, the columns and the m-value section.
+        rest: body.subarray(pos),
+    };
+}
+
+/** Whether a layout stores the per-feature vertex counts an m-value section needs. */
+function allowsMValues(layout: GeoLayout02): boolean {
+    return layout !== GeoLayout02.Points && layout !== GeoLayout02.PointsDict && layout !== GeoLayout02.TessPolygons;
+}
