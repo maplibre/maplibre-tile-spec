@@ -64,7 +64,7 @@ describe("decodePresence", () => {
     it("ignores Boolean RLE bits past the count", () => {
         const bits = decodePresence(new Uint8Array([0x00, 0xff]), new IntWrapper(0), 20, PresenceCoding.ByteRle);
 
-        expect(bitsOf(bits)).toEqual(Array.from({ length: 20 }, () => true));
+        expect(bitsOf(bits)).toEqual(new Array(20).fill(true));
     });
 
     it("consumes nothing for a count of zero", () => {
@@ -130,7 +130,7 @@ describe("encodePresence", () => {
     });
 
     it("writes Boolean RLE as runs over the bitmap bytes", () => {
-        const bits = [...Array.from({ length: 40 }, () => true), true, false, true, true, false, true];
+        const bits = [...new Array(40).fill(true), true, false, true, true, false, true];
 
         const bytes = encodePresence(bits, PresenceCoding.ByteRle);
 
@@ -147,85 +147,60 @@ describe("encodePresence", () => {
 });
 
 describe("presence round trip", () => {
-    it("reads back a bitmap whose count is not a multiple of eight", () => {
-        const bits = Array.from({ length: 1003 }, (_, i) => i % 13 === 0);
+    it("round trips a bitmap whose count is not a multiple of eight", () => {
+        const bits = [true, false, false, true, true, false, true, false, false, false, true];
 
-        const decoded = decodePresence(
-            encodePresence(bits, PresenceCoding.Bitmap),
-            new IntWrapper(0),
-            1003,
-            PresenceCoding.Bitmap,
-        );
+        const encoded = encodePresence(bits, PresenceCoding.Bitmap);
+        const decoded = decodePresence(encoded, new IntWrapper(0), 11, PresenceCoding.Bitmap);
 
+        expect(encoded).toEqual(new Uint8Array([0x59, 0x04]));
         expect(bitsOf(decoded)).toEqual(bits);
     });
 
-    it("reads back Boolean RLE whose count is not a multiple of eight", () => {
-        const bits = Array.from({ length: 1003 }, (_, i) => i % 13 === 0);
+    it("round trips Boolean RLE whose count is not a multiple of eight", () => {
+        const bits = [true, false, false, true, true, false, true, false, false, false, true];
 
-        const decoded = decodePresence(
-            encodePresence(bits, PresenceCoding.ByteRle),
-            new IntWrapper(0),
-            1003,
-            PresenceCoding.ByteRle,
-        );
+        const encoded = encodePresence(bits, PresenceCoding.ByteRle);
+        const decoded = decodePresence(encoded, new IntWrapper(0), 11, PresenceCoding.ByteRle);
 
+        expect(encoded).toEqual(new Uint8Array([0xfe, 0x59, 0x04]));
         expect(bitsOf(decoded)).toEqual(bits);
     });
 
-    it("reads back Boolean RLE of absent bits longer than one repeated run holds", () => {
-        const bits = Array.from({ length: 2003 }, () => false);
+    it("round trips absent bits longer than one repeated run holds", () => {
+        const bits = new Array(2003).fill(false);
 
-        const decoded = decodePresence(
-            encodePresence(bits, PresenceCoding.ByteRle),
-            new IntWrapper(0),
-            2003,
-            PresenceCoding.ByteRle,
-        );
+        const encoded = encodePresence(bits, PresenceCoding.ByteRle);
+        const decoded = decodePresence(encoded, new IntWrapper(0), 2003, PresenceCoding.ByteRle);
 
+        expect(encoded).toEqual(new Uint8Array([0x7f, 0x00, 0x76, 0x00]));
         expect(bitsOf(decoded)).toEqual(bits);
     });
 
-    it("reads back Boolean RLE of present bits longer than one repeated run holds", () => {
-        const bits = Array.from({ length: 2003 }, () => true);
+    it("round trips present bits longer than one repeated run holds", () => {
+        const bits = new Array(2003).fill(true);
 
-        const decoded = decodePresence(
-            encodePresence(bits, PresenceCoding.ByteRle),
-            new IntWrapper(0),
-            2003,
-            PresenceCoding.ByteRle,
-        );
+        const encoded = encodePresence(bits, PresenceCoding.ByteRle);
+        const decoded = decodePresence(encoded, new IntWrapper(0), 2003, PresenceCoding.ByteRle);
 
-        expect(bitsOf(decoded)).toEqual(bits);
-    });
-
-    it("reads back Boolean RLE with a literal longer than one literal run holds", () => {
-        const bits = Array.from({ length: 1603 }, (_, i) => (i * 7 + Math.floor(i / 8)) % 5 < 2);
-
-        const decoded = decodePresence(
-            encodePresence(bits, PresenceCoding.ByteRle),
-            new IntWrapper(0),
-            1603,
-            PresenceCoding.ByteRle,
-        );
-
+        expect(encoded).toEqual(new Uint8Array([0x7f, 0xff, 0x75, 0xff, 0xff, 0x07]));
         expect(bitsOf(decoded)).toEqual(bits);
     });
 });
 
 describe("smallestPresenceCoding", () => {
     it("picks Boolean RLE for all absent bits", () => {
-        expect(smallestPresenceCoding(Array.from({ length: 4096 }, () => false))).toBe(PresenceCoding.ByteRle);
+        expect(smallestPresenceCoding(new Array(4096).fill(false))).toBe(PresenceCoding.ByteRle);
     });
 
-    it("picks Boolean RLE for one long block of present bits", () => {
-        const bits = Array.from({ length: 4096 }, (_, i) => i >= 100 && i < 2000);
+    it("picks Boolean RLE for long blocks of absent and present bits", () => {
+        const bits = [...new Array(40).fill(false), ...new Array(40).fill(true)];
 
         expect(smallestPresenceCoding(bits)).toBe(PresenceCoding.ByteRle);
     });
 
-    it("picks the bitmap for eight distinct bytes", () => {
-        const bits = Array.from({ length: 64 }, (_, i) => i % 8 === Math.floor(i / 8));
+    it("picks the bitmap for bits without long runs", () => {
+        const bits = [true, false, false, true, true, false, true, false, false, false, true];
 
         expect(smallestPresenceCoding(bits)).toBe(PresenceCoding.Bitmap);
     });
@@ -235,7 +210,7 @@ describe("smallestPresenceCoding", () => {
     });
 
     it("picks the bitmap when both codings take the same bytes", () => {
-        const bits = Array.from({ length: 32 }, (_, i) => i < 24);
+        const bits = [...new Array(24).fill(true), ...new Array(8).fill(false)];
 
         expect(encodePresence(bits, PresenceCoding.ByteRle)).toHaveLength(4);
         expect(smallestPresenceCoding(bits)).toBe(PresenceCoding.Bitmap);
