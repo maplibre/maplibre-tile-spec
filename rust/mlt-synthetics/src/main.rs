@@ -530,6 +530,13 @@ fn generate_predicted_vertices(w: &mut SynthWriter) {
         .triangles_only()
         .geo(saw_blade(70))
         .write(w, "poly_saw_tri");
+    // The empty MultiPoint has the same first vertex as the line after it.
+    geo_varint()
+        .geo(MultiPoint(vec![]))
+        .geo(line1())
+        .geo(P0)
+        .run_aligned()
+        .write(w, "mix_mpt_empty_line_pt_run_aligned");
 }
 
 /// A deterministic pseudo-random value in `0..range`.
