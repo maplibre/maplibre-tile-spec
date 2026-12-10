@@ -1,0 +1,65 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            5,
+            3
+          ],
+          [
+            9,
+            6
+          ],
+          [
+            12,
+            4
+          ],
+          [
+            16,
+            8
+          ],
+          [
+            19,
+            5
+          ],
+          [
+            23,
+            9
+          ],
+          [
+            27,
+            6
+          ],
+          [
+            30,
+            10
+          ],
+          [
+            34,
+            7
+          ],
+          [
+            38,
+            11
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            40000,
+            0
+          ]
+        ]
+      }
+    }
+  ]
+}
