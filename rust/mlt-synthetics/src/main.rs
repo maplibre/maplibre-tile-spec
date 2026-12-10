@@ -1343,11 +1343,10 @@ fn generate_nested(w: &mut SynthWriter) {
     generate_nested_paths(w);
 }
 
-/// Nested trees that put each node kind where a decoder handles it differently: nullable at every depth, under a list, or coded per row.
+/// Nested columns for decoder paths the other nested fixtures miss: Boolean RLE presence, explicit counts below a list, and row shapes.
 fn generate_nested_paths(w: &mut SynthWriter) {
-    // `addr` is null on the first 52 of 78 rows, so its presence bytes are six zero bytes, one byte straddling the edge and a tail of set bits.
-    // Boolean RLE stores that as a repeat run and a literal run, fewer bytes than the bitmap's ten.
-    // No list sits above it, so its fields count their values off that RLE payload: `zip`'s presence runs over its 26 set bits.
+    // `addr` is null in rows 0-51 and present in rows 52-77, so its presence is smaller as Boolean RLE than as a bitmap.
+    // `addr` is not below a list, so the counts of `city` and `zip` are the number of set bits in that presence.
     let rows = 78;
     let first_addr = 52;
     let addr_rows: Vec<usize> = (first_addr..rows).collect();
@@ -1388,8 +1387,8 @@ fn generate_nested_paths(w: &mut SynthWriter) {
         ))
         .write(w, "nested_struct_presence_rle");
 
-    // A column null on feature 1, an empty list on feature 2, and a null map inside the list on feature 3.
-    // Below a list nothing implies a count, so the maps write one on their presence, lengths, keys and values.
+    // Feature 1 has no `items`, feature 2 has an empty list, and the second map of feature 3 is null.
+    // Counts below a list are explicit, so every map stream stores its count.
     geo_varint()
         .no_v1()
         .geos([P0, P1, P2, P3])
@@ -1410,9 +1409,9 @@ fn generate_nested_paths(w: &mut SynthWriter) {
         ))
         .write(w, "nested_list_map");
 
-    // Sixteen list elements alternate between two key sets over seven fields, so the shape ids cost less than seven presence streams.
-    // Below a list nothing implies a count, so every field's streams carry one, and the struct, list and map fields read their presence out of the shapes.
-    // Feature 2 is null at the column level.
+    // Even elements have fields `a`, `b`, `c` and `s`, odd elements have `l`, `m` and `t`.
+    // Two key sets over seven fields make row shapes smaller than seven presence streams, so the encoder uses them.
+    // Counts below a list are explicit, and feature 2 has no `items`.
     let elements = 0..16;
     let even = || Some(elements.clone().map(|e| e % 2 == 0).collect::<Vec<_>>());
     let odd = || Some(elements.clone().map(|e| e % 2 == 1).collect::<Vec<_>>());
@@ -1497,7 +1496,7 @@ fn generate_nested_paths(w: &mut SynthWriter) {
         ))
         .write(w, "nested_list_struct_shapes");
 
-    // One leaf of each data type the other nested fixtures leave out, so every type reads back through the tree.
+    // One leaf for each data type that no other nested fixture uses.
     geo_varint()
         .no_v1()
         .geos([P1, P2, P3])
@@ -1526,7 +1525,7 @@ fn generate_nested_paths(w: &mut SynthWriter) {
         .write(w, "nested_struct_types");
 }
 
-/// A leaf present on every value its parent hands it.
+/// A leaf without a presence stream.
 fn leaf(values: MV) -> StagedNode {
     StagedNode::Leaf(StagedLeaf::new(None, values))
 }
