@@ -469,6 +469,91 @@ fn generate_predicted_vertices(w: &mut SynthWriter) {
             ]),
         )
         .write(w, "z_line_junction_predicted");
+    // Each house starts on the wall it shares with the house before, walked in the opposite direction.
+    geo_varint()
+        .geo(wkt!(POLYGON((0 1000, 0 0, 1000 0, 1000 1000, 0 1000))))
+        .geo(wkt!(POLYGON((1000 1000, 1000 0, 2200 0, 2200 1000, 1000 1000))))
+        .geo(wkt!(POLYGON((2200 1000, 2200 0, 2900 0, 2900 1000, 2200 1000))))
+        .geo(wkt!(POLYGON((2900 1000, 2900 0, 4000 0, 4000 1000, 2900 1000))))
+        .no_v1()
+        .write(w, "poly_terrace_predicted");
+    // The second line repeats part of the first, and the other lines start or end at vertices of the first.
+    let road = wandering_line(12);
+    geo_varint()
+        .geo(road.clone())
+        .geo(LineString::new(road.0[3..9].to_vec()))
+        .geo(wkt!(LINESTRING(112 88, -188 288, -538 418)))
+        .geo(wkt!(LINESTRING(148 124, 448 324, 798 454)))
+        .geo(wkt!(LINESTRING(600 900, 400 600, 154 154)))
+        .no_v1()
+        .write(w, "line_copy_junction_predicted");
+    // The last step is long in x only.
+    geo_varint()
+        .geo(wkt!(LINESTRING(5 3, 9 6, 12 4, 16 8, 19 5, 23 9, 27 6, 30 10, 34 7, 38 11, 0 0, 40000 0)))
+        .no_v1()
+        .write(w, "line_jump_x_predicted");
+    // z in millimetres: a gentle slope from 300 m with one 100 m step.
+    let heights =
+        (0..40).map(|i| 300_000 + 37 * i + (i * 7 % 11) * 5 + if i >= 20 { 100_000 } else { 0 });
+    geo_varint()
+        .no_v1()
+        .geo(wandering_line(40))
+        .z(-3, heights.collect())
+        .write(w, "z_line_cliff_predicted");
+    // Random x, y and z, so every class takes large Rice parameters.
+    let scribbles = (0..10).map(|l| {
+        (0..10)
+            .map(|i| c(scatter(10 * l + i, 1, 4096), scatter(10 * l + i, 2, 4096)))
+            .collect::<LineString<i32>>()
+    });
+    geo_varint()
+        .no_v1()
+        .geos(scribbles)
+        .z(
+            -3,
+            (0..100)
+                .map(|i| 1_000_000 + scatter(i, 3, 262_144))
+                .collect(),
+        )
+        .write(w, "z_lines_scribble_predicted");
+    geo_varint()
+        .geos([P0, P1, P2, P3])
+        .run_aligned()
+        .write(w, "points_run_aligned");
+    geo_varint()
+        .triangles_only()
+        .run_aligned()
+        .geo(poly1())
+        .write(w, "poly_run_aligned_tri");
+    // The decoder keeps more than 64 subtrees of its triangle tree pending at once.
+    geo_varint()
+        .triangles_only()
+        .geo(saw_blade(70))
+        .write(w, "poly_saw_tri");
+    // The empty MultiPoint has the same first vertex as the line after it.
+    geo_varint()
+        .geo(MultiPoint(vec![]))
+        .geo(line1())
+        .geo(P0)
+        .run_aligned()
+        .write(w, "mix_mpt_empty_line_pt_run_aligned");
+}
+
+/// A deterministic pseudo-random value in `0..range`.
+fn scatter(i: u32, salt: u32, range: u32) -> i32 {
+    let hash = (i ^ salt).wrapping_mul(2_654_435_761) >> 8;
+    i32::try_from(hash % range).expect("range fits in i32")
+}
+
+/// A bar with `teeth` spikes along its bottom and its top.
+fn saw_blade(teeth: i32) -> Polygon<i32> {
+    let bottom = (0..teeth).flat_map(|i| [c(20 * i, 100), c(20 * i + 10, 0)]);
+    let top = (0..teeth)
+        .rev()
+        .flat_map(|i| [c(20 * i + 20, 200), c(20 * i + 10, 300)]);
+    let mut ring: Vec<Coord<i32>> = bottom.chain([c(20 * teeth, 100)]).chain(top).collect();
+    ring.push(ring[0]);
+    Polygon::new(LineString::new(ring), vec![])
 }
 
 fn write_mix(w: &mut SynthWriter, current: &[usize]) {

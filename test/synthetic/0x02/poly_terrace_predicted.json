@@ -1,0 +1,141 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              0,
+              1000
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              1000,
+              0
+            ],
+            [
+              1000,
+              1000
+            ],
+            [
+              0,
+              1000
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              1000,
+              1000
+            ],
+            [
+              1000,
+              0
+            ],
+            [
+              2200,
+              0
+            ],
+            [
+              2200,
+              1000
+            ],
+            [
+              1000,
+              1000
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              2200,
+              1000
+            ],
+            [
+              2200,
+              0
+            ],
+            [
+              2900,
+              0
+            ],
+            [
+              2900,
+              1000
+            ],
+            [
+              2200,
+              1000
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              2900,
+              1000
+            ],
+            [
+              2900,
+              0
+            ],
+            [
+              4000,
+              0
+            ],
+            [
+              4000,
+              1000
+            ],
+            [
+              2900,
+              1000
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

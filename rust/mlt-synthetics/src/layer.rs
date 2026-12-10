@@ -328,7 +328,8 @@ impl Layer {
     #[track_caller]
     pub fn run_aligned(mut self) -> Self {
         self.predicted_vertices = PredictedVertices::RunAligned;
-        self.no_v1()
+        self.versions = &[WireVersion::V02];
+        self
     }
 
     /// Force a geometry stream to be written even when its data is empty.
