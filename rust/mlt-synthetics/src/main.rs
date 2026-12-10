@@ -1528,7 +1528,7 @@ fn leaf(values: MV) -> StagedNode {
     StagedNode::Leaf(StagedLeaf::new(None, values))
 }
 
-/// A leaf holding one string per value its parent hands it.
+/// A string leaf.
 fn str_leaf(
     presence: Option<Vec<bool>>,
     values: impl IntoIterator<Item = impl AsRef<str>>,
@@ -1540,7 +1540,7 @@ fn str_leaf(
     StagedNode::Leaf(StagedLeaf::new(presence, MV::Str(values)))
 }
 
-/// A leaf holding one `i32` per value its parent hands it.
+/// An `i32` leaf.
 fn i32_leaf(presence: Option<Vec<bool>>, values: Vec<i32>) -> StagedNode {
     StagedNode::Leaf(StagedLeaf::new(presence, MV::I32(values)))
 }
