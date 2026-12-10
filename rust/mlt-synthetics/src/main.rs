@@ -1347,182 +1347,180 @@ fn generate_nested(w: &mut SynthWriter) {
 fn generate_nested_paths(w: &mut SynthWriter) {
     // `addr` is null in rows 0-51 and present in rows 52-77, so its presence is smaller as Boolean RLE than as a bitmap.
     // `addr` is not below a list, so the counts of `city` and `zip` are the number of set bits in that presence.
-    let rows = 78;
-    let first_addr = 52;
-    let addr_rows: Vec<usize> = (first_addr..rows).collect();
-    let zip_present = |row: usize| !row.is_multiple_of(5);
-    let cities: Vec<String> = addr_rows.iter().map(|row| format!("c{row}")).collect();
-    points(rows)
+    let rows = 0..78;
+    let addr_rows = 52..78;
+    let has_zip = |row: &i32| row % 5 != 0;
+    let zip = i32_leaf(
+        Some(addr_rows.clone().map(|row| has_zip(&row)).collect()),
+        addr_rows
+            .clone()
+            .filter(has_zip)
+            .map(|row| 10_000 + row)
+            .collect(),
+    );
+    let city = str_leaf(None, addr_rows.clone().map(|row| format!("c{row}")));
+    let addr = struct_node(
+        Some(rows.clone().map(|row| addr_rows.contains(&row)).collect()),
+        [("city", city), ("zip", zip)],
+    );
+    let id = i32_leaf(None, rows.clone().map(|row| row * 3).collect());
+    let obj = StagedStruct::new(None, [("id", id), ("addr", addr)]);
+    points(rows.len())
         .no_v1()
-        .add_nested(StagedNested::new(
-            "obj",
-            StagedInterior::Struct(StagedStruct::new(
-                None,
-                [
-                    ("id", i32_leaf(None, (0..78).map(|row| row * 3).collect())),
-                    (
-                        "addr",
-                        StagedNode::Interior(StagedInterior::Struct(StagedStruct::new(
-                            Some((0..rows).map(|row| row >= first_addr).collect()),
-                            [
-                                ("city", str_leaf(None, cities.iter().map(String::as_str))),
-                                (
-                                    "zip",
-                                    i32_leaf(
-                                        Some(
-                                            addr_rows.iter().map(|&row| zip_present(row)).collect(),
-                                        ),
-                                        addr_rows
-                                            .iter()
-                                            .filter(|&&row| zip_present(row))
-                                            .map(|&row| 10_000 + i32::try_from(row).unwrap())
-                                            .collect(),
-                                    ),
-                                ),
-                            ],
-                        ))),
-                    ),
-                ],
-            )),
-        ))
+        .add_nested(StagedNested::new("obj", StagedInterior::Struct(obj)))
         .write(w, "nested_struct_presence_rle");
 
     // Feature 1 has no `items`, feature 2 has an empty list, and the second map of feature 3 is null.
     // Counts below a list are explicit, so every map stream stores its count.
+    let maps = map_node(
+        Some(vec![true, true, false, true]),
+        vec![2, 1, 3],
+        ["en", "de", "fr", "de", "en", "it"]
+            .map(String::from)
+            .to_vec(),
+        i32_leaf(None, vec![1, 2, 3, 4, 5, 6]),
+    );
+    let items = StagedList::new(Some(vec![true, false, true, true]), vec![2, 0, 2], maps);
     geo_varint()
         .no_v1()
         .geos([P0, P1, P2, P3])
-        .add_nested(StagedNested::new(
-            "items",
-            StagedInterior::List(StagedList::new(
-                Some(vec![true, false, true, true]),
-                vec![2, 0, 2],
-                StagedNode::Interior(StagedInterior::Map(StagedMap::new(
-                    Some(vec![true, true, false, true]),
-                    vec![2, 1, 3],
-                    ["en", "de", "fr", "de", "en", "it"]
-                        .map(ToString::to_string)
-                        .to_vec(),
-                    i32_leaf(None, vec![1, 2, 3, 4, 5, 6]),
-                ))),
-            )),
-        ))
+        .add_nested(StagedNested::new("items", StagedInterior::List(items)))
         .write(w, "nested_list_map");
 
     // Even elements have fields `a`, `b`, `c` and `s`, odd elements have `l`, `m` and `t`.
     // Two key sets over seven fields make row shapes smaller than seven presence streams, so the encoder uses them.
     // Counts below a list are explicit, and feature 2 has no `items`.
-    let elements = 0..16;
-    let even = || Some(elements.clone().map(|e| e % 2 == 0).collect::<Vec<_>>());
-    let odd = || Some(elements.clone().map(|e| e % 2 == 1).collect::<Vec<_>>());
-    let evens: Vec<i32> = elements.clone().filter(|e| e % 2 == 0).collect();
-    let odds: Vec<i32> = elements.clone().filter(|e| e % 2 == 1).collect();
-    let list_lengths: Vec<u32> = odds.iter().map(|e| (e % 3).cast_unsigned()).collect();
-    let list_values: Vec<i32> = odds
-        .iter()
-        .flat_map(|e| (0..e % 3).map(move |j| 1000 + e * 10 + j))
-        .collect();
-    let keys_of =
-        |e: i32| -> &'static [&'static str] { if e % 4 == 1 { &["de", "en"] } else { &["en"] } };
-    let map_lengths: Vec<u32> = odds
-        .iter()
-        .map(|&e| u32::try_from(keys_of(e).len()).unwrap())
-        .collect();
-    let map_keys: Vec<String> = odds
-        .iter()
-        .flat_map(|&e| keys_of(e))
-        .map(ToString::to_string)
-        .collect();
-    let map_values: Vec<String> = odds
-        .iter()
-        .flat_map(|&e| keys_of(e).iter().map(move |key| format!("{key}{e}")))
-        .collect();
-    let even_strings =
-        |prefix: &str| -> Vec<String> { evens.iter().map(|e| format!("{prefix}{e}")).collect() };
-    let (b_values, y_values, t_values) = (
-        even_strings("b"),
-        even_strings("y"),
-        odds.iter().map(|e| format!("t{e}")).collect::<Vec<_>>(),
+    let evens: Vec<i32> = (0..16).step_by(2).collect();
+    let odds: Vec<i32> = (1..16).step_by(2).collect();
+    let on_evens = || Some((0..16).map(|e| e % 2 == 0).collect::<Vec<_>>());
+    let on_odds = || Some((0..16).map(|e| e % 2 == 1).collect::<Vec<_>>());
+    let named = |prefix: &str, of: &[i32]| -> Vec<String> {
+        of.iter().map(|e| format!("{prefix}{e}")).collect()
+    };
+    let keys_of = |e: i32| {
+        if e % 4 == 1 {
+            vec!["de", "en"]
+        } else {
+            vec!["en"]
+        }
+    };
+
+    let s = struct_node(
+        on_evens(),
+        [
+            ("x", i32_leaf(None, evens.iter().map(|e| e + 100).collect())),
+            ("y", str_leaf(None, named("y", &evens))),
+        ],
+    );
+    let l = list_node(
+        on_odds(),
+        odds.iter().map(|e| (e % 3).cast_unsigned()).collect(),
+        i32_leaf(
+            None,
+            odds.iter()
+                .flat_map(|e| (0..e % 3).map(move |j| 1000 + e * 10 + j))
+                .collect(),
+        ),
+    );
+    let m = map_node(
+        on_odds(),
+        odds.iter()
+            .map(|&e| u32::try_from(keys_of(e).len()).unwrap())
+            .collect(),
+        odds.iter()
+            .flat_map(|&e| keys_of(e))
+            .map(String::from)
+            .collect(),
+        str_leaf(
+            None,
+            odds.iter()
+                .flat_map(|&e| keys_of(e).into_iter().map(move |key| format!("{key}{e}"))),
+        ),
+    );
+    let element = struct_node(
+        None,
+        [
+            (
+                "a",
+                i32_leaf(on_evens(), evens.iter().map(|e| e * 10).collect()),
+            ),
+            ("b", str_leaf(on_evens(), named("b", &evens))),
+            (
+                "c",
+                i32_leaf(on_evens(), evens.iter().map(|e| -e).collect()),
+            ),
+            ("s", s),
+            ("l", l),
+            ("m", m),
+            ("t", str_leaf(on_odds(), named("t", &odds))),
+        ],
+    );
+    let items = StagedList::new(
+        Some(vec![true, true, false, true, true]),
+        vec![4, 4, 4, 4],
+        element,
     );
     geo_varint()
         .no_v1()
         .geos([P0, P1, P2, P3, PH1])
         .row_shapes()
-        .add_nested(StagedNested::new(
-            "items",
-            StagedInterior::List(StagedList::new(
-                Some(vec![true, true, false, true, true]),
-                vec![4, 4, 4, 4],
-                StagedNode::Interior(StagedInterior::Struct(StagedStruct::new(
-                    None,
-                    [
-                        (
-                            "a",
-                            i32_leaf(even(), evens.iter().map(|e| e * 10).collect()),
-                        ),
-                        ("b", str_leaf(even(), b_values.iter().map(String::as_str))),
-                        ("c", i32_leaf(even(), evens.iter().map(|e| -e).collect())),
-                        (
-                            "s",
-                            StagedNode::Interior(StagedInterior::Struct(StagedStruct::new(
-                                even(),
-                                [
-                                    ("x", i32_leaf(None, evens.iter().map(|e| e + 100).collect())),
-                                    ("y", str_leaf(None, y_values.iter().map(String::as_str))),
-                                ],
-                            ))),
-                        ),
-                        (
-                            "l",
-                            StagedNode::Interior(StagedInterior::List(StagedList::new(
-                                odd(),
-                                list_lengths,
-                                i32_leaf(None, list_values),
-                            ))),
-                        ),
-                        (
-                            "m",
-                            StagedNode::Interior(StagedInterior::Map(StagedMap::new(
-                                odd(),
-                                map_lengths,
-                                map_keys,
-                                str_leaf(None, map_values.iter().map(String::as_str)),
-                            ))),
-                        ),
-                        ("t", str_leaf(odd(), t_values.iter().map(String::as_str))),
-                    ],
-                ))),
-            )),
-        ))
+        .add_nested(StagedNested::new("items", StagedInterior::List(items)))
         .write(w, "nested_list_struct_shapes");
 
     // One leaf for each data type that no other nested fixture uses.
+    let max_safe_integer = 9_007_199_254_740_991;
+    let obj = StagedStruct::new(
+        None,
+        [
+            ("bool", leaf(MV::Bool(vec![true, false, true]))),
+            ("i8", leaf(MV::I8(vec![-128, 0, 127]))),
+            ("u8", leaf(MV::U8(vec![0, 128, 255]))),
+            ("u32", leaf(MV::U32(vec![0, 3_000_000_000, u32::MAX]))),
+            (
+                "i64",
+                leaf(MV::I64(vec![-5_000_000_000, 0, max_safe_integer])),
+            ),
+            (
+                "u64",
+                leaf(MV::U64(vec![
+                    0,
+                    5_000_000_000,
+                    max_safe_integer.cast_unsigned(),
+                ])),
+            ),
+            ("f32", leaf(MV::F32(vec![1.5, -0.25, 1024.125]))),
+            ("f64", leaf(MV::F64(vec![-2.5, 0.1, 1e300]))),
+        ],
+    );
     geo_varint()
         .no_v1()
         .geos([P1, P2, P3])
-        .add_nested(StagedNested::new(
-            "obj",
-            StagedInterior::Struct(StagedStruct::new(
-                None,
-                [
-                    ("bool", leaf(MV::Bool(vec![true, false, true]))),
-                    ("i8", leaf(MV::I8(vec![-128, 0, 127]))),
-                    ("u8", leaf(MV::U8(vec![0, 128, 255]))),
-                    ("u32", leaf(MV::U32(vec![0, 3_000_000_000, u32::MAX]))),
-                    (
-                        "i64",
-                        leaf(MV::I64(vec![-5_000_000_000, 0, 9_007_199_254_740_991])),
-                    ),
-                    (
-                        "u64",
-                        leaf(MV::U64(vec![0, 5_000_000_000, 9_007_199_254_740_991])),
-                    ),
-                    ("f32", leaf(MV::F32(vec![1.5, -0.25, 1024.125]))),
-                    ("f64", leaf(MV::F64(vec![-2.5, 0.1, 1e300]))),
-                ],
-            )),
-        ))
+        .add_nested(StagedNested::new("obj", StagedInterior::Struct(obj)))
         .write(w, "nested_struct_types");
+}
+
+fn struct_node<K: Into<String>>(
+    presence: Option<Vec<bool>>,
+    fields: impl IntoIterator<Item = (K, StagedNode)>,
+) -> StagedNode {
+    StagedNode::Interior(StagedInterior::Struct(StagedStruct::new(presence, fields)))
+}
+
+fn list_node(presence: Option<Vec<bool>>, lengths: Vec<u32>, element: StagedNode) -> StagedNode {
+    StagedNode::Interior(StagedInterior::List(StagedList::new(
+        presence, lengths, element,
+    )))
+}
+
+fn map_node(
+    presence: Option<Vec<bool>>,
+    lengths: Vec<u32>,
+    keys: Vec<String>,
+    value: StagedNode,
+) -> StagedNode {
+    StagedNode::Interior(StagedInterior::Map(StagedMap::new(
+        presence, lengths, keys, value,
+    )))
 }
 
 /// A leaf without a presence stream.
@@ -1531,11 +1529,14 @@ fn leaf(values: MV) -> StagedNode {
 }
 
 /// A leaf holding one string per value its parent hands it.
-fn str_leaf<'a>(
+fn str_leaf(
     presence: Option<Vec<bool>>,
-    values: impl IntoIterator<Item = &'a str>,
+    values: impl IntoIterator<Item = impl AsRef<str>>,
 ) -> StagedNode {
-    let values = values.into_iter().map(CompactString::from).collect();
+    let values = values
+        .into_iter()
+        .map(|v| CompactString::from(v.as_ref()))
+        .collect();
     StagedNode::Leaf(StagedLeaf::new(presence, MV::Str(values)))
 }
 
