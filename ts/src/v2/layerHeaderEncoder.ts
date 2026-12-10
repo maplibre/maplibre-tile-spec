@@ -2,13 +2,13 @@ import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { sharedCodingByte } from "./streamHeader.ts";
 import {
     EXTENT_EXPONENT_OFFSET,
     GeoLayout02,
     GEOMETRY_TYPE_MESH,
     type LayerHeader02,
     M_VALUES_BIT,
+    SHARED_CODING_SHIFT,
     SHARED_ENCODED_BIT,
     TYPES_STREAM,
 } from "./layer.ts";
@@ -80,7 +80,7 @@ export function encodeLayerHeader02(
     return concatenateBuffers(
         buffer.subarray(0, offset.get()),
         ...fields.flatMap(({ coding, bytes }) =>
-            encoded ? [Uint8Array.of(sharedCodingByte(coding)), bytes] : [bytes],
+            encoded ? [Uint8Array.of(coding << SHARED_CODING_SHIFT), bytes] : [bytes],
         ),
     );
 }
