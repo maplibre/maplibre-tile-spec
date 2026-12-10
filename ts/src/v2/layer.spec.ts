@@ -210,9 +210,10 @@ describe("v2 shared presence fields", () => {
     });
 
     it.each([
-        ["0x20", 0x20],
-        ["0x11", 0x11],
-        ["0x90", 0x90],
+        ["0x20, an unassigned Bool code", 0x20],
+        ["0x14, with a physical field", 0x14],
+        ["0x11, with an extension", 0x11],
+        ["0x90, with an explicit count", 0x90],
     ])("rejects the encoding byte %s", (_, byte) => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
         const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [byte, 0xff]);

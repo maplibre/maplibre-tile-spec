@@ -3,7 +3,7 @@ import { decodeString } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { decodeBoolEncodingByte } from "./streamHeader.ts";
+import { sharedCoding } from "./streamHeader.ts";
 
 /** Geometry type `6`, which v1 lacks and only the {@link GeoLayout02.Meshes} layout holds. */
 export const GEOMETRY_TYPE_MESH = 6;
@@ -93,7 +93,7 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
 
     const readSharedCoding = (field: number): PresenceCoding => {
         const byte = readU8(`shared presence field ${field} encoding byte`);
-        const coding = decodeBoolEncodingByte(byte);
+        const coding = sharedCoding(byte);
         if (coding === null) {
             throw new Error(
                 `Shared presence field ${field} has encoding byte 0x${byte.toString(16)}, not 0x00 (Bitmap) or 0x10 (Boolean RLE)`,

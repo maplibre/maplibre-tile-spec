@@ -2,7 +2,7 @@ import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { encodeBoolEncodingByte } from "./streamHeader.ts";
+import { sharedCodingByte } from "./streamHeader.ts";
 import {
     EXTENT_EXPONENT_OFFSET,
     GeoLayout02,
@@ -80,7 +80,7 @@ export function encodeLayerHeader02(
     return concatenateBuffers(
         buffer.subarray(0, offset.get()),
         ...fields.flatMap(({ coding, bytes }) =>
-            encoded ? [Uint8Array.of(encodeBoolEncodingByte(coding)), bytes] : [bytes],
+            encoded ? [Uint8Array.of(sharedCodingByte(coding)), bytes] : [bytes],
         ),
     );
 }
