@@ -1806,9 +1806,9 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hegeltest"
-version = "0.54.2"
+version = "0.54.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "acee0de6dcbbd721a0b4a351370aa9d16b2bfadd2b3423b6a839d3c7af5a9cde"
+checksum = "b57f84ef31994e38062c17c56aadc7385c1ec578f1d50e96e55d905c6b5edb4d"
 dependencies = [
  "hegeltest-c",
  "hegeltest-macros",
@@ -1817,9 +1817,9 @@ dependencies = [
 
 [[package]]
 name = "hegeltest-c"
-version = "0.53.2"
+version = "0.53.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c2507f682e2d497b9d9a375374ee6f541cb8178a45e39c38b3f991bfd4dcbcd3"
+checksum = "52c23bad5c185038d68771fb7c14f31a6e4eeccaf2a4c319b3cb7570f94c98c3"
 dependencies = [
  "dashu-int",
  "hashbrown 0.17.2",
@@ -1835,9 +1835,9 @@ dependencies = [
 
 [[package]]
 name = "hegeltest-macros"
-version = "0.54.2"
+version = "0.54.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2da53a47c5682be01710f27e1e1fdc3fe0cc12ea3711bffb8fc763c7245f8e45"
+checksum = "14529f5a2186e22b0a8704e3fff7dd62974167757d1ae6239860c8885d8480e0"
 dependencies = [
  "proc-macro2",
  "quote",
