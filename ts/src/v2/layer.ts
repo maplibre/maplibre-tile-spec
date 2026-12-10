@@ -45,8 +45,8 @@ export const EXTENT_EXPONENT_OFFSET = 6;
 export const M_VALUES_BIT = 0x80;
 export const SHARED_ENCODED_BIT = 0x80;
 /**
- * Where a shared presence field's leading byte puts its {@link PresenceCoding}: the logical field of a `Bool` encoding byte.
- * Every other bit is `0`, so only `0x00` and `0x10` are valid.
+ * Bit position of the {@link PresenceCoding} in a shared presence field's encoding byte, bits 6-4 as in a `Bool` stream.
+ * All other bits are `0`, so the only valid bytes are `0x00` and `0x10`.
  */
 export const SHARED_CODING_SHIFT = 4;
 /** The uniform geometry type nibble naming no type: the geometry section leads with a types stream. */
@@ -56,7 +56,7 @@ export const TYPES_STREAM = 0;
 export interface Layer02 {
     header: LayerHeader02;
     /**
-     * The presence fields columns can reference instead of storing their own, `featureCount` bits each, at most 7.
+     * Presence fields that columns can share, at most 7, each with `featureCount` bits.
      * A Bitmap field is a view into the input, not a copy.
      */
     sharedPresence: BitVector[];

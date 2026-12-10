@@ -20,10 +20,10 @@ const MAX_VARINT32_BYTES = 5;
 const textEncoder = new TextEncoder();
 
 /**
- * Writes the start of a v2 layer body, up to the geometry section: the fields up to the layout byte, then the shared presence fields.
+ * Writes a v2 layer body up to the geometry section: the header fields, the layout byte and the shared presence fields.
  *
- * Each shared field takes the encoding with the fewest bytes.
- * The layout byte's encoding flag is set only when that makes some field Boolean RLE: the spec forbids it otherwise, and without it no field pays a byte naming its encoding.
+ * Each shared field uses whichever encoding is smaller.
+ * The encoding flag is set only if some field uses Boolean RLE, as the spec requires.
  *
  * It rejects only values its bytes cannot hold.
  * It does not check that the header and layout agree, which the decoder does.
