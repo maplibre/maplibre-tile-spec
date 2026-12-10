@@ -1,0 +1,228 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1",
+        "items": [
+          {
+            "a": 0,
+            "b": "b0",
+            "c": 0,
+            "s": {
+              "x": 100,
+              "y": "y0"
+            }
+          },
+          {
+            "l": [
+              1010
+            ],
+            "m": {
+              "de": "de1",
+              "en": "en1"
+            },
+            "t": "t1"
+          },
+          {
+            "a": 20,
+            "b": "b2",
+            "c": -2,
+            "s": {
+              "x": 102,
+              "y": "y2"
+            }
+          },
+          {
+            "l": [],
+            "m": {
+              "en": "en3"
+            },
+            "t": "t3"
+          }
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          13,
+          42
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1",
+        "items": [
+          {
+            "a": 40,
+            "b": "b4",
+            "c": -4,
+            "s": {
+              "x": 104,
+              "y": "y4"
+            }
+          },
+          {
+            "l": [
+              1050,
+              1051
+            ],
+            "m": {
+              "de": "de5",
+              "en": "en5"
+            },
+            "t": "t5"
+          },
+          {
+            "a": 60,
+            "b": "b6",
+            "c": -6,
+            "s": {
+              "x": 106,
+              "y": "y6"
+            }
+          },
+          {
+            "l": [
+              1070
+            ],
+            "m": {
+              "en": "en7"
+            },
+            "t": "t7"
+          }
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          11,
+          52
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1",
+        "items": null
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          71,
+          72
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1",
+        "items": [
+          {
+            "a": 80,
+            "b": "b8",
+            "c": -8,
+            "s": {
+              "x": 108,
+              "y": "y8"
+            }
+          },
+          {
+            "l": [],
+            "m": {
+              "de": "de9",
+              "en": "en9"
+            },
+            "t": "t9"
+          },
+          {
+            "a": 100,
+            "b": "b10",
+            "c": -10,
+            "s": {
+              "x": 110,
+              "y": "y10"
+            }
+          },
+          {
+            "l": [
+              1110,
+              1111
+            ],
+            "m": {
+              "en": "en11"
+            },
+            "t": "t11"
+          }
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          61,
+          22
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1",
+        "items": [
+          {
+            "a": 120,
+            "b": "b12",
+            "c": -12,
+            "s": {
+              "x": 112,
+              "y": "y12"
+            }
+          },
+          {
+            "l": [
+              1130
+            ],
+            "m": {
+              "de": "de13",
+              "en": "en13"
+            },
+            "t": "t13"
+          },
+          {
+            "a": 140,
+            "b": "b14",
+            "c": -14,
+            "s": {
+              "x": 114,
+              "y": "y14"
+            }
+          },
+          {
+            "l": [],
+            "m": {
+              "en": "en15"
+            },
+            "t": "t15"
+          }
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          65,
+          66
+        ]
+      }
+    }
+  ]
+}
