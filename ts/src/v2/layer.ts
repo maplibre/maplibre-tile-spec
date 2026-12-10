@@ -45,8 +45,8 @@ export const EXTENT_EXPONENT_OFFSET = 6;
 export const M_VALUES_BIT = 0x80;
 export const SHARED_ENCODED_BIT = 0x80;
 /**
- * Where a shared presence field's leading byte puts its {@link PresenceCoding}: the logical field of a `Bool` encoding
- * byte. Every other bit is `0`, so only `0x00` and `0x10` are valid.
+ * Where a shared presence field's leading byte puts its {@link PresenceCoding}: the logical field of a `Bool` encoding byte.
+ * Every other bit is `0`, so only `0x00` and `0x10` are valid.
  */
 export const SHARED_CODING_SHIFT = 4;
 /** The uniform geometry type nibble naming no type: the geometry section leads with a types stream. */
@@ -61,7 +61,8 @@ export interface Layer02 {
      */
     sharedPresence: BitVector[];
     /**
-     * The bytes not decoded yet, from the geometry section on. A view into the input, not a copy.
+     * The bytes not decoded yet, from the geometry section on.
+     * A view into the input, not a copy.
      *
      * TODO: replace with the decoded sections as they are implemented.
      */
