@@ -53,8 +53,6 @@ pub enum LogicalEncoder {
     Delta,
     DeltaRle,
     Rle,
-    /// The difference of consecutive deltas, which stays small on smoothly curving sequences.
-    /// Only v2 has a code for it, so a v1 stream stores plain deltas instead.
     #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
     Delta2,
     // FIXME: add more of the LogicalEncoding strategies
