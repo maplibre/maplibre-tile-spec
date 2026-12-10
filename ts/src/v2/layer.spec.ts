@@ -85,17 +85,19 @@ describe("v2 layer header", () => {
 
     it("rejects the unassigned geometry layout 0xF", () => {
         const body = withLayoutByte(POINTS_HEADER, 0x0f);
-        expect(() => decodeLayer02(body)).toThrow(/unassigned/);
+        expect(() => decodeLayer02(body)).toThrow("Geometry layout 0xf is unassigned");
     });
 
     it("rejects a shared encoding flag without shared presence fields", () => {
         const body = withLayoutByte(POINTS_HEADER, 0x80 | GeoLayout02.Points);
-        expect(() => decodeLayer02(body)).toThrow(/shared presence/);
+        expect(() => decodeLayer02(body)).toThrow(
+            "Layer layout byte 0x80 flags shared presence encodings but declares no shared presence field",
+        );
     });
 
     it("rejects m-values in the Points layout", () => {
         const body = encodeLayerHeader02({ ...POINTS_HEADER, hasMValues: true, geometryLayout: GeoLayout02.Points });
-        expect(() => decodeLayer02(body)).toThrow(/m-values/i);
+        expect(() => decodeLayer02(body)).toThrow("M-values need a geometry layout with vertex counts, not Points");
     });
 
     it("rejects m-values in the PointsDict layout", () => {
@@ -104,7 +106,7 @@ describe("v2 layer header", () => {
             hasMValues: true,
             geometryLayout: GeoLayout02.PointsDict,
         });
-        expect(() => decodeLayer02(body)).toThrow(/m-values/i);
+        expect(() => decodeLayer02(body)).toThrow("M-values need a geometry layout with vertex counts, not PointsDict");
     });
 
     it("rejects m-values in the TessPolygons layout", () => {
@@ -114,7 +116,9 @@ describe("v2 layer header", () => {
             uniformGeometryType: GEOMETRY_TYPE.POLYGON,
             geometryLayout: GeoLayout02.TessPolygons,
         });
-        expect(() => decodeLayer02(body)).toThrow(/m-values/i);
+        expect(() => decodeLayer02(body)).toThrow(
+            "M-values need a geometry layout with vertex counts, not TessPolygons",
+        );
     });
 
     it("rejects a uniform Mesh outside the Meshes layout", () => {
@@ -123,7 +127,9 @@ describe("v2 layer header", () => {
             uniformGeometryType: GEOMETRY_TYPE_MESH,
             geometryLayout: GeoLayout02.Lines,
         });
-        expect(() => decodeLayer02(body)).toThrow(/mesh/i);
+        expect(() => decodeLayer02(body)).toThrow(
+            "Uniform geometry type nibble 7 and geometry layout Lines disagree: a uniform Mesh goes with the Meshes layout and nothing else",
+        );
     });
 
     it("rejects the Meshes layout without a uniform Mesh", () => {
@@ -132,7 +138,9 @@ describe("v2 layer header", () => {
             uniformGeometryType: GEOMETRY_TYPE.POLYGON,
             geometryLayout: GeoLayout02.Meshes,
         });
-        expect(() => decodeLayer02(body)).toThrow(/mesh/i);
+        expect(() => decodeLayer02(body)).toThrow(
+            "Uniform geometry type nibble 3 and geometry layout Meshes disagree: a uniform Mesh goes with the Meshes layout and nothing else",
+        );
     });
 
     it("rejects the Meshes layout with a types stream", () => {
@@ -141,7 +149,9 @@ describe("v2 layer header", () => {
             uniformGeometryType: null,
             geometryLayout: GeoLayout02.Meshes,
         });
-        expect(() => decodeLayer02(body)).toThrow(/mesh/i);
+        expect(() => decodeLayer02(body)).toThrow(
+            "Uniform geometry type nibble 0 and geometry layout Meshes disagree: a uniform Mesh goes with the Meshes layout and nothing else",
+        );
     });
 
     describe("matches the name, extent and feature count of every synthetic", () => {
@@ -165,19 +175,31 @@ describe("v2 layer header", () => {
 });
 
 describe("v2 shared presence fields", () => {
-    it.each(["presence_shared_bitmap", "presence_shared_rle"])(
-        "reads the field of %s.mlt as the features that have a",
-        (fixture) => {
-            const { features } = JSON.parse(readFileSync(path.join(V2_SYNTHETICS, `${fixture}.json`), "utf-8")) as {
-                features: { properties: Record<string, unknown> }[];
-            };
-            const [body] = v2LayerBodies(readSynthetic(`${fixture}.mlt`));
+    it("reads the field of presence_shared_bitmap.mlt as the features that have a", () => {
+        const { features } = JSON.parse(
+            readFileSync(path.join(V2_SYNTHETICS, "presence_shared_bitmap.json"), "utf-8"),
+        ) as {
+            features: { properties: Record<string, unknown> }[];
+        };
+        const [body] = v2LayerBodies(readSynthetic("presence_shared_bitmap.mlt"));
 
-            const { sharedPresence } = decodeLayer02(body);
+        const { sharedPresence } = decodeLayer02(body);
 
-            expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
-        },
-    );
+        expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
+    });
+
+    it("reads the field of presence_shared_rle.mlt as the features that have a", () => {
+        const { features } = JSON.parse(
+            readFileSync(path.join(V2_SYNTHETICS, "presence_shared_rle.json"), "utf-8"),
+        ) as {
+            features: { properties: Record<string, unknown> }[];
+        };
+        const [body] = v2LayerBodies(readSynthetic("presence_shared_rle.mlt"));
+
+        const { sharedPresence } = decodeLayer02(body);
+
+        expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
+    });
 
     it("round-trips a Boolean RLE field next to a Bitmap field", () => {
         const fields = [Array<boolean>(24).fill(false), [true, false, true, ...Array<boolean>(21).fill(false)]];
@@ -192,28 +214,54 @@ describe("v2 shared presence fields", () => {
         expect(layer.rest).toEqual(Uint8Array.of(0xde));
     });
 
-    it.each([
-        ["0x20, an unassigned Bool code", 0x20],
-        ["0x14, with a physical field", 0x14],
-        ["0x11, with an extension", 0x11],
-        ["0x90, with an explicit count", 0x90],
-    ])("rejects the encoding byte %s", (_, byte) => {
+    it("rejects the encoding byte 0x20, an unassigned Bool code", () => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
-        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [byte, 0xff]);
+        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x20, 0xff]);
 
-        expect(() => decodeLayer02(body)).toThrow(/has encoding byte/);
+        expect(() => decodeLayer02(body)).toThrow(
+            "Shared presence field 0 has encoding byte 0x20, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
+        );
+    });
+
+    it("rejects the encoding byte 0x14, with a physical field", () => {
+        const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
+        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x14, 0xff]);
+
+        expect(() => decodeLayer02(body)).toThrow(
+            "Shared presence field 0 has encoding byte 0x14, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
+        );
+    });
+
+    it("rejects the encoding byte 0x11, with an extension", () => {
+        const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
+        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x11, 0xff]);
+
+        expect(() => decodeLayer02(body)).toThrow(
+            "Shared presence field 0 has encoding byte 0x11, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
+        );
+    });
+
+    it("rejects the encoding byte 0x90, with an explicit count", () => {
+        const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
+        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x90, 0xff]);
+
+        expect(() => decodeLayer02(body)).toThrow(
+            "Shared presence field 0 has encoding byte 0x90, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
+        );
     });
 
     it("rejects a body that ends before a field's encoding byte", () => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
         const body = withLayoutByte(POINTS_HEADER, oneEncodedField);
 
-        expect(() => decodeLayer02(body)).toThrow(/ends before/);
+        expect(() => decodeLayer02(body)).toThrow(
+            "The v2 layer body ends before its shared presence field 0 encoding byte",
+        );
     });
 
     it("refuses to write a field without one bit per feature", () => {
         expect(() => encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 4 }, [[true, false, true]])).toThrow(
-            /one bit per feature/,
+            "A shared presence field holds one bit per feature, 4, not 3",
         );
     });
 
@@ -221,7 +269,7 @@ describe("v2 shared presence fields", () => {
         const eightFields = Array.from({ length: 8 }, () => [true]);
 
         expect(() => encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 1 }, eightFields)).toThrow(
-            /Shared presence count 8/,
+            "Shared presence count 8 is not an integer in 0..7",
         );
     });
 
