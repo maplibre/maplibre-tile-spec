@@ -21475,6 +21475,3823 @@
     }
   },
   {
+    "name": "empty_all_forward.mlt",
+    "directory": "0x02",
+    "bytes": 43,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_all_forward_dict.mlt",
+    "directory": "0x02",
+    "bytes": 47,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_all_forward_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 43,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_all_reverse.mlt",
+    "directory": "0x02",
+    "bytes": 43,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_all_reverse_dict.mlt",
+    "directory": "0x02",
+    "bytes": 47,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_all_reverse_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 43,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_all_spaced.mlt",
+    "directory": "0x02",
+    "bytes": 94,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_all_spaced_dict.mlt",
+    "directory": "0x02",
+    "bytes": 101,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_all_spaced_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 98,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string",
+        "multi-point",
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_alone.mlt",
+    "directory": "0x02",
+    "bytes": 20,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_first.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_first_dict.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_first_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_last.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_mid.mlt",
+    "directory": "0x02",
+    "bytes": 31,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_mid_dict.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_mid_line.mlt",
+    "directory": "0x02",
+    "bytes": 33,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_mid_mpoly.mlt",
+    "directory": "0x02",
+    "bytes": 72,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_mid_poly.mlt",
+    "directory": "0x02",
+    "bytes": 44,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_mid_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_own_after.mlt",
+    "directory": "0x02",
+    "bytes": 30,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_own_around.mlt",
+    "directory": "0x02",
+    "bytes": 36,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_own_before.mlt",
+    "directory": "0x02",
+    "bytes": 30,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_line_twice.mlt",
+    "directory": "0x02",
+    "bytes": 33,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_alone.mlt",
+    "directory": "0x02",
+    "bytes": 20,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_first.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_first_dict.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_first_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_gap_alone.mlt",
+    "directory": "0x02",
+    "bytes": 38,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_gap_mid.mlt",
+    "directory": "0x02",
+    "bytes": 47,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_gap_mid_dict.mlt",
+    "directory": "0x02",
+    "bytes": 52,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-lines-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_gap_mid_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_gap_own_around.mlt",
+    "directory": "0x02",
+    "bytes": 51,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_last.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_mid.mlt",
+    "directory": "0x02",
+    "bytes": 31,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_mid_dict.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_mid_line.mlt",
+    "directory": "0x02",
+    "bytes": 42,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-line-string"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_mid_mpoly.mlt",
+    "directory": "0x02",
+    "bytes": 71,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_mid_poly.mlt",
+    "directory": "0x02",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_mid_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_own_after.mlt",
+    "directory": "0x02",
+    "bytes": 37,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_own_around.mlt",
+    "directory": "0x02",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_own_before.mlt",
+    "directory": "0x02",
+    "bytes": 37,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mline_twice.mlt",
+    "directory": "0x02",
+    "bytes": 33,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_first_tes.mlt",
+    "directory": "0x02",
+    "bytes": 54,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "length[var-binary]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_first_tri.mlt",
+    "directory": "0x02",
+    "bytes": 41,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[triangles]",
+        "length[var-binary]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_gap_alone.mlt",
+    "directory": "0x02",
+    "bytes": 45,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_gap_mid.mlt",
+    "directory": "0x02",
+    "bytes": 54,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_gap_mid_dict.mlt",
+    "directory": "0x02",
+    "bytes": 62,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-polygons-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_gap_mid_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 55,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_gap_mid_tes.mlt",
+    "directory": "0x02",
+    "bytes": 93,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "length[var-binary]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_gap_own_around.mlt",
+    "directory": "0x02",
+    "bytes": 70,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_last_tes.mlt",
+    "directory": "0x02",
+    "bytes": 54,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "length[var-binary]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_last_tri.mlt",
+    "directory": "0x02",
+    "bytes": 41,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[triangles]",
+        "length[var-binary]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_mid_mpoly.mlt",
+    "directory": "0x02",
+    "bytes": 66,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_mid_poly.mlt",
+    "directory": "0x02",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_mid_tes.mlt",
+    "directory": "0x02",
+    "bytes": 67,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "length[var-binary]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_mid_tri.mlt",
+    "directory": "0x02",
+    "bytes": 52,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[triangles]",
+        "length[var-binary]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_own_after.mlt",
+    "directory": "0x02",
+    "bytes": 42,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_own_around.mlt",
+    "directory": "0x02",
+    "bytes": 58,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpoly_own_before.mlt",
+    "directory": "0x02",
+    "bytes": 42,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_alone.mlt",
+    "directory": "0x02",
+    "bytes": 20,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_first.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_first_dict.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_first_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_last.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_mid.mlt",
+    "directory": "0x02",
+    "bytes": 31,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_mid_dict.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_mid_line.mlt",
+    "directory": "0x02",
+    "bytes": 42,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-point"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_mid_mpoly.mlt",
+    "directory": "0x02",
+    "bytes": 71,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "multi-polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_mid_poly.mlt",
+    "directory": "0x02",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_mid_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_own_after.mlt",
+    "directory": "0x02",
+    "bytes": 25,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_own_around.mlt",
+    "directory": "0x02",
+    "bytes": 30,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_own_before.mlt",
+    "directory": "0x02",
+    "bytes": 25,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_mpt_twice.mlt",
+    "directory": "0x02",
+    "bytes": 33,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_alone.mlt",
+    "directory": "0x02",
+    "bytes": 23,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_first.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_first_dict.mlt",
+    "directory": "0x02",
+    "bytes": 36,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_first_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_first_tes.mlt",
+    "directory": "0x02",
+    "bytes": 49,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_first_tri.mlt",
+    "directory": "0x02",
+    "bytes": 37,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_gap_alone.mlt",
+    "directory": "0x02",
+    "bytes": 33,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_gap_mid.mlt",
+    "directory": "0x02",
+    "bytes": 44,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_gap_mid_dict.mlt",
+    "directory": "0x02",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_gap_mid_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 44,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_gap_mid_tes.mlt",
+    "directory": "0x02",
+    "bytes": 73,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_gap_own_around.mlt",
+    "directory": "0x02",
+    "bytes": 43,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_last.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_last_tes.mlt",
+    "directory": "0x02",
+    "bytes": 49,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_last_tri.mlt",
+    "directory": "0x02",
+    "bytes": 37,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_mid.mlt",
+    "directory": "0x02",
+    "bytes": 35,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_mid_dict.mlt",
+    "directory": "0x02",
+    "bytes": 38,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_mid_line.mlt",
+    "directory": "0x02",
+    "bytes": 42,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_mid_mpoly.mlt",
+    "directory": "0x02",
+    "bytes": 73,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-polygon",
+        "polygon"
+      ],
+      "geomLayout": [
+        "multi-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_mid_poly.mlt",
+    "directory": "0x02",
+    "bytes": 39,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_mid_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 36,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_mid_tes.mlt",
+    "directory": "0x02",
+    "bytes": 61,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons-with-outlines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[rings]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_mid_tri.mlt",
+    "directory": "0x02",
+    "bytes": 47,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_own_after.mlt",
+    "directory": "0x02",
+    "bytes": 33,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_own_around.mlt",
+    "directory": "0x02",
+    "bytes": 40,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_own_before.mlt",
+    "directory": "0x02",
+    "bytes": 33,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "empty_poly_twice.mlt",
+    "directory": "0x02",
+    "bytes": 38,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point",
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "extent_131072.mlt",
     "directory": "0x02",
     "bytes": 28,
