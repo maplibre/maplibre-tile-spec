@@ -117,6 +117,7 @@ fn main() {
 
     generate_geometry(&mut writer);
     generate_predicted_vertices(&mut writer);
+    generate_empty_geometries(&mut writer);
     generate_mixed(&mut writer);
     generate_extent(&mut writer);
     generate_ids(&mut writer);
@@ -537,6 +538,183 @@ fn generate_predicted_vertices(w: &mut SynthWriter) {
         .geo(P0)
         .run_aligned()
         .write(w, "mix_mpt_empty_line_pt_run_aligned");
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Slot {
+    Empty,
+    Foreign,
+    Own,
+}
+
+struct EmptyKind {
+    name: &'static str,
+    empty: Geometry<i32>,
+    own: Geometry<i32>,
+}
+
+fn empty_kinds() -> Vec<EmptyKind> {
+    let kind = |name, empty: Geometry<i32>, own: Geometry<i32>| EmptyKind { name, empty, own };
+    let line_a = wkt!(LINESTRING(24 10, 42 18));
+    let line_b = wkt!(LINESTRING(30 36, 48 52, 35 62));
+    let mline = MIX_TYPES[5].1.clone();
+    let mline_gap = MultiLineString(vec![line_a, LineString::new(vec![]), line_b]);
+    let mpoly = MultiPolygon(vec![poly1(), poly2()]);
+    let mpoly_gap = MultiPolygon(vec![poly1(), wkt!(POLYGON EMPTY), poly2()]);
+    let poly_gap = Polygon::new(poly1().exterior().clone(), vec![LineString::new(vec![])]);
+    vec![
+        kind(
+            "mpt",
+            MultiPoint(vec![]).into(),
+            wkt!(MULTIPOINT(6 25, 21 41)).into(),
+        ),
+        kind("line", LineString::new(vec![]).into(), line1().into()),
+        kind("mline", MultiLineString(vec![]).into(), mline.clone()),
+        kind("poly", wkt!(POLYGON EMPTY).into(), poly1().into()),
+        kind("mpoly", MultiPolygon(vec![]).into(), mpoly.clone().into()),
+        kind("mline_gap", mline_gap.into(), mline),
+        kind("mpoly_gap", mpoly_gap.into(), mpoly.into()),
+        kind("poly_gap", poly_gap.into(), poly1().into()),
+    ]
+}
+
+type Base = fn() -> Layer;
+
+fn plain() -> Layer {
+    geo_varint().no_v1()
+}
+
+fn dict() -> Layer {
+    plain()
+        .vertex_buffer_type(VertexBufferType::Morton)
+        .vertex_offsets(E::varint())
+}
+
+fn run_aligned() -> Layer {
+    geo_varint().run_aligned()
+}
+
+fn tes() -> Layer {
+    plain().tessellate()
+}
+
+fn tri() -> Layer {
+    geo_varint().triangles_only()
+}
+
+fn generate_empty_geometries(w: &mut SynthWriter) {
+    use Slot::{Empty as Em, Foreign as Fo, Own as Ow};
+    let orderings: [(&str, &[Slot]); 8] = [
+        ("alone", &[Em]),
+        ("first", &[Em, Fo]),
+        ("mid", &[Fo, Em, Fo]),
+        ("last", &[Fo, Em]),
+        ("twice", &[Fo, Em, Em, Fo]),
+        ("own_after", &[Ow, Em]),
+        ("own_before", &[Em, Ow]),
+        ("own_around", &[Ow, Em, Ow]),
+    ];
+    let slots_of = |name: &str| orderings.iter().find(|o| o.0 == name).expect("ordering").1;
+    let point: Geometry<i32> = wkt!(POINT(38 29)).into();
+    let polygon = MIX_TYPES[2].1.clone();
+    let wider_layouts = [
+        ("_line", MIX_TYPES[1].1.clone()),
+        ("_poly", polygon.clone()),
+        ("_mpoly", MIX_TYPES[6].1.clone()),
+    ];
+
+    for kind in &empty_kinds() {
+        let gap = kind.name.ends_with("_gap");
+        let write = |w: &mut SynthWriter,
+                     base: Base,
+                     ordering: &str,
+                     foreign: &Geometry<i32>,
+                     tag: &str| {
+            let slots = slots_of(ordering);
+            // Without a polygon beside it, a MultiPolygon EMPTY leaves the layer with no part and ring offsets, which mlt-wasm rejects.
+            let polygonless = kind.name == "mpoly"
+                && !slots.contains(&Ow)
+                && matches!(foreign, Geometry::Point(_) | Geometry::LineString(_));
+            if polygonless {
+                return;
+            }
+            let layer = slots.iter().fold(base(), |layer, slot| {
+                layer.geo(match slot {
+                    Em => kind.empty.clone(),
+                    Fo => foreign.clone(),
+                    Ow => kind.own.clone(),
+                })
+            });
+            layer.write(w, format!("empty_{}_{ordering}{tag}", kind.name));
+        };
+
+        let plain_orderings = if gap {
+            vec!["alone", "mid", "own_around"]
+        } else {
+            orderings.iter().map(|o| o.0).collect()
+        };
+        for ordering in plain_orderings {
+            write(w, plain, ordering, &point, "");
+        }
+        // A dictionary layout cannot be `alone`: with no vertex the encoder drops its offsets stream, and the parser then fails.
+        let positions = if gap {
+            vec!["mid"]
+        } else {
+            vec!["first", "mid"]
+        };
+        for ordering in &positions {
+            write(w, dict, ordering, &point, "_dict");
+            write(w, run_aligned, ordering, &point, "_run_aligned");
+        }
+        if !gap {
+            for (tag, foreign) in &wider_layouts {
+                write(w, plain, "mid", foreign, tag);
+            }
+        }
+        if kind.name.contains("poly") {
+            let positions = if gap {
+                vec!["mid"]
+            } else {
+                vec!["first", "mid", "last"]
+            };
+            for ordering in positions {
+                write(w, tes, ordering, &polygon, "_tes");
+                if !gap {
+                    write(w, tri, ordering, &polygon, "_tri");
+                }
+            }
+        }
+    }
+
+    let kinds: Vec<_> = empty_kinds()
+        .into_iter()
+        .filter(|kind| !kind.name.ends_with("_gap"))
+        .collect();
+    let empties: Vec<Geometry<i32>> = kinds.iter().map(|kind| kind.empty.clone()).collect();
+    let forward: Vec<_> = empties.iter().cloned().chain([point.clone()]).collect();
+    let reverse: Vec<_> = [point]
+        .into_iter()
+        .chain(empties.iter().rev().cloned())
+        .collect();
+    let spaced: Vec<_> = kinds
+        .iter()
+        .flat_map(|kind| [kind.empty.clone(), kind.own.clone()])
+        .collect();
+    let layers = [
+        ("", plain as Base),
+        ("_dict", dict),
+        ("_run_aligned", run_aligned),
+    ];
+    for (suffix, base) in layers {
+        for (ordering, geometries) in [
+            ("forward", &forward),
+            ("reverse", &reverse),
+            ("spaced", &spaced),
+        ] {
+            let layer = base().geos(geometries.clone());
+            layer.write(w, format!("empty_all_{ordering}{suffix}"));
+        }
+    }
 }
 
 /// A deterministic pseudo-random value in `0..range`.
