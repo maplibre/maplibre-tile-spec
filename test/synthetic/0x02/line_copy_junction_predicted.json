@@ -1,0 +1,173 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            112,
+            88
+          ],
+          [
+            124,
+            112
+          ],
+          [
+            148,
+            124
+          ],
+          [
+            136,
+            136
+          ],
+          [
+            149,
+            122
+          ],
+          [
+            121,
+            170
+          ],
+          [
+            135,
+            155
+          ],
+          [
+            120,
+            169
+          ],
+          [
+            168,
+            141
+          ],
+          [
+            154,
+            154
+          ],
+          [
+            166,
+            142
+          ],
+          [
+            178,
+            166
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            136,
+            136
+          ],
+          [
+            149,
+            122
+          ],
+          [
+            121,
+            170
+          ],
+          [
+            135,
+            155
+          ],
+          [
+            120,
+            169
+          ],
+          [
+            168,
+            141
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            112,
+            88
+          ],
+          [
+            -188,
+            288
+          ],
+          [
+            -538,
+            418
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            148,
+            124
+          ],
+          [
+            448,
+            324
+          ],
+          [
+            798,
+            454
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            600,
+            900
+          ],
+          [
+            400,
+            600
+          ],
+          [
+            154,
+            154
+          ]
+        ]
+      }
+    }
+  ]
+}
