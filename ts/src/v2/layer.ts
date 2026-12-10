@@ -3,7 +3,7 @@ import { decodeString } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { decodeBoolEncodingByte } from "./encodingByte.ts";
+import { decodeBoolEncodingByte } from "./streamHeader.ts";
 
 /** Geometry type `6`, which v1 lacks and only the {@link GeoLayout02.Meshes} layout holds. */
 export const GEOMETRY_TYPE_MESH = 6;
