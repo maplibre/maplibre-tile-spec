@@ -215,6 +215,15 @@ impl Codecs {
                 LogicalEncoder::Delta => (LE::Int(IntLogical::Delta), self.logical.delta(values)),
                 LogicalEncoder::Rle => self.logical.rle(values, rle_layout)?,
                 LogicalEncoder::DeltaRle => self.logical.delta_rle(values, rle_layout)?,
+                // v1 has no code for Delta2, and one layer is encoded as both versions.
+                #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
+                LogicalEncoder::Delta2 if enc.config().wire_version() == WireVersion::V01 => {
+                    (LE::Int(IntLogical::Delta), self.logical.delta(values))
+                }
+                #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
+                LogicalEncoder::Delta2 => {
+                    (LE::Int(IntLogical::Delta2), self.logical.delta2(values))
+                }
             };
             let phys = int_enc.physical;
             return self
