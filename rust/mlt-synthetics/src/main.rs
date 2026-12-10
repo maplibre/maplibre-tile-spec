@@ -940,8 +940,6 @@ fn generate_ids(w: &mut SynthWriter) {
         .ids(dup_id(), E::delta_fastpfor())
         .write(w, "ids_delta_fpf");
 
-    // Delta2 has no v1 code, so these are v2 only.
-    // The values are the spec's own Delta2 example, whose words are 20, 13, 0, 2.
     let spec_example = || Id::u32(vec![10, 13, 16, 20]);
     four_p0()
         .no_v1()
