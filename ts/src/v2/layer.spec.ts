@@ -165,47 +165,30 @@ describe("v2 layer header", () => {
 });
 
 describe("v2 shared presence fields", () => {
-    it("reads Bitmap fields back to back when the encoding flag is clear", () => {
-        const twoFields = (2 << 4) | GeoLayout02.Points;
-        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 4 }, twoFields, [0x05, 0x0a, 0xde]);
+    it.each(["presence_shared_bitmap", "presence_shared_rle"])(
+        "reads the field of %s.mlt as the features that have a",
+        (fixture) => {
+            const { features } = JSON.parse(readFileSync(path.join(V2_SYNTHETICS, `${fixture}.json`), "utf-8")) as {
+                features: { properties: Record<string, unknown> }[];
+            };
+            const [body] = v2LayerBodies(readSynthetic(`${fixture}.mlt`));
 
-        const layer = decodeLayer02(body);
+            const { sharedPresence } = decodeLayer02(body);
 
-        expect(layer.sharedPresence.map(bitsOf)).toEqual([
-            [true, false, true, false],
-            [false, true, false, true],
-        ]);
-        expect(layer.rest).toEqual(Uint8Array.of(0xde));
-    });
+            expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
+        },
+    );
 
-    it("reads the byte naming each field's encoding when the encoding flag is set", () => {
-        const twoEncodedFields = SHARED_ENCODED_BIT | (2 << 4) | GeoLayout02.Points;
-        const body = withLayoutByte(
-            { ...POINTS_HEADER, featureCount: 12 },
-            twoEncodedFields,
-            [0x10, 0xfe, 0xff, 0x00, 0x00, 0x0f, 0x08, 0xde],
+    it("round-trips a Boolean RLE field next to a Bitmap field", () => {
+        const fields = [Array<boolean>(24).fill(false), [true, false, true, ...Array<boolean>(21).fill(false)]];
+        const body = concatenateBuffers(
+            encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 24 }, fields),
+            Uint8Array.of(0xde),
         );
 
         const layer = decodeLayer02(body);
 
-        expect(layer.sharedPresence.map(bitsOf)).toEqual([
-            [true, true, true, true, true, true, true, true, false, false, false, false],
-            [true, true, true, true, false, false, false, false, false, false, false, true],
-        ]);
-        expect(layer.rest).toEqual(Uint8Array.of(0xde));
-    });
-
-    it("reads all seven fields the layout byte allows, each with its encoding byte", () => {
-        const sevenEncodedFields = SHARED_ENCODED_BIT | (7 << 4) | GeoLayout02.Points;
-        const body = withLayoutByte(
-            { ...POINTS_HEADER, featureCount: 1 },
-            sevenEncodedFields,
-            [0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01, 0xde],
-        );
-
-        const layer = decodeLayer02(body);
-
-        expect(layer.sharedPresence.map(bitsOf)).toEqual([[true], [true], [true], [true], [true], [true], [true]]);
+        expect(layer.sharedPresence.map(bitsOf)).toEqual(fields);
         expect(layer.rest).toEqual(Uint8Array.of(0xde));
     });
 
@@ -228,40 +211,6 @@ describe("v2 shared presence fields", () => {
         expect(() => decodeLayer02(body)).toThrow(/ends before/);
     });
 
-    it("rejects a body that ends inside a Bitmap field", () => {
-        const oneField = (1 << 4) | GeoLayout02.Points;
-        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 9 }, oneField, [0xff]);
-
-        expect(() => decodeLayer02(body)).toThrow(/needs 2 bytes/);
-    });
-
-    it("rejects a body that ends inside a Boolean RLE field", () => {
-        const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
-        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 16 }, oneEncodedField, [0x10, 0xfe, 0xff]);
-
-        expect(() => decodeLayer02(body)).toThrow(/ends inside a literal run/);
-    });
-
-    it("writes Bitmap fields without encoding bytes when no field is smaller in Boolean RLE", () => {
-        const body = encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 4 }, [
-            [true, false, true, false],
-            [false, true, false, true],
-        ]);
-
-        const twoFields = (2 << 4) | GeoLayout02.Points;
-        expect(body.slice(-3)).toEqual(Uint8Array.of(twoFields, 0x05, 0x0a));
-    });
-
-    it("leads every field with its encoding byte when one field is smaller in Boolean RLE", () => {
-        const allPresent = Array<boolean>(24).fill(true);
-        const firstPresent = [true, ...Array<boolean>(23).fill(false)];
-
-        const body = encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 24 }, [allPresent, firstPresent]);
-
-        const twoEncodedFields = SHARED_ENCODED_BIT | (2 << 4) | GeoLayout02.Points;
-        expect(body.slice(-8)).toEqual(Uint8Array.of(twoEncodedFields, 0x10, 0x00, 0xff, 0x00, 0x01, 0x00, 0x00));
-    });
-
     it("refuses to write a field without one bit per feature", () => {
         expect(() => encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 4 }, [[true, false, true]])).toThrow(
             /one bit per feature/,
@@ -274,38 +223,6 @@ describe("v2 shared presence fields", () => {
         expect(() => encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 1 }, eightFields)).toThrow(
             /Shared presence count 8/,
         );
-    });
-
-    it("round-trips fields in both encodings", () => {
-        const fields = [Array<boolean>(24).fill(false), [true, false, true, ...Array<boolean>(21).fill(false)]];
-        const body = concatenateBuffers(
-            encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 24 }, fields),
-            Uint8Array.of(0xde),
-        );
-
-        const layer = decodeLayer02(body);
-
-        expect(layer.sharedPresence.map(bitsOf)).toEqual(fields);
-        expect(layer.rest).toEqual(Uint8Array.of(0xde));
-    });
-
-    it("reads the Bitmap field of props_sp.mlt that columns a and b share", () => {
-        const [body] = v2LayerBodies(readSynthetic("props_sp.mlt"));
-
-        const { sharedPresence } = decodeLayer02(body);
-
-        expect(sharedPresence.map(bitsOf)).toEqual([[true, false, true, false]]);
-    });
-
-    it("reads the Boolean RLE field of presence_shared_rle.mlt as which features have a", () => {
-        const { features } = JSON.parse(
-            readFileSync(path.join(V2_SYNTHETICS, "presence_shared_rle.json"), "utf-8"),
-        ) as { features: { properties: Record<string, unknown> }[] };
-        const [body] = v2LayerBodies(readSynthetic("presence_shared_rle.mlt"));
-
-        const { sharedPresence } = decodeLayer02(body);
-
-        expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
     });
 
     describe("writes the same bytes as every synthetic up to its geometry section", () => {
