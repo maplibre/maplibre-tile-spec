@@ -22769,9 +22769,77 @@
     }
   },
   {
+    "name": "line_copy_junction_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 77,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "line_diagonal_predicted.mlt",
     "directory": "0x02",
     "bytes": 30,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "line_jump_x_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 42,
     "facets": {
       "extent": [
         "64"
@@ -32142,6 +32210,44 @@
     }
   },
   {
+    "name": "mix_mpt_empty_line_pt_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 42,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "multi-point",
+        "point"
+      ],
+      "geomLayout": [
+        "multi-lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "mix_pt_line_polyh_predicted.mlt",
     "directory": "0x02",
     "bytes": 54,
@@ -33972,6 +34078,37 @@
     }
   },
   {
+    "name": "points_run_aligned.mlt",
+    "directory": "0x02",
+    "bytes": 25,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]"
+      ],
+      "physical": [],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "poly.mlt",
     "directory": "0x02",
     "bytes": 31,
@@ -34894,6 +35031,78 @@
     }
   },
   {
+    "name": "poly_run_aligned_tri.mlt",
+    "directory": "0x02",
+    "bytes": 36,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "poly_saw_tri.mlt",
+    "directory": "0x02",
+    "bytes": 1275,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "tess-polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "poly_self_intersect.mlt",
     "directory": "0x02",
     "bytes": 30,
@@ -35081,6 +35290,41 @@
     "name": "poly_shared_wall_predicted.mlt",
     "directory": "0x02",
     "bytes": 56,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [
+        "polygons"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "poly_terrace_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 60,
     "facets": {
       "extent": [
         "64"
@@ -43674,6 +43918,42 @@
     }
   },
   {
+    "name": "z_line_cliff_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 141,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [
+        "1mm"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "z_line_flat_predicted.mlt",
     "directory": "0x02",
     "bytes": 35,
@@ -43761,6 +44041,42 @@
       ],
       "zStep": [
         "1dm"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "z_lines_scribble_predicted.mlt",
+    "directory": "0x02",
+    "bytes": 658,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [
+        "1mm"
       ],
       "heightMode": [
         "absolute"
