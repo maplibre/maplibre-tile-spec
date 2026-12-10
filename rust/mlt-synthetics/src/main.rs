@@ -17,9 +17,8 @@
 //! * `tri` - stores only the tessellation triangles, without the polygon outlines.
 //!   A v2-only layout, so a `*_tri` fixture has no v1 sibling.
 //! * `fs` - forces normally-empty streams to still be written, as the Java encoder used to do
-//! * `bp` - bit-packed integers, i.e. every value in the same number of bits.
-//!   A v2-only physical layout, so the v1 sibling of a `*_bp*` fixture, where there is one,
-//!   holds the same values as varints.
+//! * `bp` - bit-packed integers, every value in the same number of bits.
+//!   A v2-only physical layout; where a `*_bp*` fixture has a v1 sibling, it holds the same values as varints.
 //! * `sp` - shared presence, i.e. columns null on the same features share one bitfield.
 //!   A v2-only encoding, so the v1 sibling of each `*_sp*` fixture holds the same
 //!   data under a `*_same_nulls*` name instead.
@@ -949,12 +948,12 @@ fn generate_ids(w: &mut SynthWriter) {
         .no_v1()
         .ids(spec_example(), E::new(L::Delta2, PhysicalEncoder::None))
         .write(w, "ids_delta2_plain");
-    // Fills a v2 gap only: fixed-width delta words, which v2 marks with physical `01` and a byte length.
+    // Fixed-width delta words with a byte length (physical `01`), which no other v2 fixture has.
     four_p0()
         .no_v1()
         .ids(spec_example(), E::new(L::Delta, PhysicalEncoder::None))
         .write(w, "ids_delta_plain");
-    // Two whole FastPFOR blocks and a tail of 44.
+    // Two full FastPFOR blocks and 44 values in the tail.
     let squares: Vec<u32> = (0..300).map(|n| n * n).collect();
     points(squares.len())
         .no_v1()
@@ -978,7 +977,7 @@ fn generate_ids(w: &mut SynthWriter) {
         .ids(min_max(), E::varint_with(L::Delta2))
         .write(w, "ids64_minmax_delta2");
 
-    // Bit packing stores at most 32 bits per word, so a 64-bit id column can use it only below 2^32.
+    // BitPacked stores at most 32 bits per value, so these 64-bit ids stay below 2^32.
     four_p0()
         .no_v1()
         .ids(Id::u64(vec![0, u64::from(u32::MAX), 1, 9]), E::bitpacked())
@@ -2592,9 +2591,10 @@ fn generate_props_u64(w: &mut SynthWriter) {
         .write(w, "props_u64_delta_rle");
 }
 
-/// Integer columns under Delta2, which has no v1 code, so these are v2 only.
+/// Integer columns encoded with Delta2, v2 only.
 ///
-/// Parabolas keep the second differences constant, and the minmax columns make the deltas wrap at the word width.
+/// The values are parabolas, so their second differences are constant.
+/// The minmax columns make the deltas overflow and wrap.
 fn generate_props_delta2(w: &mut SynthWriter) {
     let e = E::varint_with(L::Delta2);
     let arch: Vec<i32> = (0..8).map(|n| 50 * n - 9 * n * n).collect();
@@ -2655,9 +2655,10 @@ fn generate_props_delta2(w: &mut SynthWriter) {
         .write(w, "props_u64_delta2_np");
 }
 
-/// Bit-packed integer columns, which only v2 can store.
+/// BitPacked integer columns, v2 only.
 ///
-/// A signed column zigzags its values before packing, and a 64-bit column packs them in at most 32 bits.
+/// Signed values are zigzag encoded before packing.
+/// 64-bit columns stay within 32 bits per value.
 fn generate_props_bp(w: &mut SynthWriter) {
     points(5)
         .no_v1()
