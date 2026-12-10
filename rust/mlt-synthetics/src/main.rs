@@ -1349,8 +1349,9 @@ fn generate_nested_paths(w: &mut SynthWriter) {
     // Boolean RLE stores that as a repeat run and a literal run, fewer bytes than the bitmap's ten.
     // No list sits above it, so its fields count their values off that RLE payload: `zip`'s presence runs over its 26 set bits.
     let rows = 78;
-    let addr_rows: Vec<usize> = (52..rows).collect();
-    let zip_present = |row: usize| row % 5 != 0;
+    let first_addr = 52;
+    let addr_rows: Vec<usize> = (first_addr..rows).collect();
+    let zip_present = |row: usize| !row.is_multiple_of(5);
     let cities: Vec<String> = addr_rows.iter().map(|row| format!("c{row}")).collect();
     points(rows)
         .no_v1()
@@ -1363,7 +1364,7 @@ fn generate_nested_paths(w: &mut SynthWriter) {
                     (
                         "addr",
                         StagedNode::Interior(StagedInterior::Struct(StagedStruct::new(
-                            Some((0..rows).map(|row| row >= 52).collect()),
+                            Some((0..rows).map(|row| row >= first_addr).collect()),
                             [
                                 ("city", str_leaf(None, cities.iter().map(String::as_str))),
                                 (
@@ -1410,8 +1411,8 @@ fn generate_nested_paths(w: &mut SynthWriter) {
         .write(w, "nested_list_map");
 
     // Sixteen list elements alternate between two key sets over seven fields, so the shape ids cost less than seven presence streams.
-    // Below a list the struct's fields take explicit counts from the shapes, and its struct, list and map fields take their presence from them.
-    // Feature 2 is null, so its value is built from the column's shape alone.
+    // Below a list nothing implies a count, so every field's streams carry one, and the struct, list and map fields read their presence out of the shapes.
+    // Feature 2 is null at the column level.
     let elements = 0..16;
     let even = || Some(elements.clone().map(|e| e % 2 == 0).collect::<Vec<_>>());
     let odd = || Some(elements.clone().map(|e| e % 2 == 1).collect::<Vec<_>>());
@@ -1422,23 +1423,20 @@ fn generate_nested_paths(w: &mut SynthWriter) {
         .iter()
         .flat_map(|e| (0..e % 3).map(move |j| 1000 + e * 10 + j))
         .collect();
+    let keys_of =
+        |e: i32| -> &'static [&'static str] { if e % 4 == 1 { &["de", "en"] } else { &["en"] } };
+    let map_lengths: Vec<u32> = odds
+        .iter()
+        .map(|&e| u32::try_from(keys_of(e).len()).unwrap())
+        .collect();
     let map_keys: Vec<String> = odds
         .iter()
-        .flat_map(|e| {
-            if e % 4 == 1 {
-                &["de", "en"][..]
-            } else {
-                &["en"][..]
-            }
-        })
+        .flat_map(|&e| keys_of(e))
         .map(ToString::to_string)
         .collect();
     let map_values: Vec<String> = odds
         .iter()
-        .flat_map(|e| {
-            let keys: &[&str] = if e % 4 == 1 { &["de", "en"] } else { &["en"] };
-            keys.iter().map(move |key| format!("{key}{e}"))
-        })
+        .flat_map(|&e| keys_of(e).iter().map(move |key| format!("{key}{e}")))
         .collect();
     let even_strings =
         |prefix: &str| -> Vec<String> { evens.iter().map(|e| format!("{prefix}{e}")).collect() };
@@ -1487,9 +1485,7 @@ fn generate_nested_paths(w: &mut SynthWriter) {
                             "m",
                             StagedNode::Interior(StagedInterior::Map(StagedMap::new(
                                 odd(),
-                                odds.iter()
-                                    .map(|e| if e % 4 == 1 { 2 } else { 1 })
-                                    .collect(),
+                                map_lengths,
                                 map_keys,
                                 str_leaf(None, map_values.iter().map(String::as_str)),
                             ))),
