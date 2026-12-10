@@ -2655,7 +2655,7 @@ fn generate_props_delta2(w: &mut SynthWriter) {
         .write(w, "props_u64_delta2_np");
 }
 
-/// BitPacked integer columns, v2 only.
+/// Bit-packed integer columns, v2 only.
 ///
 /// Signed values are zigzag encoded before packing.
 /// 64-bit columns stay within 32 bits per value.
