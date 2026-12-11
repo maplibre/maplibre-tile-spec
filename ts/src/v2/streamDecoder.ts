@@ -1,5 +1,5 @@
 import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
-import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
+import { PresenceCoding, skipPresence } from "../codecs/presence.ts";
 import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
 import { decodeUint32sLE } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
@@ -116,20 +116,6 @@ export type StreamHeader02 =
     | { logical: Logical02.Morton; physical: Physical02; numValues: number; morton: Morton02 }
     /** `zAxis` is `null` for `(x, y)` pairs. */
     | { logical: Logical02.Predicted; numValues: number; zAxis: ZAxis02 | null };
-
-/** The header of an integer stream, the only kind a string column's leading stream can be. */
-export type IntStreamHeader02 = Extract<
-    StreamHeader02,
-    {
-        logical:
-            | Logical02.None
-            | Logical02.Delta
-            | Logical02.Delta2
-            | Logical02.Rle
-            | Logical02.DeltaRle
-            | Logical02.BitPacked;
-    }
->;
 
 export interface Stream02 {
     header: StreamHeader02;
@@ -286,7 +272,7 @@ function readStream(
         const start = offset.get();
         const end = new IntWrapper(start);
         const coding = logical === Logical02.Bitmap ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
-        decodePresence(data, end, numValues, coding);
+        skipPresence(data, end, numValues, coding);
         byteLength = end.get() - start;
     } else if (writesByteLength) {
         byteLength = readVarint(data, offset, "byte length");
@@ -335,8 +321,7 @@ function readStream(
 
 /**
  * Decodes the payload of a 32-bit integer stream, an `Int32` one or a string column's leading stream.
- *
- * TODO: decode the other logical encodings.
+ * Only logical None is supported so far.
  */
 export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
     if (header.logical !== Logical02.None) {

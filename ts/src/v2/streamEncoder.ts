@@ -13,16 +13,22 @@ import {
     PHYSICAL_SHIFT,
     Physical02,
     rawElementBytes,
-    type IntStreamHeader02,
+    type Stream02,
     type StreamHeader02,
-    type StrLayout02,
+    type StrStream02,
     StreamFamily02,
     XYZ_BIT,
     Z_GROUND_BIT,
-} from "./stream.ts";
+} from "./streamDecoder.ts";
+import { assertUint } from "./layerHeaderEncoder.ts";
+
+const MAX_UINT32 = 0xffffffff;
+const MIN_INT64 = -(2n ** 63n);
+const MAX_INT64 = 2n ** 63n - 1n;
 
 /**
- * Writes a v2 stream: its header, then `payload` as it is.
+ * Writes a v2 stream: its header, then its payload as it is.
+ * The inverse of `decodeStream02`.
  *
  * The count is written only where it differs from `impliedCount`.
  * Logical `None` over physical `None` leaves the byte length out wherever the family allows it.
@@ -30,30 +36,33 @@ import {
  * It rejects only values its bytes cannot hold.
  * It does not check that the logical and physical encodings agree, which the decoder does.
  */
-export function encodeStream02(
-    family: StreamFamily02,
-    header: StreamHeader02,
-    payload: Uint8Array,
-    impliedCount: number | null,
-): Uint8Array {
+export function encodeStream02(stream: Stream02, family: StreamFamily02, impliedCount: number | null): Uint8Array {
+    const { header } = stream;
     const xyz = header.logical === Logical02.Predicted && header.zAxis !== null ? XYZ_BIT : 0;
-    return writeStream(family, header, payload, impliedCount, xyz);
+    return writeStream(stream, family, impliedCount, xyz);
 }
 
-/** Writes a string column's leading stream, whose extension bits hold the column's `layout`. */
-export function encodeStrStream02(
-    layout: StrLayout02,
-    header: IntStreamHeader02,
-    payload: Uint8Array,
-    impliedCount: number,
-): Uint8Array {
-    return writeStream(StreamFamily02.Int32, header, payload, impliedCount, layout);
+/** Writes a string column's leading stream, whose extension bits hold the column's layout. The inverse of `decodeStrStream02`. */
+export function encodeStrStream02(stream: StrStream02, impliedCount: number): Uint8Array {
+    return writeStream(stream, StreamFamily02.Int32, impliedCount, stream.layout);
+}
+
+/** Writes `values` as a logical `None` stream of 32-bit words. The inverse of `decodeU32Stream02`. */
+export function encodeU32Stream02(values: Uint32Array, physical: Physical02): Stream02 {
+    let payload: Uint8Array;
+    if (physical === Physical02.None) {
+        payload = encodeUint32sLE(values);
+    } else if (physical === Physical02.VarInt) {
+        payload = encodeVarintInt32(values);
+    } else {
+        payload = encodeFastPfor128(values);
+    }
+    return { header: { logical: Logical02.None, physical, numValues: values.length }, payload };
 }
 
 function writeStream(
+    { header, payload }: Stream02,
     family: StreamFamily02,
-    header: StreamHeader02,
-    payload: Uint8Array,
     impliedCount: number | null,
     extension: number,
 ): Uint8Array {
@@ -61,6 +70,7 @@ function writeStream(
     if (code < 0) {
         throw new Error(`The ${StreamFamily02[family]} family has no ${Logical02[header.logical]} encoding`);
     }
+    assertUint("Value count", header.numValues, MAX_UINT32);
     const isBlob = family === StreamFamily02.Bytes;
     if (isBlob && header.numValues !== payload.length) {
         throw new Error(`A byte blob counts its ${payload.length} bytes, not ${header.numValues} values`);
@@ -92,6 +102,7 @@ function writeStream(
         counts.push(header.numValues);
     }
     if (!omitsByteLength) {
+        assertUint("Byte length", payload.length, MAX_UINT32);
         counts.push(payload.length);
     }
     return concatenateBuffers(
@@ -102,25 +113,13 @@ function writeStream(
     );
 }
 
-/** Writes `values` as a logical `None` stream of the `Int32` family. */
-export function encodeU32Stream02(values: Uint32Array, physical: Physical02, impliedCount: number | null): Uint8Array {
-    let payload: Uint8Array;
-    if (physical === Physical02.None) {
-        payload = encodeUint32sLE(values);
-    } else if (physical === Physical02.VarInt) {
-        payload = encodeVarintInt32(values);
-    } else {
-        payload = encodeFastPfor128(values);
-    }
-    const header: StreamHeader02 = { logical: Logical02.None, physical, numValues: values.length };
-    return encodeStream02(StreamFamily02.Int32, header, payload, impliedCount);
-}
-
 function encodeParameters(header: StreamHeader02): Uint8Array {
     if (header.logical === Logical02.Alp) {
         const { e, f, base } = header.alp;
-        if (!(e >= 0 && e <= MAX_ALP_EXPONENT && f >= 0 && f <= e)) {
-            throw new Error(`ALP cannot encode e = ${e} and f = ${f}: it needs 0 <= f <= e <= ${MAX_ALP_EXPONENT}`);
+        assertUint("ALP e", e, MAX_ALP_EXPONENT);
+        assertUint("ALP f", f, e);
+        if (base < MIN_INT64 || base > MAX_INT64) {
+            throw new Error(`ALP base ${base} does not fit in 64 signed bits`);
         }
         const scale = (e * (e + 1)) / 2 + f;
         return concatenateBuffers(
@@ -129,7 +128,10 @@ function encodeParameters(header: StreamHeader02): Uint8Array {
         );
     }
     if (header.logical === Logical02.Morton) {
-        return encodeVarintInt32(Uint32Array.of(header.morton.bits, header.morton.shift));
+        const { bits, shift } = header.morton;
+        assertUint("Morton bits", bits, MAX_UINT32);
+        assertUint("Morton shift", shift, MAX_UINT32);
+        return encodeVarintInt32(Uint32Array.of(bits, shift));
     }
     if (header.logical === Logical02.Predicted && header.zAxis !== null) {
         const { zStep, ground } = header.zAxis;

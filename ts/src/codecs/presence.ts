@@ -24,22 +24,41 @@ export function decodePresence(
     count: number,
     coding: PresenceCoding,
 ): BitVector {
-    const total = Math.ceil(count / 8);
     const start = offset.get();
     if (coding === PresenceCoding.Bitmap) {
-        if (start + total > buffer.length) {
-            throw new Error(
-                `A bitmap of ${count} bits needs ${total} bytes, but only ${buffer.length - start} are left`,
-            );
-        }
-        offset.add(total);
-        return new BitVector(buffer.subarray(start, start + total), count);
+        skipBitmap(buffer, offset, count);
+        return new BitVector(buffer.subarray(start, offset.get()), count);
     }
+    const bytes = new Uint8Array(Math.ceil(count / 8));
+    walkByteRle(buffer, offset, count, bytes);
+    return new BitVector(bytes, count);
+}
 
+/** Move `offset` past `count` bits stored in `coding`, checking them as {@link decodePresence} does without expanding them. */
+export function skipPresence(buffer: Uint8Array, offset: IntWrapper, count: number, coding: PresenceCoding): void {
+    if (coding === PresenceCoding.Bitmap) {
+        skipBitmap(buffer, offset, count);
+    } else {
+        walkByteRle(buffer, offset, count, null);
+    }
+}
+
+function skipBitmap(buffer: Uint8Array, offset: IntWrapper, count: number): void {
+    const total = Math.ceil(count / 8);
+    const start = offset.get();
+    if (start + total > buffer.length) {
+        throw new Error(`A bitmap of ${count} bits needs ${total} bytes, but only ${buffer.length - start} are left`);
+    }
+    offset.add(total);
+}
+
+/** Walks the Boolean RLE runs of `count` bits, writing the bitmap bytes into `out` unless it is `null`. */
+function walkByteRle(buffer: Uint8Array, offset: IntWrapper, count: number, out: Uint8Array | null): void {
+    const total = Math.ceil(count / 8);
+    const start = offset.get();
     if (total > (buffer.length - start) * MAX_BYTES_PER_PAYLOAD_BYTE) {
         throw new Error(`Boolean RLE of ${count} bits ends before all ${total} bytes are produced`);
     }
-    const bytes = new Uint8Array(total);
     let pos = start;
     let produced = 0;
     while (produced < total) {
@@ -55,7 +74,8 @@ export function decodePresence(
             if (produced + copies > total) {
                 throw new Error(`Boolean RLE has a run past the ${total} bytes of its ${count} bits`);
             }
-            bytes.fill(buffer[pos++], produced, produced + copies);
+            out?.fill(buffer[pos], produced, produced + copies);
+            pos++;
             produced += copies;
         } else {
             const length = 256 - control;
@@ -65,13 +85,12 @@ export function decodePresence(
             if (produced + length > total) {
                 throw new Error(`Boolean RLE has a run past the ${total} bytes of its ${count} bits`);
             }
-            bytes.set(buffer.subarray(pos, pos + length), produced);
+            out?.set(buffer.subarray(pos, pos + length), produced);
             pos += length;
             produced += length;
         }
     }
     offset.set(pos);
-    return new BitVector(bytes, count);
 }
 
 /** `bits` stored in `coding`. */

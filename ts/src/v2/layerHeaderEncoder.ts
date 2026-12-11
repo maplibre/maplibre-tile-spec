@@ -84,7 +84,7 @@ export function encodeLayerHeader02(
     );
 }
 
-function assertUint(what: string, value: number, max: number): void {
+export function assertUint(what: string, value: number, max: number): void {
     if (!Number.isInteger(value) || value < 0 || value > max) {
         throw new Error(`${what} ${value} is not an integer in 0..${max}`);
     }
