@@ -23,8 +23,7 @@ final class MltEncoderOptions {
     DELTA2(mlt_ffi_h::MltEncoderOptions_set_allow_delta2),
     PRESENCE_RLE(mlt_ffi_h::MltEncoderOptions_set_allow_presence_rle),
     FLOAT_ALP(mlt_ffi_h::MltEncoderOptions_set_allow_float_alp),
-    PACKED_DICT_CODES(mlt_ffi_h::MltEncoderOptions_set_allow_packed_dict_codes),
-    ROW_SHAPES(mlt_ffi_h::MltEncoderOptions_set_allow_row_shapes);
+    PACKED_DICT_CODES(mlt_ffi_h::MltEncoderOptions_set_allow_packed_dict_codes);
 
     private final BiConsumer<MemorySegment, Boolean> setter;
 
