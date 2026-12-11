@@ -102,11 +102,6 @@ public:
      */
     inline void set_allow_packed_dict_codes(bool enabled);
 
-    /**
-     * v2 only: let a nested struct or map code its row shapes instead of per-field presence.
-     */
-    inline void set_allow_row_shapes(bool enabled);
-
     inline const diplomat::capi::MltEncoderOptions* AsFFI() const;
     inline diplomat::capi::MltEncoderOptions* AsFFI();
     inline static const MltEncoderOptions* FromFFI(const diplomat::capi::MltEncoderOptions* ptr);
