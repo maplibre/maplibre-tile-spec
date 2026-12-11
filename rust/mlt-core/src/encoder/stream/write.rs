@@ -60,8 +60,10 @@ pub(crate) fn write_stream_payload(
 
 pub(crate) trait PhysicalIntStreamKind {
     type Value: Into<u64> + NoUninit + PrimInt + WrappingSub;
+
+    /// Whether `kind`'s `FastPFOR` variant has a form for these words.
     #[cfg(feature = "full-encoding")]
-    const FASTPFOR_ALLOWED: bool;
+    fn fastpfor_codes(kind: FastPForKind) -> bool;
 
     #[cfg(target_endian = "little")]
     fn none<'a>(_physical: &'a mut PhysicalCodecs, values: &'a [Self::Value]) -> &'a [u8] {
@@ -124,6 +126,15 @@ impl PhysicalCodecs {
                 #[cfg(feature = "unstable-v2")]
                 FastPForKind::Block128Le => self.fastpfor128.encode(values, &mut self.u32_tmp)?,
             }
+        }
+        Ok(cast_slice(&self.u32_tmp))
+    }
+
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
+    pub(crate) fn fastpfor_u64(&mut self, values: &[u64]) -> MltResult<&[u8]> {
+        self.u32_tmp.clear();
+        if !values.is_empty() {
+            self.fastpfor128_u64.encode(values, &mut self.u32_tmp)?;
         }
         Ok(cast_slice(&self.u32_tmp))
     }
@@ -196,14 +207,12 @@ impl PhysicalCodecs {
                 })?;
             }
         }
-        // `FASTPFOR_ALLOWED` is the type-level capability: FastPFOR only supports u32.
         // `fastpfor` is the caller's runtime preference, already resolved to this layer's codec.
         // v2's interleaved RLE is a varint pair stream, so it admits no other physical encoding.
-        // All three must hold to try FastPFOR.
         #[cfg(feature = "full-encoding")]
-        if P::FASTPFOR_ALLOWED
-            && !logical.scans_to_end()
+        if !logical.scans_to_end()
             && let Some(pe @ PE::FastPFor(kind)) = fastpfor
+            && P::fastpfor_codes(kind)
         {
             alt.with(|enc| {
                 let meta = StreamMeta::new2(stream_type, logical, pe, values.len())?;
@@ -219,8 +228,11 @@ impl PhysicalCodecs {
 
 impl PhysicalIntStreamKind for [u32] {
     type Value = u32;
+
     #[cfg(feature = "full-encoding")]
-    const FASTPFOR_ALLOWED: bool = true;
+    fn fastpfor_codes(_kind: FastPForKind) -> bool {
+        true
+    }
 
     #[cfg(feature = "full-encoding")]
     fn fastpfor<'a>(
@@ -234,16 +246,27 @@ impl PhysicalIntStreamKind for [u32] {
 
 impl PhysicalIntStreamKind for [u64] {
     type Value = u64;
-    #[cfg(feature = "full-encoding")]
-    const FASTPFOR_ALLOWED: bool = false;
 
     #[cfg(feature = "full-encoding")]
+    fn fastpfor_codes(kind: FastPForKind) -> bool {
+        kind != FastPForKind::Block256Be
+    }
+
+    #[cfg(feature = "full-encoding")]
+    #[cfg_attr(
+        not(feature = "unstable-v2"),
+        expect(unused_variables, reason = "only v2 has a FastPFOR of u64 to encode")
+    )]
     fn fastpfor<'a>(
-        _physical: &'a mut PhysicalCodecs,
-        _kind: FastPForKind,
-        _values: &'a [Self::Value],
+        physical: &'a mut PhysicalCodecs,
+        kind: FastPForKind,
+        values: &'a [Self::Value],
     ) -> MltResult<&'a [u8]> {
-        Err(UnsupportedPhysicalEncoding("FastPFOR on u64"))?
+        match kind {
+            FastPForKind::Block256Be => Err(UnsupportedPhysicalEncoding("v1 FastPFOR of u64"))?,
+            #[cfg(feature = "unstable-v2")]
+            FastPForKind::Block128Le => physical.fastpfor_u64(values),
+        }
     }
 }
 

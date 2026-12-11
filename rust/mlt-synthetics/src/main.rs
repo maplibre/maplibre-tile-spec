@@ -975,6 +975,13 @@ fn generate_ids(w: &mut SynthWriter) {
         .no_v1()
         .ids(squares64(), E::new(L::Delta2, PhysicalEncoder::None))
         .write(w, "ids64_delta2_plain");
+    points(300)
+        .no_v1()
+        .ids(
+            Id::u64((0..300).map(|n| 9_234_567_890 + 7 * n * n).collect()),
+            E::fastpfor(),
+        )
+        .write(w, "ids64_fpf");
     four_p0()
         .no_v1()
         .ids(min_max(), E::varint_with(L::Delta2))
@@ -1496,6 +1503,7 @@ fn generate_properties(w: &mut SynthWriter) {
     generate_props_u64(w);
     generate_props_delta2(w);
     generate_props_bp(w);
+    generate_props_fpf64(w);
     generate_float_codecs(w);
     generate_props_str(w);
     generate_shared_presence(w);
@@ -2644,6 +2652,86 @@ fn generate_props_bp(w: &mut SynthWriter) {
             P::u64("val", vec![0, 1, 70_000, 131_071, 5]),
         )
         .write(w, "props_u64_bp_np");
+}
+
+/// `FastPFOR` over 64-bit words, v2 only: v1 has no `FastPFOR` of 64-bit values.
+///
+/// Each fixture reaches a branch the 32-bit form does not have.
+fn generate_props_fpf64(w: &mut SynthWriter) {
+    points(256)
+        .no_v1()
+        .add_prop(
+            E::fastpfor(),
+            P::u64(
+                "val",
+                (0..256)
+                    .map(|n| if n < 128 { (1 << 39) | n } else { u64::MAX - n })
+                    .collect(),
+            ),
+        )
+        .write(w, "props_u64_fpf_wide_np");
+    points(128)
+        .no_v1()
+        .add_prop(
+            E::fastpfor(),
+            P::u64(
+                "val",
+                (0..128)
+                    .map(|n| match n {
+                        5 | 64 | 127 => (1 << 50) + n,
+                        9 | 70 => (1 << 20) + n,
+                        _ => n % 8,
+                    })
+                    .collect(),
+            ),
+        )
+        .write(w, "props_u64_fpf_exceptions_np");
+    points(1024)
+        .no_v1()
+        .add_prop(
+            E::fastpfor(),
+            P::u64(
+                "val",
+                (0..1024)
+                    .map(|n| {
+                        if n % 128 < 20 {
+                            (1 << 40) + n * 0x1_0001
+                        } else {
+                            n & 3
+                        }
+                    })
+                    .collect(),
+            ),
+        )
+        .write(w, "props_u64_fpf_exception_array_np");
+    points(10)
+        .no_v1()
+        .add_prop(
+            E::fastpfor(),
+            P::u64(
+                "val",
+                (0..10)
+                    .map(|n| if n == 9 { u64::MAX } else { 1 << (7 * n) })
+                    .collect(),
+            ),
+        )
+        .write(w, "props_u64_fpf_tail_np");
+    let swings = || {
+        (0..300)
+            .map(|n: i64| if n % 2 == 0 { n << 34 } else { -(n << 34) })
+            .collect()
+    };
+    points(300)
+        .no_v1()
+        .add_prop(E::delta_fastpfor(), P::i64("val", swings()))
+        .write(w, "props_i64_delta_fpf_np");
+    points(300)
+        .no_v1()
+        .add_prop(
+            E::new(L::Delta2, PhysicalEncoder::FastPFOR),
+            P::i64("val", swings()),
+        )
+        .write(w, "props_i64_delta2_fpf_np");
 }
 
 /// Raw v1 float columns, and the same kind of data under the v2-only ALP encoding, pinned.

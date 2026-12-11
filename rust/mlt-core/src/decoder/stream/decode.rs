@@ -199,7 +199,6 @@ impl<'a> RawStream<'a> {
     /// Physically decode the stream into `buf` as `T` (`u32` or `u64`) values.
     ///
     /// `buf` is cleared first. The caller decides whether the result is charged to `dec`.
-    /// `FastPFOR` is `u32`-only; decoding a `u64` `FastPFOR` stream returns an error.
     pub fn decode_bits<T: PhysicalWord>(
         &self,
         buf: &mut Vec<T>,

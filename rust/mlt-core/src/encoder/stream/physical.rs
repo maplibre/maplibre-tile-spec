@@ -8,7 +8,7 @@ pub enum PhysicalEncoder {
     VarInt,
     /// Preferred, tends to produce the best compression ratio and decoding performance.
     ///
-    /// Does not support u64/i64 integers
+    /// v1 has no `FastPFOR` of 64-bit integers.
     #[cfg(feature = "full-encoding")]
     FastPFOR,
     /// Every value in the same number of bits, which a leading width byte names.
