@@ -5,6 +5,7 @@ import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import {
     decodeStream02,
+    decodeStrStream02,
     decodeU32Stream02,
     Logical02,
     Physical02,
@@ -108,8 +109,9 @@ describe("v2 stream headers", () => {
     it("reads the five streams of the props_str_fsst_dict.mlt string column", () => {
         const data = readSynthetic("props_str_fsst_dict.mlt");
         const offset = new IntWrapper(0x1b);
-        expect(decodeStream02(data, offset, StreamFamily02.Str, 2)).toEqual({
-            header: { logical: Logical02.Rle, physical: null, numValues: 2, strLayout: StrLayout02.FsstDict },
+        expect(decodeStrStream02(data, offset, 2)).toEqual({
+            layout: StrLayout02.FsstDict,
+            header: { logical: Logical02.Rle, numValues: 2 },
             payload: Uint8Array.of(0x02, 0x00),
         });
         expect(decodeStream02(data, offset, StreamFamily02.Int32, 2)).toEqual({
@@ -162,7 +164,7 @@ describe("v2 stream headers", () => {
             payload: Uint8Array.of(0x00, ...new Array(15).fill(0x40)),
         });
         expect(decodeStream02(data, offset, StreamFamily02.Int32, 16)).toEqual({
-            header: { logical: Logical02.DeltaRle, physical: null, numValues: 16 },
+            header: { logical: Logical02.DeltaRle, numValues: 16 },
             payload: Uint8Array.of(0x01, 0x00, 0x0f, 0x02),
         });
     });
@@ -172,7 +174,6 @@ describe("v2 stream headers", () => {
         expect(stream).toEqual({
             header: {
                 logical: Logical02.Predicted,
-                physical: null,
                 numValues: 1,
                 zAxis: { zStep: -1, ground: false },
             },
@@ -183,14 +184,14 @@ describe("v2 stream headers", () => {
     it("reads the bitmap of prop_bool.mlt without a byte length", () => {
         const stream = decodeStream02(readSynthetic("prop_bool.mlt"), new IntWrapper(0x19), StreamFamily02.Bool, 1);
         expect(stream).toEqual({
-            header: { logical: Logical02.Bitmap, physical: null, numValues: 1 },
+            header: { logical: Logical02.Bitmap, numValues: 1 },
             payload: Uint8Array.of(0x01),
         });
     });
 
     it("round-trips Boolean RLE with an explicit count", () => {
         const payload = encodePresence(new Array(100).fill(true), PresenceCoding.ByteRle);
-        const header: StreamHeader02 = { logical: Logical02.BooleanRle, physical: null, numValues: 100 };
+        const header: StreamHeader02 = { logical: Logical02.BooleanRle, numValues: 100 };
         const bytes = encodeStream02(StreamFamily02.Bool, header, payload, 3);
         expect(bytes[0]).toBe(0x90);
         expect(decodeAll(bytes, StreamFamily02.Bool, 3)).toEqual({ header, payload });
@@ -199,7 +200,6 @@ describe("v2 stream headers", () => {
     it("round-trips Predicted vertices with a ground z axis", () => {
         const header: StreamHeader02 = {
             logical: Logical02.Predicted,
-            physical: null,
             numValues: 2,
             zAxis: { zStep: 4, ground: true },
         };
@@ -243,7 +243,7 @@ describe("v2 stream headers", () => {
     });
 
     it("round-trips a front-coded byte blob, whose count is its byte length", () => {
-        const header: StreamHeader02 = { logical: Logical02.FrontCoded, physical: Physical02.None, numValues: 3 };
+        const header: StreamHeader02 = { logical: Logical02.FrontCoded, numValues: 3 };
         const payload = Uint8Array.of(0x61, 0x62, 0x63);
         const bytes = encodeStream02(StreamFamily02.Bytes, header, payload, null);
         expect(bytes).toEqual(Uint8Array.of(0x14, 0x03, 0x61, 0x62, 0x63));
@@ -421,7 +421,6 @@ describe("v2 stream headers", () => {
     it("refuses to write a z step of 10^5 m", () => {
         const header: StreamHeader02 = {
             logical: Logical02.Predicted,
-            physical: null,
             numValues: 0,
             zAxis: { zStep: 5, ground: false },
         };

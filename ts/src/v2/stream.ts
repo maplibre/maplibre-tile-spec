@@ -11,8 +11,6 @@ import IntWrapper from "../decoding/intWrapper.ts";
 export enum StreamFamily02 {
     Int32,
     Int64,
-    /** A string column's leading stream, an `Int32` stream whose extension bits name the column's layout. */
-    Str,
     Bool,
     Float32,
     Float64,
@@ -49,7 +47,6 @@ const INT_MEMBERS = [
 export const FAMILY_MEMBERS: Record<StreamFamily02, readonly Logical02[]> = {
     [StreamFamily02.Int32]: INT_MEMBERS,
     [StreamFamily02.Int64]: INT_MEMBERS,
-    [StreamFamily02.Str]: INT_MEMBERS,
     [StreamFamily02.Bool]: [Logical02.Bitmap, Logical02.BooleanRle],
     [StreamFamily02.Float32]: [Logical02.None, Logical02.Alp],
     [StreamFamily02.Float64]: [Logical02.None, Logical02.Alp],
@@ -100,19 +97,39 @@ export interface Morton02 {
     shift: number;
 }
 
-export interface StreamHeader02 {
-    logical: Logical02;
-    /** `null` for an encoding that defines its own payload layout: RLE, DeltaRLE, BitPacked, Predicted and the Bool codings. */
-    physical: Physical02 | null;
-    /** The decoded element count, which is the byte length for a byte blob. */
-    numValues: number;
-    /** Only on a `Str` stream. */
-    strLayout?: StrLayout02;
-    /** Only on a vertex stream of `(x, y, z)` triples. */
-    zAxis?: ZAxis02;
-    alp?: Alp02;
-    morton?: Morton02;
-}
+/**
+ * A stream header, with the fields its logical encoding has.
+ * `numValues` is the decoded element count, which is the byte length for a byte blob.
+ */
+export type StreamHeader02 =
+    | {
+          logical: Logical02.None | Logical02.Delta | Logical02.Delta2;
+          physical: Physical02;
+          numValues: number;
+      }
+    | {
+          logical: Logical02.Rle | Logical02.DeltaRle | Logical02.BitPacked;
+          numValues: number;
+      }
+    | { logical: Logical02.Bitmap | Logical02.BooleanRle | Logical02.FrontCoded; numValues: number }
+    | { logical: Logical02.Alp; physical: Physical02; numValues: number; alp: Alp02 }
+    | { logical: Logical02.Morton; physical: Physical02; numValues: number; morton: Morton02 }
+    /** `zAxis` is `null` for `(x, y)` pairs. */
+    | { logical: Logical02.Predicted; numValues: number; zAxis: ZAxis02 | null };
+
+/** The header of an integer stream, the only kind a string column's leading stream can be. */
+export type IntStreamHeader02 = Extract<
+    StreamHeader02,
+    {
+        logical:
+            | Logical02.None
+            | Logical02.Delta
+            | Logical02.Delta2
+            | Logical02.Rle
+            | Logical02.DeltaRle
+            | Logical02.BitPacked;
+    }
+>;
 
 export interface Stream02 {
     header: StreamHeader02;
@@ -120,9 +137,15 @@ export interface Stream02 {
     payload: Uint8Array;
 }
 
+/** A string column's leading stream, whose extension bits name the column's layout. */
+export interface StrStream02 extends Stream02 {
+    layout: StrLayout02;
+}
+
 export const EXPLICIT_COUNT_BIT = 0x80;
 export const LOGICAL_SHIFT = 4;
 export const PHYSICAL_SHIFT = 2;
+const EXTENSION_MASK = 0x3;
 export const XYZ_BIT = 0x1;
 export const MAX_ALP_EXPONENT = 18;
 const MAX_MORTON_BITS = 16;
@@ -163,10 +186,27 @@ export function decodeStream02(
     family: StreamFamily02,
     impliedCount: number | null,
 ): Stream02 {
+    return readStream(data, offset, family, impliedCount, false);
+}
+
+/** Reads a string column's leading stream, an `Int32` stream whose extension bits name the column's layout. */
+export function decodeStrStream02(data: Uint8Array, offset: IntWrapper, impliedCount: number): StrStream02 {
+    const start = offset.get();
+    const stream = readStream(data, offset, StreamFamily02.Int32, impliedCount, true);
+    return { layout: data[start] & EXTENSION_MASK, ...stream };
+}
+
+function readStream(
+    data: Uint8Array,
+    offset: IntWrapper,
+    family: StreamFamily02,
+    impliedCount: number | null,
+    hasStrLayout: boolean,
+): Stream02 {
     const encodingByte = readU8(data, offset, "encoding byte");
     const code = (encodingByte >> LOGICAL_SHIFT) & 0x7;
     const physicalBits = (encodingByte >> PHYSICAL_SHIFT) & 0x3;
-    const extension = encodingByte & 0x3;
+    const extension = encodingByte & EXTENSION_MASK;
     const explicitCount = (encodingByte & EXPLICIT_COUNT_BIT) !== 0;
 
     const logical = FAMILY_MEMBERS[family][code];
@@ -176,18 +216,14 @@ export function decodeStream02(
             `has logical code ${code}, which the ${StreamFamily02[family]} family does not assign`,
         );
     }
-    const header: StreamHeader02 = { logical, physical: null, numValues: 0 };
-
-    if (family === StreamFamily02.Str) {
-        header.strLayout = extension;
-    } else if (family === StreamFamily02.Vertex && extension === XYZ_BIT) {
-        if (logical === Logical02.Morton) {
-            throw encodingByteError(
-                encodingByte,
-                "marks Morton vertices as (x, y, z) triples, but a Morton code spans only x and y",
-            );
-        }
-    } else if (extension !== 0) {
+    const xyz = family === StreamFamily02.Vertex && extension === XYZ_BIT;
+    if (xyz && logical === Logical02.Morton) {
+        throw encodingByteError(
+            encodingByte,
+            "marks Morton vertices as (x, y, z) triples, but a Morton code spans only x and y",
+        );
+    }
+    if (extension !== 0 && !hasStrLayout && !xyz) {
         throw encodingByteError(
             encodingByte,
             `has extension bits ${bits2(extension)}, which the ${StreamFamily02[family]} family does not assign`,
@@ -202,7 +238,6 @@ export function decodeStream02(
                 `has physical field ${bits2(physicalBits)}, but a byte blob always has 0b01`,
             );
         }
-        header.physical = Physical02.None;
     } else if (ownsPayloadLayout(logical)) {
         if (physicalBits !== PHYSICAL_NO_LENGTH) {
             throw encodingByteError(
@@ -218,7 +253,6 @@ export function decodeStream02(
                 `has physical field ${bits2(physicalBits)}, which only logical None may use`,
             );
         }
-        header.physical = Physical02.None;
         writesByteLength = false;
     } else if (
         logical === Logical02.None &&
@@ -229,10 +263,9 @@ export function decodeStream02(
             encodingByte,
             `has physical field ${bits2(physicalBits)}, which is unassigned for raw ${StreamFamily02[family]} values`,
         );
-    } else {
-        header.physical = physicalBits;
     }
 
+    let numValues = 0;
     if (explicitCount) {
         if (family === StreamFamily02.Bytes) {
             throw encodingByteError(
@@ -240,12 +273,12 @@ export function decodeStream02(
                 "sets the explicit count bit on a byte blob, whose count is its byte length",
             );
         }
-        header.numValues = readVarint(data, offset, "value count");
+        numValues = readVarint(data, offset, "value count");
     } else if (family !== StreamFamily02.Bytes) {
         if (impliedCount === null) {
             throw encodingByteError(encodingByte, "has no explicit count, and the stream's position implies none");
         }
-        header.numValues = impliedCount;
+        numValues = impliedCount;
     }
 
     let byteLength: number;
@@ -253,23 +286,42 @@ export function decodeStream02(
         const start = offset.get();
         const end = new IntWrapper(start);
         const coding = logical === Logical02.Bitmap ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
-        decodePresence(data, end, header.numValues, coding);
+        decodePresence(data, end, numValues, coding);
         byteLength = end.get() - start;
     } else if (writesByteLength) {
         byteLength = readVarint(data, offset, "byte length");
     } else {
-        byteLength = header.numValues * rawElementBytes(family);
+        byteLength = numValues * rawElementBytes(family);
     }
     if (family === StreamFamily02.Bytes) {
-        header.numValues = byteLength;
+        numValues = byteLength;
     }
 
-    if (logical === Logical02.Alp) {
-        header.alp = readAlp(data, offset);
-    } else if (logical === Logical02.Morton) {
-        header.morton = readMorton(data, offset);
-    } else if (family === StreamFamily02.Vertex && extension === XYZ_BIT) {
-        header.zAxis = readZAxis(data, offset);
+    const physical: Physical02 = physicalBits === PHYSICAL_NO_LENGTH ? Physical02.None : physicalBits;
+    let header: StreamHeader02;
+    switch (logical) {
+        case Logical02.None:
+        case Logical02.Delta:
+        case Logical02.Delta2:
+            header = { logical, physical, numValues };
+            break;
+        case Logical02.Rle:
+        case Logical02.DeltaRle:
+        case Logical02.BitPacked:
+        case Logical02.Bitmap:
+        case Logical02.BooleanRle:
+        case Logical02.FrontCoded:
+            header = { logical, numValues };
+            break;
+        case Logical02.Alp:
+            header = { logical, physical, numValues, alp: readAlp(data, offset) };
+            break;
+        case Logical02.Morton:
+            header = { logical, physical, numValues, morton: readMorton(data, offset) };
+            break;
+        case Logical02.Predicted:
+            header = { logical, numValues, zAxis: xyz ? readZAxis(data, offset) : null };
+            break;
     }
 
     const start = offset.get();
@@ -282,15 +334,15 @@ export function decodeStream02(
 }
 
 /**
- * Decodes the payload of a 32-bit integer stream, an `Int32` or `Str` one.
+ * Decodes the payload of a 32-bit integer stream, an `Int32` one or a string column's leading stream.
  *
  * TODO: decode the other logical encodings.
  */
 export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
-    const { logical, physical, numValues } = header;
-    if (logical !== Logical02.None) {
-        throw new Error(`Decoding a ${Logical02[logical]} stream is not supported yet`);
+    if (header.logical !== Logical02.None) {
+        throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
     }
+    const { physical, numValues } = header;
     if (physical === Physical02.FastPfor128) {
         return decodeFastPfor128(payload, numValues, payload.length, new IntWrapper(0));
     }

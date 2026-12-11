@@ -13,7 +13,9 @@ import {
     PHYSICAL_SHIFT,
     Physical02,
     rawElementBytes,
+    type IntStreamHeader02,
     type StreamHeader02,
+    type StrLayout02,
     StreamFamily02,
     XYZ_BIT,
     Z_GROUND_BIT,
@@ -34,6 +36,27 @@ export function encodeStream02(
     payload: Uint8Array,
     impliedCount: number | null,
 ): Uint8Array {
+    const xyz = header.logical === Logical02.Predicted && header.zAxis !== null ? XYZ_BIT : 0;
+    return writeStream(family, header, payload, impliedCount, xyz);
+}
+
+/** Writes a string column's leading stream, whose extension bits hold the column's `layout`. */
+export function encodeStrStream02(
+    layout: StrLayout02,
+    header: IntStreamHeader02,
+    payload: Uint8Array,
+    impliedCount: number,
+): Uint8Array {
+    return writeStream(StreamFamily02.Int32, header, payload, impliedCount, layout);
+}
+
+function writeStream(
+    family: StreamFamily02,
+    header: StreamHeader02,
+    payload: Uint8Array,
+    impliedCount: number | null,
+    extension: number,
+): Uint8Array {
     const code = FAMILY_MEMBERS[family].indexOf(header.logical);
     if (code < 0) {
         throw new Error(`The ${StreamFamily02[family]} family has no ${Logical02[header.logical]} encoding`);
@@ -52,8 +75,12 @@ export function encodeStream02(
     const omitsByteLength = rawWithoutLength || family === StreamFamily02.Bool;
     const explicitCount = !isBlob && header.numValues !== impliedCount;
 
-    const physicalBits = rawWithoutLength ? 0b00 : (header.physical ?? 0b00);
-    const extension = (header.strLayout ?? 0) | (header.zAxis ? XYZ_BIT : 0);
+    let physicalBits = 0b00;
+    if (isBlob) {
+        physicalBits = Physical02.None;
+    } else if ("physical" in header && !rawWithoutLength) {
+        physicalBits = header.physical;
+    }
     const encodingByte =
         (explicitCount ? EXPLICIT_COUNT_BIT : 0) |
         (code << LOGICAL_SHIFT) |
@@ -89,29 +116,27 @@ export function encodeU32Stream02(values: Uint32Array, physical: Physical02, imp
     return encodeStream02(StreamFamily02.Int32, header, payload, impliedCount);
 }
 
-function encodeParameters({ alp, morton, zAxis }: StreamHeader02): Uint8Array {
-    if (alp) {
-        if (!(alp.e >= 0 && alp.e <= MAX_ALP_EXPONENT && alp.f >= 0 && alp.f <= alp.e)) {
-            throw new Error(
-                `ALP cannot encode e = ${alp.e} and f = ${alp.f}: it needs 0 <= f <= e <= ${MAX_ALP_EXPONENT}`,
-            );
+function encodeParameters(header: StreamHeader02): Uint8Array {
+    if (header.logical === Logical02.Alp) {
+        const { e, f, base } = header.alp;
+        if (!(e >= 0 && e <= MAX_ALP_EXPONENT && f >= 0 && f <= e)) {
+            throw new Error(`ALP cannot encode e = ${e} and f = ${f}: it needs 0 <= f <= e <= ${MAX_ALP_EXPONENT}`);
         }
-        const scale = (alp.e * (alp.e + 1)) / 2 + alp.f;
+        const scale = (e * (e + 1)) / 2 + f;
         return concatenateBuffers(
             Uint8Array.of(scale),
-            encodeVarintInt64(BigUint64Array.of(encodeZigZagInt64Value(alp.base))),
+            encodeVarintInt64(BigUint64Array.of(encodeZigZagInt64Value(base))),
         );
     }
-    if (morton) {
-        return encodeVarintInt32(Uint32Array.of(morton.bits, morton.shift));
+    if (header.logical === Logical02.Morton) {
+        return encodeVarintInt32(Uint32Array.of(header.morton.bits, header.morton.shift));
     }
-    if (zAxis) {
-        if (!(Number.isInteger(zAxis.zStep) && zAxis.zStep >= MIN_Z_STEP && zAxis.zStep <= MAX_Z_STEP)) {
-            throw new Error(
-                `A z axis cannot encode the step 10^${zAxis.zStep} m: it holds ${MIN_Z_STEP}..${MAX_Z_STEP}`,
-            );
+    if (header.logical === Logical02.Predicted && header.zAxis !== null) {
+        const { zStep, ground } = header.zAxis;
+        if (!(Number.isInteger(zStep) && zStep >= MIN_Z_STEP && zStep <= MAX_Z_STEP)) {
+            throw new Error(`A z axis cannot encode the step 10^${zStep} m: it holds ${MIN_Z_STEP}..${MAX_Z_STEP}`);
         }
-        return Uint8Array.of((zAxis.zStep - MIN_Z_STEP) | (zAxis.ground ? Z_GROUND_BIT : 0));
+        return Uint8Array.of((zStep - MIN_Z_STEP) | (ground ? Z_GROUND_BIT : 0));
     }
     return new Uint8Array();
 }
