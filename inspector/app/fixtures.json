@@ -37712,9 +37712,9 @@
     }
   },
   {
-    "name": "nested_list_struct_shapes.mlt",
+    "name": "nested_list_struct_interiors.mlt",
     "directory": "0x02",
-    "bytes": 348,
+    "bytes": 380,
     "facets": {
       "extent": [
         "64"
@@ -37739,7 +37739,8 @@
         "data",
         "data[vertex]",
         "length[nested]",
-        "length[var-binary]"
+        "length[var-binary]",
+        "present"
       ],
       "physical": [
         "varint"
@@ -37750,9 +37751,9 @@
     }
   },
   {
-    "name": "nested_map_shapes.mlt",
+    "name": "nested_map.mlt",
     "directory": "0x02",
-    "bytes": 114,
+    "bytes": 131,
     "facets": {
       "extent": [
         "64"
@@ -37776,6 +37777,7 @@
       "streamType": [
         "data",
         "data[vertex]",
+        "length[nested]",
         "length[var-binary]"
       ],
       "physical": [
@@ -37904,43 +37906,6 @@
       "logical": [
         "predicted",
         "rle"
-      ]
-    }
-  },
-  {
-    "name": "nested_struct_shapes.mlt",
-    "directory": "0x02",
-    "bytes": 156,
-    "facets": {
-      "extent": [
-        "64"
-      ],
-      "geometry": [
-        "point"
-      ],
-      "geomLayout": [
-        "points"
-      ],
-      "zStep": [],
-      "heightMode": [
-        "none"
-      ],
-      "dataType": [],
-      "mValue": [],
-      "strLayout": [
-        "plain"
-      ],
-      "dictLayout": [],
-      "streamType": [
-        "data",
-        "data[vertex]",
-        "length[var-binary]"
-      ],
-      "physical": [
-        "varint"
-      ],
-      "logical": [
-        "predicted"
       ]
     }
   },

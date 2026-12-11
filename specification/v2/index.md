@@ -726,7 +726,7 @@ The keys are the streams a [string column](<#string-columns>) holds, laid out pe
 
 A `Map` and a `Struct` express the same thing when every key holds the same type. A `Struct` spends one presence stream per key and nothing per entry; a `Map` spends one key per entry and nothing per key. Encoders MUST pick between them by comparing the stored size, as they do for every other encoding. A value whose keys hold different types is only a `Struct`.
 
-The first three `tags` of [`nested_map_shapes`](<#examples>), both ways:
+The first three `tags` of [`nested_map`](<#examples>), both ways:
 
 #### Leaf Nodes
 
