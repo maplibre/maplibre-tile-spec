@@ -53,6 +53,8 @@ pub enum LogicalEncoder {
     Delta,
     DeltaRle,
     Rle,
+    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
+    Delta2,
     // FIXME: add more of the LogicalEncoding strategies
 }
 

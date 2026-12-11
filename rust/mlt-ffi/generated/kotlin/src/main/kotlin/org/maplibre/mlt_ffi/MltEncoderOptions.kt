@@ -74,11 +74,6 @@ internal interface MltEncoderOptionsLib : Library {
         handle: Pointer,
         enabled: Boolean,
     ): Unit
-
-    fun MltEncoderOptions_set_allow_row_shapes(
-        handle: Pointer,
-        enabled: Boolean,
-    ): Unit
 }
 
 /**
@@ -224,12 +219,5 @@ class MltEncoderOptions internal constructor(
      */
     fun setAllowPackedDictCodes(enabled: Boolean) {
         val returnVal = lib.MltEncoderOptions_set_allow_packed_dict_codes(handle, enabled)
-    }
-
-    /**
-     * v2 only: let a nested struct or map code its row shapes instead of per-field presence.
-     */
-    fun setAllowRowShapes(enabled: Boolean) {
-        val returnVal = lib.MltEncoderOptions_set_allow_row_shapes(handle, enabled)
     }
 }

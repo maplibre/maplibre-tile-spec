@@ -17,9 +17,8 @@
 //! * `tri` - stores only the tessellation triangles, without the polygon outlines.
 //!   A v2-only layout, so a `*_tri` fixture has no v1 sibling.
 //! * `fs` - forces normally-empty streams to still be written, as the Java encoder used to do
-//! * `bp` - bit-packed dictionary codes, i.e. every code in the same number of bits.
-//!   A v2-only physical layout, so the v1 sibling of each `*_bp*` fixture holds the
-//!   same codes as varints.
+//! * `bp` - bit-packed integers, every value in the same number of bits.
+//!   A v2-only physical layout; where a `*_bp*` fixture has a v1 sibling, it holds the same values as varints.
 //! * `sp` - shared presence, i.e. columns null on the same features share one bitfield.
 //!   A v2-only encoding, so the v1 sibling of each `*_sp*` fixture holds the same
 //!   data under a `*_same_nulls*` name instead.
@@ -35,8 +34,8 @@ use std::sync::LazyLock;
 use clap::Parser;
 use mlt_core::compact_str::CompactString;
 use mlt_core::encoder::{
-    FloatEncoding, IntEncoder as E, LogicalEncoder as L, StagedId as Id, StagedInterior,
-    StagedLeaf, StagedList, StagedMValue as M, StagedMap, StagedNested, StagedNode,
+    FloatEncoding, IntEncoder as E, LogicalEncoder as L, PhysicalEncoder, StagedId as Id,
+    StagedInterior, StagedLeaf, StagedList, StagedMValue as M, StagedMap, StagedNested, StagedNode,
     StagedProperty as P, StagedStruct, StagedValues as MV, StrEncoding, VertexBufferType,
 };
 use mlt_core::geo_types::{
@@ -117,6 +116,7 @@ fn main() {
 
     generate_geometry(&mut writer);
     generate_predicted_vertices(&mut writer);
+    generate_empty_geometries(&mut writer);
     generate_mixed(&mut writer);
     generate_extent(&mut writer);
     generate_ids(&mut writer);
@@ -469,6 +469,268 @@ fn generate_predicted_vertices(w: &mut SynthWriter) {
             ]),
         )
         .write(w, "z_line_junction_predicted");
+    // Each house starts on the wall it shares with the house before, walked in the opposite direction.
+    geo_varint()
+        .geo(wkt!(POLYGON((0 1000, 0 0, 1000 0, 1000 1000, 0 1000))))
+        .geo(wkt!(POLYGON((1000 1000, 1000 0, 2200 0, 2200 1000, 1000 1000))))
+        .geo(wkt!(POLYGON((2200 1000, 2200 0, 2900 0, 2900 1000, 2200 1000))))
+        .geo(wkt!(POLYGON((2900 1000, 2900 0, 4000 0, 4000 1000, 2900 1000))))
+        .no_v1()
+        .write(w, "poly_terrace_predicted");
+    // The second line repeats part of the first, and the other lines start or end at vertices of the first.
+    let road = wandering_line(12);
+    geo_varint()
+        .geo(road.clone())
+        .geo(LineString::new(road.0[3..9].to_vec()))
+        .geo(wkt!(LINESTRING(112 88, -188 288, -538 418)))
+        .geo(wkt!(LINESTRING(148 124, 448 324, 798 454)))
+        .geo(wkt!(LINESTRING(600 900, 400 600, 154 154)))
+        .no_v1()
+        .write(w, "line_copy_junction_predicted");
+    // The last step is long in x only.
+    geo_varint()
+        .geo(wkt!(LINESTRING(5 3, 9 6, 12 4, 16 8, 19 5, 23 9, 27 6, 30 10, 34 7, 38 11, 0 0, 40000 0)))
+        .no_v1()
+        .write(w, "line_jump_x_predicted");
+    // z in millimetres: a gentle slope from 300 m with one 100 m step.
+    let heights =
+        (0..40).map(|i| 300_000 + 37 * i + (i * 7 % 11) * 5 + if i >= 20 { 100_000 } else { 0 });
+    geo_varint()
+        .no_v1()
+        .geo(wandering_line(40))
+        .z(-3, heights.collect())
+        .write(w, "z_line_cliff_predicted");
+    // Random x, y and z, so every class takes large Rice parameters.
+    let scribbles = (0..10).map(|l| {
+        (0..10)
+            .map(|i| c(scatter(10 * l + i, 1, 4096), scatter(10 * l + i, 2, 4096)))
+            .collect::<LineString<i32>>()
+    });
+    geo_varint()
+        .no_v1()
+        .geos(scribbles)
+        .z(
+            -3,
+            (0..100)
+                .map(|i| 1_000_000 + scatter(i, 3, 262_144))
+                .collect(),
+        )
+        .write(w, "z_lines_scribble_predicted");
+    geo_varint()
+        .geos([P0, P1, P2, P3])
+        .run_aligned()
+        .write(w, "points_run_aligned");
+    geo_varint()
+        .triangles_only()
+        .run_aligned()
+        .geo(poly1())
+        .write(w, "poly_run_aligned_tri");
+    // The decoder keeps more than 64 subtrees of its triangle tree pending at once.
+    geo_varint()
+        .triangles_only()
+        .geo(saw_blade(70))
+        .write(w, "poly_saw_tri");
+    // The empty MultiPoint has the same first vertex as the line after it.
+    geo_varint()
+        .geo(MultiPoint(vec![]))
+        .geo(line1())
+        .geo(P0)
+        .run_aligned()
+        .write(w, "mix_mpt_empty_line_pt_run_aligned");
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Slot {
+    Empty,
+    Foreign,
+    Own,
+}
+
+struct EmptyKind {
+    name: &'static str,
+    empty: Geometry<i32>,
+    own: Geometry<i32>,
+}
+
+fn empty_kinds() -> Vec<EmptyKind> {
+    let kind = |name, empty: Geometry<i32>, own: Geometry<i32>| EmptyKind { name, empty, own };
+    let line_a = wkt!(LINESTRING(24 10, 42 18));
+    let line_b = wkt!(LINESTRING(30 36, 48 52, 35 62));
+    let mline = MIX_TYPES[5].1.clone();
+    let mline_gap = MultiLineString(vec![line_a, LineString::new(vec![]), line_b]);
+    let mpoly = MultiPolygon(vec![poly1(), poly2()]);
+    let mpoly_gap = MultiPolygon(vec![poly1(), wkt!(POLYGON EMPTY), poly2()]);
+    let poly_gap = Polygon::new(poly1().exterior().clone(), vec![LineString::new(vec![])]);
+    vec![
+        kind(
+            "mpt",
+            MultiPoint(vec![]).into(),
+            wkt!(MULTIPOINT(6 25, 21 41)).into(),
+        ),
+        kind("line", LineString::new(vec![]).into(), line1().into()),
+        kind("mline", MultiLineString(vec![]).into(), mline.clone()),
+        kind("poly", wkt!(POLYGON EMPTY).into(), poly1().into()),
+        kind("mpoly", MultiPolygon(vec![]).into(), mpoly.clone().into()),
+        kind("mline_gap", mline_gap.into(), mline),
+        kind("mpoly_gap", mpoly_gap.into(), mpoly.into()),
+        kind("poly_gap", poly_gap.into(), poly1().into()),
+    ]
+}
+
+type Base = fn() -> Layer;
+
+fn plain() -> Layer {
+    geo_varint().no_v1()
+}
+
+fn dict() -> Layer {
+    plain()
+        .vertex_buffer_type(VertexBufferType::Morton)
+        .vertex_offsets(E::varint())
+}
+
+fn run_aligned() -> Layer {
+    geo_varint().run_aligned()
+}
+
+fn tes() -> Layer {
+    plain().tessellate()
+}
+
+fn tri() -> Layer {
+    geo_varint().triangles_only()
+}
+
+fn generate_empty_geometries(w: &mut SynthWriter) {
+    use Slot::{Empty as Em, Foreign as Fo, Own as Ow};
+    let orderings: [(&str, &[Slot]); 8] = [
+        ("alone", &[Em]),
+        ("first", &[Em, Fo]),
+        ("mid", &[Fo, Em, Fo]),
+        ("last", &[Fo, Em]),
+        ("twice", &[Fo, Em, Em, Fo]),
+        ("own_after", &[Ow, Em]),
+        ("own_before", &[Em, Ow]),
+        ("own_around", &[Ow, Em, Ow]),
+    ];
+    let slots_of = |name: &str| orderings.iter().find(|o| o.0 == name).expect("ordering").1;
+    let point: Geometry<i32> = wkt!(POINT(38 29)).into();
+    let polygon = MIX_TYPES[2].1.clone();
+    let wider_layouts = [
+        ("_line", MIX_TYPES[1].1.clone()),
+        ("_poly", polygon.clone()),
+        ("_mpoly", MIX_TYPES[6].1.clone()),
+    ];
+
+    for kind in &empty_kinds() {
+        let gap = kind.name.ends_with("_gap");
+        let write = |w: &mut SynthWriter,
+                     base: Base,
+                     ordering: &str,
+                     foreign: &Geometry<i32>,
+                     tag: &str| {
+            let slots = slots_of(ordering);
+            // Without a polygon beside it, a MultiPolygon EMPTY leaves the layer with no part and ring offsets, which mlt-wasm rejects.
+            let polygonless = kind.name == "mpoly"
+                && !slots.contains(&Ow)
+                && matches!(foreign, Geometry::Point(_) | Geometry::LineString(_));
+            if polygonless {
+                return;
+            }
+            let layer = slots.iter().fold(base(), |layer, slot| {
+                layer.geo(match slot {
+                    Em => kind.empty.clone(),
+                    Fo => foreign.clone(),
+                    Ow => kind.own.clone(),
+                })
+            });
+            layer.write(w, format!("empty_{}_{ordering}{tag}", kind.name));
+        };
+
+        let plain_orderings = if gap {
+            vec!["alone", "mid", "own_around"]
+        } else {
+            orderings.iter().map(|o| o.0).collect()
+        };
+        for ordering in plain_orderings {
+            write(w, plain, ordering, &point, "");
+        }
+        // A dictionary layout cannot be `alone`: with no vertex the encoder drops its offsets stream, and the parser then fails.
+        let positions = if gap {
+            vec!["mid"]
+        } else {
+            vec!["first", "mid"]
+        };
+        for ordering in &positions {
+            write(w, dict, ordering, &point, "_dict");
+            write(w, run_aligned, ordering, &point, "_run_aligned");
+        }
+        if !gap {
+            for (tag, foreign) in &wider_layouts {
+                write(w, plain, "mid", foreign, tag);
+            }
+        }
+        if kind.name.contains("poly") {
+            let positions = if gap {
+                vec!["mid"]
+            } else {
+                vec!["first", "mid", "last"]
+            };
+            for ordering in positions {
+                write(w, tes, ordering, &polygon, "_tes");
+                if !gap {
+                    write(w, tri, ordering, &polygon, "_tri");
+                }
+            }
+        }
+    }
+
+    let kinds: Vec<_> = empty_kinds()
+        .into_iter()
+        .filter(|kind| !kind.name.ends_with("_gap"))
+        .collect();
+    let empties: Vec<Geometry<i32>> = kinds.iter().map(|kind| kind.empty.clone()).collect();
+    let forward: Vec<_> = empties.iter().cloned().chain([point.clone()]).collect();
+    let reverse: Vec<_> = [point]
+        .into_iter()
+        .chain(empties.iter().rev().cloned())
+        .collect();
+    let spaced: Vec<_> = kinds
+        .iter()
+        .flat_map(|kind| [kind.empty.clone(), kind.own.clone()])
+        .collect();
+    let layers = [
+        ("", plain as Base),
+        ("_dict", dict),
+        ("_run_aligned", run_aligned),
+    ];
+    for (suffix, base) in layers {
+        for (ordering, geometries) in [
+            ("forward", &forward),
+            ("reverse", &reverse),
+            ("spaced", &spaced),
+        ] {
+            let layer = base().geos(geometries.clone());
+            layer.write(w, format!("empty_all_{ordering}{suffix}"));
+        }
+    }
+}
+
+/// A deterministic pseudo-random value in `0..range`.
+fn scatter(i: u32, salt: u32, range: u32) -> i32 {
+    let hash = (i ^ salt).wrapping_mul(2_654_435_761) >> 8;
+    i32::try_from(hash % range).expect("range fits in i32")
+}
+
+/// A bar with `teeth` spikes along its bottom and its top.
+fn saw_blade(teeth: i32) -> Polygon<i32> {
+    let bottom = (0..teeth).flat_map(|i| [c(20 * i, 100), c(20 * i + 10, 0)]);
+    let top = (0..teeth)
+        .rev()
+        .flat_map(|i| [c(20 * i + 20, 200), c(20 * i + 10, 300)]);
+    let mut ring: Vec<Coord<i32>> = bottom.chain([c(20 * teeth, 100)]).chain(top).collect();
+    ring.push(ring[0]);
+    Polygon::new(LineString::new(ring), vec![])
 }
 
 fn write_mix(w: &mut SynthWriter, current: &[usize]) {
@@ -676,6 +938,50 @@ fn generate_ids(w: &mut SynthWriter) {
     four_p0()
         .ids(dup_id(), E::delta_fastpfor())
         .write(w, "ids_delta_fpf");
+
+    let spec_example = || Id::u32(vec![10, 13, 16, 20]);
+    four_p0()
+        .no_v1()
+        .ids(spec_example(), E::varint_with(L::Delta2))
+        .write(w, "ids_delta2");
+    four_p0()
+        .no_v1()
+        .ids(spec_example(), E::new(L::Delta2, PhysicalEncoder::None))
+        .write(w, "ids_delta2_plain");
+    // Fixed-width delta words with a byte length (physical `01`), which no other v2 fixture has.
+    four_p0()
+        .no_v1()
+        .ids(spec_example(), E::new(L::Delta, PhysicalEncoder::None))
+        .write(w, "ids_delta_plain");
+    // Two full FastPFOR blocks and 44 values in the tail.
+    let squares: Vec<u32> = (0..300).map(|n| n * n).collect();
+    points(squares.len())
+        .no_v1()
+        .ids(
+            Id::u32(squares),
+            E::new(L::Delta2, PhysicalEncoder::FastPFOR),
+        )
+        .write(w, "ids_delta2_fpf");
+
+    let squares64 = || Id::u64((0..5).map(|n| 9_234_567_890 + 1_000 * n * n).collect());
+    points(5)
+        .no_v1()
+        .ids(squares64(), E::varint_with(L::Delta2))
+        .write(w, "ids64_delta2");
+    points(5)
+        .no_v1()
+        .ids(squares64(), E::new(L::Delta2, PhysicalEncoder::None))
+        .write(w, "ids64_delta2_plain");
+    four_p0()
+        .no_v1()
+        .ids(min_max(), E::varint_with(L::Delta2))
+        .write(w, "ids64_minmax_delta2");
+
+    // BitPacked stores at most 32 bits per value, so these 64-bit ids stay below 2^32.
+    four_p0()
+        .no_v1()
+        .ids(Id::u64(vec![0, u64::from(u32::MAX), 1, 9]), E::bitpacked())
+        .write(w, "ids64_bp");
 }
 
 fn generate_properties(w: &mut SynthWriter) {
@@ -1185,6 +1491,8 @@ fn generate_properties(w: &mut SynthWriter) {
     generate_props_i32(w);
     generate_props_u32(w);
     generate_props_u64(w);
+    generate_props_delta2(w);
+    generate_props_bp(w);
     generate_float_codecs(w);
     generate_props_str(w);
     generate_shared_presence(w);
@@ -1280,47 +1588,9 @@ fn generate_nested(w: &mut SynthWriter) {
         .nested_str_dict("tags", E::varint(), E::varint())
         .write(w, "nested_map_str");
 
-    // Two key sets over sixteen rows, each in one run, so the shape ids RLE into
-    // fewer bytes than the six presence bitmaps a field each would need. Mixed
-    // types, so this cannot be a map.
-    let first = || Some((0..16).map(|row| row < 8).collect());
-    let second = || Some((0..16).map(|row| row >= 8).collect());
-    geo_varint()
-        .no_v1()
-        .geos((0..16).map(|i| Point(c(i, i))))
-        .row_shapes()
-        .nested_shape_ids("obj", E::rle_varint())
-        .add_nested(StagedNested::new(
-            "obj",
-            StagedInterior::Struct(StagedStruct::new(
-                None,
-                [
-                    ("a", i32_leaf(first(), (1..9).collect())),
-                    ("b", i32_leaf(first(), (2..10).collect())),
-                    ("c", i32_leaf(first(), (3..11).collect())),
-                    (
-                        "x",
-                        str_leaf(second(), ["p", "q", "p", "q", "p", "q", "p", "q"]),
-                    ),
-                    (
-                        "y",
-                        str_leaf(second(), ["r", "s", "r", "s", "r", "s", "r", "s"]),
-                    ),
-                    (
-                        "z",
-                        str_leaf(second(), ["t", "u", "t", "u", "t", "u", "t", "u"]),
-                    ),
-                ],
-            )),
-        ))
-        .write(w, "nested_struct_shapes");
-
-    // Three key sets over four rows, and the entries of each run in key order, so the
-    // shapes stand in for both the lengths and the one key per entry a map otherwise spends.
     geo_varint()
         .no_v1()
         .geos([P0, P1, P2, P3])
-        .row_shapes()
         .add_nested(StagedNested::new(
             "tags",
             StagedInterior::Map(StagedMap::new(
@@ -1338,19 +1608,207 @@ fn generate_nested(w: &mut SynthWriter) {
                 ),
             )),
         ))
-        .write(w, "nested_map_shapes");
+        .write(w, "nested_map");
+
+    generate_nested_paths(w);
 }
 
-/// A leaf holding one string per value its parent hands it.
-fn str_leaf<'a>(
+/// Nested columns for decoder paths the other nested fixtures miss: Boolean RLE presence, explicit counts below a list, and interior nodes inside a list element.
+fn generate_nested_paths(w: &mut SynthWriter) {
+    // `addr` is null in rows 0-51 and present in rows 52-77, so its presence is smaller as Boolean RLE than as a bitmap.
+    // `addr` is not below a list, so the counts of `city` and `zip` are the number of set bits in that presence.
+    let rows = 0..78;
+    let addr_rows = 52..78;
+    let has_zip = |row: &i32| row % 5 != 0;
+    let zip = i32_leaf(
+        Some(addr_rows.clone().map(|row| has_zip(&row)).collect()),
+        addr_rows
+            .clone()
+            .filter(has_zip)
+            .map(|row| 10_000 + row)
+            .collect(),
+    );
+    let city = str_leaf(None, addr_rows.clone().map(|row| format!("c{row}")));
+    let addr = struct_node(
+        Some(rows.clone().map(|row| addr_rows.contains(&row)).collect()),
+        [("city", city), ("zip", zip)],
+    );
+    let id = i32_leaf(None, rows.clone().map(|row| row * 3).collect());
+    let obj = StagedStruct::new(None, [("id", id), ("addr", addr)]);
+    points(rows.len())
+        .no_v1()
+        .add_nested(StagedNested::new("obj", StagedInterior::Struct(obj)))
+        .write(w, "nested_struct_presence_rle");
+
+    // Feature 1 has no `items`, feature 2 has an empty list, and the second map of feature 3 is null.
+    // Counts below a list are explicit, so every map stream stores its count.
+    let maps = map_node(
+        Some(vec![true, true, false, true]),
+        vec![2, 1, 3],
+        ["en", "de", "fr", "de", "en", "it"]
+            .map(String::from)
+            .to_vec(),
+        i32_leaf(None, vec![1, 2, 3, 4, 5, 6]),
+    );
+    let items = StagedList::new(Some(vec![true, false, true, true]), vec![2, 0, 2], maps);
+    geo_varint()
+        .no_v1()
+        .geos([P0, P1, P2, P3])
+        .add_nested(StagedNested::new("items", StagedInterior::List(items)))
+        .write(w, "nested_list_map");
+
+    // Even elements have fields `a`, `b`, `c` and `s`, odd elements have `l`, `m` and `t`.
+    // Counts below a list are explicit, and feature 2 has no `items`.
+    let evens: Vec<i32> = (0..16).step_by(2).collect();
+    let odds: Vec<i32> = (1..16).step_by(2).collect();
+    let on_evens = || Some((0..16).map(|e| e % 2 == 0).collect::<Vec<_>>());
+    let on_odds = || Some((0..16).map(|e| e % 2 == 1).collect::<Vec<_>>());
+    let named = |prefix: &str, of: &[i32]| -> Vec<String> {
+        of.iter().map(|e| format!("{prefix}{e}")).collect()
+    };
+    let keys_of = |e: i32| {
+        if e % 4 == 1 {
+            vec!["de", "en"]
+        } else {
+            vec!["en"]
+        }
+    };
+
+    let s = struct_node(
+        on_evens(),
+        [
+            ("x", i32_leaf(None, evens.iter().map(|e| e + 100).collect())),
+            ("y", str_leaf(None, named("y", &evens))),
+        ],
+    );
+    let l = list_node(
+        on_odds(),
+        odds.iter().map(|e| (e % 3).cast_unsigned()).collect(),
+        i32_leaf(
+            None,
+            odds.iter()
+                .flat_map(|e| (0..e % 3).map(move |j| 1000 + e * 10 + j))
+                .collect(),
+        ),
+    );
+    let m = map_node(
+        on_odds(),
+        odds.iter()
+            .map(|&e| u32::try_from(keys_of(e).len()).unwrap())
+            .collect(),
+        odds.iter()
+            .flat_map(|&e| keys_of(e))
+            .map(String::from)
+            .collect(),
+        str_leaf(
+            None,
+            odds.iter()
+                .flat_map(|&e| keys_of(e).into_iter().map(move |key| format!("{key}{e}"))),
+        ),
+    );
+    let element = struct_node(
+        None,
+        [
+            (
+                "a",
+                i32_leaf(on_evens(), evens.iter().map(|e| e * 10).collect()),
+            ),
+            ("b", str_leaf(on_evens(), named("b", &evens))),
+            (
+                "c",
+                i32_leaf(on_evens(), evens.iter().map(|e| -e).collect()),
+            ),
+            ("s", s),
+            ("l", l),
+            ("m", m),
+            ("t", str_leaf(on_odds(), named("t", &odds))),
+        ],
+    );
+    let items = StagedList::new(
+        Some(vec![true, true, false, true, true]),
+        vec![4, 4, 4, 4],
+        element,
+    );
+    geo_varint()
+        .no_v1()
+        .geos([P0, P1, P2, P3, PH1])
+        .add_nested(StagedNested::new("items", StagedInterior::List(items)))
+        .write(w, "nested_list_struct_interiors");
+
+    // One leaf for each data type that no other nested fixture uses.
+    let max_safe_integer = 9_007_199_254_740_991;
+    let obj = StagedStruct::new(
+        None,
+        [
+            ("bool", leaf(MV::Bool(vec![true, false, true]))),
+            ("i8", leaf(MV::I8(vec![-128, 0, 127]))),
+            ("u8", leaf(MV::U8(vec![0, 128, 255]))),
+            ("u32", leaf(MV::U32(vec![0, 3_000_000_000, u32::MAX]))),
+            (
+                "i64",
+                leaf(MV::I64(vec![-5_000_000_000, 0, max_safe_integer])),
+            ),
+            (
+                "u64",
+                leaf(MV::U64(vec![
+                    0,
+                    5_000_000_000,
+                    max_safe_integer.cast_unsigned(),
+                ])),
+            ),
+            ("f32", leaf(MV::F32(vec![1.5, -0.25, 1024.125]))),
+            ("f64", leaf(MV::F64(vec![-2.5, 0.1, 1e300]))),
+        ],
+    );
+    geo_varint()
+        .no_v1()
+        .geos([P1, P2, P3])
+        .add_nested(StagedNested::new("obj", StagedInterior::Struct(obj)))
+        .write(w, "nested_struct_types");
+}
+
+fn struct_node<K: Into<String>>(
     presence: Option<Vec<bool>>,
-    values: impl IntoIterator<Item = &'a str>,
+    fields: impl IntoIterator<Item = (K, StagedNode)>,
 ) -> StagedNode {
-    let values = values.into_iter().map(CompactString::from).collect();
+    StagedNode::Interior(StagedInterior::Struct(StagedStruct::new(presence, fields)))
+}
+
+fn list_node(presence: Option<Vec<bool>>, lengths: Vec<u32>, element: StagedNode) -> StagedNode {
+    StagedNode::Interior(StagedInterior::List(StagedList::new(
+        presence, lengths, element,
+    )))
+}
+
+fn map_node(
+    presence: Option<Vec<bool>>,
+    lengths: Vec<u32>,
+    keys: Vec<String>,
+    value: StagedNode,
+) -> StagedNode {
+    StagedNode::Interior(StagedInterior::Map(StagedMap::new(
+        presence, lengths, keys, value,
+    )))
+}
+
+/// A leaf without a presence stream.
+fn leaf(values: MV) -> StagedNode {
+    StagedNode::Leaf(StagedLeaf::new(None, values))
+}
+
+/// A string leaf.
+fn str_leaf(
+    presence: Option<Vec<bool>>,
+    values: impl IntoIterator<Item = impl AsRef<str>>,
+) -> StagedNode {
+    let values = values
+        .into_iter()
+        .map(|v| CompactString::from(v.as_ref()))
+        .collect();
     StagedNode::Leaf(StagedLeaf::new(presence, MV::Str(values)))
 }
 
-/// A leaf holding one `i32` per value its parent hands it.
+/// An `i32` leaf.
 fn i32_leaf(presence: Option<Vec<bool>>, values: Vec<i32>) -> StagedNode {
     StagedNode::Leaf(StagedLeaf::new(presence, MV::I32(values)))
 }
@@ -2102,6 +2560,98 @@ fn generate_props_u64(w: &mut SynthWriter) {
     four_points()
         .add_prop(E::delta_rle_varint(), opt_property())
         .write(w, "props_u64_delta_rle");
+}
+
+/// Integer columns encoded with Delta2, v2 only.
+///
+/// The values are parabolas, so their second differences are constant.
+/// The minmax columns make the deltas overflow and wrap.
+fn generate_props_delta2(w: &mut SynthWriter) {
+    let e = E::varint_with(L::Delta2);
+    let arch: Vec<i32> = (0..8).map(|n| 50 * n - 9 * n * n).collect();
+
+    points(arch.len())
+        .no_v1()
+        .add_prop(e, P::i32("val", arch.clone()))
+        .write(w, "props_i32_delta2_np");
+    let with_gap = arch.iter().enumerate().map(|(i, &v)| (i != 3).then_some(v));
+    points(arch.len())
+        .no_v1()
+        .add_prop(e, P::opt_i32("val", with_gap))
+        .write(w, "props_i32_delta2");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::i32("val", vec![i32::MIN, i32::MAX, i32::MIN, i32::MAX, 0, -1]),
+        )
+        .write(w, "props_i32_minmax_delta2_np");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::u32("val", (0..6).map(|n| u32::MAX - 1_000 * n * n).collect()),
+        )
+        .write(w, "props_u32_delta2_np");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::i64(
+                "val",
+                (0..6)
+                    .map(|n| 9_876_543_210 + 4_000_000_000 * n - 1_500_000_000 * n * n)
+                    .collect(),
+            ),
+        )
+        .write(w, "props_i64_delta2_np");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::i64("val", vec![i64::MIN, i64::MAX, i64::MIN, i64::MAX, 0, -1]),
+        )
+        .write(w, "props_i64_minmax_delta2_np");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::u64(
+                "val",
+                (0..6)
+                    .map(|n| u64::MAX - 1_000_000_000_000 * n * n)
+                    .collect(),
+            ),
+        )
+        .write(w, "props_u64_delta2_np");
+}
+
+/// Bit-packed integer columns, v2 only.
+///
+/// Signed values are zigzag encoded before packing.
+/// 64-bit columns stay within 32 bits per value.
+fn generate_props_bp(w: &mut SynthWriter) {
+    points(5)
+        .no_v1()
+        .add_prop(E::bitpacked(), P::i32("val", vec![-3, 0, 2, -1_000, 1_000]))
+        .write(w, "props_i32_bp_np");
+    points(5)
+        .no_v1()
+        .add_prop(
+            E::bitpacked(),
+            P::i64(
+                "val",
+                vec![i64::from(i32::MIN), i64::from(i32::MAX), -1, 0, 1],
+            ),
+        )
+        .write(w, "props_i64_bp_np");
+    points(5)
+        .no_v1()
+        .add_prop(
+            E::bitpacked(),
+            P::u64("val", vec![0, 1, 70_000, 131_071, 5]),
+        )
+        .write(w, "props_u64_bp_np");
 }
 
 /// Raw v1 float columns, and the same kind of data under the v2-only ALP encoding, pinned.
