@@ -1543,7 +1543,6 @@ fn generate_nested(w: &mut SynthWriter) {
         .nested_str_dict("tags", E::varint(), E::varint())
         .write(w, "nested_map_str");
 
-    // Three key sets over four rows, with three distinct keys, so the map is smaller than a struct of three optional fields.
     geo_varint()
         .no_v1()
         .geos([P0, P1, P2, P3])
