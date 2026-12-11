@@ -1543,47 +1543,10 @@ fn generate_nested(w: &mut SynthWriter) {
         .nested_str_dict("tags", E::varint(), E::varint())
         .write(w, "nested_map_str");
 
-    // Two key sets over sixteen rows, each in one run, so the shape ids RLE into
-    // fewer bytes than the six presence bitmaps a field each would need. Mixed
-    // types, so this cannot be a map.
-    let first = || Some((0..16).map(|row| row < 8).collect());
-    let second = || Some((0..16).map(|row| row >= 8).collect());
-    geo_varint()
-        .no_v1()
-        .geos((0..16).map(|i| Point(c(i, i))))
-        .row_shapes()
-        .nested_shape_ids("obj", E::rle_varint())
-        .add_nested(StagedNested::new(
-            "obj",
-            StagedInterior::Struct(StagedStruct::new(
-                None,
-                [
-                    ("a", i32_leaf(first(), (1..9).collect())),
-                    ("b", i32_leaf(first(), (2..10).collect())),
-                    ("c", i32_leaf(first(), (3..11).collect())),
-                    (
-                        "x",
-                        str_leaf(second(), ["p", "q", "p", "q", "p", "q", "p", "q"]),
-                    ),
-                    (
-                        "y",
-                        str_leaf(second(), ["r", "s", "r", "s", "r", "s", "r", "s"]),
-                    ),
-                    (
-                        "z",
-                        str_leaf(second(), ["t", "u", "t", "u", "t", "u", "t", "u"]),
-                    ),
-                ],
-            )),
-        ))
-        .write(w, "nested_struct_shapes");
-
-    // Three key sets over four rows, and the entries of each run in key order, so the
-    // shapes stand in for both the lengths and the one key per entry a map otherwise spends.
+    // Three key sets over four rows, with three distinct keys, so the map is smaller than a struct of three optional fields.
     geo_varint()
         .no_v1()
         .geos([P0, P1, P2, P3])
-        .row_shapes()
         .add_nested(StagedNested::new(
             "tags",
             StagedInterior::Map(StagedMap::new(
@@ -1601,12 +1564,12 @@ fn generate_nested(w: &mut SynthWriter) {
                 ),
             )),
         ))
-        .write(w, "nested_map_shapes");
+        .write(w, "nested_map");
 
     generate_nested_paths(w);
 }
 
-/// Nested columns for decoder paths the other nested fixtures miss: Boolean RLE presence, explicit counts below a list, and row shapes.
+/// Nested columns for decoder paths the other nested fixtures miss: Boolean RLE presence, explicit counts below a list, and interior nodes inside a list element.
 fn generate_nested_paths(w: &mut SynthWriter) {
     // `addr` is null in rows 0-51 and present in rows 52-77, so its presence is smaller as Boolean RLE than as a bitmap.
     // `addr` is not below a list, so the counts of `city` and `zip` are the number of set bits in that presence.
@@ -1651,7 +1614,6 @@ fn generate_nested_paths(w: &mut SynthWriter) {
         .write(w, "nested_list_map");
 
     // Even elements have fields `a`, `b`, `c` and `s`, odd elements have `l`, `m` and `t`.
-    // Two key sets over seven fields make row shapes smaller than seven presence streams, so the encoder uses them.
     // Counts below a list are explicit, and feature 2 has no `items`.
     let evens: Vec<i32> = (0..16).step_by(2).collect();
     let odds: Vec<i32> = (1..16).step_by(2).collect();
@@ -1726,9 +1688,8 @@ fn generate_nested_paths(w: &mut SynthWriter) {
     geo_varint()
         .no_v1()
         .geos([P0, P1, P2, P3, PH1])
-        .row_shapes()
         .add_nested(StagedNested::new("items", StagedInterior::List(items)))
-        .write(w, "nested_list_struct_shapes");
+        .write(w, "nested_list_struct_interiors");
 
     // One leaf for each data type that no other nested fixture uses.
     let max_safe_integer = 9_007_199_254_740_991;

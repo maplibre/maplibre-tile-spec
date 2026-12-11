@@ -317,10 +317,6 @@ pub(crate) enum StreamCtx02 {
     NestedLengths,
     /// A nested node's presence, one bit per value its parent hands it.
     NestedPresence,
-    /// A shape-coded nested node's key-set table, `shape_count * key_count` bits.
-    NestedShapeTable,
-    /// One shape id per row a shape-coded nested node marks present.
-    NestedShapeIds,
 }
 
 impl StreamCtx02 {
@@ -341,7 +337,7 @@ impl StreamCtx02 {
             },
             Self::StrData(layout) => Family::Str(layout),
             Self::StrBlob(_) => Family::Bytes,
-            Self::NestedPresence | Self::NestedShapeTable => Family::Bool,
+            Self::NestedPresence => Family::Bool,
             Self::StrDictLengths
             | Self::StrSymbolLengths
             | Self::GeomTypes
@@ -349,8 +345,7 @@ impl StreamCtx02 {
             | Self::GeomTreeSymbols
             | Self::GeomTreeCycles
             | Self::GeomOffsets(_)
-            | Self::NestedLengths
-            | Self::NestedShapeIds => Family::Int(WordWidth::W32),
+            | Self::NestedLengths => Family::Int(WordWidth::W32),
             Self::GeomVertices => Family::Vertex,
         }
     }
@@ -359,7 +354,7 @@ impl StreamCtx02 {
     #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     pub(crate) fn stream_type(self) -> StreamType {
         match self {
-            Self::Property(_) | Self::NestedShapeIds => StreamType::Data(DictionaryType::None),
+            Self::Property(_) => StreamType::Data(DictionaryType::None),
             Self::StrData(StrLayout::Plain) | Self::GeomTypes => {
                 StreamType::Length(LengthType::VarBinary)
             }
@@ -377,7 +372,7 @@ impl StreamCtx02 {
             Self::GeomTreeCycles => StreamType::Offset(OffsetType::TreeCycles),
             Self::GeomOffsets(length_type) => StreamType::Length(length_type),
             Self::NestedLengths => StreamType::Length(LengthType::Nested),
-            Self::NestedPresence | Self::NestedShapeTable => StreamType::Present,
+            Self::NestedPresence => StreamType::Present,
         }
     }
 }

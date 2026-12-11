@@ -42,8 +42,6 @@ pub fn geo_fastpfor() -> Layer {
 enum PropConfig {
     /// Int/Bool/Float: `enc` is used for integer streams; Bool/Float auto-detect from type.
     Scalar(IntEncoder),
-    /// A nested column whose root codes its rows as shape ids, `enc` pinning that one stream.
-    ShapeIds(IntEncoder),
     /// Float with its logical encoding pinned, `enc` carrying the Framed, Exception-Free ALP integers.
     Float {
         enc: IntEncoder,
@@ -89,7 +87,6 @@ impl PropConfig {
         match self {
             Self::Float { float_enc, .. } => *float_enc,
             Self::Scalar(_)
-            | Self::ShapeIds(_)
             | Self::StrFsst { .. }
             | Self::StrFsstDict { .. }
             | Self::StrDict { .. }
@@ -101,7 +98,7 @@ impl PropConfig {
 
     fn str_encoding(&self) -> StrEncoding {
         match self {
-            Self::Scalar(_) | Self::ShapeIds(_) | Self::Float { .. } => StrEncoding::Plain,
+            Self::Scalar(_) | Self::Float { .. } => StrEncoding::Plain,
             Self::StrFsst { .. } => StrEncoding::Fsst,
             Self::StrFsstDict { .. } => StrEncoding::FsstDict,
             Self::StrDict { .. } => StrEncoding::Dict,
@@ -118,10 +115,6 @@ impl PropConfig {
         use StreamType as ST;
         match self {
             Self::Scalar(e) | Self::Float { enc: e, .. } => *e,
-            Self::ShapeIds(e) => match ctx.stream_type {
-                ST::Data(_) if ctx.subname.is_empty() => *e,
-                ST::Present | ST::Data(_) | ST::Offset(_) | ST::Length(_) => IntEncoder::varint(),
-            },
             Self::StrFsst {
                 sym_lengths,
                 dict_lengths,
@@ -192,8 +185,6 @@ pub struct Layer {
     /// Encodings pinned for streams inside a nested column, keyed by the column
     /// name plus the path to the node within it.
     nested_encodings: Vec<(String, PropConfig)>,
-    /// Whether a nested node may code its children's structure as one shape id per row.
-    row_shapes: bool,
     extent: Option<u32>,
     ids: Option<(StagedId, IntEncoder)>,
     /// The z of every vertex and how it reads as a height, which only v2 can hold.
@@ -235,7 +226,6 @@ impl Layer {
             m_values: vec![],
             nested: vec![],
             nested_encodings: vec![],
-            row_shapes: false,
             extent: None,
             versions: &[WireVersion::V01, WireVersion::V02],
             ids: None,
@@ -622,30 +612,6 @@ impl Layer {
         self
     }
 
-    /// Pin the encoding of the shape ids a nested column's root writes under [`Self::row_shapes`].
-    #[must_use]
-    #[track_caller]
-    pub fn nested_shape_ids(mut self, column: impl Into<String>, enc: IntEncoder) -> Self {
-        assert!(
-            !self.versions().contains(&WireVersion::V01),
-            "v1 does not support nested columns. Called from {}",
-            Location::caller()
-        );
-        self.nested_encodings
-            .push((column.into(), PropConfig::ShapeIds(enc)));
-        self
-    }
-
-    /// Let a nested node code its children's structure as one shape id per row.
-    ///
-    /// Off by default, and only kept where it is smaller than one presence stream
-    /// per struct field or one key per map entry.
-    #[must_use]
-    pub fn row_shapes(mut self) -> Self {
-        self.row_shapes = true;
-        self
-    }
-
     /// Add a shared dictionary column.
     #[must_use]
     pub fn add_shared_dict(mut self, shared_dict: SharedDict) -> Self {
@@ -765,7 +731,6 @@ impl Layer {
             m_values,
             nested,
             nested_encodings,
-            row_shapes,
             extent,
             ids,
             z,
@@ -780,7 +745,6 @@ impl Layer {
                 Tessellation::Off
             })
             .with_triangles_only(triangles_only)
-            .with_row_shapes(row_shapes)
             .with_predicted_vertices(predicted_vertices)
             .with_wire_version(wire_version);
 
