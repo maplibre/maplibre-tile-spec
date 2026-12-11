@@ -520,6 +520,9 @@ fn write_vertices(
             write_predicted_vertices(vertices, runs, enc)?;
             return Ok(VertexStorage::Plain);
         }
+        (Some(VertexBufferType::Morton), false) if vertices.is_empty() => {
+            return Err(MltError::EmptyMortonDictionary);
+        }
         (Some(VertexBufferType::Morton), false) => {
             encode_morton_vertex_streams02(vertices, enc, codecs)?;
             return Ok(VertexStorage::Dict);
