@@ -105,24 +105,12 @@ mod tests {
     }
 
     #[cfg(feature = "unstable-v2")]
-    fn encode_u64(data: &[u64]) -> Vec<u8> {
-        let mut words = Vec::new();
-        FastPForInterleaved64x128::default()
-            .encode(data, &mut words)
-            .unwrap();
-        words.iter().flat_map(|w| w.to_le_bytes()).collect()
-    }
-
-    #[cfg(feature = "unstable-v2")]
-    fn le_words(words: &[u32]) -> Vec<u8> {
-        words.iter().flat_map(|w| w.to_le_bytes()).collect()
-    }
-
-    #[cfg(feature = "unstable-v2")]
     proptest! {
         #[test]
         fn u64_roundtrip(data in prop::collection::vec((any::<u64>(), 0..64_u32).prop_map(|(v, s)| v >> s), 1..1000)) {
-            let encoded = encode_u64(&data);
+            let mut words = Vec::new();
+            FastPForInterleaved64x128::default().encode(&data, &mut words).unwrap();
+            let encoded: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
             let decoded = decode_fastpfor_u64(&encoded, data.len().try_into().unwrap(), &mut dec()).unwrap();
             prop_assert_eq!(data, decoded);
         }
@@ -132,8 +120,16 @@ mod tests {
     #[test]
     fn u64_lanes_are_word_pairs_low_word_first() {
         let values: Vec<u64> = (0..128).map(|i| i % 2).collect();
-        let payload = le_words(&[128, 5, 0, 0, 0xFFFF_FFFF, 0xFFFF_FFFF, 2, 1, 0, 0]);
-        assert_eq!(encode_u64(&values), payload);
+        let expected_words = [128, 5, 0, 0, 0xFFFF_FFFF, 0xFFFF_FFFF, 2, 1, 0, 0];
+        let mut words = Vec::new();
+        FastPForInterleaved64x128::default()
+            .encode(&values, &mut words)
+            .unwrap();
+        assert_eq!(words, expected_words);
+        let payload: Vec<u8> = expected_words
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
         assert_eq!(
             decode_fastpfor_u64(&payload, 128, &mut dec()).unwrap(),
             values
@@ -148,10 +144,14 @@ mod tests {
         values[77] = 20;
         values[128] = 5;
         values[129] = 200;
-        let encoded = encode_u64(&values);
-        assert_eq!(encoded.len(), 22 * 4);
+        let mut words = Vec::new();
+        FastPForInterleaved64x128::default()
+            .encode(&values, &mut words)
+            .unwrap();
+        assert_eq!(words.len(), 22);
+        let payload: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
         assert_eq!(
-            decode_fastpfor_u64(&encoded, 130, &mut dec()).unwrap(),
+            decode_fastpfor_u64(&payload, 130, &mut dec()).unwrap(),
             values
         );
     }
@@ -159,8 +159,12 @@ mod tests {
     #[cfg(feature = "unstable-v2")]
     #[test]
     fn decoding_u64_past_the_memory_budget_is_rejected() {
-        let values: Vec<u64> = (0..500).map(|i| i * 7 + 3).collect();
-        let err = decode_fastpfor_u64(&encode_u64(&values), 500, &mut starved_dec()).unwrap_err();
+        let zeros_at_width_0 = [128_u32, 1, 2, 0, 0, 0];
+        let payload: Vec<u8> = zeros_at_width_0
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
+        let err = decode_fastpfor_u64(&payload, 128, &mut starved_dec()).unwrap_err();
         assert!(
             matches!(err, MltError::MemoryLimitExceeded { .. }),
             "{err:?}"
