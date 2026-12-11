@@ -318,6 +318,8 @@ mod tests {
     use super::*;
     use crate::codecs::bytes::encode_bools_to_bytes;
     use crate::codecs::rle::encode_byte_rle;
+    #[cfg(feature = "unstable-v2")]
+    use crate::decoder::IntLogical;
     use crate::decoder::{
         DictionaryType, FastPForKind, IntEncoding, RleMeta, StreamMeta, StreamType, ValueKind,
     };
@@ -440,6 +442,54 @@ mod tests {
         let stream = float_stream(LogicalEncoding::Float(FloatLogical::None), physical);
         let err = stream.decode_floats::<f32>(&mut dec()).unwrap_err();
         assert!(matches!(err, MltError::UnsupportedPhysicalEncoding(_)));
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn a_u32_fastpfor_stream_is_charged_for_its_decoded_values() {
+        let meta = StreamMeta::new(
+            DATA,
+            IntEncoding::new(
+                LogicalEncoding::Int(IntLogical::None),
+                PhysicalEncoding::FastPFor(FastPForKind::Block128Le),
+            ),
+            128,
+        );
+        let zeros_at_width_0: Vec<u8> = [128_u32, 1, 2, 0, 0]
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
+        let err = RawStream::new(meta, &zeros_at_width_0)
+            .decode_ints::<u32>(&mut Decoder::with_max_size(500))
+            .unwrap_err();
+        assert!(
+            matches!(err, MltError::MemoryLimitExceeded { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn a_u64_fastpfor_stream_is_charged_for_its_decoded_values() {
+        let meta = StreamMeta::new(
+            DATA,
+            IntEncoding::new(
+                LogicalEncoding::Int(IntLogical::None),
+                PhysicalEncoding::FastPFor(FastPForKind::Block128Le),
+            ),
+            128,
+        );
+        let zeros_at_width_0: Vec<u8> = [128_u32, 1, 2, 0, 0, 0]
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
+        let err = RawStream::new(meta, &zeros_at_width_0)
+            .decode_ints::<u64>(&mut Decoder::with_max_size(1000))
+            .unwrap_err();
+        assert!(
+            matches!(err, MltError::MemoryLimitExceeded { .. }),
+            "{err:?}"
+        );
     }
 
     #[test]

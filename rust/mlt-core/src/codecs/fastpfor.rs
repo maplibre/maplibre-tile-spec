@@ -60,20 +60,11 @@ fn decode_words<C: AnyLenCodec>(
         return Err(MltError::InvalidFastPforByteLength(data.len()));
     }
     dec.consume_items::<u32>(words.len())?;
+    dec.consume_items::<C::Elem>(num_values.into_usize())?;
 
     let input: Vec<u32> = words.iter().copied().map(word).collect();
     let mut result = Vec::new();
     C::default().decode(&input, &mut result, Some(num_values))?;
-
-    let adjustment = result
-        .len()
-        .checked_sub(num_values.into_usize())
-        .and_then(|v| u32::try_from(v).ok())
-        .expect("infallible: the codec rejects a short decode, so the excess is block padding");
-
-    dec.adjust(adjustment);
-    result.truncate(num_values.into_usize());
-
     Ok(result)
 }
 
