@@ -1,7 +1,7 @@
 import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { concatenateBuffers } from "../encoding/encodingUtils.ts";
+import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
 import {
     EXTENT_EXPONENT_OFFSET,
     GeoLayout02,
@@ -82,10 +82,4 @@ export function encodeLayerHeader02(
             encoded ? [Uint8Array.of(coding << SHARED_CODING_SHIFT), bytes] : [bytes],
         ),
     );
-}
-
-function assertUint(what: string, value: number, max: number): void {
-    if (!Number.isInteger(value) || value < 0 || value > max) {
-        throw new Error(`${what} ${value} is not an integer in 0..${max}`);
-    }
 }
