@@ -82,3 +82,10 @@ export function concatenateBuffers(...buffers: Uint8Array[]): Uint8Array {
 
     return result;
 }
+
+/** Throws unless `value` is an integer in `0..max`, naming it `what`. */
+export function assertUint(what: string, value: number, max: number): void {
+    if (!Number.isInteger(value) || value < 0 || value > max) {
+        throw new Error(`${what} ${value} is not an integer in 0..${max}`);
+    }
+}

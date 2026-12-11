@@ -1,7 +1,7 @@
 import { encodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
 import { encodeZigZagInt64Value } from "../codecs/zigZag.ts";
-import { concatenateBuffers, encodeUint32sLE } from "../encoding/encodingUtils.ts";
+import { assertUint, concatenateBuffers, encodeUint32sLE } from "../encoding/encodingUtils.ts";
 import {
     EXPLICIT_COUNT_BIT,
     FAMILY_MEMBERS,
@@ -20,7 +20,6 @@ import {
     XYZ_BIT,
     Z_GROUND_BIT,
 } from "./streamDecoder.ts";
-import { assertUint } from "./layerHeaderEncoder.ts";
 
 const MAX_UINT32 = 0xffffffff;
 const MIN_INT64 = -(2n ** 63n);
