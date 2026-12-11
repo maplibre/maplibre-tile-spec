@@ -98,14 +98,15 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
 
     const readSharedCoding = (field: number): PresenceCoding => {
         const byte = readU8(`shared presence field ${field} encoding byte`);
-        const coding = byte >> SHARED_CODING_SHIFT;
-        const isBool = coding === PresenceCoding.Bitmap || coding === PresenceCoding.ByteRle;
-        if (!isBool || byte !== coding << SHARED_CODING_SHIFT) {
-            throw new Error(
-                `Shared presence field ${field} has encoding byte 0x${byte.toString(16)}, not 0x00 (Bitmap) or 0x10 (Boolean RLE)`,
-            );
+        if (byte === 0x00) {
+            return PresenceCoding.Bitmap;
         }
-        return coding;
+        if (byte === 0x10) {
+            return PresenceCoding.ByteRle;
+        }
+        throw new Error(
+            `Shared presence field ${field} has encoding byte 0x${byte.toString(16)}, not 0x00 (Bitmap) or 0x10 (Boolean RLE)`,
+        );
     };
 
     const nameLength = readVarint("layer name length");
