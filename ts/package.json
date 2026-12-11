@@ -30,10 +30,10 @@
     "url": "https://github.com/maplibre/maplibre-tile-spec/issues"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@eslint/js": "^10.0.1",
     "@mapbox/vector-tile": "^3.0.0",
-    "@maplibre/maplibre-gl-style-spec": "^27.0.0",
+    "@maplibre/maplibre-gl-style-spec": "^27.1.0",
     "@types/bytebuffer": "^5.0.49",
     "@types/earcut": "^3.2.4",
     "@types/node": "^26.6.11",
