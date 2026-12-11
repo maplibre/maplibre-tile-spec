@@ -577,10 +577,11 @@ mod v2 {
         strategy: VertexBufferType,
         version: WireVersion,
     ) -> TileLayer {
-        let bytes = forced_layer_bytes(decoded, strategy, version).expect("encode failed");
-        let mut layers = crate::Parser::default()
-            .parse_layers(&bytes)
-            .expect("parse");
+        read_layer(&forced_layer_bytes(decoded, strategy, version).expect("encode failed"))
+    }
+
+    fn read_layer(bytes: &[u8]) -> TileLayer {
+        let mut layers = crate::Parser::default().parse_layers(bytes).expect("parse");
         assert_eq!(layers.len(), 1);
         into_layer01(layers.remove(0))
             .into_tile(&mut dec())
@@ -620,6 +621,40 @@ mod v2 {
         let err =
             forced_layer_bytes(&decoded, VertexBufferType::Morton, WireVersion::V02).unwrap_err();
         assert_snapshot!(err, @"not implemented: Morton vertices with z coordinates, since a Morton code spans only x and y");
+    }
+
+    #[test]
+    fn a_forced_morton_layout_rejects_a_layer_without_vertices() {
+        let decoded = stage(&empty_multi_polygon(), false);
+        let err =
+            forced_layer_bytes(&decoded, VertexBufferType::Morton, WireVersion::V02).unwrap_err();
+        assert_snapshot!(err, @"a Morton vertex dictionary needs at least one vertex");
+    }
+
+    #[test]
+    fn an_auto_layer_without_vertices_survives_a_v2_roundtrip() {
+        let geoms = empty_multi_polygon();
+        let staged = StagedLayer::new(
+            "test",
+            4096,
+            StagedId::None,
+            stage(&geoms, false),
+            Vec::new(),
+        )
+        .unwrap();
+        let cfg = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
+            .with_wire_version(WireVersion::V02);
+        let bytes = staged
+            .encode_into(Encoder::new(cfg), &mut Codecs::default())
+            .unwrap()
+            .into_layer_bytes()
+            .unwrap();
+        let read_back: Vec<_> = read_layer(&bytes)
+            .features
+            .into_iter()
+            .map(|f| f.geometry)
+            .collect();
+        assert_eq!(read_back, geoms);
     }
 
     #[test]

@@ -412,6 +412,8 @@ pub enum MltError {
     NotImplemented(&'static str),
     #[error("v2 has no Hilbert vertex dictionary, only a Morton one")]
     HilbertDictionaryInV2,
+    #[error("a Morton vertex dictionary needs at least one vertex")]
+    EmptyMortonDictionary,
     #[error("unsupported property value and encoder combination: {0:?} + {1:?}")]
     UnsupportedPropertyEncoderCombination(&'static str, &'static str),
     #[error("mixed property types are not allowed in column {0} ({1})")]

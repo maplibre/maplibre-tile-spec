@@ -655,7 +655,10 @@ fn generate_empty_geometries(w: &mut SynthWriter) {
         for ordering in plain_orderings {
             write(w, plain, ordering, &point, "");
         }
-        // A dictionary layout cannot be `alone`: with no vertex the encoder drops its offsets stream, and the parser then fails.
+        if !gap {
+            write(w, run_aligned, "alone", &point, "_run_aligned");
+        }
+        // A dictionary layout cannot be `alone`: the encoder refuses a Morton dictionary over no vertices.
         let positions = if gap {
             vec!["mid"]
         } else {
