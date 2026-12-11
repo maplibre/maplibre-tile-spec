@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.4.2...rust-mlt-wasm-v0.5.0) - 2026-12-11
+
+### Added
+
+- *(v2)* [**breaking**] height modes are absolute, ground and none ([#2211](https://github.com/maplibre/maplibre-tile-spec/pull/2211))
+
+### Fixed
+
+- *(rust)* hexdump and inspector show Boolean RLE nested presence as RLE ([#2225](https://github.com/maplibre/maplibre-tile-spec/pull/2225))
+
 ## [0.4.2](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.4.1...rust-mlt-wasm-v0.4.2) - 2026-12-08
 
 ### Other

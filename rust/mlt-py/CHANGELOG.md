@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/maplibre/maplibre-tile-spec/compare/python-mlt-v0.4.7...python-mlt-v0.5.0) - 2026-12-11
+
+### Added
+
+- *(v2)* [**breaking**] height modes are absolute, ground and none ([#2211](https://github.com/maplibre/maplibre-tile-spec/pull/2211))
+
+### Fixed
+
+- *(python)* preserve type stubs in wheels built from sdists ([#2216](https://github.com/maplibre/maplibre-tile-spec/pull/2216))
+
 ## [0.4.7](https://github.com/maplibre/maplibre-tile-spec/compare/python-mlt-v0.4.6...python-mlt-v0.4.7) - 2026-12-08
 
 ### Other

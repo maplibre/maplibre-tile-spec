@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.26.0...rust-mlt-core-v0.27.0) - 2026-12-11
+
+### Added
+
+- *(rust)* integer streams can be forced to Delta2, and v2 synthetics cover it and 64-bit BitPacked ([#2220](https://github.com/maplibre/maplibre-tile-spec/pull/2220))
+- *(v2)* [**breaking**] height modes are absolute, ground and none ([#2211](https://github.com/maplibre/maplibre-tile-spec/pull/2211))
+
+### Fixed
+
+- *(rust)* the v2 encoder no longer writes an all-empty Morton dictionary layer it can't read ([#2224](https://github.com/maplibre/maplibre-tile-spec/pull/2224))
+- *(rust)* hexdump and inspector show Boolean RLE nested presence as RLE ([#2225](https://github.com/maplibre/maplibre-tile-spec/pull/2225))
+
+### Other
+
+- *(rust)* v2 nested properties drop row shapes ([#2223](https://github.com/maplibre/maplibre-tile-spec/pull/2223))
+
 ## [0.26.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.25.1...rust-mlt-core-v0.26.0) - 2026-12-08
 
 ### Added
