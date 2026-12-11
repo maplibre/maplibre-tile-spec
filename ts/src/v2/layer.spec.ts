@@ -201,17 +201,20 @@ describe("v2 shared presence fields", () => {
         expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
     });
 
-    it("round-trips a Boolean RLE field next to a Bitmap field", () => {
-        const fields = [Array<boolean>(24).fill(false), [true, false, true, ...Array<boolean>(21).fill(false)]];
-        const body = concatenateBuffers(
-            encodeLayerHeader02({ ...POINTS_HEADER, featureCount: 24 }, fields),
-            Uint8Array.of(0xde),
-        );
+    it("reads the Bitmap and Boolean RLE fields of presence_shared_mixed.mlt as the features that have bitmap1 and rle1", () => {
+        const { features } = JSON.parse(
+            readFileSync(path.join(V2_SYNTHETICS, "presence_shared_mixed.json"), "utf-8"),
+        ) as {
+            features: { properties: Record<string, unknown> }[];
+        };
+        const [body] = v2LayerBodies(readSynthetic("presence_shared_mixed.mlt"));
 
-        const layer = decodeLayer02(body);
+        const { sharedPresence } = decodeLayer02(body);
 
-        expect(layer.sharedPresence.map(bitsOf)).toEqual(fields);
-        expect(layer.rest).toEqual(Uint8Array.of(0xde));
+        expect(sharedPresence.map(bitsOf)).toEqual([
+            features.map((feature) => "bitmap1" in feature.properties),
+            features.map((feature) => "rle1" in feature.properties),
+        ]);
     });
 
     it("rejects the encoding byte 0x20, an unassigned Bool code", () => {
