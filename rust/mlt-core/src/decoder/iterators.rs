@@ -811,9 +811,18 @@ mod tests {
         while let Some(r) = iter.next() {
             geoms.push(r.unwrap().geometry().clone());
         }
+        drop(iter);
         assert_eq!(geoms[0], Geometry::<i32>::Point(Point::new(1, 2)));
         assert_eq!(geoms[1], Geometry::<i32>::Point(Point::new(3, 4)));
         assert_eq!(geoms[2], Geometry::<i32>::Point(Point::new(5, 6)));
+
+        let vertices_ptr = parsed.geometry_values().vertices().unwrap().as_ptr();
+        let owned = parsed.into_geometry_values();
+        drop(buf);
+
+        let vertices = owned.vertices().unwrap();
+        assert_eq!(vertices.as_ptr(), vertices_ptr);
+        assert_eq!(vertices, &[1, 2, 3, 4, 5, 6]);
     }
 
     #[test]

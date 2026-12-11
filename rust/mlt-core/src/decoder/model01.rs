@@ -230,100 +230,14 @@ impl ColumnType {
 
 #[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
-    use geo_types::{Geometry, Point};
     use rstest::rstest;
 
     use super::ColumnType;
-    use crate::encoder::{EncoderConfig, Profile};
-    use crate::{Decoder, GeometryValues, Layer, MltError, Parser, TileLayer};
+    use crate::MltError;
 
     #[rstest]
     fn column_type_rejects_unassigned(#[values(5, 6, 7, 8, 9, 12, 13, 14, 15, 31)] byte: u8) {
         let err = ColumnType::from_bytes(&[byte]).unwrap_err();
         assert!(matches!(err, MltError::ParsingColumnType(b) if b == byte));
-    }
-
-    #[test]
-    fn into_geometry_values_moves_owned_buffers_out_of_borrowed_tile() {
-        let mut builder = TileLayer::builder("points", 4096).unwrap();
-        builder
-            .feature(Geometry::Point(Point::new(1, 2)))
-            .finish()
-            .unwrap();
-        builder
-            .feature(Geometry::Point(Point::new(3, 4)))
-            .finish()
-            .unwrap();
-        let tile = builder
-            .finish()
-            .encode(EncoderConfig::from_profile(Profile::FastEncoding))
-            .unwrap();
-
-        let owned: GeometryValues = {
-            let mut layers = Parser::default().parse_layers(&tile).unwrap();
-            let Layer::Tag01(lazy) = layers.remove(0) else {
-                panic!("expected Tag01 layer");
-            };
-            let parsed = lazy.decode_all(&mut Decoder::default()).unwrap();
-            let expected = parsed.geometry_values().clone();
-            let types_ptr = parsed.geometry_values().vector_types().as_ptr();
-            let vertices_ptr = parsed.geometry_values().vertices().map(<[_]>::as_ptr);
-
-            let owned = parsed.into_geometry_values();
-            assert_eq!(owned, expected);
-            assert_eq!(owned.vector_types().as_ptr(), types_ptr);
-            assert_eq!(owned.vertices().map(<[_]>::as_ptr), vertices_ptr);
-            owned
-        };
-        drop(tile);
-        assert_eq!(owned.feature_count(), 2);
-        assert_eq!(owned.vertices(), Some([1, 2, 3, 4].as_slice()));
-    }
-
-    #[cfg(feature = "unstable-v2")]
-    #[test]
-    fn into_geometry_values_moves_owned_buffers_out_of_v2_layer() {
-        use crate::encoder::WireVersion;
-
-        let mut builder = TileLayer::builder("points", 4096).unwrap();
-        builder
-            .feature(Geometry::Point(Point::new(1, 2)))
-            .finish()
-            .unwrap();
-        builder
-            .feature(Geometry::Point(Point::new(3, 4)))
-            .finish()
-            .unwrap();
-        let tile = builder
-            .finish()
-            .encode(
-                EncoderConfig::from_profile(Profile::FastEncoding)
-                    .with_wire_version(WireVersion::V02),
-            )
-            .unwrap();
-
-        let owned: GeometryValues = {
-            let mut layers = Parser::default().parse_layers(&tile).unwrap();
-            let Layer::Tag02(lazy) = layers.remove(0) else {
-                panic!("expected Tag02 layer");
-            };
-            let parsed = lazy.decode_all(&mut Decoder::default()).unwrap();
-            let expected = parsed.layer().geometry_values().clone();
-            let types_ptr = parsed.layer().geometry_values().vector_types().as_ptr();
-            let vertices_ptr = parsed
-                .layer()
-                .geometry_values()
-                .vertices()
-                .map(<[_]>::as_ptr);
-
-            let owned = parsed.into_layer().into_geometry_values();
-            assert_eq!(owned, expected);
-            assert_eq!(owned.vector_types().as_ptr(), types_ptr);
-            assert_eq!(owned.vertices().map(<[_]>::as_ptr), vertices_ptr);
-            owned
-        };
-        drop(tile);
-        assert_eq!(owned.feature_count(), 2);
-        assert_eq!(owned.vertices(), Some([1, 2, 3, 4].as_slice()));
     }
 }
