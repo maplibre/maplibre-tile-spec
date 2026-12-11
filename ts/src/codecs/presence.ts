@@ -29,11 +29,10 @@ export function decodePresence(
         skipBitmap(buffer, offset, count);
         return new BitVector(buffer.subarray(start, offset.get()), count);
     }
-    const total = Math.ceil(count / 8);
-    if (total > (buffer.length - start) * MAX_BYTES_PER_PAYLOAD_BYTE) {
-        throw new Error(`Boolean RLE of ${count} bits ends before all ${total} bytes are produced`);
+    if (Math.ceil(count / 8) > (buffer.length - start) * MAX_BYTES_PER_PAYLOAD_BYTE) {
+        throw new Error(`Boolean RLE of ${count} bits ends before all ${Math.ceil(count / 8)} bytes are produced`);
     }
-    const bytes = new Uint8Array(total);
+    const bytes = new Uint8Array(Math.ceil(count / 8));
     walkByteRle(buffer, offset, count, bytes);
     return new BitVector(bytes, count);
 }
@@ -43,9 +42,8 @@ export function skipPresence(buffer: Uint8Array, offset: IntWrapper, count: numb
     if (coding === PresenceCoding.Bitmap) {
         skipBitmap(buffer, offset, count);
     } else {
-        const total = Math.ceil(count / 8);
-        if (total > (buffer.length - offset.get()) * MAX_BYTES_PER_PAYLOAD_BYTE) {
-            throw new Error(`Boolean RLE of ${count} bits ends before all ${total} bytes are produced`);
+        if (Math.ceil(count / 8) > (buffer.length - offset.get()) * MAX_BYTES_PER_PAYLOAD_BYTE) {
+            throw new Error(`Boolean RLE of ${count} bits ends before all ${Math.ceil(count / 8)} bytes are produced`);
         }
         walkByteRle(buffer, offset, count, null);
     }
