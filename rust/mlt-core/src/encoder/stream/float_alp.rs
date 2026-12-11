@@ -13,10 +13,10 @@ pub(crate) struct AlpStream {
     pub(crate) params: Alp,
     /// Offsets from the frame of reference, varint-coded unless [`Self::packed`] holds them.
     pub(crate) offsets: Vec<u64>,
-    /// The bitpacked payload and the kind that produced it, once `FastPFOR` has won the race.
+    /// The `FastPFOR` payload, once it has won the race.
     /// Holding the bytes rather than a flag keeps the header's physical field and the payload
     /// from ever disagreeing, and saves encoding the column a second time in order to write it.
-    packed: Option<(FastPForKind, Vec<u8>)>,
+    packed: Option<Vec<u8>>,
     /// Bytes the chosen physical encoding takes for the offsets, its length varint included.
     payload_bytes: usize,
 }
@@ -74,8 +74,7 @@ impl AlpStream {
     /// Take `FastPFOR` for the offsets if it stores fewer bytes than varint does.
     ///
     /// Raced rather than preferred: its 128-value block framing does not amortise over a short
-    /// column, where it comes out larger. It also codes `u32` words, so a column whose offsets
-    /// do not all fit one is no candidate at all.
+    /// column, where it comes out larger.
     pub(crate) fn race_fastpfor(
         &mut self,
         codecs: &mut PhysicalCodecs,
@@ -84,15 +83,11 @@ impl AlpStream {
         if cfg.fastpfor().is_none() {
             return Ok(());
         }
-        let Some(words) = self.narrow_offsets() else {
-            return Ok(());
-        };
-        let kind = cfg.wire_version().fastpfor_kind();
-        let packed = codecs.fastpfor(kind, &words)?;
+        let packed = codecs.fastpfor_u64(&self.offsets)?;
         let packed_bytes = varint_len(packed.len()) + packed.len();
         if packed_bytes < self.payload_bytes {
             self.payload_bytes = packed_bytes;
-            self.packed = Some((kind, packed.to_vec()));
+            self.packed = Some(packed.to_vec());
         }
         Ok(())
     }
@@ -103,17 +98,9 @@ impl AlpStream {
         codecs: &'a mut PhysicalCodecs,
     ) -> (PhysicalEncoding, &'a [u8]) {
         match &self.packed {
-            Some((kind, packed)) => (PhysicalEncoding::FastPFor(*kind), packed),
+            Some(packed) => (PhysicalEncoding::FastPFor(FastPForKind::Block128Le), packed),
             None => (PhysicalEncoding::VarInt, codecs.varint(&self.offsets)),
         }
-    }
-
-    /// The offsets as the `u32` words `FastPFOR` codes, or [`None`] when one does not fit.
-    fn narrow_offsets(&self) -> Option<Vec<u32>> {
-        self.offsets
-            .iter()
-            .map(|&o| u32::try_from(o).ok())
-            .collect()
     }
 
     /// Bytes this stream occupies.

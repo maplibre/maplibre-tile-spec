@@ -111,33 +111,16 @@ impl<'a> RawStream<'a> {
         result
     }
 
-    /// Decode a Framed, Exception-Free ALP stream's offsets back into the scaled integers they were measured from.
-    ///
-    /// Unlike [`Self::decode_ints`] this picks the physical word width from the stream rather
-    /// than from the output type, so that `FastPFOR`'s `u32` words reach a `u64` offset stream.
+    /// Decode a Framed, Exception-Free ALP stream's 64-bit offsets back into the scaled integers they were measured from.
     #[cfg(feature = "unstable-v2")]
     pub fn decode_alp_codes(&self, params: Alp, dec: &mut Decoder) -> MltResult<Vec<i64>> {
-        match self.meta.encoding.physical {
-            PhysicalEncoding::FastPFor(_) => self.alp_codes_via::<u32>(params, dec),
-            PhysicalEncoding::None | PhysicalEncoding::VarInt | PhysicalEncoding::BitPacked => {
-                self.alp_codes_via::<u64>(params, dec)
-            }
-        }
-    }
-
-    /// Decode the offsets as `W` words through the decoder's scratch, then lift them onto `params`.
-    #[cfg(feature = "unstable-v2")]
-    fn alp_codes_via<W>(&self, params: Alp, dec: &mut Decoder) -> MltResult<Vec<i64>>
-    where
-        W: DecodeInt<Physical = W> + PhysicalWord + Into<u64>,
-    {
-        let mut buf = mem::take(W::scratch(dec));
-        let result = self.decode_bits::<W>(&mut buf, dec).and_then(|()| {
+        let mut buf = mem::take(u64::scratch(dec));
+        let result = self.decode_bits::<u64>(&mut buf, dec).and_then(|()| {
             dec.consume_items::<i64>(buf.len())?;
-            Ok(buf.iter().map(|&w| params.code_at(w.into())).collect())
+            Ok(buf.iter().map(|&w| params.code_at(w)).collect())
         });
-        *W::scratch(dec) = buf;
-        W::scratch(dec).clear();
+        *u64::scratch(dec) = buf;
+        u64::scratch(dec).clear();
         result
     }
 
