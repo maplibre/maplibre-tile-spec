@@ -93,6 +93,22 @@ describe("decodeBlob", () => {
     expect(typeof (hint as { base: bigint }).base).toBe("bigint");
   });
 
+  it("names the coding of a Boolean RLE nested presence", async () => {
+    const tile = annotateTile(
+      await fixture("0x02/nested_struct_presence_rle.mlt"),
+    );
+    const index = blobIndex(tile.tree(), "presenceCoded");
+    expect(tile.tree().regions[index].blob?.hint).toEqual({
+      kind: "presenceCoded",
+      coding: "byte-rle",
+    });
+    expect(tile.decodeBlob(index, 0)).toEqual({
+      kind: "bools",
+      values: [...Array(52).fill(false), ...Array(26).fill(true)],
+      truncatedFrom: null,
+    });
+  });
+
   it("decodes a string payload as text", async () => {
     const tile = annotateTile(await fixture("0x01/props_str.mlt"));
     expect(
