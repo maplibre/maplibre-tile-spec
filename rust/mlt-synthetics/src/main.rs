@@ -17,9 +17,8 @@
 //! * `tri` - stores only the tessellation triangles, without the polygon outlines.
 //!   A v2-only layout, so a `*_tri` fixture has no v1 sibling.
 //! * `fs` - forces normally-empty streams to still be written, as the Java encoder used to do
-//! * `bp` - bit-packed dictionary codes, i.e. every code in the same number of bits.
-//!   A v2-only physical layout, so the v1 sibling of each `*_bp*` fixture holds the
-//!   same codes as varints.
+//! * `bp` - bit-packed integers, every value in the same number of bits.
+//!   A v2-only physical layout; where a `*_bp*` fixture has a v1 sibling, it holds the same values as varints.
 //! * `sp` - shared presence, i.e. columns null on the same features share one bitfield.
 //!   A v2-only encoding, so the v1 sibling of each `*_sp*` fixture holds the same
 //!   data under a `*_same_nulls*` name instead.
@@ -35,8 +34,8 @@ use std::sync::LazyLock;
 use clap::Parser;
 use mlt_core::compact_str::CompactString;
 use mlt_core::encoder::{
-    FloatEncoding, IntEncoder as E, LogicalEncoder as L, StagedId as Id, StagedInterior,
-    StagedLeaf, StagedList, StagedMValue as M, StagedMap, StagedNested, StagedNode,
+    FloatEncoding, IntEncoder as E, LogicalEncoder as L, PhysicalEncoder, StagedId as Id,
+    StagedInterior, StagedLeaf, StagedList, StagedMValue as M, StagedMap, StagedNested, StagedNode,
     StagedProperty as P, StagedStruct, StagedValues as MV, StrEncoding, VertexBufferType,
 };
 use mlt_core::geo_types::{
@@ -939,6 +938,50 @@ fn generate_ids(w: &mut SynthWriter) {
     four_p0()
         .ids(dup_id(), E::delta_fastpfor())
         .write(w, "ids_delta_fpf");
+
+    let spec_example = || Id::u32(vec![10, 13, 16, 20]);
+    four_p0()
+        .no_v1()
+        .ids(spec_example(), E::varint_with(L::Delta2))
+        .write(w, "ids_delta2");
+    four_p0()
+        .no_v1()
+        .ids(spec_example(), E::new(L::Delta2, PhysicalEncoder::None))
+        .write(w, "ids_delta2_plain");
+    // Fixed-width delta words with a byte length (physical `01`), which no other v2 fixture has.
+    four_p0()
+        .no_v1()
+        .ids(spec_example(), E::new(L::Delta, PhysicalEncoder::None))
+        .write(w, "ids_delta_plain");
+    // Two full FastPFOR blocks and 44 values in the tail.
+    let squares: Vec<u32> = (0..300).map(|n| n * n).collect();
+    points(squares.len())
+        .no_v1()
+        .ids(
+            Id::u32(squares),
+            E::new(L::Delta2, PhysicalEncoder::FastPFOR),
+        )
+        .write(w, "ids_delta2_fpf");
+
+    let squares64 = || Id::u64((0..5).map(|n| 9_234_567_890 + 1_000 * n * n).collect());
+    points(5)
+        .no_v1()
+        .ids(squares64(), E::varint_with(L::Delta2))
+        .write(w, "ids64_delta2");
+    points(5)
+        .no_v1()
+        .ids(squares64(), E::new(L::Delta2, PhysicalEncoder::None))
+        .write(w, "ids64_delta2_plain");
+    four_p0()
+        .no_v1()
+        .ids(min_max(), E::varint_with(L::Delta2))
+        .write(w, "ids64_minmax_delta2");
+
+    // BitPacked stores at most 32 bits per value, so these 64-bit ids stay below 2^32.
+    four_p0()
+        .no_v1()
+        .ids(Id::u64(vec![0, u64::from(u32::MAX), 1, 9]), E::bitpacked())
+        .write(w, "ids64_bp");
 }
 
 fn generate_properties(w: &mut SynthWriter) {
@@ -1448,6 +1491,8 @@ fn generate_properties(w: &mut SynthWriter) {
     generate_props_i32(w);
     generate_props_u32(w);
     generate_props_u64(w);
+    generate_props_delta2(w);
+    generate_props_bp(w);
     generate_float_codecs(w);
     generate_props_str(w);
     generate_shared_presence(w);
@@ -2504,6 +2549,98 @@ fn generate_props_u64(w: &mut SynthWriter) {
     four_points()
         .add_prop(E::delta_rle_varint(), opt_property())
         .write(w, "props_u64_delta_rle");
+}
+
+/// Integer columns encoded with Delta2, v2 only.
+///
+/// The values are parabolas, so their second differences are constant.
+/// The minmax columns make the deltas overflow and wrap.
+fn generate_props_delta2(w: &mut SynthWriter) {
+    let e = E::varint_with(L::Delta2);
+    let arch: Vec<i32> = (0..8).map(|n| 50 * n - 9 * n * n).collect();
+
+    points(arch.len())
+        .no_v1()
+        .add_prop(e, P::i32("val", arch.clone()))
+        .write(w, "props_i32_delta2_np");
+    let with_gap = arch.iter().enumerate().map(|(i, &v)| (i != 3).then_some(v));
+    points(arch.len())
+        .no_v1()
+        .add_prop(e, P::opt_i32("val", with_gap))
+        .write(w, "props_i32_delta2");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::i32("val", vec![i32::MIN, i32::MAX, i32::MIN, i32::MAX, 0, -1]),
+        )
+        .write(w, "props_i32_minmax_delta2_np");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::u32("val", (0..6).map(|n| u32::MAX - 1_000 * n * n).collect()),
+        )
+        .write(w, "props_u32_delta2_np");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::i64(
+                "val",
+                (0..6)
+                    .map(|n| 9_876_543_210 + 4_000_000_000 * n - 1_500_000_000 * n * n)
+                    .collect(),
+            ),
+        )
+        .write(w, "props_i64_delta2_np");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::i64("val", vec![i64::MIN, i64::MAX, i64::MIN, i64::MAX, 0, -1]),
+        )
+        .write(w, "props_i64_minmax_delta2_np");
+    points(6)
+        .no_v1()
+        .add_prop(
+            e,
+            P::u64(
+                "val",
+                (0..6)
+                    .map(|n| u64::MAX - 1_000_000_000_000 * n * n)
+                    .collect(),
+            ),
+        )
+        .write(w, "props_u64_delta2_np");
+}
+
+/// Bit-packed integer columns, v2 only.
+///
+/// Signed values are zigzag encoded before packing.
+/// 64-bit columns stay within 32 bits per value.
+fn generate_props_bp(w: &mut SynthWriter) {
+    points(5)
+        .no_v1()
+        .add_prop(E::bitpacked(), P::i32("val", vec![-3, 0, 2, -1_000, 1_000]))
+        .write(w, "props_i32_bp_np");
+    points(5)
+        .no_v1()
+        .add_prop(
+            E::bitpacked(),
+            P::i64(
+                "val",
+                vec![i64::from(i32::MIN), i64::from(i32::MAX), -1, 0, 1],
+            ),
+        )
+        .write(w, "props_i64_bp_np");
+    points(5)
+        .no_v1()
+        .add_prop(
+            E::bitpacked(),
+            P::u64("val", vec![0, 1, 70_000, 131_071, 5]),
+        )
+        .write(w, "props_u64_bp_np");
 }
 
 /// Raw v1 float columns, and the same kind of data under the v2-only ALP encoding, pinned.
