@@ -1,4 +1,7 @@
+import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { decodeString } from "../decoding/decodingUtils.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
 import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 
 /** Geometry type `6`, which v1 lacks and only the {@link GeoLayout02.Meshes} layout holds. */
@@ -35,16 +38,17 @@ export interface LayerHeader02 {
     /** An m-value section ends the body. */
     hasMValues: boolean;
     featureCount: number;
-    /** How many shared presence fields follow the layout byte, `0`-`7`. */
-    sharedPresenceCount: number;
-    /** Each shared presence field leads with a byte naming its encoding. */
-    sharedPresenceEncoded: boolean;
     geometryLayout: GeoLayout02;
 }
 
 export const EXTENT_EXPONENT_OFFSET = 6;
 export const M_VALUES_BIT = 0x80;
 export const SHARED_ENCODED_BIT = 0x80;
+/**
+ * Bit position of the {@link PresenceCoding} in a shared presence field's encoding byte, bits 6-4 as in a `Bool` stream.
+ * All other bits are `0`, so the only valid bytes are `0x00` and `0x10`.
+ */
+export const SHARED_CODING_SHIFT = 4;
 /** The uniform geometry type nibble naming no type: the geometry section leads with a types stream. */
 export const TYPES_STREAM = 0;
 
@@ -52,7 +56,13 @@ export const TYPES_STREAM = 0;
 export interface Layer02 {
     header: LayerHeader02;
     /**
-     * The bytes not decoded yet, from the shared presence fields on. A view into the input, not a copy.
+     * Presence fields that columns can share, at most 7, each with `featureCount` bits.
+     * A Bitmap field is a view into the input, not a copy.
+     */
+    sharedPresence: BitVector[];
+    /**
+     * The bytes not decoded yet, from the geometry section on.
+     * A view into the input, not a copy.
      *
      * TODO: replace with the decoded sections as they are implemented.
      */
@@ -84,6 +94,19 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
                 return value >>> 0;
             }
         }
+    };
+
+    const readSharedCoding = (field: number): PresenceCoding => {
+        const byte = readU8(`shared presence field ${field} encoding byte`);
+        if (byte === 0x00) {
+            return PresenceCoding.Bitmap;
+        }
+        if (byte === 0x10) {
+            return PresenceCoding.ByteRle;
+        }
+        throw new Error(
+            `Shared presence field ${field} has encoding byte 0x${byte.toString(16)}, not 0x00 (Bitmap) or 0x10 (Boolean RLE)`,
+        );
     };
 
     const nameLength = readVarint("layer name length");
@@ -128,6 +151,14 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
         );
     }
 
+    const sharedPresence: BitVector[] = [];
+    for (let i = 0; i < sharedPresenceCount; i++) {
+        const coding = sharedPresenceEncoded ? readSharedCoding(i) : PresenceCoding.Bitmap;
+        const offset = new IntWrapper(pos);
+        sharedPresence.push(decodePresence(body, offset, featureCount, coding));
+        pos = offset.get();
+    }
+
     return {
         header: {
             name,
@@ -135,11 +166,10 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
             uniformGeometryType,
             hasMValues,
             featureCount,
-            sharedPresenceCount,
-            sharedPresenceEncoded,
             geometryLayout,
         },
-        // TODO: decode the shared presence fields, the geometry section, the columns and the m-value section.
+        sharedPresence,
+        // TODO: decode the geometry section, the columns and the m-value section.
         rest: body.subarray(pos),
     };
 }

@@ -2311,6 +2311,17 @@ fn generate_presence_codings(w: &mut SynthWriter) {
             .add_prop(e, P::opt_u32("b", masked(mask)))
             .write(w, name);
     }
+
+    // One shared field of each coding in one layer, so the Bitmap field also carries an encoding byte.
+    // Every third feature packs into bytes that never repeat, which no run shortens.
+    let thirds = mask_of(block.len(), |i| i % 3 == 0);
+    masked_points(&block)
+        .no_v1()
+        .add_prop(e, P::opt_u32("bitmap1", masked(&thirds)))
+        .add_prop(e, P::opt_u32("bitmap2", masked(&thirds)))
+        .add_prop(e, P::opt_u32("rle1", masked(&block)))
+        .add_prop(e, P::opt_u32("rle2", masked(&block)))
+        .write(w, "presence_shared_mixed");
 }
 
 /// Columns that are null on exactly the same features.

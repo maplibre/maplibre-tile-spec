@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-ffi-v0.4.2...rust-mlt-ffi-v0.4.3) - 2026-12-11
+
+### Other
+
+- *(rust)* v2 nested properties drop row shapes ([#2223](https://github.com/maplibre/maplibre-tile-spec/pull/2223))
+
 ## [0.4.2](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-ffi-v0.4.1...rust-mlt-ffi-v0.4.2) - 2026-12-08
 
 ### Other
