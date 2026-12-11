@@ -1,6 +1,6 @@
+use fastpfor::{AnyLenCodec, FastPForSequential32x256};
 #[cfg(feature = "unstable-v2")]
-use fastpfor::FastPForInterleaved32x128;
-use fastpfor::{AnyLenCodec as _, FastPForSequential32x256};
+use fastpfor::{FastPForInterleaved32x128, FastPForInterleaved64x128};
 use usize_cast::IntoUsize as _;
 
 use crate::decoder::FastPForKind;
@@ -22,6 +22,30 @@ pub fn decode_fastpfor(
     kind: FastPForKind,
     dec: &mut Decoder,
 ) -> MltResult<Vec<u32>> {
+    match kind {
+        FastPForKind::Block256Be => {
+            decode_words::<FastPForSequential32x256>(data, num_values, u32::from_be_bytes, dec)
+        }
+        #[cfg(feature = "unstable-v2")]
+        FastPForKind::Block128Le => {
+            decode_words::<FastPForInterleaved32x128>(data, num_values, u32::from_le_bytes, dec)
+        }
+    }
+}
+
+/// Decode a v2 `FastPFOR` stream of 64-bit values.
+/// Only v2 has this form: 128-value blocks of two `u64` lanes, in little-endian words.
+#[cfg(feature = "unstable-v2")]
+pub fn decode_fastpfor_u64(data: &[u8], num_values: u32, dec: &mut Decoder) -> MltResult<Vec<u64>> {
+    decode_words::<FastPForInterleaved64x128>(data, num_values, u32::from_le_bytes, dec)
+}
+
+fn decode_words<C: AnyLenCodec>(
+    data: &[u8],
+    num_values: u32,
+    word: impl Fn([u8; 4]) -> u32,
+    dec: &mut Decoder,
+) -> MltResult<Vec<C::Elem>> {
     if num_values == 0 {
         // FIXME: eventually there should not be a header anywhere at all
         return if data.is_empty() {
@@ -36,30 +60,11 @@ pub fn decode_fastpfor(
         return Err(MltError::InvalidFastPforByteLength(data.len()));
     }
     dec.consume_items::<u32>(words.len())?;
+    dec.consume_items::<C::Elem>(num_values.into_usize())?;
 
-    // Both branches are per stream, so neither word order nor codec is re-decided per word.
+    let input: Vec<u32> = words.iter().copied().map(word).collect();
     let mut result = Vec::new();
-    match kind {
-        FastPForKind::Block256Be => {
-            let input: Vec<u32> = words.iter().copied().map(u32::from_be_bytes).collect();
-            FastPForSequential32x256::default().decode(&input, &mut result, Some(num_values))?;
-        }
-        #[cfg(feature = "unstable-v2")]
-        FastPForKind::Block128Le => {
-            let input: Vec<u32> = words.iter().copied().map(u32::from_le_bytes).collect();
-            FastPForInterleaved32x128::default().decode(&input, &mut result, Some(num_values))?;
-        }
-    }
-
-    let adjustment = result
-        .len()
-        .checked_sub(num_values.into_usize())
-        .and_then(|v| u32::try_from(v).ok())
-        .expect("infallible: the codec rejects a short decode, so the excess is block padding");
-
-    dec.adjust(adjustment);
-    result.truncate(num_values.into_usize());
-
+    C::default().decode(&input, &mut result, Some(num_values))?;
     Ok(result)
 }
 
@@ -88,6 +93,73 @@ mod tests {
                 words.iter().flat_map(|w| w.to_le_bytes()).collect()
             }
         }
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    proptest! {
+        #[test]
+        fn u64_roundtrip(data in prop::collection::vec((any::<u64>(), 0..64_u32).prop_map(|(v, s)| v >> s), 1..1000)) {
+            let mut words = Vec::new();
+            FastPForInterleaved64x128::default().encode(&data, &mut words).unwrap();
+            let encoded: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+            let decoded = decode_fastpfor_u64(&encoded, data.len().try_into().unwrap(), &mut dec()).unwrap();
+            prop_assert_eq!(data, decoded);
+        }
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn u64_lanes_are_word_pairs_low_word_first() {
+        let values: Vec<u64> = (0..128).map(|i| i % 2).collect();
+        let expected_words = [128, 5, 0, 0, 0xFFFF_FFFF, 0xFFFF_FFFF, 2, 1, 0, 0];
+        let mut words = Vec::new();
+        FastPForInterleaved64x128::default()
+            .encode(&values, &mut words)
+            .unwrap();
+        assert_eq!(words, expected_words);
+        let payload: Vec<u8> = expected_words
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
+        assert_eq!(
+            decode_fastpfor_u64(&payload, 128, &mut dec()).unwrap(),
+            values
+        );
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn the_spec_example_as_u64_takes_22_words() {
+        let mut values: Vec<u64> = (0..130).map(|i| i % 8).collect();
+        values[5] = 300;
+        values[77] = 20;
+        values[128] = 5;
+        values[129] = 200;
+        let mut words = Vec::new();
+        FastPForInterleaved64x128::default()
+            .encode(&values, &mut words)
+            .unwrap();
+        assert_eq!(words.len(), 22);
+        let payload: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        assert_eq!(
+            decode_fastpfor_u64(&payload, 130, &mut dec()).unwrap(),
+            values
+        );
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn decoding_u64_past_the_memory_budget_is_rejected() {
+        let zeros_at_width_0 = [128_u32, 1, 2, 0, 0, 0];
+        let payload: Vec<u8> = zeros_at_width_0
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
+        let err = decode_fastpfor_u64(&payload, 128, &mut starved_dec()).unwrap_err();
+        assert!(
+            matches!(err, MltError::MemoryLimitExceeded { .. }),
+            "{err:?}"
+        );
     }
 
     proptest! {

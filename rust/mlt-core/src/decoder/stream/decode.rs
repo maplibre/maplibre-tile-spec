@@ -111,33 +111,16 @@ impl<'a> RawStream<'a> {
         result
     }
 
-    /// Decode a Framed, Exception-Free ALP stream's offsets back into the scaled integers they were measured from.
-    ///
-    /// Unlike [`Self::decode_ints`] this picks the physical word width from the stream rather
-    /// than from the output type, so that `FastPFOR`'s `u32` words reach a `u64` offset stream.
+    /// Decode a Framed, Exception-Free ALP stream's 64-bit offsets back into the scaled integers they were measured from.
     #[cfg(feature = "unstable-v2")]
     pub fn decode_alp_codes(&self, params: Alp, dec: &mut Decoder) -> MltResult<Vec<i64>> {
-        match self.meta.encoding.physical {
-            PhysicalEncoding::FastPFor(_) => self.alp_codes_via::<u32>(params, dec),
-            PhysicalEncoding::None | PhysicalEncoding::VarInt | PhysicalEncoding::BitPacked => {
-                self.alp_codes_via::<u64>(params, dec)
-            }
-        }
-    }
-
-    /// Decode the offsets as `W` words through the decoder's scratch, then lift them onto `params`.
-    #[cfg(feature = "unstable-v2")]
-    fn alp_codes_via<W>(&self, params: Alp, dec: &mut Decoder) -> MltResult<Vec<i64>>
-    where
-        W: DecodeInt<Physical = W> + PhysicalWord + Into<u64>,
-    {
-        let mut buf = mem::take(W::scratch(dec));
-        let result = self.decode_bits::<W>(&mut buf, dec).and_then(|()| {
+        let mut buf = mem::take(u64::scratch(dec));
+        let result = self.decode_bits::<u64>(&mut buf, dec).and_then(|()| {
             dec.consume_items::<i64>(buf.len())?;
-            Ok(buf.iter().map(|&w| params.code_at(w.into())).collect())
+            Ok(buf.iter().map(|&w| params.code_at(w)).collect())
         });
-        *W::scratch(dec) = buf;
-        W::scratch(dec).clear();
+        *u64::scratch(dec) = buf;
+        u64::scratch(dec).clear();
         result
     }
 
@@ -199,7 +182,6 @@ impl<'a> RawStream<'a> {
     /// Physically decode the stream into `buf` as `T` (`u32` or `u64`) values.
     ///
     /// `buf` is cleared first. The caller decides whether the result is charged to `dec`.
-    /// `FastPFOR` is `u32`-only; decoding a `u64` `FastPFOR` stream returns an error.
     pub fn decode_bits<T: PhysicalWord>(
         &self,
         buf: &mut Vec<T>,
@@ -336,6 +318,8 @@ mod tests {
     use super::*;
     use crate::codecs::bytes::encode_bools_to_bytes;
     use crate::codecs::rle::encode_byte_rle;
+    #[cfg(feature = "unstable-v2")]
+    use crate::decoder::IntLogical;
     use crate::decoder::{
         DictionaryType, FastPForKind, IntEncoding, RleMeta, StreamMeta, StreamType, ValueKind,
     };
@@ -458,6 +442,54 @@ mod tests {
         let stream = float_stream(LogicalEncoding::Float(FloatLogical::None), physical);
         let err = stream.decode_floats::<f32>(&mut dec()).unwrap_err();
         assert!(matches!(err, MltError::UnsupportedPhysicalEncoding(_)));
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn a_u32_fastpfor_stream_is_charged_for_its_decoded_values() {
+        let meta = StreamMeta::new(
+            DATA,
+            IntEncoding::new(
+                LogicalEncoding::Int(IntLogical::None),
+                PhysicalEncoding::FastPFor(FastPForKind::Block128Le),
+            ),
+            128,
+        );
+        let zeros_at_width_0: Vec<u8> = [128_u32, 1, 2, 0, 0]
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
+        let err = RawStream::new(meta, &zeros_at_width_0)
+            .decode_ints::<u32>(&mut Decoder::with_max_size(500))
+            .unwrap_err();
+        assert!(
+            matches!(err, MltError::MemoryLimitExceeded { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn a_u64_fastpfor_stream_is_charged_for_its_decoded_values() {
+        let meta = StreamMeta::new(
+            DATA,
+            IntEncoding::new(
+                LogicalEncoding::Int(IntLogical::None),
+                PhysicalEncoding::FastPFor(FastPForKind::Block128Le),
+            ),
+            128,
+        );
+        let zeros_at_width_0: Vec<u8> = [128_u32, 1, 2, 0, 0, 0]
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
+        let err = RawStream::new(meta, &zeros_at_width_0)
+            .decode_ints::<u64>(&mut Decoder::with_max_size(1000))
+            .unwrap_err();
+        assert!(
+            matches!(err, MltError::MemoryLimitExceeded { .. }),
+            "{err:?}"
+        );
     }
 
     #[test]

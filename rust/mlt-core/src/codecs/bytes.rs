@@ -7,6 +7,8 @@ use usize_cast::IntoUsize as _;
 use crate::MltError::UnsupportedPhysicalEncoding;
 #[cfg(feature = "decoding")]
 use crate::codecs::fastpfor::decode_fastpfor;
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
+use crate::codecs::fastpfor::decode_fastpfor_u64;
 #[cfg(feature = "decoding")]
 use crate::decoder::FastPForKind;
 #[cfg(feature = "decoding")]
@@ -41,7 +43,7 @@ pub trait PhysicalWord: Copy + Sized + VarInt + From<u8> {
     fn from_u64(value: u64) -> Self;
 
     /// Physically decode a `FastPFOR`-compressed stream into `Vec<Self>`.
-    /// `FastPFOR` only supports `u32`; the `u64` implementation returns an error.
+    /// v1 has no `FastPFOR` of `u64` words, so `u64` rejects [`FastPForKind::Block256Be`].
     fn decode_fastpfor(
         data: &[u8],
         num_values: u32,
@@ -90,13 +92,21 @@ impl PhysicalWord for u64 {
         value
     }
 
+    #[cfg_attr(
+        not(feature = "unstable-v2"),
+        expect(unused_variables, reason = "only v2 has a FastPFOR of u64 to decode")
+    )]
     fn decode_fastpfor(
-        _data: &[u8],
-        _num_values: u32,
-        _kind: FastPForKind,
-        _dec: &mut Decoder,
+        data: &[u8],
+        num_values: u32,
+        kind: FastPForKind,
+        dec: &mut Decoder,
     ) -> MltResult<Vec<Self>> {
-        Err(UnsupportedPhysicalEncoding("FastPFOR decoding u64"))
+        match kind {
+            FastPForKind::Block256Be => Err(UnsupportedPhysicalEncoding("v1 FastPFOR of u64")),
+            #[cfg(feature = "unstable-v2")]
+            FastPForKind::Block128Le => decode_fastpfor_u64(data, num_values, dec),
+        }
     }
 }
 
@@ -222,12 +232,12 @@ mod tests {
     }
 
     #[test]
-    fn fastpfor_decoding_into_u64_words_is_unsupported() {
+    fn v1_fastpfor_decoding_into_u64_words_is_unsupported() {
         let err =
             <u64 as PhysicalWord>::decode_fastpfor(&[], 0, FastPForKind::Block256Be, &mut dec())
                 .unwrap_err();
         assert!(
-            matches!(err, UnsupportedPhysicalEncoding("FastPFOR decoding u64")),
+            matches!(err, UnsupportedPhysicalEncoding("v1 FastPFOR of u64")),
             "{err:?}"
         );
     }

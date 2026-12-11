@@ -94,12 +94,6 @@ impl Decoder {
         self.budget.consume(u32::try_from(bytes).or_overflow()?)
     }
 
-    #[cfg(feature = "decoding")]
-    #[inline]
-    pub(crate) fn adjust(&mut self, adjustment: u32) {
-        self.budget.adjust(adjustment);
-    }
-
     /// Return the unused portion of a pre-charged allocation budget.
     ///
     /// Call this after fully populating a `Vec<T>` that was pre-allocated with [`Decoder::alloc`],
