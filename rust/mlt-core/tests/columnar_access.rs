@@ -23,12 +23,19 @@ fn columnar_matches_rows([path]: [&Path; 1]) {
             clippy::wildcard_enum_match_arm,
             reason = "ParsedLayer is non_exhaustive"
         )]
-        let layer: &ParsedLayer01<'_> = match &parsed {
+        let layer: ParsedLayer01<'_> = match parsed {
             ParsedLayer::Tag01(l) => l,
-            ParsedLayer::Tag02(l) => l.layer(),
+            ParsedLayer::Tag02(l) => l.into_layer(),
             _ => continue,
         };
-        assert_layer(layer);
+        assert_layer(&layer);
+        let expected = layer.geometry_values().clone();
+        let types_ptr = layer.geometry_values().vector_types().as_ptr();
+        let vertices_ptr = layer.geometry_values().vertices().map(<[_]>::as_ptr);
+        let owned = layer.into_geometry_values();
+        assert_eq!(owned, expected);
+        assert_eq!(owned.vector_types().as_ptr(), types_ptr);
+        assert_eq!(owned.vertices().map(<[_]>::as_ptr), vertices_ptr);
     }
 }
 
