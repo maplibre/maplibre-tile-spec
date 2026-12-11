@@ -39935,6 +39935,42 @@
     }
   },
   {
+    "name": "presence_shared_mixed.mlt",
+    "directory": "0x02",
+    "bytes": 529,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "presence_shared_rle.mlt",
     "directory": "0x02",
     "bytes": 293,
