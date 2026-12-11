@@ -1,4 +1,4 @@
-//! Checks what `mlt hexdump` prints for a tile the walker cannot finish.
+//! Checks what `mlt hexdump` prints for a tile the walker cannot finish, and for streams it decodes.
 
 // hotpath appends its profile to both streams, which no exact snapshot can survive.
 #![cfg(not(feature = "hotpath"))]
@@ -11,6 +11,11 @@ use std::sync::OnceLock;
 const FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../test/synthetic/0x01/props_shared_dict_no_child_name.mlt"
+);
+
+const NESTED_RLE_PRESENCE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../test/synthetic/0x02/nested_struct_presence_rle.mlt"
 );
 
 #[test]
@@ -58,6 +63,23 @@ fn a_layer_past_the_end_of_a_whole_tile_is_still_out_of_range() {
         String::from_utf8(out.stderr).unwrap(),
         @"Error: layer index 1 out of range"
     );
+}
+
+#[test]
+fn a_nested_presence_stream_in_boolean_rle_decodes_to_its_bits() {
+    let out = mlt_hexdump(Path::new(NESTED_RLE_PRESENCE), &["--data", "decoded"]);
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    let addr_presence: Vec<&str> = stdout
+        .lines()
+        .skip_while(|line| !line.ends_with("|       present (8 B)"))
+        .take(3)
+        .collect();
+
+    insta::assert_snapshot!(addr_presence.join("\n"), @"
+    000000b2                                                                     |       present (8 B)
+    000000b2  10                                                .                |         encoding: 0x10 logical=Rle physical=implied
+                                                                                 |           decoded: 78 present-bits: 000000000000000000000000000000000000000000000000000011111111111111111111111111
+    ");
 }
 
 fn hexdump(tile: &Path) -> Output {

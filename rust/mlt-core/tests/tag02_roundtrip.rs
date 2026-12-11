@@ -1792,7 +1792,7 @@ fn byte_rle_presence_fields(bytes: &[u8]) -> usize {
         .regions
         .iter()
         .filter_map(|r| r.blob.as_ref())
-        .filter(|blob| matches!(blob.hint, mlt_core::dump::DecodeHint::PresenceCoded(_)))
+        .filter(|blob| matches!(blob.hint, mlt_core::dump::DecodeHint::PresenceCoded { .. }))
         .count()
 }
 

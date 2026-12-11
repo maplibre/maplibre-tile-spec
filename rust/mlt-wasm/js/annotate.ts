@@ -61,6 +61,7 @@ export type DecodeHint =
   | { kind: "f64" }
   | { kind: "bytes" }
   | { kind: "packedBits" }
+  | { kind: "presenceCoded"; coding: "bitmap" | "byte-rle" }
   | { kind: "predicted" }
   | { kind: "alp"; e: number; f: number; base: bigint };
 

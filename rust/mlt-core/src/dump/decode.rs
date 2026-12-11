@@ -77,7 +77,7 @@ pub fn decode_blob(
             Err(e) => error(&e),
         },
         #[cfg(feature = "unstable-v2")]
-        DecodeHint::PresenceCoded(coding) => {
+        DecodeHint::PresenceCoded { coding } => {
             use crate::codecs::presence_coding::{Unmetered, read};
             match read(data, meta.num_values, coding, &mut Unmetered) {
                 Ok((_, bits)) => bools(bits.iter().by_vals().collect(), max_values),

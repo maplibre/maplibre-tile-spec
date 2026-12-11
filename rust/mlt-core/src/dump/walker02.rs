@@ -26,7 +26,7 @@ use crate::dump::model::{BitField, BlobInfo, DecodeHint};
 use crate::tile::{MAX_NESTED_DEPTH, MValueScope, ZAxis};
 use crate::utils::{parse_string, parse_u8, take};
 use crate::wire::{
-    FloatLogical, IntEncoding, LogicalEncoding, StreamMeta, ValueKind, VertexLogical,
+    BoolLogical, FloatLogical, IntEncoding, LogicalEncoding, StreamMeta, ValueKind, VertexLogical,
 };
 use crate::{MltError, MltResult};
 
@@ -351,8 +351,17 @@ impl<'a> Walker<'a> {
             let ctx = StreamCtx02::NestedPresence;
             let (_, stream) = header02::parse_stream(input, ctx, node_count, &mut self.parser)?;
             let popcount = presence_popcount(&stream)?;
-            (input, _) =
-                self.walk_stream02(input, ctx, node_count, "present", DecodeHint::PackedBits)?;
+            let hint = if matches!(
+                stream.meta.encoding.logical,
+                LogicalEncoding::Bool(BoolLogical::SelfDelimitedByteRle)
+            ) {
+                DecodeHint::PresenceCoded {
+                    coding: PresenceCoding::ByteRle,
+                }
+            } else {
+                DecodeHint::PackedBits
+            };
+            (input, _) = self.walk_stream02(input, ctx, node_count, "present", hint)?;
             if node_count != Count02::Explicit {
                 present = Count02::Implied(popcount);
             }
@@ -712,7 +721,7 @@ impl<'a> Walker<'a> {
                 ),
                 hint: match coding {
                     PresenceCoding::Bitmap => DecodeHint::PackedBits,
-                    PresenceCoding::ByteRle => DecodeHint::PresenceCoded(PresenceCoding::ByteRle),
+                    PresenceCoding::ByteRle => DecodeHint::PresenceCoded { coding },
                 },
             },
         );
