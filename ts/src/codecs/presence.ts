@@ -29,8 +29,11 @@ export function decodePresence(
         skipBitmap(buffer, offset, count);
         return new BitVector(buffer.subarray(start, offset.get()), count);
     }
-    checkByteRleFits(buffer, offset.get(), count);
-    const bytes = new Uint8Array(Math.ceil(count / 8));
+    const total = Math.ceil(count / 8);
+    if (total > (buffer.length - start) * MAX_BYTES_PER_PAYLOAD_BYTE) {
+        throw new Error(`Boolean RLE of ${count} bits ends before all ${total} bytes are produced`);
+    }
+    const bytes = new Uint8Array(total);
     walkByteRle(buffer, offset, count, bytes);
     return new BitVector(bytes, count);
 }
@@ -40,7 +43,10 @@ export function skipPresence(buffer: Uint8Array, offset: IntWrapper, count: numb
     if (coding === PresenceCoding.Bitmap) {
         skipBitmap(buffer, offset, count);
     } else {
-        checkByteRleFits(buffer, offset.get(), count);
+        const total = Math.ceil(count / 8);
+        if (total > (buffer.length - offset.get()) * MAX_BYTES_PER_PAYLOAD_BYTE) {
+            throw new Error(`Boolean RLE of ${count} bits ends before all ${total} bytes are produced`);
+        }
         walkByteRle(buffer, offset, count, null);
     }
 }
@@ -52,14 +58,6 @@ function skipBitmap(buffer: Uint8Array, offset: IntWrapper, count: number): void
         throw new Error(`A bitmap of ${count} bits needs ${total} bytes, but only ${buffer.length - start} are left`);
     }
     offset.add(total);
-}
-
-/** Rejects a count the bytes left could not produce, before anything of that size is allocated. */
-function checkByteRleFits(buffer: Uint8Array, start: number, count: number): void {
-    const total = Math.ceil(count / 8);
-    if (total > (buffer.length - start) * MAX_BYTES_PER_PAYLOAD_BYTE) {
-        throw new Error(`Boolean RLE of ${count} bits ends before all ${total} bytes are produced`);
-    }
 }
 
 /** Walks the Boolean RLE runs of `count` bits, writing the bitmap bytes into `out` unless it is `null`. */
