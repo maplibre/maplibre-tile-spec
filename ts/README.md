@@ -6,6 +6,8 @@ This package contains a JavaScript encoder and decoder for the experimental MapL
 
 `npm install @maplibre/mlt`
 
+The package ships an ES module (`import`), a CommonJS bundle (`require`), and TypeScript typings for both.
+
 ## Quickstart
 
 ### Decode a tile

@@ -2,8 +2,23 @@
   "name": "@maplibre/mlt",
   "version": "1.4.0",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
   "files": [
     "/dist"
   ],
@@ -15,12 +30,14 @@
     "vector"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "rolldown -c rolldown.config.ts",
+    "generate-typings": "BUILD=types rolldown -c rolldown.config.ts",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.dist.json",
     "bench": "vitest bench --run src",
     "test": "vitest run --coverage",
     "lint": "eslint",
-    "format": "biome format --write ./src",
-    "format:check": "biome format ./src"
+    "format": "biome format --write ./src ./rolldown.config.ts",
+    "format:check": "biome format ./src ./rolldown.config.ts"
   },
   "repository": {
     "type": "git",
@@ -44,6 +61,8 @@
     "earcut": "^3.2.4",
     "eslint": "^10.16.0",
     "pbf": "^5.2.1",
+    "rolldown": "^1.5.0",
+    "rolldown-plugin-dts": "^0.31.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.0.0"
