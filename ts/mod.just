@@ -6,13 +6,13 @@ _default: (just '--list' 'ts')
 just *args:
     {{just}} {{args}}
 
-# Build the package
+# Build the package, then type check the sources and the bundled typings
 build: install
     npm run build
+    npm run typecheck
 
 # Quick compile/type check
-check: install
-    npm run build
+check: build
 
 # Run all CI steps: lint, test, build
 ci-test: lint test build
