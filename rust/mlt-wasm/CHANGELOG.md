@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.5.0...rust-mlt-wasm-v0.5.1) - 2026-12-12
+
+### Other
+
+- updated the following local packages: mlt-core
+
 ## [0.5.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.4.2...rust-mlt-wasm-v0.5.0) - 2026-12-11
 
 ### Added
