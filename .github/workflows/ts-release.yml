@@ -80,22 +80,21 @@ jobs:
           } > LICENSE.txt
 
       - name: Release (GitHub) - Create Draft
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          name: js-v${{ env.version }}
-          tag_name: js-v${{ env.version }}
-          prerelease: ${{ env.prerelease }}
-          draft: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: js-v${{ env.version }}
+        run: gh release create "$TAG" --title "$TAG" --target "$GITHUB_SHA" --prerelease="$prerelease" --draft
 
       - if: github.repository_owner == 'maplibre'
         name: Publish npm package
         run: npm publish --access=public
 
       - name: Publish GitHub release (remove draft)
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          tag_name: js-v${{ env.version }}
-          name: js-v${{ env.version }}
-          draft: false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: js-v${{ env.version }}
+        run: gh release edit "$TAG" --draft=false
 
       - run: just -v assert-git-is-clean

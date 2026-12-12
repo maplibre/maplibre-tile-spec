@@ -817,6 +817,23 @@ mod tests {
     }
 
     #[test]
+    fn into_geometry_values_moves_vertices_without_copying() {
+        let mut geometry = GeometryValues::default();
+        geometry.push_geom(&Geometry::<i32>::Point(Point::new(1, 2)));
+        geometry.push_geom(&Geometry::<i32>::Point(Point::new(3, 4)));
+        let buf = layer_buf(staged_layer("test", StagedId::None, geometry, vec![]));
+        let (_, layer) = Layer::from_bytes(&buf, &mut parser()).unwrap();
+        let Layer::Tag01(lazy) = layer else { panic!() };
+        let parsed = lazy.decode_all(&mut dec()).unwrap();
+        let decoded_vertices_ptr = parsed.geometry_values().vertices().unwrap().as_ptr();
+
+        let moved = parsed.into_geometry_values();
+
+        assert_eq!(moved.vertices().unwrap().as_ptr(), decoded_vertices_ptr);
+        assert_eq!(moved.vertices().unwrap(), &[1, 2, 3, 4]);
+    }
+
+    #[test]
     fn null_scalar_values_are_skipped() {
         let buf = layer_buf(staged_layer(
             "test",

@@ -11,7 +11,7 @@ import {
     SHARED_CODING_SHIFT,
     SHARED_ENCODED_BIT,
     TYPES_STREAM,
-} from "./layer.ts";
+} from "./layerDecoder.ts";
 
 const MAX_EXTENT_CODE = 0xf;
 const MAX_SHARED_PRESENCE_COUNT = 7;

@@ -1,15 +1,12 @@
 {
   "compilerOptions": {
     "target": "ES2020",
-    "outDir": "./dist",
     "rootDir": "./src",
+    "noEmit": true,
     "strict": false,
     "resolveJsonModule": true,
     "module": "nodenext",
     "rewriteRelativeImportExtensions": true,
-    "declaration": true,
-    "sourceMap": true,
-    "inlineSources": true,
     "esModuleInterop": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,

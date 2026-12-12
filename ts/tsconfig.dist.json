@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./dist",
+    "strict": true,
+    "skipLibCheck": false,
+    "types": []
+  },
+  "include": [
+    "dist/index.d.ts",
+    "dist/index.d.cts"
+  ],
+  "exclude": []
+}
