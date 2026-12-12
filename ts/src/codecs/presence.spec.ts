@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
-import { decodePresence, encodePresence, encodeSmallestPresence, PresenceCoding } from "./presence.ts";
+import { decodePresence, encodePresence, encodeSmallestPresence, PresenceCoding, skipPresence } from "./presence.ts";
 
 function bitsOf(vector: BitVector): boolean[] {
     return Array.from({ length: vector.size() }, (_, i) => vector.get(i));
@@ -119,6 +119,42 @@ describe("decodePresence", () => {
         expect(() =>
             decodePresence(new Uint8Array([0x7f, 0x00]), new IntWrapper(0), 0xffffffff, PresenceCoding.ByteRle),
         ).toThrow(/ends before all/);
+    });
+});
+
+describe("skipPresence", () => {
+    it("moves the offset to the byte after the bitmap", () => {
+        const offset = new IntWrapper(1);
+
+        skipPresence(new Uint8Array([0xaa, 0x2d, 0xff, 0xbb]), offset, 9, PresenceCoding.Bitmap);
+
+        expect(offset.get()).toBe(3);
+    });
+
+    it("moves the offset to the byte after the last Boolean RLE run", () => {
+        const offset = new IntWrapper(1);
+
+        skipPresence(new Uint8Array([0xaa, 0x02, 0xff, 0xff, 0x2d, 0xbb]), offset, 48, PresenceCoding.ByteRle);
+
+        expect(offset.get()).toBe(5);
+    });
+
+    it("rejects a bitmap shorter than its count needs", () => {
+        expect(() => skipPresence(new Uint8Array([0x00]), new IntWrapper(0), 9, PresenceCoding.Bitmap)).toThrow(
+            "A bitmap of 9 bits needs 2 bytes, but only 1 are left",
+        );
+    });
+
+    it("rejects Boolean RLE that ends before every byte is made", () => {
+        expect(() => skipPresence(new Uint8Array([0xff, 7]), new IntWrapper(0), 16, PresenceCoding.ByteRle)).toThrow(
+            "Boolean RLE of 16 bits ends after 1 of 2 bytes",
+        );
+    });
+
+    it("rejects a count far larger than the Boolean RLE input can make", () => {
+        expect(() =>
+            skipPresence(new Uint8Array([0x7f, 0x00]), new IntWrapper(0), 0xffffffff, PresenceCoding.ByteRle),
+        ).toThrow("Boolean RLE of 4294967295 bits ends before all 536870912 bytes are produced");
     });
 });
 
