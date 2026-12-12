@@ -90,6 +90,16 @@ impl ParsedLayer01<'_> {
         &self.geometry
     }
 
+    /// Consumes this layer and returns its decoded geometry buffer without cloning.
+    ///
+    /// Unlike the other decoded columns, [`GeometryValues`] owns all of its columnar
+    /// buffers and does not borrow the source tile bytes, so callers that retain the
+    /// geometry after reading the remaining columns can move it out directly.
+    #[must_use]
+    pub fn into_geometry_values(self) -> GeometryValues {
+        self.geometry
+    }
+
     #[must_use]
     pub fn feature_count(&self) -> usize {
         self.geometry.vector_types.len()
