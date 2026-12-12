@@ -57,11 +57,8 @@ jobs:
           cp java/mlt-cli/build/libs/decode.jar mlt-decode.jar
 
       - name: Add CLI artifacts to GitHub release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          tag_name: java-v${{ env.version }}
-          fail_on_unmatched_files: true
-          name: java-v${{ env.version }}
-          files: |
-            mlt-encode.jar
-            mlt-decode.jar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: java-v${{ env.version }}
+        run: gh release create "$TAG" --title "$TAG" --verify-tag mlt-encode.jar mlt-decode.jar
