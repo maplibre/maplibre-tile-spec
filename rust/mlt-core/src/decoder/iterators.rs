@@ -811,18 +811,26 @@ mod tests {
         while let Some(r) = iter.next() {
             geoms.push(r.unwrap().geometry().clone());
         }
-        drop(iter);
         assert_eq!(geoms[0], Geometry::<i32>::Point(Point::new(1, 2)));
         assert_eq!(geoms[1], Geometry::<i32>::Point(Point::new(3, 4)));
         assert_eq!(geoms[2], Geometry::<i32>::Point(Point::new(5, 6)));
+    }
 
-        let vertices_ptr = parsed.geometry_values().vertices().unwrap().as_ptr();
-        let owned = parsed.into_geometry_values();
-        drop(buf);
+    #[test]
+    fn into_geometry_values_moves_vertices_without_copying() {
+        let mut geometry = GeometryValues::default();
+        geometry.push_geom(&Geometry::<i32>::Point(Point::new(1, 2)));
+        geometry.push_geom(&Geometry::<i32>::Point(Point::new(3, 4)));
+        let buf = layer_buf(staged_layer("test", StagedId::None, geometry, vec![]));
+        let (_, layer) = Layer::from_bytes(&buf, &mut parser()).unwrap();
+        let Layer::Tag01(lazy) = layer else { panic!() };
+        let parsed = lazy.decode_all(&mut dec()).unwrap();
+        let decoded_vertices_ptr = parsed.geometry_values().vertices().unwrap().as_ptr();
 
-        let vertices = owned.vertices().unwrap();
-        assert_eq!(vertices.as_ptr(), vertices_ptr);
-        assert_eq!(vertices, &[1, 2, 3, 4, 5, 6]);
+        let moved = parsed.into_geometry_values();
+
+        assert_eq!(moved.vertices().unwrap().as_ptr(), decoded_vertices_ptr);
+        assert_eq!(moved.vertices().unwrap(), &[1, 2, 3, 4]);
     }
 
     #[test]
