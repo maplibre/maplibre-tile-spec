@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.5.1...rust-mlt-wasm-v0.5.2) - 2026-12-13
+
+### Fixed
+
+- *(rust)* reject two v2 layers of the same name ([#2276](https://github.com/maplibre/maplibre-tile-spec/pull/2276))
+
+### Other
+
+- add synthetics for valid but unusual tiles every decoder must accept ([#2251](https://github.com/maplibre/maplibre-tile-spec/pull/2251))
+
 ## [0.5.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.5.0...rust-mlt-wasm-v0.5.1) - 2026-12-13
 
 ### Other

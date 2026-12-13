@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.28.0...rust-mlt-core-v0.28.1) - 2026-12-13
+
+### Fixed
+
+- *(rust)* reject geometry lengths that do not sum exactly to the level below ([#2283](https://github.com/maplibre/maplibre-tile-spec/pull/2283))
+- *(rust)* a v1 shared dictionary child must be a string column ([#2278](https://github.com/maplibre/maplibre-tile-spec/pull/2278))
+- *(rust)* reject two v2 layers of the same name ([#2276](https://github.com/maplibre/maplibre-tile-spec/pull/2276))
+- *(rust)* reject a v1 column name repeated by a second column ([#2275](https://github.com/maplibre/maplibre-tile-spec/pull/2275))
+- *(rust)* reject a Morton shift above 2^31 - 1 ([#2274](https://github.com/maplibre/maplibre-tile-spec/pull/2274))
+- *(rust)* report an overflowing varint as an overflow, not an underflow ([#2273](https://github.com/maplibre/maplibre-tile-spec/pull/2273))
+- *(rust)* reject a v2 uniform geometry type its layout cannot hold ([#2272](https://github.com/maplibre/maplibre-tile-spec/pull/2272))
+- *(rust)* reject a v2 feature count above i32::MAX ([#2271](https://github.com/maplibre/maplibre-tile-spec/pull/2271))
+- *(rust)* check the stream types of v1 plain and dictionary strings ([#2270](https://github.com/maplibre/maplibre-tile-spec/pull/2270))
+- *(rust)* reject triangle counts without a triangle index and vice versa ([#2269](https://github.com/maplibre/maplibre-tile-spec/pull/2269))
+- *(rust)* reject v1 triangle indices past their feature's vertices ([#2268](https://github.com/maplibre/maplibre-tile-spec/pull/2268))
+- *(rust)* require Predicted vertices outside v2 dictionary layouts ([#2267](https://github.com/maplibre/maplibre-tile-spec/pull/2267))
+- *(rust)* reject a Morton vertex dictionary without vertex offsets ([#2266](https://github.com/maplibre/maplibre-tile-spec/pull/2266))
+- *(rust)* pair v1 Data(Morton) streams with MortonDelta codes ([#2265](https://github.com/maplibre/maplibre-tile-spec/pull/2265))
+- *(rust)* reject FSST symbol tables of more than 255 symbols ([#2264](https://github.com/maplibre/maplibre-tile-spec/pull/2264))
+- *(rust)* reject v1 ring lengths without part lengths ([#2263](https://github.com/maplibre/maplibre-tile-spec/pull/2263))
+- *(rust)* reject geometry offsets that end past the vertex stream ([#2250](https://github.com/maplibre/maplibre-tile-spec/pull/2250))
+
+### Other
+
+- reject Int8 column codes, overlong varints and trailing v1 layer bytes ([#2253](https://github.com/maplibre/maplibre-tile-spec/pull/2253))
+- add synthetics for valid but unusual tiles every decoder must accept ([#2251](https://github.com/maplibre/maplibre-tile-spec/pull/2251))
+- add 71 v2 malformed tiles ([#2258](https://github.com/maplibre/maplibre-tile-spec/pull/2258))
+- add 31 string, dictionary and FSST malformed tiles ([#2261](https://github.com/maplibre/maplibre-tile-spec/pull/2261))
+- add 11 presence malformed tiles ([#2260](https://github.com/maplibre/maplibre-tile-spec/pull/2260))
+- add 38 geometry and tessellation malformed tiles ([#2257](https://github.com/maplibre/maplibre-tile-spec/pull/2257))
+- add 57 codec malformed tiles ([#2256](https://github.com/maplibre/maplibre-tile-spec/pull/2256))
+- add 64 framing malformed tiles ([#2249](https://github.com/maplibre/maplibre-tile-spec/pull/2249))
+- list the malformed tiles each decoder still accepts ([#2254](https://github.com/maplibre/maplibre-tile-spec/pull/2254))
+- generate malformed tiles by editing synthetic tiles ([#2248](https://github.com/maplibre/maplibre-tile-spec/pull/2248))
+- *(rust)* reject every tile in test/malformed ([#2236](https://github.com/maplibre/maplibre-tile-spec/pull/2236))
+
 ## [0.28.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.27.0...rust-mlt-core-v0.28.0) - 2026-12-13
 
 ### Added
