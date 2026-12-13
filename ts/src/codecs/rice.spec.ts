@@ -10,7 +10,9 @@ describe("Rice codewords", () => {
         reader.finish();
 
         const writer = new RiceWriter();
-        parameters.forEach((k, i) => writer.write(values[i], k));
+        for (const [i, k] of parameters.entries()) {
+            writer.write(values[i], k);
+        }
         expect(writer.finish()).toEqual(bits);
     });
 
