@@ -181,6 +181,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/present_stream_missing.mlt` | 34 | A nullable `OptI32` column without a `Present` stream |
 | `0x01/present_stream_on_non_nullable.mlt` | 40 | A `Present` stream on a non-nullable `I32` column |
 | `0x01/raw_int_stream_shorter_than_count.mlt` | 40 | A raw `u32` stream of 1 value in 1 byte |
+| `0x01/ring_lengths_without_part_lengths.mlt` | 42 | A `MultiPoint` of 4,294,967,295 points with `Length/Rings` and no `Length/Parts` |
 | `0x01/ring_vertex_count_past_end.mlt` | 47 | 2 rings of 4 vertices in a tile of 6 vertices |
 | `0x01/rings_stream_too_short.mlt` | 79 | Polygons of 6 rings in all with 2 `Length/Rings` values |
 | `0x01/rle_run_length_overflow.mlt` | 56 | An RLE `i32` stream of `num_rle_values` 4 with one run of 4,294,967,295 |

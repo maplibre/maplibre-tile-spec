@@ -82,6 +82,8 @@ exports[`malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: Inva
 
 exports[`malformed tiles > rejects raw_int_stream_shorter_than_count.mlt 1`] = `[RangeError: Offset is outside the bounds of the DataView]`;
 
+exports[`malformed tiles > rejects ring_lengths_without_part_lengths.mlt 1`] = `[Error: Invalid geometry: 8589934590 vertex coordinates needed from index 0, but there are only 6]`;
+
 exports[`malformed tiles > rejects ring_vertex_count_past_end.mlt 1`] = `[Error: Invalid geometry: 8 vertex coordinates needed from index 8, but there are only 12]`;
 
 exports[`malformed tiles > rejects rings_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the ring offsets decrease at entry 3]`;

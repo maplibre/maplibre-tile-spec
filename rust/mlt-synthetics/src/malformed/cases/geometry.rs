@@ -33,6 +33,17 @@ pub fn cases() -> Vec<Case> {
         .set_varint("layer[0]/column[0]/stream_count", 1)
         .delete("layer[0]/column[0]/stream[0]"),
         Case::new(
+            "0x01/ring_lengths_without_part_lengths",
+            "0x01/multipoint",
+            "A `MultiPoint` of 4,294,967,295 points with `Length/Rings` and no `Length/Parts`",
+        )
+        .set_varint("layer[0]/column[0]/stream_count", 4)
+        .set_varint("layer[0]/column[0]/stream[0]/data", 0xffff_ffff)
+        .insert_after(
+            "layer[0]/column[0]/stream[0]",
+            &[0x33, 0x02, 0x01, 0x01, 0x01],
+        ),
+        Case::new(
             "0x01/geometry_duplicate_stream",
             "0x01/line",
             "A geometry column of 4 streams with the `Length/Parts` stream twice",

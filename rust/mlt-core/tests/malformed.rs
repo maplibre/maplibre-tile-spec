@@ -223,6 +223,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/raw_int_stream_shorter_than_count" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 1");
         }
+        "0x01/ring_lengths_without_part_lengths" => {
+            assert_snapshot!(err, @"geometry: ring lengths without part lengths");
+        }
         "0x01/ring_vertex_count_past_end" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 8, but the layer holds 6 vertices");
         }
