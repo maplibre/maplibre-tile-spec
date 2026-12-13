@@ -301,5 +301,20 @@ pub fn cases() -> Vec<Case> {
             "A shared dictionary of 2,147,483,647 children and only 1 in the tile",
         )
         .set_varint("layer[0]/column_schema[2]/child_count", 0x7fff_ffff),
+        Case::new(
+            "0x01/shared_dict_child_not_string",
+            "0x01/props_shared_dict",
+            "A shared dictionary child of type `OptI32`",
+        )
+        .set_byte("layer[0]/column_schema[1]/column_schema[0]/type", 0x11),
+        Case::new(
+            "0x01/shared_dict_nesting_too_deep",
+            "0x01/props_shared_dict",
+            "Shared dictionary children nested 1,000 levels deep",
+        )
+        .set_bytes(
+            "layer[0]/column_schema[1]/column_schema[0]",
+            &[0x1e, 0x00, 0x01].repeat(1000),
+        ),
     ]
 }

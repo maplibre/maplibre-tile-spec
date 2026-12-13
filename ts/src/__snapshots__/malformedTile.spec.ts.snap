@@ -96,9 +96,13 @@ exports[`malformed tiles > rejects second_layer_size_past_end.mlt 1`] = `[Error:
 
 exports[`malformed tiles > rejects shared_dict_child_count_overflow.mlt 1`] = `[Error: Unsupported field type code 2. Supported: 10-29(scalars), 30(STRUCT), 31(MAP)]`;
 
+exports[`malformed tiles > rejects shared_dict_child_not_string.mlt 1`] = `[Error: Currently only scalar string fields are implemented for a struct.]`;
+
 exports[`malformed tiles > rejects shared_dict_child_type_unassigned.mlt 1`] = `[Error: Unsupported field type code 5. Supported: 10-29(scalars), 30(STRUCT), 31(MAP)]`;
 
 exports[`malformed tiles > rejects shared_dict_fsst_without_symbol_lengths.mlt 1`] = `[Error: Incomplete shared FSST dictionary for column "name:de"]`;
+
+exports[`malformed tiles > rejects shared_dict_nesting_too_deep.mlt 1`] = `[Error: Unsupported field type code 2. Supported: 10-29(scalars), 30(STRUCT), 31(MAP)]`;
 
 exports[`malformed tiles > rejects shared_dict_without_dictionary_lengths.mlt 1`] = `[Error: Incomplete shared dictionary for column "name:"]`;
 
