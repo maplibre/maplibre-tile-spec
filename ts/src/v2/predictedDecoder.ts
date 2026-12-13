@@ -1,3 +1,6 @@
+import { RiceReader } from "../codecs/rice.ts";
+import { decodeZigZagInt32Value } from "../codecs/zigZag.ts";
+
 /** The guess for the first vertex of a run, bit 0 of the header byte. */
 export enum StartGuess02 {
     /** The vertex before it. */
@@ -140,6 +143,92 @@ export function classifyVertices02(
         }
     }
     return { classes, guesses };
+}
+
+/**
+ * Decodes the `vertexCount` interleaved `(x, y)` pairs of a Predicted payload over `runs`, the rings and line parts of the layer in vertex order.
+ * See https://maplibre.org/maplibre-tile-spec/encodings/#predicted-vertices.
+ */
+export function decodePredicted02(payload: Uint8Array, runs: readonly Run02[], vertexCount: number): Int32Array {
+    if (payload.length === 0) {
+        throw new Error("A Predicted vertex payload has no header byte");
+    }
+    const header = decodePredictedHeader02(payload[0]);
+    rejectUnsupported(header);
+    const { classes, guesses } = classifyVertices02(runs, vertexCount, header);
+    const counts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
+    for (const c of classes) {
+        counts[c]++;
+    }
+
+    const kx = new Uint8Array(VERTEX_CLASS_COUNT);
+    const ky = new Uint8Array(VERTEX_CLASS_COUNT);
+    let pos = 1;
+    for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
+        if (counts[c] === 0) {
+            continue;
+        }
+        if (pos >= payload.length) {
+            throw new Error(
+                `The Predicted vertex payload ends before the Rice parameters of the ${VertexClass02[c]} class`,
+            );
+        }
+        kx[c] = payload[pos] & 0xf;
+        ky[c] = payload[pos] >> 4;
+        pos++;
+    }
+
+    const bits = new RiceReader(payload.subarray(pos));
+    const vertices = new Int32Array(2 * vertexCount);
+    let runStart = -1;
+    for (let i = 0; i < vertexCount; i++) {
+        const c = classes[i];
+        const guess = guesses[i];
+        vertices[2 * i] = guessComponent(vertices, i, guess, runStart, 0) + decodeZigZagInt32Value(bits.read(kx[c]));
+        vertices[2 * i + 1] =
+            guessComponent(vertices, i, guess, runStart, 1) + decodeZigZagInt32Value(bits.read(ky[c]));
+        if (c === VertexClass02.Start) {
+            runStart = i;
+        }
+    }
+    bits.finish();
+    return vertices;
+}
+
+/**
+ * The guess for component `axis` of vertex `i` of the interleaved pairs `vertices`, wrapped to 32 bits.
+ * `runStart` is the first vertex of the latest run before `i`, or `-1` before the first run.
+ */
+export function guessComponent(
+    vertices: Int32Array,
+    i: number,
+    guess: VertexGuess02,
+    runStart: number,
+    axis: number,
+): number {
+    const previous = i > 0 ? vertices[2 * (i - 1) + axis] : 0;
+    switch (guess) {
+        case VertexGuess02.Previous:
+            return previous;
+        case VertexGuess02.RunStart:
+            return runStart < 0 ? 0 : vertices[2 * runStart + axis];
+        case VertexGuess02.Corner:
+            return (vertices[2 * (i - 3) + axis] + previous - vertices[2 * (i - 2) + axis]) | 0;
+        case VertexGuess02.ContinuedEdge:
+            return (2 * previous - vertices[2 * (i - 2) + axis]) | 0;
+    }
+}
+
+export function rejectUnsupported(header: PredictedHeader02): void {
+    if (header.copies) {
+        throw new Error("Predicted vertex copies are not supported yet");
+    }
+    if (header.lineReferences) {
+        throw new Error("Predicted line endpoint references are not supported yet");
+    }
+    if (header.runAligned) {
+        throw new Error("Run-aligned Predicted vertices are not supported yet");
+    }
 }
 
 function minContinuedLength(lineGuess: LineGuess02): number {
