@@ -7,8 +7,6 @@ use usize_cast::IntoUsize as _;
 
 #[cfg(all(feature = "unstable-v2", feature = "decoding"))]
 use crate::Decoder;
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-use crate::MltError::IntegerOverflow;
 use crate::MltError::{
     GeometryIndexOutOfBounds, GeometryOutOfBounds, GeometryVertexOutOfBounds, NoGeometryOffsets,
     NoPartOffsets, NoRingOffsets, PolygonWithoutRings,
@@ -220,33 +218,33 @@ impl GeometryValues {
         self.triangle_offsets.as_deref()
     }
 
-    /// The first vertex of every polygon feature, which a v1 triangle index counts from.
+    /// The index and vertex range of every polygon feature, which a v1 triangle index counts from.
     #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-    fn polygon_vertex_starts(&self) -> impl Iterator<Item = MltResult<u32>> {
+    fn polygon_vertex_ranges(&self) -> impl Iterator<Item = MltResult<(usize, Range<usize>)>> {
         self.vector_types
             .iter()
             .enumerate()
             .filter(|(_, t)| t.is_polygon())
-            .map(|(index, _)| {
-                let start = self.vertex_range(index)?.start;
-                u32::try_from(start).or_overflow()
-            })
+            .map(|(index, _)| Ok((index, self.vertex_range(index)?)))
     }
 
-    /// Replace each polygon feature's triangle indices with `shift(index, first_vertex)`.
+    /// Replace each polygon feature's triangle indices with `shift(feature, index, feature_vertices)`.
     #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-    fn rebase_indices(&mut self, shift: impl Fn(u32, u32) -> Option<u32>) -> MltResult<()> {
+    fn rebase_indices(
+        &mut self,
+        shift: impl Fn(usize, u32, &Range<usize>) -> MltResult<u32>,
+    ) -> MltResult<()> {
         let Some(mut indices) = self.index_buffer.take() else {
             return Ok(());
         };
         let offsets = self.triangle_offsets.as_deref().unwrap_or(&[0]);
-        let starts = self
-            .polygon_vertex_starts()
+        let features = self
+            .polygon_vertex_ranges()
             .collect::<MltResult<Vec<_>>>()?;
-        if offsets.len() != starts.len() + 1 {
+        if offsets.len() != features.len() + 1 {
             return Err(GeometryIndexOutOfBounds(offsets.len().saturating_sub(1)));
         }
-        for (run, start) in offsets.windows(2).zip(starts) {
+        for (run, (feature, vertices)) in offsets.windows(2).zip(features) {
             let [from, to] = [run[0], run[1]].map(|t| t.into_usize().saturating_mul(3));
             #[expect(
                 clippy::unnecessary_lazy_evaluations,
@@ -256,12 +254,7 @@ impl GeometryValues {
                 .get_mut(from..to)
                 .ok_or_else(|| GeometryIndexOutOfBounds(to))?;
             for idx in slice {
-                #[expect(
-                    clippy::unnecessary_lazy_evaluations,
-                    reason = "an eager error is dropped on every success"
-                )]
-                let shifted = shift(*idx, start).ok_or_else(|| IntegerOverflow)?;
-                *idx = shifted;
+                *idx = shift(feature, *idx, &vertices)?;
             }
         }
         self.index_buffer = Some(indices);
@@ -271,13 +264,25 @@ impl GeometryValues {
     /// Turn v1's per-feature triangle indices into the layer-wide ones this type holds.
     #[cfg(feature = "decoding")]
     pub(crate) fn rebase_indices_to_layer(&mut self) -> MltResult<()> {
-        self.rebase_indices(u32::checked_add)
+        self.rebase_indices(|feature, index, vertices| {
+            if index.into_usize() >= vertices.len() {
+                return Err(crate::MltError::TriangleIndexPastFeature {
+                    feature,
+                    index,
+                    count: vertices.len(),
+                });
+            }
+            u32::try_from(vertices.start + index.into_usize()).or_overflow()
+        })
     }
 
     /// Turn the layer-wide triangle indices this type holds into v1's per-feature ones.
     #[cfg(feature = "simple-encoding")]
     pub(crate) fn rebase_indices_to_feature(&mut self) -> MltResult<()> {
-        self.rebase_indices(u32::checked_sub)
+        self.rebase_indices(|_, index, vertices| {
+            let start = u32::try_from(vertices.start).or_overflow()?;
+            index.checked_sub(start).or_overflow()
+        })
     }
 
     /// Flat vertex buffer in tile coordinates: `[x0, y0, x1, y1, ...]`, or `[x0, y0, z0, ...]` when [`Self::z_axis`] is set.

@@ -487,6 +487,12 @@ pub enum MltError {
     RingLengthsWithoutPartLengths,
     #[error("geometry[{0}]: {1} requires outlines, which a triangles-only layer does not store")]
     NonPolygonWithoutOutlines(usize, GeometryType),
+    #[error("geometry[{feature}]: triangle index {index} is past the feature's {count} vertices")]
+    TriangleIndexPastFeature {
+        feature: usize,
+        index: u32,
+        count: usize,
+    },
     #[error("the geometry offsets end at vertex {end}, but the layer holds {count} vertices")]
     OffsetsPastVertices { end: usize, count: usize },
 
