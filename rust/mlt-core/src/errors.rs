@@ -342,6 +342,8 @@ pub enum MltError {
     // Wire/codec decoding (bytes -> primitives)
     #[error("buffer underflow: needed {0} bytes, but only {1} remain")]
     BufferUnderflow(u32, usize),
+    #[error("varint does not fit in {0} bits")]
+    VarIntOverflow(u32),
     #[error("FastPFor decode failed: expected={0} got={1}")]
     FastPforDecode(u32, usize),
     #[error("invalid RLE run length (cannot convert to usize): value={0}")]

@@ -178,7 +178,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"invalid combination of logical encodings: Morton + None");
         }
         "0x01/long_id_varint_too_long" => {
-            assert_snapshot!(err, @"buffer underflow: needed 12 bytes, but only 11 remain");
+            assert_snapshot!(err, @"varint does not fit in 64 bits");
         }
         "0x01/long_id_varint_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 4 bytes, but only 3 remain");
@@ -339,7 +339,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"a vertex stream of 3 words does not hold whole vertices of 2 words");
         }
         "0x02/alp_base_above_64_bits" => {
-            assert_snapshot!(err, @"buffer underflow: needed 18 bytes, but only 17 remain");
+            assert_snapshot!(err, @"varint does not fit in 64 bits");
         }
         "0x02/alp_scale_above_189" => {
             assert_snapshot!(err, @"invalid Framed, Exception-Free ALP scale byte 190");
@@ -835,7 +835,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"uniform geometry type Polygon needs topology streams the Points layout does not have");
         }
         "0x02/value_count_above_32_bits" => {
-            assert_snapshot!(err, @"buffer underflow: needed 8 bytes, but only 7 remain");
+            assert_snapshot!(err, @"varint does not fit in 32 bits");
         }
         "0x02/varint_payload_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
