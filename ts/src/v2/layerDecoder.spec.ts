@@ -114,11 +114,12 @@ describe("v2 layer header", () => {
 
             const [body] = v2LayerBodies(tile);
             const { name, extent, featureCount } = decodeLayer02(body).header;
+            const layerFeatures = features.filter((feature) => feature.properties._layer === name);
 
             expect({ name, extent, featureCount }).toEqual({
-                name: features[0].properties._layer,
-                extent: features[0].properties._extent,
-                featureCount: features.length,
+                name: layerFeatures[0]?.properties._layer,
+                extent: layerFeatures[0]?.properties._extent,
+                featureCount: layerFeatures.length,
             });
         });
     });

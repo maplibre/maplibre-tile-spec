@@ -14,6 +14,7 @@ use crate::layer::Layer;
 const WIRE_VERSIONS_CNT: usize = 2;
 
 pub struct SynthWriter {
+    root: PathBuf,
     ref_dirs: [PathBuf; WIRE_VERSIONS_CNT],
     out_dirs: [PathBuf; WIRE_VERSIONS_CNT],
     verbose: bool,
@@ -23,6 +24,17 @@ pub struct SynthWriter {
     generated: HashSet<(WireVersion, String)>,
     /// Encoded bytes -> the fixture name that produced them to prevent dup content
     by_content: HashMap<Vec<u8>, String>,
+}
+
+/// What a tile written by [`SynthWriter::write_tile`] must decode to.
+#[derive(Clone, Copy)]
+pub enum DecodesAs<'a> {
+    /// Its own `.json`, written from its decoded features.
+    Itself,
+    /// The `.json` of this fixture, e.g. `0x01/point`.
+    Fixture(&'a str),
+    /// The features of this tile.
+    Tile(&'a [u8]),
 }
 
 pub type SynthResult<T> = Result<T, SynthErr>;
@@ -72,12 +84,10 @@ pub fn write_file(path: &Path, data: &[u8]) -> SynthResult<()> {
         .map_err(|source| SynthErr::WriteFile(path.to_path_buf(), source))
 }
 
-pub fn decode_to_json(bytes: &[u8]) -> FeatureCollection {
+pub fn decode_to_json(bytes: &[u8]) -> SynthResult<FeatureCollection> {
     let mut dec = Decoder::default();
-    let decoded = dec
-        .decode_all(Parser::default().parse_layers(bytes).unwrap())
-        .unwrap();
-    FeatureCollection::from_layers(decoded, &mut dec).unwrap()
+    let decoded = dec.decode_all(Parser::default().parse_layers(bytes)?)?;
+    Ok(FeatureCollection::from_layers(decoded, &mut dec)?)
 }
 
 impl SynthWriter {
@@ -115,6 +125,7 @@ impl SynthWriter {
         }
 
         Self {
+            root,
             ref_dirs,
             out_dirs,
             verbose: args.verbose,
@@ -144,100 +155,132 @@ impl SynthWriter {
     }
 
     /// Encode `layer` and either verify (shared files) or write (rust-only files).
-    ///
-    /// Returns `Ok(true)` for a rust-only file, `Ok(false)` for a shared file,
-    /// or `Err` on any failure.
-    #[expect(clippy::panic_in_result_fn)]
     fn write_int(&mut self, layer: &Layer, names: [&str; WIRE_VERSIONS_CNT]) -> SynthResult<()> {
-        let versions = [
-            (
-                0,
-                WireVersion::V01,
-                layer.versions().contains(&WireVersion::V01),
-            ),
-            (
-                1,
-                WireVersion::V02,
-                layer.versions().contains(&WireVersion::V02),
-            ),
-        ];
-        for (slot, version, _) in versions.into_iter().filter(|&(_, _, wanted)| wanted) {
-            let ref_dir = self.ref_dirs[slot].clone();
-            let out_dir = self.out_dirs[slot].clone();
-            let name = names[slot];
-            let (name, mut is_rust_specific) = match name.strip_suffix("-rust") {
-                Some(base) => (base, true),
-                None => (name, false),
-            };
-            // FSST frequently generates binary-different but compatible data
-            is_rust_specific |= name.contains("_fsst");
-            // Java's earcut4j 3.0 cuts other triangles than earcut 0.4.11+ (mapbox earcut 3.2).
-            is_rust_specific |= version == WireVersion::V01 && name.contains("_tes");
-            let name_mlt = format!("{name}.mlt");
-            let name_json = format!("{name}.json");
-
-            let rust_mlt = out_dir.join(&name_mlt);
-            let rust_json = out_dir.join(&name_json);
-            let ref_mlt = ref_dir.join(&name_mlt);
-            let ref_json = ref_dir.join(&name_json);
-            let ref_json_exists = ref_json.is_file();
-            let bytes = layer.clone().encode_to_bytes(version)?;
-            assert!(
-                self.generated.insert((version, name.to_owned())),
-                "expected to not generate the same name more than once, got {name} for {version:?}"
-            );
-            if let Some(prev) = self.by_content.insert(bytes.clone(), name.to_owned()) {
-                return Err(SynthErr::DuplicateContent(version, prev));
-            }
-            let decoded = decode_to_json(&bytes);
-
-            // The `-rust` suffix and `_fsst` marker say Java's encoder *may* differ, but that
-            // is a per-version question: a fixture Java only lacks in v1 still has a correct
-            // v2 reference. When this version's reference already matches byte-for-byte there
-            // is nothing version-specific to record, so verify against it rather than write a
-            // redundant `{ver}-rust/` copy (which `_assert-all-mlt-files-different` then flags
-            // as a duplicate).
-            let is_rust_specific = is_rust_specific
-                && !(ref_json_exists && fs::read(&ref_mlt).is_ok_and(|r| r == bytes));
-
-            if is_rust_specific || !ref_json_exists {
-                // rust-only: write MLT to disk, compare decoded JSON to reference (if it exists).
-                write_file(&rust_mlt, &bytes)?;
-                if ref_json_exists {
-                    check_json(&decoded, &ref_json)?;
-                } else {
-                    let dir = out_dir.file_name().unwrap_or(out_dir.as_os_str());
-                    self.print_note(&format!(
-                        "Synthetics doesn't have MLT matching {}/{name_mlt}",
-                        dir.to_string_lossy()
-                    ));
-                }
-                let mut s =
-                    serde_json::to_string_pretty(&decoded).map_err(SynthErr::SerializeJson)?;
-                s.push('\n');
-                write_file(&rust_json, s.as_bytes())?;
-                if self.verbose {
-                    println!("wrote  {name}");
-                }
-            } else {
-                // shared: verify bytes and JSON against reference, nothing written to disk.
-                fs::read(&ref_mlt)
-                    .map_err(SynthErr::ReadRefMlt)
-                    .and_then(|ref_bytes| {
-                        if ref_bytes == bytes {
-                            Ok(())
-                        } else {
-                            write_file(&rust_mlt, &bytes)?;
-                            Err(SynthErr::MltMismatch(ref_mlt))
-                        }
-                    })?;
-                check_json(&decoded, &ref_json)?;
-                if self.verbose {
-                    println!("ok  {name}");
-                }
+        for (slot, version) in [WireVersion::V01, WireVersion::V02].into_iter().enumerate() {
+            if layer.versions().contains(&version) {
+                let bytes = layer.clone().encode_to_bytes(version)?;
+                self.write_bytes(slot, version, names[slot], &bytes)?;
             }
         }
+        Ok(())
+    }
 
+    /// Write (or verify) a tile the encoder does not produce, stored with the fixtures of `version`.
+    pub fn write_tile(
+        &mut self,
+        version: WireVersion,
+        name: &str,
+        bytes: &[u8],
+        decodes_as: DecodesAs<'_>,
+    ) {
+        let slot = usize::from(version == WireVersion::V02);
+        let result = self.write_bytes(slot, version, name, bytes);
+        let result = result.and_then(|()| match decodes_as {
+            DecodesAs::Itself => Ok(()),
+            DecodesAs::Fixture(other) => check_json(
+                &decode_to_json(bytes)?,
+                &self.root.join(format!("{other}.json")),
+            ),
+            DecodesAs::Tile(other) => {
+                let (actual, expected) = (decode_to_json(bytes)?, decode_to_json(other)?);
+                if actual.equals(&expected).map_err(SynthErr::CannotCompare)? {
+                    Ok(())
+                } else {
+                    Err(SynthErr::JsonMismatch)
+                }
+            }
+        });
+        if let Err(e) = result {
+            eprintln!("FAIL {name}: {e}");
+            self.failures += 1;
+        }
+    }
+
+    /// The bytes of the fixture `name`, e.g. `0x01/point`, below the synthetics root.
+    pub fn read_fixture(&self, name: &str) -> Vec<u8> {
+        let path = self.root.join(format!("{name}.mlt"));
+        fs::read(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    }
+
+    #[expect(clippy::panic_in_result_fn)]
+    fn write_bytes(
+        &mut self,
+        slot: usize,
+        version: WireVersion,
+        name: &str,
+        bytes: &[u8],
+    ) -> SynthResult<()> {
+        let ref_dir = self.ref_dirs[slot].clone();
+        let out_dir = self.out_dirs[slot].clone();
+        let (name, mut is_rust_specific) = match name.strip_suffix("-rust") {
+            Some(base) => (base, true),
+            None => (name, false),
+        };
+        // FSST frequently generates binary-different but compatible data
+        is_rust_specific |= name.contains("_fsst");
+        // Java's earcut4j 3.0 cuts other triangles than earcut 0.4.11+ (mapbox earcut 3.2).
+        is_rust_specific |= version == WireVersion::V01 && name.contains("_tes");
+        let name_mlt = format!("{name}.mlt");
+        let name_json = format!("{name}.json");
+
+        let rust_mlt = out_dir.join(&name_mlt);
+        let rust_json = out_dir.join(&name_json);
+        let ref_mlt = ref_dir.join(&name_mlt);
+        let ref_json = ref_dir.join(&name_json);
+        let ref_json_exists = ref_json.is_file();
+        assert!(
+            self.generated.insert((version, name.to_owned())),
+            "expected to not generate the same name more than once, got {name} for {version:?}"
+        );
+        if let Some(prev) = self.by_content.insert(bytes.to_vec(), name.to_owned()) {
+            return Err(SynthErr::DuplicateContent(version, prev));
+        }
+        let decoded = decode_to_json(bytes)?;
+
+        // The `-rust` suffix and `_fsst` marker say Java's encoder *may* differ, but that
+        // is a per-version question: a fixture Java only lacks in v1 still has a correct
+        // v2 reference. When this version's reference already matches byte-for-byte there
+        // is nothing version-specific to record, so verify against it rather than write a
+        // redundant `{ver}-rust/` copy (which `_assert-all-mlt-files-different` then flags
+        // as a duplicate).
+        let is_rust_specific =
+            is_rust_specific && !(ref_json_exists && fs::read(&ref_mlt).is_ok_and(|r| r == bytes));
+
+        if is_rust_specific || !ref_json_exists {
+            // rust-only: write MLT to disk, compare decoded JSON to reference (if it exists).
+            write_file(&rust_mlt, bytes)?;
+            if ref_json_exists {
+                check_json(&decoded, &ref_json)?;
+            } else {
+                let dir = out_dir.file_name().unwrap_or(out_dir.as_os_str());
+                self.print_note(&format!(
+                    "Synthetics doesn't have MLT matching {}/{name_mlt}",
+                    dir.to_string_lossy()
+                ));
+            }
+            let mut s = serde_json::to_string_pretty(&decoded).map_err(SynthErr::SerializeJson)?;
+            s.push('\n');
+            write_file(&rust_json, s.as_bytes())?;
+            if self.verbose {
+                println!("wrote  {name}");
+            }
+        } else {
+            // shared: verify bytes and JSON against reference, nothing written to disk.
+            fs::read(&ref_mlt)
+                .map_err(SynthErr::ReadRefMlt)
+                .and_then(|ref_bytes| {
+                    if ref_bytes == bytes {
+                        Ok(())
+                    } else {
+                        write_file(&rust_mlt, bytes)?;
+                        Err(SynthErr::MltMismatch(ref_mlt))
+                    }
+                })?;
+            check_json(&decoded, &ref_json)?;
+            if self.verbose {
+                println!("ok  {name}");
+            }
+        }
         Ok(())
     }
 

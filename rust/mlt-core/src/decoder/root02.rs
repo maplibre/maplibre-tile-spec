@@ -600,9 +600,10 @@ pub(super) fn parse_strings<'a>(
 
     let (input, encoding) = match layout {
         StrLayout::Plain => {
+            let blob = blob_layout(input)?;
             let (input, data) = stream(input, StreamCtx02::StrBlob(DictionaryType::None), parser)?;
             let plain = RawPlainData::new(leading, data)?;
-            (input, RawStringsEncoding::plain(plain))
+            (input, RawStringsEncoding::plain(plain, blob))
         }
         StrLayout::Dict => {
             let (input, lengths) = stream(input, StreamCtx02::StrDictLengths, parser)?;

@@ -61,6 +61,9 @@ for (const [name, layer] of Object.entries(tile.layers)) {
 }
 ```
 
+Layer names need not be unique: `tile.layers` keys each name to the last layer of that name, as MVT
+decoders do, and `tile.layerList` holds every layer in tile order.
+
 ### Columns
 
 `decodeTileColumns` hands each layer over as the typed arrays it decodes to, for consumers that

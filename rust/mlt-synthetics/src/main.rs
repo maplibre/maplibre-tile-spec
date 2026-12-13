@@ -23,8 +23,12 @@
 //!   A v2-only encoding, so the v1 sibling of each `*_sp*` fixture holds the same
 //!   data under a `*_same_nulls*` name instead.
 
+#[path = "malformed/edit.rs"]
+#[expect(dead_code, reason = "the malformed tiles use the other edits")]
+mod edit;
 mod fastpfor;
 mod layer;
+mod unusual;
 mod writer;
 
 use std::fmt::Write as _;
@@ -125,6 +129,7 @@ fn main() {
     generate_nested(&mut writer);
     generate_z(&mut writer);
     generate_meshes(&mut writer);
+    unusual::generate_unusual(&mut writer);
 
     writer.report_ungenerated();
 

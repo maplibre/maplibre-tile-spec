@@ -453,37 +453,40 @@ export class MltLayer3D extends LayerBase {
 // ---------------------------------------------------------------------------
 
 /**
- * Decode `data` and wrap each of its layers in `Layer`, keyed by layer name.
+ * Decode `data` and wrap each of its layers in `Layer`, in tile order.
  *
- * Throws when two layers share a name, since a record can hold only one of them;
- * `decodeTileColumns` returns every layer.
+ * Layer names need not be unique, so `layers` keys each name to the last layer of that name,
+ * as MVT decoders do, and `layerList` keeps every layer.
  */
-function decodeLayers<L>(
+function decodeLayers<L extends { readonly name: string }>(
   data: Uint8Array,
   Layer: new (layer: MltColumnLayer) => L,
-): Record<string, L> {
-  const layers: Record<string, L> = {};
-  for (const layer of decodeTileColumns(data).layers) {
-    if (Object.hasOwn(layers, layer.name)) {
-      throw new Error(
-        `the tile has two layers named "${layer.name}"; decodeTileColumns keeps both`,
-      );
-    }
-    layers[layer.name] = new Layer(layer);
-  }
-  return layers;
+): { layers: Record<string, L>; layerList: L[] } {
+  const layerList = decodeTileColumns(data).layers.map(
+    (layer) => new Layer(layer),
+  );
+  const layers = Object.fromEntries(
+    layerList.map((layer) => [layer.name, layer]),
+  );
+  return { layers, layerList };
 }
 
 export interface MltTile extends VectorTileLike {
+  /** Each layer by name, the last one where several share a name. */
   readonly layers: Record<string, MltLayer>;
+  /** Every layer in tile order, those that share a name included. */
+  readonly layerList: readonly MltLayer[];
 }
 
 export function decodeTile(data: Uint8Array): MltTile {
-  return { layers: decodeLayers(data, MltLayer) };
+  return decodeLayers(data, MltLayer);
 }
 
 export interface MltTile3D {
+  /** Each layer by name, the last one where several share a name. */
   readonly layers: Record<string, MltLayer3D>;
+  /** Every layer in tile order, those that share a name included. */
+  readonly layerList: readonly MltLayer3D[];
 }
 
 /**
@@ -494,5 +497,5 @@ export interface MltTile3D {
  * layer uses the `TessPolygons`, `TessPolygonsWithOutlines` or `Meshes` geometry layout.
  */
 export function decodeTile3D(data: Uint8Array): MltTile3D {
-  return { layers: decodeLayers(data, MltLayer3D) };
+  return decodeLayers(data, MltLayer3D);
 }

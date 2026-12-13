@@ -1,6 +1,5 @@
 import { readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import type { VectorTileLike } from "@maplibre/vt-pbf";
 import { describe, expect, it } from "vitest";
 import {
   compareWithTolerance,
@@ -9,7 +8,7 @@ import {
   writeActualOutput,
 } from "../../../test/synthetic/synthetic-test-utils";
 import { MltGeometryType } from "./columns";
-import { decodeTile, type MltFeature, type MltLayer } from "./vectorTile";
+import { decodeTile, type MltFeature, type MltTile } from "./vectorTile";
 
 const V2_GAPS: [RegExp, string][] = [
   [/^(z_)?mvalues(?!_all_null$)/, "the vector-tile API has no m-value columns"],
@@ -67,13 +66,9 @@ async function decodeMLT(
   return tileToFeatureCollection(tile) as unknown as Record<string, unknown>;
 }
 
-function tileToFeatureCollection(
-  tile: VectorTileLike,
-): GeoJSON.FeatureCollection {
+function tileToFeatureCollection(tile: MltTile): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
-  for (const layer of Object.values(tile.layers)) {
-    const mltLayer = layer as MltLayer;
-
+  for (const mltLayer of tile.layerList) {
     for (let i = 0; i < mltLayer.length; i++) {
       const feature = mltLayer.feature(i);
       const properties: Record<string, number | string | boolean | number[]> = {

@@ -1,0 +1,110 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1",
+        "_z_step": 0
+      },
+      "geometry": {
+        "type": "MultiPoint",
+        "coordinates": [
+          [
+            30,
+            10,
+            0
+          ],
+          [
+            30,
+            30,
+            0
+          ],
+          [
+            10,
+            30,
+            0
+          ],
+          [
+            10,
+            10,
+            0
+          ],
+          [
+            20,
+            20,
+            15
+          ]
+        ]
+      },
+      "triangles": [
+        [
+          4,
+          3,
+          2
+        ],
+        [
+          4,
+          2,
+          1
+        ],
+        [
+          4,
+          1,
+          0
+        ],
+        [
+          4,
+          0,
+          3
+        ]
+      ]
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1",
+        "_z_step": 0
+      },
+      "geometry": {
+        "type": "MultiPoint",
+        "coordinates": [
+          [
+            70,
+            30,
+            10
+          ],
+          [
+            70,
+            30,
+            0
+          ],
+          [
+            50,
+            30,
+            0
+          ],
+          [
+            50,
+            30,
+            10
+          ]
+        ]
+      },
+      "triangles": [
+        [
+          3,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          1
+        ]
+      ]
+    }
+  ]
+}

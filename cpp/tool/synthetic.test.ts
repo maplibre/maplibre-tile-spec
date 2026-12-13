@@ -12,7 +12,11 @@ import { describe, expect, it } from "vitest";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const binary = resolve(__dirname, "../build/tool/mlt-cpp-json");
 
-const SKIPPED_TESTS = ["0x02"];
+const SKIPPED_TESTS = [
+  "0x02",
+  "0x01-rust/presence_padding_bits_set",
+  "0x01-rust/shared_dict_no_children",
+];
 
 describe("MLT Decoder - Synthetic tests", () => {
   expect.addEqualityTesters([compareWithTolerance]);

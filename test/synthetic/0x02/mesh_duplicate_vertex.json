@@ -1,0 +1,55 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "_extent": 64,
+        "_layer": "layer1",
+        "_z_step": -2
+      },
+      "geometry": {
+        "type": "MultiPoint",
+        "coordinates": [
+          [
+            10,
+            10,
+            0
+          ],
+          [
+            30,
+            10,
+            0
+          ],
+          [
+            30,
+            30,
+            0
+          ],
+          [
+            30,
+            30,
+            0
+          ],
+          [
+            10,
+            30,
+            0
+          ]
+        ]
+      },
+      "triangles": [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          3,
+          4
+        ]
+      ]
+    }
+  ]
+}
