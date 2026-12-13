@@ -74,16 +74,11 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 
 4. Pin the error each decoder gives, and check that it names the defect:
 
-   - Rust: `just rust::test-malformed` fails for the new tile and prints its error:
+   - Rust: `just rust::test-malformed` fails for the new tile and prints the match arm that pins its error.
+     Add it to `rust/mlt-core/tests/malformed.rs`:
 
      ```text
-     0x01/layer_name_empty has no expected error, it is rejected with: missing layer name
-     ```
-
-     Pin it in `rust/mlt-core/tests/malformed.rs`:
-
-     ```rust
-     "0x01/layer_name_empty" => assert_snapshot!(err, @"missing layer name"),
+     you need to add "0x01/layer_name_empty" => assert_snapshot!(err, @"missing layer name"),
      ```
 
    - TypeScript, `0x01/` tiles only: `just ts::bless` writes the error to `ts/src/__snapshots__/malformedTile.spec.ts.snap`.
