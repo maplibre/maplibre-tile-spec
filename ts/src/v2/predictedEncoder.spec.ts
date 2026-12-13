@@ -142,6 +142,115 @@ describe("encodePredicted02", () => {
         expect(decodePredicted02(encodePredicted02(vertices, runs, header), runs, 7)).toEqual(vertices);
     });
 
+    it("round-trips the line of line.mlt through its payload under line guess 0", () => {
+        const vertices = Int32Array.of(11, 52, 71, 72, 61, 22);
+        const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        const payload = Uint8Array.of(0x00, 0x63, 0x46, 0x63, 0xb4, 0xa8, 0x38, 0x91, 0x73, 0x04);
+        expect(encodePredicted02(vertices, runs, header)).toEqual(payload);
+        expect(decodePredicted02(payload, runs, 3)).toEqual(vertices);
+    });
+
+    it("round-trips the line and the points after it of mix_2_line_mpt.mlt through its payload", () => {
+        const vertices = Int32Array.of(5, 38, 12, 45, 9, 70, 6, 25, 21, 41, 23, 69);
+        const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        const payload = Uint8Array.of(
+            0x00,
+            0x52,
+            0x53,
+            0x33,
+            0x51,
+            0x94,
+            0x4c,
+            0x6b,
+            0x56,
+            0x2e,
+            0x33,
+            0x5a,
+            0x90,
+            0x62,
+        );
+        expect(encodePredicted02(vertices, runs, header)).toEqual(payload);
+        expect(decodePredicted02(payload, runs, 6)).toEqual(vertices);
+    });
+
+    it("round-trips the lines around the empty line of empty_line_mid_line.mlt through its payload", () => {
+        const vertices = Int32Array.of(5, 38, 12, 45, 9, 70, 5, 38, 12, 45, 9, 70);
+        const runs = [
+            { start: 0, length: 3, kind: RunKind02.Line },
+            { start: 3, length: 0, kind: RunKind02.Line },
+            { start: 3, length: 3, kind: RunKind02.Line },
+        ];
+        const header = {
+            startGuess: StartGuess02.RunStart,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        const payload = Uint8Array.of(0x01, 0x42, 0x33, 0x51, 0x14, 0xb2, 0xd6, 0xac, 0x4c, 0xd0, 0x9a, 0x95);
+        expect(encodePredicted02(vertices, runs, header)).toEqual(payload);
+        expect(decodePredicted02(payload, runs, 6)).toEqual(vertices);
+    });
+
+    it("round-trips a ring of five vertices without a corner through the Rust encoder's payload", () => {
+        const vertices = Int32Array.of(10, 10, 50, 12, 60, 40, 30, 60, 5, 35);
+        const runs = [{ start: 0, length: 5, kind: RunKind02.Ring }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        const payload = Uint8Array.of(0x00, 0x33, 0x55, 0x24, 0x49, 0x98, 0xa4, 0x62, 0xb7, 0xc8, 0x68, 0x04);
+        expect(encodePredicted02(vertices, runs, header)).toEqual(payload);
+        expect(decodePredicted02(payload, runs, 5)).toEqual(vertices);
+    });
+
+    it("round-trips a line part of five under line guess 1 through the Rust encoder's payload", () => {
+        const vertices = Int32Array.of(10, 10, 20, 14, 30, 18, 40, 22, 50, 26);
+        const runs = [{ start: 0, length: 5, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.ContinuedFromSix,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        const payload = Uint8Array.of(0x02, 0x33, 0x23, 0x23, 0x24, 0x49, 0x12, 0x92, 0x90, 0x84, 0x24);
+        expect(encodePredicted02(vertices, runs, header)).toEqual(payload);
+        expect(decodePredicted02(payload, runs, 5)).toEqual(vertices);
+    });
+
+    it("round-trips a line part of one vertex under line guess 2 through the Rust encoder's payload", () => {
+        const vertices = Int32Array.of(17, 33);
+        const runs = [{ start: 0, length: 1, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.ContinuedFromThree,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        const payload = Uint8Array.of(0x04, 0x54, 0x14, 0x0a);
+        expect(encodePredicted02(vertices, runs, header)).toEqual(payload);
+        expect(decodePredicted02(payload, runs, 1)).toEqual(vertices);
+    });
+
     it("rejects an odd number of words", () => {
         const header = {
             startGuess: StartGuess02.Previous,

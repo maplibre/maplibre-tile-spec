@@ -58,7 +58,7 @@ export enum VertexClass02 {
 export const VERTEX_CLASS_COUNT = 6;
 
 /** What a vertex is guessed from. */
-export enum VertexGuess02 {
+enum VertexGuess02 {
     /** The vertex before it, or the origin for vertex 0. */
     Previous,
     /** The first vertex of the run before, or the origin for the first run. */
@@ -70,7 +70,7 @@ export enum VertexGuess02 {
 }
 
 /** The class and the guess of every vertex. */
-export interface VertexPlan02 {
+interface VertexPlan02 {
     classes: Uint8Array;
     guesses: Uint8Array;
 }
