@@ -213,7 +213,7 @@ The meaning of the topology streams, the length threshold rules and Morton codes
 
 ### Polygon Rings
 
-Rings take their roles from their order: the first ring of each polygon is its exterior, and any rings after it are its holes. The part and ring lengths of the [geometry layout](<#geometry-layout>) say which rings belong to which polygon. Decoders MUST take each polygon's exterior and holes from these lengths, not from winding, which only agrees with them.
+Rings take their roles from their order: the first ring of each polygon is its exterior, and any rings after it are its holes. A polygon of 0 rings has no exterior and MUST be rejected. A ring or a line of 0 vertices is valid, and decodes as an empty ring or line. The part and ring lengths of the [geometry layout](<#geometry-layout>) say which rings belong to which polygon. Decoders MUST take each polygon's exterior and holes from these lengths, not from winding, which only agrees with them.
 
 A polygon ring is stored without its closing vertex, and its ring length does not count it. An encoder MUST NOT store the closing vertex. A decoder that returns polygon rings MUST close each non-empty ring by repeating its first vertex at the end.
 

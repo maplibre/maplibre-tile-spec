@@ -59,7 +59,7 @@ Each column's metadata is a single type byte, optionally followed by a name and,
 column_meta := [u8 column_type]
                [string name]                              -- unless the type is Id or Geometry
                [varint child_count] [child_meta*]         -- SharedDict only
-child_meta  := [u8 column_type] [string name]
+child_meta  := [u8 column_type] [string name]          column_type MUST be String or its nullable variant
 ```
 
 Id and Geometry columns are named implicitly by their type and carry no name field. A shared dictionary child is named by its column's name followed by its own, with nothing between. A name repeated by a second column MUST be rejected.
@@ -283,7 +283,7 @@ Six geometry types are supported, encoded as unsigned integers:
 
 ### Polygon Rings
 
-Rings take their roles from their order: the first ring of each polygon is its exterior, and any rings after it are its holes. The [topology streams](<#topology-encoding>) say which rings belong to which polygon. Decoders MUST take each polygon's exterior and holes from the topology streams, not from winding, which only agrees with them.
+Rings take their roles from their order: the first ring of each polygon is its exterior, and any rings after it are its holes. A polygon of 0 rings has no exterior and MUST be rejected. A ring or a line of 0 vertices is valid, and decodes as an empty ring or line. The [topology streams](<#topology-encoding>) say which rings belong to which polygon. Decoders MUST take each polygon's exterior and holes from the topology streams, not from winding, which only agrees with them.
 
 A polygon ring is stored without its closing vertex, and its ring length does not count it. An encoder MUST NOT store the closing vertex. A decoder that returns polygon rings MUST close each non-empty ring by repeating its first vertex at the end.
 

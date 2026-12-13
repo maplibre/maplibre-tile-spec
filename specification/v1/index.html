@@ -978,7 +978,7 @@ Encoders MAY default to <code>4096</code> when a user does not specify the exten
 <div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>column_meta := [u8 column_type]
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>               [string name]                              -- unless the type is Id or Geometry
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>               [varint child_count] [child_meta*]         -- SharedDict only
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>child_meta  := [u8 column_type] [string name]
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>child_meta  := [u8 column_type] [string name]          column_type MUST be String or its nullable variant
 </span></code></pre></div>
 <p>Id and Geometry columns are named implicitly by their type and carry no name field.
 A shared dictionary child is named by its column's name followed by its own, with nothing between.
@@ -2319,6 +2319,8 @@ If geometries (mainly polygons) are pre-tessellated for direct GPU use, the <cod
 </table>
 <h3 id="polygon-rings">Polygon Rings<a class="headerlink" href="#polygon-rings" title="Link to this section">&para;</a></h3>
 <p>Rings take their roles from their order: the first ring of each polygon is its exterior, and any rings after it are its holes.
+A polygon of 0 rings has no exterior and MUST be rejected.
+A ring or a line of 0 vertices is valid, and decodes as an empty ring or line.
 The <a href="#topology-encoding">topology streams</a> say which rings belong to which polygon.
 Decoders MUST take each polygon's exterior and holes from the topology streams, not from winding, which only agrees with them.</p>
 <p>A polygon ring is stored without its closing vertex, and its ring length does not count it.

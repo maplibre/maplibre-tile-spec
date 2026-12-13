@@ -1603,6 +1603,8 @@ A tessellated layer that needs only some of the outline streams uses <code>0xD</
 A vertex stream outside a dictionary layout MUST be logical <code>Predicted</code>.</p>
 <h3 id="polygon-rings">Polygon Rings<a class="headerlink" href="#polygon-rings" title="Link to this section">&para;</a></h3>
 <p>Rings take their roles from their order: the first ring of each polygon is its exterior, and any rings after it are its holes.
+A polygon of 0 rings has no exterior and MUST be rejected.
+A ring or a line of 0 vertices is valid, and decodes as an empty ring or line.
 The part and ring lengths of the <a href="#geometry-layout">geometry layout</a> say which rings belong to which polygon.
 Decoders MUST take each polygon's exterior and holes from these lengths, not from winding, which only agrees with them.</p>
 <p>A polygon ring is stored without its closing vertex, and its ring length does not count it.
