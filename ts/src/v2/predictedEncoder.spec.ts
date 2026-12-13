@@ -443,8 +443,8 @@ describe("encodePredicted02", () => {
             runAligned: false,
         };
         const payload = Uint8Array.of(0x00, 0x20, 0xa4, 0x00, 0x00, 0x0d, 0x93, 0x6e, 0x0a);
-        expect(encodePredicted02(vertices, [], header)).toEqual(payload);
-        expect(decodePredicted02(payload, [], 3)).toEqual(vertices);
+        expect(encodePredicted02(vertices, [], [0, 1, 2], header)).toEqual(payload);
+        expect(decodePredicted02(payload, [], [0, 1, 2], 3)).toEqual(vertices);
     });
 
     it("round-trips points whose one large jump picks the Rust encoder's parameter 10 over an escape", () => {
@@ -457,8 +457,8 @@ describe("encodePredicted02", () => {
             runAligned: false,
         };
         const payload = Uint8Array.of(0x00, 0x2a, 0x05, 0x70, 0x10, 0x67, 0x0d, 0x80, 0x03);
-        expect(encodePredicted02(vertices, [], header)).toEqual(payload);
-        expect(decodePredicted02(payload, [], 3)).toEqual(vertices);
+        expect(encodePredicted02(vertices, [], [0, 1, 2], header)).toEqual(payload);
+        expect(decodePredicted02(payload, [], [0, 1, 2], 3)).toEqual(vertices);
     });
 
     it("rejects an odd number of words", () => {
