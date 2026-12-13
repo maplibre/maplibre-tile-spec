@@ -35,6 +35,19 @@ fn push_consecutive_offsets(
     Ok(())
 }
 
+/// Reject a length stream that holds lengths the geometry types never read.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+fn lengths_consumed(used: usize, lengths: &[u32]) -> MltResult<()> {
+    if used == lengths.len() {
+        Ok(())
+    } else {
+        Err(MltError::LengthsNotConsumed {
+            used,
+            len: lengths.len(),
+        })
+    }
+}
+
 /// Handle the parsing of the different topology length buffers separate not generic to reduce the
 /// branching and improve the performance
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
@@ -68,6 +81,7 @@ pub fn decode_root_length_stream(
         offset = offset.checked_add(increment).or_overflow()?;
         root_buffer_offsets.push(offset);
     }
+    lengths_consumed(root_length_counter, root_length_stream)?;
 
     dec.adjust_alloc(&root_buffer_offsets, alloc_size)?;
     Ok(root_buffer_offsets)
@@ -115,6 +129,7 @@ pub fn decode_level1_without_ring_buffer_length_stream(
             push_consecutive_offsets(&mut level1_buffer_offsets, &mut offset, num_geometries)?;
         }
     }
+    lengths_consumed(level1_length_counter, level1_length_buffer)?;
 
     dec.adjust_alloc(&level1_buffer_offsets, alloc_size)?;
     Ok(level1_buffer_offsets)
@@ -166,6 +181,7 @@ pub fn decode_level1_length_stream(
             push_consecutive_offsets(&mut level1_buffer_offsets, &mut offset, num_geometries)?;
         }
     }
+    lengths_consumed(level1_length_buffer_counter, level1_length_buffer)?;
 
     dec.adjust_alloc(&level1_buffer_offsets, alloc_size)?;
     Ok(level1_buffer_offsets)
@@ -228,6 +244,7 @@ pub fn decode_level2_length_stream(
             level1_tail = &level1_tail[num_geometries..];
         }
     }
+    lengths_consumed(level2_pos, level2_length_buffer)?;
 
     dec.adjust_alloc(&level2_buffer_offsets, alloc_size)?;
     Ok(level2_buffer_offsets)

@@ -59,11 +59,14 @@ const KNOWN_ACCEPTED = new Set([
     "tessellation_index_without_triangles.mlt",
     "tessellation_triangles_without_index.mlt",
     "triangle_count_overflow.mlt",
+    "triangle_index_buffer_longer_than_triangles.mlt",
     "two_geometry_columns.mlt",
     "two_id_columns.mlt",
+    "unreferenced_vertices.mlt",
     "varint_not_canonical.mlt",
     "varint_payload_truncated.mlt",
     "varint_stream_value_count_exceeds_bytes.mlt",
+    "vertex_offset_stream_longer_than_topology.mlt",
 ]);
 
 const KNOWN_CRASHES = new Set([

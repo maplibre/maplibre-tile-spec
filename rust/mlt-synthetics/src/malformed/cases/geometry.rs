@@ -287,5 +287,27 @@ pub fn cases() -> Vec<Case> {
             "0 triangle counts for 1 polygon feature",
         )
         .set_bytes("layer[0]/geometry/tri_lengths", &[0x88, 0x00, 0x00]),
+        Case::new(
+            "0x01/unreferenced_vertices",
+            "0x01/poly_hole",
+            "2 rings of 2 vertices in a tile of 6 vertices",
+        )
+        .set_bytes("layer[0]/column[0]/stream[1]/data", &[0x02, 0x02]),
+        Case::new(
+            "0x01/vertex_offset_stream_longer_than_topology",
+            "0x01/line_morton_curve_morton",
+            "A `LineString` of 15 vertices with 16 vertex offsets",
+        )
+        .set_bytes("layer[0]/column[0]/stream[0]/data", &[0x0f]),
+        Case::new(
+            "0x01/triangle_index_buffer_longer_than_triangles",
+            "0x01/poly_tes",
+            "1 triangle with 6 triangle indices",
+        )
+        .set_varint("layer[0]/column[0]/stream[3]/num_values", 6)
+        .set_bytes(
+            "layer[0]/column[0]/stream[3]/data",
+            &[0x01, 0x02, 0x00, 0x01, 0x02, 0x00],
+        ),
     ]
 }

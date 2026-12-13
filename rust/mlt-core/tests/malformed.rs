@@ -102,6 +102,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/fastpfor_payload_truncated" => {
             assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
         }
+        "0x01/fastpfor_unused_packed_words" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
         "0x01/fastpfor_value_count_mismatch" => {
             assert_snapshot!(err, @"FastPFor error: Decoded 256 elements, expected 257");
         }
@@ -315,7 +318,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"unexpected stream type Length(Dictionary), expected StreamType::Length(LengthType::VarBinary) for lengths");
         }
         "0x01/tessellation_index_count_not_3x_triangles" => {
-            assert_snapshot!(err, @"geometry[6]: index out of bounds");
+            assert_snapshot!(err, @"2 triangles need 6 indices, but the index stream holds 3");
         }
         "0x01/tessellation_index_past_feature_vertices" => {
             assert_snapshot!(err, @"geometry[0]: triangle index 9 is past the feature's 3 vertices");
@@ -327,7 +330,10 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"triangle counts and a triangle index come as a pair");
         }
         "0x01/triangle_count_overflow" => {
-            assert_snapshot!(err, @"geometry[12884901885]: index out of bounds");
+            assert_snapshot!(err, @"4294967295 triangles need 12884901885 indices, but the index stream holds 3");
+        }
+        "0x01/triangle_index_buffer_longer_than_triangles" => {
+            assert_snapshot!(err, @"1 triangles need 3 indices, but the index stream holds 6");
         }
         "0x01/two_geometry_columns" => {
             assert_snapshot!(err, @"multiple geometry columns found (only one allowed)");
@@ -340,6 +346,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/unknown_tag_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
+        }
+        "0x01/unreferenced_vertices" => {
+            assert_snapshot!(err, @"the geometry offsets end at vertex 4, but the layer holds 6 vertices");
         }
         "0x01/varint_not_canonical" => {
             assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
@@ -355,6 +364,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/vertex_offset_past_dictionary" => {
             assert_snapshot!(err, @"dictionary index 63 out of bounds (len=16)");
+        }
+        "0x01/vertex_offset_stream_longer_than_topology" => {
+            assert_snapshot!(err, @"the geometry offsets end at vertex 15, but the layer holds 16 vertices");
         }
         "0x01/vertex_offset_stream_shorter_than_topology" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 16, but the layer holds 15 vertices");

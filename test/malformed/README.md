@@ -138,6 +138,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/fastpfor_more_values_than_1024_per_word.mlt` | 76 | A `FastPFOR` stream of 1280 values in a 4-byte payload |
 | `0x01/fastpfor_payload_not_word_aligned.mlt` | 156 | A `FastPFOR` stream of 83 bytes, not whole 4-byte words |
 | `0x01/fastpfor_payload_truncated.mlt` | 96 | A `FastPFOR` payload that ends inside a page of one 256-value block |
+| `0x01/fastpfor_unused_packed_words.mlt` | 177 | 5 unread words between a `FastPFOR` block and its page metadata |
 | `0x01/fastpfor_value_count_mismatch.mlt` | 157 | A `FastPFOR` stream of 257 values with a payload of 256 |
 | `0x01/fastpfor_vbyte_unterminated.mlt` | 83 | A `FastPFOR` tail of 1 value in variable bytes without an end bit |
 | `0x01/fastpfor_zero_values_with_payload.mlt` | 75 | A `FastPFOR` stream of 0 values with a 4-byte payload |
@@ -219,15 +220,18 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/tessellation_index_without_triangles.mlt` | 45 | An `Offset/Index` stream without a `Length/Triangles` stream |
 | `0x01/tessellation_triangles_without_index.mlt` | 43 | A `Length/Triangles` stream without an `Offset/Index` stream |
 | `0x01/triangle_count_overflow.mlt` | 54 | 4,294,967,295 triangles with 3 triangle indices |
+| `0x01/triangle_index_buffer_longer_than_triangles.mlt` | 53 | 1 triangle with 6 triangle indices |
 | `0x01/two_geometry_columns.mlt` | 37 | A layer of 2 `Geometry` columns |
 | `0x01/two_id_columns.mlt` | 36 | A layer of 3 columns, 2 of them `Id` columns |
 | `0x01/types_stream_holds_mesh.mlt` | 36 | A feature of geometry type 6, the v2 `Mesh` type |
 | `0x01/unknown_tag_size_past_end.mlt` | 27 | A frame of tag `0x7F` and `size` 3 with 2 bytes left |
+| `0x01/unreferenced_vertices.mlt` | 47 | 2 rings of 2 vertices in a tile of 6 vertices |
 | `0x01/varint_not_canonical.mlt` | 41 | A `VarInt` value of 42 written in 2 bytes, `AA 00` |
 | `0x01/varint_payload_truncated.mlt` | 40 | A 1-byte `VarInt` stream with its continuation bit set |
 | `0x01/varint_stream_value_count_exceeds_bytes.mlt` | 40 | A `VarInt` stream of 2 values in 1 byte |
 | `0x01/vertex_encoding_unassigned.mlt` | 24 | A vertex stream of logical technique code 5, unassigned in v1 |
 | `0x01/vertex_offset_past_dictionary.mlt` | 65 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
+| `0x01/vertex_offset_stream_longer_than_topology.mlt` | 55 | A `LineString` of 15 vertices with 16 vertex offsets |
 | `0x01/vertex_offset_stream_shorter_than_topology.mlt` | 55 | A `LineString` of 16 vertices with 15 vertex offsets |
 | `0x01/vertex_stream_odd_word_count.mlt` | 25 | A vertex stream of 3 values, the last an `x` without its `y` |
 | `0x02/alp_base_above_64_bits.mlt` | 50 | A 10-byte ALP base varint with bit 64 set |

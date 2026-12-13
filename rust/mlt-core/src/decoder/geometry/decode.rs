@@ -393,6 +393,18 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
         let triangle_offsets = triangles
             .map(|lengths| decode_triangle_offsets(&lengths, dec))
             .transpose()?;
+        if index_base == IndexBase::Feature
+            && let (Some(&triangles), Some(indices)) = (
+                triangle_offsets.as_ref().and_then(|o| o.last()),
+                index_buffer.as_ref(),
+            )
+            && u64::from(triangles) * 3 != indices.len() as u64
+        {
+            return Err(MltError::TriangleIndexCount {
+                triangles,
+                indices: indices.len(),
+            });
+        }
         #[cfg(feature = "unstable-v2")]
         if let Some(cycles) = &tree_cycles {
             let triangles = index_buffer.as_ref().map_or(0, |b| b.len() / 3);
@@ -456,7 +468,7 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             .into_iter()
             .find_map(|level| level.as_deref());
         if let Some(&end) = deepest.and_then(<[u32]>::last)
-            && end.into_usize() > vertex_count
+            && end.into_usize() != vertex_count
         {
             return Err(MltError::OffsetsPastVertices {
                 end: end.into_usize(),
