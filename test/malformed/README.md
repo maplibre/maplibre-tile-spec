@@ -1,8 +1,12 @@
 # Malformed MLT test fixtures
 
 Each tile in this directory breaks one rule of the MLT wire format.
-A decoder must reject every one with an error it can handle.
-It must not panic, hang, or run out of memory.
+A decoder MUST
+- reject every one with an error it can handle
+- not panic,
+- not hang, or
+- not run out of memory.
+
 Use these tiles to test that your decoder validates untrusted input.
 
 The tiles have no expected `.json`, because the only correct result is an error.
