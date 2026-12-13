@@ -102,6 +102,8 @@ exports[`malformed tiles > rejects shared_dict_without_dictionary_lengths.mlt 1`
 
 exports[`malformed tiles > rejects stream_category_unassigned.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 0, but there are only 0]`;
 
+exports[`malformed tiles > rejects string_dictionary_lengths_varbinary.mlt 1`] = `[Error: Incomplete dictionary string column "val"]`;
+
 exports[`malformed tiles > rejects string_dictionary_without_offsets.mlt 1`] = `[Error: Incomplete dictionary string column "val"]`;
 
 exports[`malformed tiles > rejects string_fsst_without_dictionary.mlt 1`] = `[Error: Incomplete FSST dictionary string column "val"]`;

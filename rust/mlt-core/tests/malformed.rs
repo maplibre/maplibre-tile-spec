@@ -272,6 +272,12 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/string_dict_entry_past_corpus" => {
             assert_snapshot!(err, @"buffer underflow: needed 31 bytes, but only 30 remain");
         }
+        "0x01/string_dictionary_data_none" => {
+            assert_snapshot!(err, @"unexpected stream type Data(None), expected StreamType::Data(DictionaryType::Single) for data");
+        }
+        "0x01/string_dictionary_lengths_varbinary" => {
+            assert_snapshot!(err, @"unexpected stream type Length(VarBinary), expected StreamType::Length(LengthType::Dictionary) for lengths");
+        }
         "0x01/string_dictionary_without_offsets" => {
             assert_snapshot!(err, @"unexpected stream type Data(Single), expected StreamType::Data(DictionaryType::None) for data");
         }

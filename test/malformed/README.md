@@ -200,6 +200,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/stream_subtype_unassigned.mlt` | 24 | A `Data` stream of subtype 7, unassigned in v1 |
 | `0x01/string_dict_code_past_end.mlt` | 88 | Dictionary code 2 into a dictionary of 1 entry |
 | `0x01/string_dict_entry_past_corpus.mlt` | 88 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
+| `0x01/string_dictionary_data_none.mlt` | 88 | A dictionary string column with a `Data/None` stream |
+| `0x01/string_dictionary_lengths_varbinary.mlt` | 88 | A dictionary string column with a `Length/VarBinary` stream |
 | `0x01/string_dictionary_without_offsets.mlt` | 80 | A dictionary string column without an `Offset/String` stream |
 | `0x01/string_fsst_without_dictionary.mlt` | 92 | An FSST string column with a symbol table and no corpus, lengths or offsets |
 | `0x01/string_invalid_utf8.mlt` | 234 | A plain string with a `0xff` byte |
