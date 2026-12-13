@@ -43,7 +43,6 @@ Do not delete it.
 
 | Language | List | Effect |
 |----------|------|--------|
-| Rust | `KNOWN_ACCEPTED` in `rust/mlt-core/tests/malformed.rs` | asserts the tile still decodes |
 | TypeScript | `KNOWN_ACCEPTED` in `ts/src/malformedTile.spec.ts` | asserts the tile still decodes |
 | TypeScript | `KNOWN_CRASHES` in `ts/src/malformedTile.spec.ts` | skips a tile that hangs or runs out of memory |
 

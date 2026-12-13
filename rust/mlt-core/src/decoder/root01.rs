@@ -12,9 +12,9 @@ use crate::codecs::varint::parse_varint;
 use crate::decoder::stream::header01;
 use crate::decoder::{
     Column, ColumnType, DictLayout, DictionaryType, GeoTypes, Geometry, Id, IndexBase, Layer01,
-    LayerBytes, RawFloats, RawFsstData, RawGeometry, RawId, RawIdValue, RawPlainData, RawPresence,
-    RawProperty, RawScalar, RawSharedDict, RawSharedDictEncoding, RawSharedDictItem, RawStrings,
-    RawStringsEncoding, StreamType, ValueKind,
+    LayerBytes, LengthType, RawFloats, RawFsstData, RawGeometry, RawId, RawIdValue, RawPlainData,
+    RawPresence, RawProperty, RawScalar, RawSharedDict, RawSharedDictEncoding, RawSharedDictItem,
+    RawStrings, RawStringsEncoding, StreamType, ValueKind,
 };
 use crate::errors::AsMltError as _;
 use crate::tile::Extent;
@@ -251,11 +251,16 @@ fn parse_str_column<'a>(
         *slot = Some(stream);
     }
     let encoding = match str_streams {
-        [Some(s1), Some(s2), None, None, None] => {
-            RawStringsEncoding::plain(RawPlainData::new(s1, s2)?)
+        [Some(lengths), Some(data), None, None, None] => {
+            validate_stream!(data, StreamType::Data(DictionaryType::None));
+            validate_stream!(lengths, StreamType::Length(LengthType::VarBinary));
+            RawStringsEncoding::plain(RawPlainData::new(lengths, data)?)
         }
-        [Some(s1), Some(s2), Some(s3), None, None] => {
-            RawStringsEncoding::dictionary(RawPlainData::new(s1, s3)?, s2, DictLayout::Plain)?
+        [Some(lengths), Some(offsets), Some(data), None, None] => {
+            validate_stream!(data, StreamType::Data(DictionaryType::Single));
+            validate_stream!(lengths, StreamType::Length(LengthType::Dictionary));
+            let plain = RawPlainData::new(lengths, data)?;
+            RawStringsEncoding::dictionary(plain, offsets, DictLayout::Plain)?
         }
         [Some(s1), Some(s2), Some(s3), Some(s4), None] => {
             RawStringsEncoding::fsst_plain(RawFsstData::new(s1, s2, s3, s4)?)
