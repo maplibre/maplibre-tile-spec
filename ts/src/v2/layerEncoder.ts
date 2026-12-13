@@ -86,9 +86,7 @@ export function encodeLayerHeader02(
     );
 }
 
-/**
- * Writes a whole v2 layer body without columns, its vertices as Predicted with the guesses and run alignment of `predicted`.
- */
+/** Columns are not supported yet. */
 export function encodeLayer02(
     header: LayerHeader02,
     geometry: Geometry02,

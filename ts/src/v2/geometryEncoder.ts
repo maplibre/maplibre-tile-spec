@@ -6,10 +6,7 @@ import { encodePredicted02 } from "./predictedEncoder.ts";
 import { Logical02, StreamFamily02 } from "./streamDecoder.ts";
 import { encodeStream02 } from "./streamEncoder.ts";
 
-/**
- * Writes `geometry` as the geometry section of a v2 layer with `header`, its vertices as Predicted with the guesses and run alignment of `predicted`.
- * Only the Points layout is supported so far.
- */
+/** Only the Points layout is supported so far. */
 export function encodeGeometry02(
     geometry: Geometry02,
     header: LayerHeader02,
