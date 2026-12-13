@@ -119,6 +119,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/column_name_length_past_end.mlt` | 40 | A column name of 127 bytes in a 39-byte layer |
 | `0x01/column_type_out_of_range.mlt` | 40 | A column of type code 32, unassigned in v1 |
 | `0x01/column_type_unassigned.mlt` | 40 | A column of type code 5, unassigned in v1 |
+| `0x01/data_count_mismatch_present.mlt` | 41 | 2 values for 1 present bit |
 | `0x01/extent_zero.mlt` | 24 | A layer `extent` of 0 |
 | `0x01/f32_stream_shorter_than_count.mlt` | 42 | An `f32` stream of 1 value in 3 bytes |
 | `0x01/fastpfor_64bit_stream.mlt` | 56 | A `u64` stream with `FastPFOR` |
@@ -170,6 +171,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/point_feature_count_overflow.mlt` | 33 | An RLE geometry-type run of 60,000,000 `Point` features in a tile of 1 vertex |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
 | `0x01/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
+| `0x01/present_stream_missing.mlt` | 34 | A nullable `OptI32` column without a `Present` stream |
+| `0x01/present_stream_on_non_nullable.mlt` | 40 | A `Present` stream on a non-nullable `I32` column |
 | `0x01/raw_int_stream_shorter_than_count.mlt` | 40 | A raw `u32` stream of 1 value in 1 byte |
 | `0x01/ring_vertex_count_past_end.mlt` | 47 | 2 rings of 4 vertices in a tile of 6 vertices |
 | `0x01/rings_stream_too_short.mlt` | 79 | Polygons of 6 rings in all with 2 `Length/Rings` values |
@@ -200,6 +203,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/bitpack_width_above_32.mlt` | 39 | A bit-packed `i32` stream of width 33 |
 | `0x02/bitpack_width_zero.mlt` | 39 | A bit-packed stream of width 0 |
 | `0x02/bitpacked_physical_nonzero.mlt` | 39 | A `BitPacked` stream of physical technique `10` |
+| `0x02/bool_bitmap_past_layer_end.mlt` | 25 | A `Bool` column of 1 value without a bitmap byte |
 | `0x02/bool_family_code_unassigned.mlt` | 26 | A `bool` stream of logical code 2, unassigned for booleans |
 | `0x02/bool_stream_physical_nonzero.mlt` | 26 | A `Bitmap` stream of physical technique `01` |
 | `0x02/byte_blob_explicit_count.mlt` | 68 | A byte blob with an explicit value count |
@@ -208,6 +212,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/bytes_family_code_unassigned.mlt` | 67 | A byte blob of logical code 2, unassigned for byte blobs |
 | `0x02/column_name_invalid_utf8.mlt` | 214 | A column name with a `0xFF` byte |
 | `0x02/column_name_length_past_end.mlt` | 215 | A column name of 16,383 bytes in a 213-byte layer |
+| `0x02/data_count_mismatch_present.mlt` | 40 | 3 values for 2 present bits in a shared-presence column |
 | `0x02/dict_layout_vertices_not_morton.mlt` | 39 | A `Predicted` vertex dictionary in a `PointsDict` layout |
 | `0x02/duplicate_m_value_name.mlt` | 162 | 2 m-value columns named `m0` |
 | `0x02/duplicate_property_name.mlt` | 38 | 2 property columns named `a` |
@@ -243,6 +248,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/implicit_length_on_delta.mlt` | 23 | A `Delta` stream of physical technique `00`, without a `byte_length` |
 | `0x02/int_encoding_unassigned.mlt` | 23 | An integer stream of logical code 6, unassigned for integers |
 | `0x02/layer_body_truncated.mlt` | 18 | A column count 1 byte past the end of its layer and the tile |
+| `0x02/layer_ends_before_shared_presence_byte.mlt` | 12 | 1 RLE shared presence field in a layer that ends after the layout byte |
 | `0x02/layer_ends_before_stream.mlt` | 24 | A layer that ends after the name of its `u32` column |
 | `0x02/layer_ends_inside_value_count.mlt` | 25 | A layer that ends after a stream's encoding byte, before its explicit value count |
 | `0x02/layer_name_empty.mlt` | 13 | An empty layer name |
@@ -256,6 +262,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/plain_layout_vertices_not_predicted.mlt` | 18 | A Morton vertex stream in a `Points` layout |
 | `0x02/predicted_physical_nonzero.mlt` | 19 | A `Predicted` vertex stream of physical technique `01` |
 | `0x02/presence_nibble_reserved.mlt` | 38 | A column of presence code 3, unassigned in v2 |
+| `0x02/presence_rle_overrun.mlt` | 3620 | A Boolean RLE run of 130 bytes in 250 presence bytes for 2,000 features |
 | `0x02/raw_float_physical_varint.mlt` | 34 | A raw `f64` stream of physical technique `VarInt` |
 | `0x02/raw_u32_byte_length_not_4n.mlt` | 29 | A raw `u32` stream of 3 bytes |
 | `0x02/ring_vertex_count_past_end.mlt` | 38 | Rings of 3 and 4 vertices in a tile of 6 vertices |
@@ -263,8 +270,12 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
 | `0x02/rle_run_length_overflow.mlt` | 33 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
 | `0x02/rle_runs_sum_mismatch.mlt` | 67 | An RLE stream of 2 values with one run of 1 |
+| `0x02/shared_presence_bitmap_past_layer_end.mlt` | 13 | A shared presence bitmap of 9 features with 1 byte left in the layer |
+| `0x02/shared_presence_encoding_byte_reserved.mlt` | 293 | A shared presence coding byte of `0x11` |
 | `0x02/shared_presence_flag_without_fields.mlt` | 19 | The shared presence flag with 0 shared fields |
 | `0x02/shared_presence_ref_past_count.mlt` | 38 | A column on shared presence field 1, with only field 0 in the layer |
+| `0x02/shared_presence_rle_cut_by_layer_end.mlt` | 15 | A shared Boolean RLE run cut by the layer end before its value byte |
+| `0x02/shared_presence_rle_overrun.mlt` | 293 | A shared Boolean RLE run of 130 bytes in 25 presence bytes for 200 features |
 | `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
 | `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
 | `0x02/tree_symbol_above_3.mlt` | 74 | A triangle tree with symbol 4 |
