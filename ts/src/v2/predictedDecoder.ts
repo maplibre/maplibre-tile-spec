@@ -49,7 +49,6 @@ export enum VertexClass02 {
     Start,
     Point,
     Ring,
-    /** The fourth vertex of a ring of exactly four. */
     Corner,
     LineSecond,
     Line,
@@ -74,8 +73,6 @@ interface VertexPlan02 {
     classes: Uint8Array;
     guesses: Uint8Array;
 }
-
-const QUAD = 4;
 
 export function decodePredictedHeader02(byte: number): PredictedHeader02 {
     if ((byte & RESERVED_BITS) !== 0) {
@@ -123,7 +120,7 @@ export function classifyVertices02(
         guesses[start] = startFrom;
         if (kind === RunKind02.Ring) {
             classes.fill(VertexClass02.Ring, start + 1, end);
-            if (length === QUAD) {
+            if (length === 4) {
                 classes[start + 3] = VertexClass02.Corner;
                 guesses[start + 3] = VertexGuess02.Corner;
             }
