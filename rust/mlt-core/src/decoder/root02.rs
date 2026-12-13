@@ -90,16 +90,12 @@ pub(crate) fn check_header_layout(header: LayerHeader02, layout: LayerLayout) ->
         && !mesh_type
         && geometry != GeoLayout::TessPolygons
     {
-        // A multi with no members indexes nothing below its geometry level, so only a single
-        // line or polygon is sure to need part and ring lengths.
-        let lacks = |needed: bool, present: bool| needed && !present;
         let single = !typ.is_multi();
-        if lacks(typ.is_multi(), geometry.has_geo_lengths())
-            || lacks(
-                single && (typ.is_linestring() || typ.is_polygon()),
-                geometry.has_part_lengths(),
-            )
-            || lacks(single && typ.is_polygon(), geometry.has_ring_lengths())
+        let multi_but_no_geom_len = typ.is_multi() && !geometry.has_geo_lengths();
+        let single_needs_ring_len_but_lacks = (single && (typ.is_linestring() || typ.is_polygon()) && !geometry.has_part_lengths();
+        let single_needs_ring_len_but_lacks = (single && typ.is_polygon()) && !geometry.has_ring_lengths();
+        
+        if multi_but_no_geom_len || single_needs_ring_len_but_lacks || single_needs_ring_len_but_lacks
         {
             return Err(MltError::UniformTypeOutsideLayout(typ, geometry.into()));
         }
