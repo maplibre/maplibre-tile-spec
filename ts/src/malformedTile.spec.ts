@@ -44,6 +44,7 @@ const KNOWN_ACCEPTED = new Set([
     "multipolygon_ring_lengths_unread.mlt",
     "point_vertex_offset_unreferenced.mlt",
     "point_vertex_unreferenced.mlt",
+    "present_count_mismatch_features.mlt",
     "present_stream_missing.mlt",
     "present_stream_on_non_nullable.mlt",
     "ring_lengths_unread.mlt",

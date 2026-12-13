@@ -7,7 +7,7 @@ use crate::decoder::{Layer02, ParsedLayer02};
 use crate::utils::{parse_u8, take};
 use crate::{
     DecodeState, Decoder, Layer, Lazy, LazyParsed, MltError, MltRefResult, MltResult, ParsedLayer,
-    Parser,
+    ParsedProperty, Parser,
 };
 
 impl<'a, S: DecodeState> Layer<'a, S> {
@@ -112,7 +112,7 @@ impl<'a> Layer01<'a, Lazy> {
     /// Consumes `self` (a `Layer01<Lazy>`) and returns a `Layer01<Parsed>` where every
     /// column field holds its parsed value directly, enabling infallible readonly access.
     pub fn decode_all(self, dec: &mut Decoder) -> MltResult<ParsedLayer01<'a>> {
-        Ok(Layer01 {
+        let layer = Layer01 {
             name: self.name,
             extent: self.extent,
             id: self.id.map(|id| id.into_parsed(dec)).transpose()?,
@@ -125,7 +125,53 @@ impl<'a> Layer01<'a, Lazy> {
             bytes: self.bytes,
             #[cfg(fuzzing)]
             layer_order: self.layer_order,
-        })
+        };
+        layer.check_column_lengths()?;
+        Ok(layer)
+    }
+}
+
+impl ParsedLayer01<'_> {
+    /// Reject an id or property column that does not hold exactly one entry per feature.
+    fn check_column_lengths(&self) -> MltResult<()> {
+        let features = self.feature_count();
+        let check = |name: String, count: usize| {
+            if count == features {
+                Ok(())
+            } else {
+                Err(MltError::ColumnLengthMismatch {
+                    name,
+                    count,
+                    features,
+                })
+            }
+        };
+        if let Some(id) = &self.id {
+            check("id".to_string(), id.feature_count())?;
+        }
+        for column in &self.properties {
+            match column {
+                ParsedProperty::Bool(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::I8(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::U8(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::I32(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::U32(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::I64(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::U64(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::F32(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::F64(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::Str(v) => check(v.name.to_string(), v.feature_count())?,
+                ParsedProperty::SharedDict(dict) => {
+                    for item in dict.items() {
+                        check(
+                            format!("{}{}", dict.prefix, item.suffix),
+                            item.feature_count(),
+                        )?;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 }
 
