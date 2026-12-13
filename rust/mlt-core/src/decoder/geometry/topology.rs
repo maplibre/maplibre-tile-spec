@@ -254,6 +254,9 @@ pub(crate) fn decode_topology(
         parts: mut part_offsets,
         rings: mut ring_offsets,
     } = lengths;
+    if ring_offsets.is_some() && part_offsets.is_none() {
+        return Err(MltError::RingLengthsWithoutPartLengths);
+    }
     if let Some(offsets) = geometry_offsets.take() {
         geometry_offsets = Some(decode_root_length_stream(
             vector_types,
