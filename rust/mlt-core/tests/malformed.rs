@@ -832,7 +832,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"uniform geometry type Some(Mesh) cannot go with geometry layout Points: a Mesh needs the Meshes layout, which holds nothing else");
         }
         "0x02/uniform_type_disagrees_with_layout" => {
-            assert_snapshot!(err, @"geometry[0]: Polygon requires part_offsets");
+            assert_snapshot!(err, @"uniform geometry type Polygon needs topology streams the Points layout does not have");
         }
         "0x02/value_count_above_32_bits" => {
             assert_snapshot!(err, @"buffer underflow: needed 8 bytes, but only 7 remain");

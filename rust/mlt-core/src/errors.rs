@@ -209,6 +209,9 @@ pub enum MltError {
     )]
     MeshLayoutMismatch(Option<GeometryType>, &'static str),
     #[cfg(feature = "unstable-v2")]
+    #[error("uniform geometry type {0} needs topology streams the {1} layout does not have")]
+    UniformTypeOutsideLayout(GeometryType, &'static str),
+    #[cfg(feature = "unstable-v2")]
     #[error("a layer cannot mix meshes with other geometries")]
     MixedMeshLayer,
     #[cfg(feature = "unstable-v2")]

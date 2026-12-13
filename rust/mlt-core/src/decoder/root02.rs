@@ -85,6 +85,25 @@ pub(crate) fn check_header_layout(header: LayerHeader02, layout: LayerLayout) ->
             layout.geometry.into(),
         ));
     }
+    let geometry = layout.geometry;
+    if let Some(typ) = header.uniform_type
+        && !mesh_type
+        && geometry != GeoLayout::TessPolygons
+    {
+        let single = !typ.is_multi();
+        let multi_but_no_geom_len = typ.is_multi() && !geometry.has_geo_lengths();
+        let single_needs_part_len_but_lacks =
+            single && (typ.is_linestring() || typ.is_polygon()) && !geometry.has_part_lengths();
+        let single_needs_ring_len_but_lacks =
+            single && typ.is_polygon() && !geometry.has_ring_lengths();
+
+        if multi_but_no_geom_len
+            || single_needs_part_len_but_lacks
+            || single_needs_ring_len_but_lacks
+        {
+            return Err(MltError::UniformTypeOutsideLayout(typ, geometry.into()));
+        }
+    }
     Ok(())
 }
 
