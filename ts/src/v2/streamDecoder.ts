@@ -1,0 +1,443 @@
+import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
+import { PresenceCoding, skipPresence } from "../codecs/presence.ts";
+import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
+import { decodeUint32sLE } from "../decoding/decodingUtils.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+
+/**
+ * What a stream holds, known from its position before its encoding byte is read.
+ * The family numbers the logical encodings and fixes the width of raw words.
+ */
+export enum StreamFamily02 {
+    Int32,
+    Int64,
+    Bool,
+    Float32,
+    Float64,
+    Vertex,
+    /** A byte blob, whose value count is its byte length. */
+    Bytes,
+}
+
+export enum Logical02 {
+    None,
+    Delta,
+    Rle,
+    DeltaRle,
+    BitPacked,
+    Delta2,
+    Bitmap,
+    BooleanRle,
+    Alp,
+    Morton,
+    Predicted,
+    FrontCoded,
+}
+
+const INT_MEMBERS = [
+    Logical02.None,
+    Logical02.Delta,
+    Logical02.Rle,
+    Logical02.DeltaRle,
+    Logical02.BitPacked,
+    Logical02.Delta2,
+];
+
+/** The logical encodings of each family, indexed by their code in bits 6-4 of the encoding byte. */
+export const FAMILY_MEMBERS: Record<StreamFamily02, readonly Logical02[]> = {
+    [StreamFamily02.Int32]: INT_MEMBERS,
+    [StreamFamily02.Int64]: INT_MEMBERS,
+    [StreamFamily02.Bool]: [Logical02.Bitmap, Logical02.BooleanRle],
+    [StreamFamily02.Float32]: [Logical02.None, Logical02.Alp],
+    [StreamFamily02.Float64]: [Logical02.None, Logical02.Alp],
+    [StreamFamily02.Vertex]: [Logical02.Morton, Logical02.Predicted],
+    [StreamFamily02.Bytes]: [Logical02.None, Logical02.FrontCoded],
+};
+
+/**
+ * How the words of an integer stream, or the elements of a raw one, are stored.
+ * Each value is its physical field, bits 3-2 of the encoding byte; `00` is `None` without a byte length.
+ */
+export enum Physical02 {
+    /** Fixed-width little-endian words, or elements as they are. */
+    None = 0b01,
+    VarInt = 0b10,
+    /** SIMD-FastPFOR with 128-value little-endian blocks. */
+    FastPfor128 = 0b11,
+}
+
+/** The layout of a string column, named by the extension bits of its leading stream. */
+export enum StrLayout02 {
+    Plain,
+    Dict,
+    Fsst,
+    FsstDict,
+}
+
+/** The z axis byte of a vertex stream of `(x, y, z)` triples. */
+export interface ZAxis02 {
+    /** The grid step is `10^zStep` metres, with `zStep` in `-3..=4`. */
+    zStep: number;
+    /** `z = 0` is the terrain instead of mean sea level. */
+    ground: boolean;
+}
+
+/** The parameters of Framed, Exception-Free ALP: `v = (base + offset) * 10^f / 10^e`. */
+export interface Alp02 {
+    e: number;
+    f: number;
+    base: bigint;
+}
+
+/** The grid Morton codes are laid on. */
+export interface Morton02 {
+    /** Bits per axis, at most 16. */
+    bits: number;
+    /** Added to `x` and `y` before interleaving. */
+    shift: number;
+}
+
+/**
+ * A stream header, with the fields its logical encoding has.
+ * `numValues` is the decoded element count, which is the byte length for a byte blob.
+ */
+export type StreamHeader02 =
+    | {
+          logical: Logical02.None | Logical02.Delta | Logical02.Delta2;
+          physical: Physical02;
+          numValues: number;
+      }
+    | {
+          logical: Logical02.Rle | Logical02.DeltaRle | Logical02.BitPacked;
+          numValues: number;
+      }
+    | { logical: Logical02.Bitmap | Logical02.BooleanRle | Logical02.FrontCoded; numValues: number }
+    | { logical: Logical02.Alp; physical: Physical02; numValues: number; alp: Alp02 }
+    | { logical: Logical02.Morton; physical: Physical02; numValues: number; morton: Morton02 }
+    /** `zAxis` is `null` for `(x, y)` pairs. */
+    | { logical: Logical02.Predicted; numValues: number; zAxis: ZAxis02 | null };
+
+export interface Stream02 {
+    header: StreamHeader02;
+    /** A view into the input, not a copy. */
+    payload: Uint8Array;
+}
+
+/** A string column's leading stream, whose extension bits name the column's layout. */
+export interface StrStream02 extends Stream02 {
+    layout: StrLayout02;
+}
+
+export const EXPLICIT_COUNT_BIT = 0x80;
+export const LOGICAL_SHIFT = 4;
+export const PHYSICAL_SHIFT = 2;
+const EXTENSION_MASK = 0x3;
+export const XYZ_BIT = 0x1;
+export const MAX_ALP_EXPONENT = 18;
+const MAX_MORTON_BITS = 16;
+export const MIN_Z_STEP = -3;
+export const MAX_Z_STEP = 4;
+export const Z_GROUND_BIT = 0x8;
+const PHYSICAL_NO_LENGTH = 0b00;
+
+/** The bytes of one raw element in a `None` stream whose physical field `00` leaves its byte length out. */
+export function rawElementBytes(family: StreamFamily02): number {
+    return family === StreamFamily02.Int64 || family === StreamFamily02.Float64 ? 8 : 4;
+}
+
+/** Whether a logical encoding defines its own payload layout, so its physical field must be `00`. */
+function ownsPayloadLayout(logical: Logical02): boolean {
+    switch (logical) {
+        case Logical02.Rle:
+        case Logical02.DeltaRle:
+        case Logical02.BitPacked:
+        case Logical02.Predicted:
+        case Logical02.Bitmap:
+        case Logical02.BooleanRle:
+            return true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * Reads a v2 stream at `offset` and moves `offset` past it.
+ *
+ * `family` and `impliedCount` come from the stream's position.
+ * `impliedCount` is `null` where the position implies no count, so the header must carry one.
+ */
+export function decodeStream02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    family: StreamFamily02,
+    impliedCount: number | null,
+): Stream02 {
+    return readStream(data, offset, family, impliedCount, false);
+}
+
+/** Reads a string column's leading stream, an `Int32` stream whose extension bits name the column's layout. */
+export function decodeStrStream02(data: Uint8Array, offset: IntWrapper, impliedCount: number): StrStream02 {
+    const start = offset.get();
+    const stream = readStream(data, offset, StreamFamily02.Int32, impliedCount, true);
+    return { layout: data[start] & EXTENSION_MASK, ...stream };
+}
+
+function readStream(
+    data: Uint8Array,
+    offset: IntWrapper,
+    family: StreamFamily02,
+    impliedCount: number | null,
+    hasStrLayout: boolean,
+): Stream02 {
+    const encodingByte = readU8(data, offset, "encoding byte");
+    const code = (encodingByte >> LOGICAL_SHIFT) & 0x7;
+    const physicalBits = (encodingByte >> PHYSICAL_SHIFT) & 0x3;
+    const extension = encodingByte & EXTENSION_MASK;
+    const explicitCount = (encodingByte & EXPLICIT_COUNT_BIT) !== 0;
+
+    const logical = FAMILY_MEMBERS[family][code];
+    if (logical === undefined) {
+        throw encodingByteError(
+            encodingByte,
+            `has logical code ${code}, which the ${StreamFamily02[family]} family does not assign`,
+        );
+    }
+    const xyz = family === StreamFamily02.Vertex && extension === XYZ_BIT;
+    if (xyz && logical === Logical02.Morton) {
+        throw encodingByteError(
+            encodingByte,
+            "marks Morton vertices as (x, y, z) triples, but a Morton code spans only x and y",
+        );
+    }
+    if (extension !== 0 && !hasStrLayout && !xyz) {
+        throw encodingByteError(
+            encodingByte,
+            `has extension bits ${bits2(extension)}, which the ${StreamFamily02[family]} family does not assign`,
+        );
+    }
+
+    let writesByteLength = true;
+    if (family === StreamFamily02.Bytes) {
+        if (physicalBits !== Physical02.None) {
+            throw encodingByteError(
+                encodingByte,
+                `has physical field ${bits2(physicalBits)}, but a byte blob always has 0b01`,
+            );
+        }
+    } else if (ownsPayloadLayout(logical)) {
+        if (physicalBits !== PHYSICAL_NO_LENGTH) {
+            throw encodingByteError(
+                encodingByte,
+                `has physical field ${bits2(physicalBits)}, but ${Logical02[logical]} defines its own payload layout`,
+            );
+        }
+        writesByteLength = family !== StreamFamily02.Bool;
+    } else if (physicalBits === PHYSICAL_NO_LENGTH) {
+        if (logical !== Logical02.None) {
+            throw encodingByteError(
+                encodingByte,
+                `has physical field ${bits2(physicalBits)}, which only logical None may use`,
+            );
+        }
+        writesByteLength = false;
+    } else if (
+        logical === Logical02.None &&
+        (family === StreamFamily02.Float32 || family === StreamFamily02.Float64) &&
+        physicalBits !== Physical02.None
+    ) {
+        throw encodingByteError(
+            encodingByte,
+            `has physical field ${bits2(physicalBits)}, which is unassigned for raw ${StreamFamily02[family]} values`,
+        );
+    }
+
+    let numValues = 0;
+    if (explicitCount) {
+        if (family === StreamFamily02.Bytes) {
+            throw encodingByteError(
+                encodingByte,
+                "sets the explicit count bit on a byte blob, whose count is its byte length",
+            );
+        }
+        numValues = readVarint(data, offset, "value count");
+    } else if (family !== StreamFamily02.Bytes) {
+        if (impliedCount === null) {
+            throw encodingByteError(encodingByte, "has no explicit count, and the stream's position implies none");
+        }
+        numValues = impliedCount;
+    }
+
+    let byteLength: number;
+    if (family === StreamFamily02.Bool) {
+        const start = offset.get();
+        const end = new IntWrapper(start);
+        const coding = logical === Logical02.Bitmap ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
+        skipPresence(data, end, numValues, coding);
+        byteLength = end.get() - start;
+    } else if (writesByteLength) {
+        byteLength = readVarint(data, offset, "byte length");
+    } else {
+        byteLength = numValues * rawElementBytes(family);
+    }
+    if (family === StreamFamily02.Bytes) {
+        numValues = byteLength;
+    }
+
+    const physical: Physical02 = physicalBits === PHYSICAL_NO_LENGTH ? Physical02.None : physicalBits;
+    let header: StreamHeader02;
+    switch (logical) {
+        case Logical02.None:
+        case Logical02.Delta:
+        case Logical02.Delta2:
+            header = { logical, physical, numValues };
+            break;
+        case Logical02.Rle:
+        case Logical02.DeltaRle:
+        case Logical02.BitPacked:
+        case Logical02.Bitmap:
+        case Logical02.BooleanRle:
+        case Logical02.FrontCoded:
+            header = { logical, numValues };
+            break;
+        case Logical02.Alp:
+            header = { logical, physical, numValues, alp: readAlp(data, offset) };
+            break;
+        case Logical02.Morton:
+            header = { logical, physical, numValues, morton: readMorton(data, offset) };
+            break;
+        case Logical02.Predicted:
+            header = { logical, numValues, zAxis: xyz ? readZAxis(data, offset) : null };
+            break;
+    }
+
+    const start = offset.get();
+    const end = start + byteLength;
+    if (end > data.length) {
+        throw new Error(`The ${byteLength}-byte payload of a v2 stream overruns the buffer: ${end} > ${data.length}`);
+    }
+    offset.set(end);
+    return { header, payload: data.subarray(start, end) };
+}
+
+/**
+ * Decodes the payload of a 32-bit integer stream, an `Int32` one or a string column's leading stream.
+ * Only logical None is supported so far.
+ */
+export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
+    if (header.logical !== Logical02.None) {
+        throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
+    }
+    const { physical, numValues } = header;
+    if (physical === Physical02.FastPfor128) {
+        return decodeFastPfor128(payload, numValues, payload.length, new IntWrapper(0));
+    }
+    if (physical === Physical02.VarInt) {
+        if (numValues > payload.length) {
+            throw new Error(`${numValues} varints need at least ${numValues} bytes, not ${payload.length}`);
+        }
+        const values = new Uint32Array(numValues);
+        const offset = new IntWrapper(0);
+        for (let i = 0; i < numValues; i++) {
+            values[i] = readVarint(payload, offset, "payload");
+        }
+        return values;
+    }
+    if (payload.length !== numValues * 4) {
+        throw new Error(
+            `A raw 32-bit payload with count ${numValues} takes ${numValues * 4} bytes, not ${payload.length}`,
+        );
+    }
+    return decodeUint32sLE(payload, new IntWrapper(0), numValues);
+}
+
+function encodingByteError(encodingByte: number, problem: string): Error {
+    return new Error(`Encoding byte 0x${encodingByte.toString(16).padStart(2, "0")} ${problem}`);
+}
+
+function bits2(field: number): string {
+    return `0b${field.toString(2).padStart(2, "0")}`;
+}
+
+function readAlp(data: Uint8Array, offset: IntWrapper): Alp02 {
+    const scale = readU8(data, offset, "ALP scale byte");
+    const maxScale = (MAX_ALP_EXPONENT * (MAX_ALP_EXPONENT + 3)) / 2;
+    if (scale > maxScale) {
+        throw new Error(`ALP scale byte ${scale} is above ${maxScale}`);
+    }
+    const e = Math.floor((Math.sqrt(8 * scale + 1) - 1) / 2);
+    const f = scale - (e * (e + 1)) / 2;
+    const base = decodeZigZagInt64Value(readVarint64(data, offset, "ALP base"));
+    return { e, f, base };
+}
+
+function readMorton(data: Uint8Array, offset: IntWrapper): Morton02 {
+    const bits = readVarint(data, offset, "Morton bits");
+    if (bits > MAX_MORTON_BITS) {
+        throw new Error(`Morton codes of ${bits} bits per axis exceed the ${MAX_MORTON_BITS} allowed`);
+    }
+    const shift = readVarint(data, offset, "Morton shift");
+    return { bits, shift };
+}
+
+function readZAxis(data: Uint8Array, offset: IntWrapper): ZAxis02 {
+    const byte = readU8(data, offset, "z axis byte");
+    if (byte > 0xf) {
+        throw new Error(`Z axis byte 0x${byte.toString(16)} sets the reserved bits 7-4`);
+    }
+    return { zStep: (byte & 0x7) + MIN_Z_STEP, ground: (byte & Z_GROUND_BIT) !== 0 };
+}
+
+function readU8(data: Uint8Array, offset: IntWrapper, what: string): number {
+    const pos = offset.get();
+    if (pos >= data.length) {
+        throw new Error(`The v2 stream ends before its ${what}`);
+    }
+    offset.set(pos + 1);
+    return data[pos];
+}
+
+/** Reads an unsigned varint of up to 64 bits, rejecting one with a redundant zero byte at its end. */
+function readVarint64(data: Uint8Array, offset: IntWrapper, what: string): bigint {
+    let pos = offset.get();
+    let value = 0n;
+    for (let i = 0; ; i++) {
+        if (pos >= data.length) {
+            throw new Error(`The v2 stream ends inside its ${what}`);
+        }
+        const byte = data[pos++];
+        if (i === 9 && byte > 1) {
+            throw new Error(`The ${what} varint exceeds 64 bits`);
+        }
+        value |= BigInt(byte & 0x7f) << BigInt(7 * i);
+        if (byte < 0x80) {
+            if (i > 0 && byte === 0) {
+                throw new Error(`The ${what} varint ends in a redundant zero byte`);
+            }
+            offset.set(pos);
+            return value;
+        }
+    }
+}
+
+/** Reads an unsigned varint of up to 32 bits, rejecting one with a redundant zero byte at its end. */
+function readVarint(data: Uint8Array, offset: IntWrapper, what: string): number {
+    let pos = offset.get();
+    let value = 0;
+    for (let i = 0; ; i++) {
+        if (pos >= data.length) {
+            throw new Error(`The v2 stream ends inside its ${what}`);
+        }
+        const byte = data[pos++];
+        if (i === 4 && byte > 0xf) {
+            throw new Error(`The ${what} varint exceeds 32 bits`);
+        }
+        value += (byte & 0x7f) * 2 ** (7 * i);
+        if (byte < 0x80) {
+            if (i > 0 && byte === 0) {
+                throw new Error(`The ${what} varint ends in a redundant zero byte`);
+            }
+            offset.set(pos);
+            return value;
+        }
+    }
+}
