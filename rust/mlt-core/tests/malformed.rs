@@ -290,6 +290,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/shared_dict_code_past_end" => {
             assert_snapshot!(err, @"dictionary index 1 out of bounds (len=1)");
         }
+        "0x01/shared_dict_entry_past_corpus" => {
+            assert_snapshot!(err, @"string 0 ends at byte 31, past the 30-byte corpus");
+        }
         "0x01/shared_dict_fsst_without_symbol_lengths" => {
             assert_snapshot!(err, @"shared dictionary requires at least 2 streams, got 3");
         }
@@ -822,6 +825,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/shared_dict_code_past_end" => {
             assert_snapshot!(err, @"dictionary index 3 out of bounds (len=3)");
+        }
+        "0x02/shared_dict_entry_past_corpus" => {
+            assert_snapshot!(err, @"string 0 ends at byte 7, past the 6-byte corpus");
         }
         "0x02/shared_dict_corpus_without_count" => {
             assert_snapshot!(err, @"a v2 Length(Dictionary) stream carries no value count, and nothing in its context implies one: encoding byte 0x08");

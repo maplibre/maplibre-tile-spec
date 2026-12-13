@@ -334,5 +334,17 @@ pub fn cases() -> Vec<Case> {
             "6 FSST strings of 265 bytes in all from a corpus that expands to 169 bytes",
         )
         .set_bytes_at("layer[0]/column[0]/lengths/data", 0, &[0x7f]),
+        Case::new(
+            "0x01/shared_dict_entry_past_corpus",
+            "0x01/props_shared_dict",
+            "A shared dictionary entry of 31 bytes in a corpus of 30 bytes",
+        )
+        .set_bytes("layer[0]/column[1]/dict_stream[0]/data", &[0x1f]),
+        Case::new(
+            "0x02/shared_dict_entry_past_corpus",
+            "0x02/shared_dict_name_equals_column",
+            "A shared dictionary entry of 7 bytes in a corpus of 6 bytes",
+        )
+        .set_bytes("layer[0]/column[1]/dict_lengths/data", &[0x07]),
     ]
 }

@@ -52,6 +52,7 @@ const KNOWN_ACCEPTED = new Set([
     "rle_runs_sum_mismatch.mlt",
     "shared_dict_child_stream_count_wrong.mlt",
     "shared_dict_code_past_end.mlt",
+    "shared_dict_entry_past_corpus.mlt",
     "shared_dict_stream_count_wrong.mlt",
     "stream_subtype_unassigned.mlt",
     "string_dict_code_past_end.mlt",

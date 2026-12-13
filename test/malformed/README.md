@@ -206,6 +206,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/shared_dict_child_stream_count_wrong.mlt` | 104 | A nullable shared dictionary child of 3 streams and only 2 in the tile |
 | `0x01/shared_dict_child_type_unassigned.mlt` | 104 | A shared dictionary child of type code 5, unassigned in v1 |
 | `0x01/shared_dict_code_past_end.mlt` | 104 | Shared dictionary code 1 into a dictionary of 1 entry |
+| `0x01/shared_dict_entry_past_corpus.mlt` | 104 | A shared dictionary entry of 31 bytes in a corpus of 30 bytes |
 | `0x01/shared_dict_fsst_without_symbol_lengths.mlt` | 96 | An FSST shared dictionary without a `Length/Symbol` stream |
 | `0x01/shared_dict_nesting_too_deep.mlt` | 3101 | Shared dictionary children nested 1,000 levels deep |
 | `0x01/shared_dict_stream_count_wrong.mlt` | 104 | A shared dictionary of 8 streams and only 6 in the tile |
@@ -390,6 +391,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/shared_dict_child_not_string.mlt` | 101 | A shared dictionary child of type `I32` |
 | `0x02/shared_dict_code_past_end.mlt` | 101 | Dictionary code 3 into a shared dictionary of 3 entries |
 | `0x02/shared_dict_corpus_without_count.mlt` | 100 | A shared dictionary lengths stream without `num_values` |
+| `0x02/shared_dict_entry_past_corpus.mlt` | 71 | A shared dictionary entry of 7 bytes in a corpus of 6 bytes |
 | `0x02/shared_dict_kind_reserved.mlt` | 101 | A shared dictionary column with high nibble 2, reserved in v2 |
 | `0x02/shared_presence_bitmap_past_layer_end.mlt` | 13 | A shared presence bitmap of 9 features with 1 byte left in the layer |
 | `0x02/shared_presence_encoding_byte_reserved.mlt` | 293 | A shared presence coding byte of `0x11` |
