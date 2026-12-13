@@ -2,6 +2,7 @@ import { bestRiceParameter, RiceWriter } from "../codecs/rice.ts";
 import { encodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import {
+    alignedVertices02,
     COPIES_BIT,
     classifyVertices02,
     guessComponent,
@@ -26,7 +27,12 @@ export function encodePredictedHeader02(header: PredictedHeader02): number {
 }
 
 /** Each class takes the parameters that write its residuals in the fewest bits. */
-export function encodePredicted02(vertices: Int32Array, runs: readonly Run02[], header: PredictedHeader02): Uint8Array {
+export function encodePredicted02(
+    vertices: Int32Array,
+    runs: readonly Run02[],
+    pointFeatures: ArrayLike<number>,
+    header: PredictedHeader02,
+): Uint8Array {
     rejectUnsupported(header);
     if (vertices.length % 2 !== 0) {
         throw new Error(`${vertices.length} words are not a whole number of (x, y) pairs`);
@@ -58,8 +64,12 @@ export function encodePredicted02(vertices: Int32Array, runs: readonly Run02[], 
             out.push(kx[c] | (ky[c] << 4));
         }
     }
+    const aligned = header.runAligned ? alignedVertices02(runs, pointFeatures, vertexCount) : null;
     const bits = new RiceWriter();
     for (let i = 0; i < vertexCount; i++) {
+        if (aligned?.[i]) {
+            bits.pad();
+        }
         bits.write(residuals[2 * i], kx[classes[i]]);
         bits.write(residuals[2 * i + 1], ky[classes[i]]);
     }

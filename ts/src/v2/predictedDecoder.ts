@@ -127,9 +127,15 @@ export function classifyVertices02(
 
 /**
  * Decodes the `vertexCount` interleaved `(x, y)` pairs of a Predicted payload over `runs`, the rings and line parts of the layer in vertex order.
+ * `pointFeatures` holds the first vertex of every point feature in ascending order, which only run-aligned bit data reads.
  * See https://maplibre.org/maplibre-tile-spec/encodings/#predicted-vertices.
  */
-export function decodePredicted02(payload: Uint8Array, runs: readonly Run02[], vertexCount: number): Int32Array {
+export function decodePredicted02(
+    payload: Uint8Array,
+    runs: readonly Run02[],
+    pointFeatures: ArrayLike<number>,
+    vertexCount: number,
+): Int32Array {
     if (payload.length === 0) {
         throw new Error("A Predicted vertex payload has no header byte");
     }
@@ -160,9 +166,13 @@ export function decodePredicted02(payload: Uint8Array, runs: readonly Run02[], v
     }
 
     const bits = new RiceReader(payload.subarray(pos));
+    const aligned = header.runAligned ? alignedVertices02(runs, pointFeatures, vertexCount) : null;
     const vertices = new Int32Array(2 * vertexCount);
     let runStart = -1;
     for (let i = 0; i < vertexCount; i++) {
+        if (aligned?.[i]) {
+            bits.align();
+        }
         const c = classes[i];
         const guess = guesses[i];
         vertices[2 * i] = guessComponent(vertices, i, guess, runStart, 0) + decodeZigZagInt32Value(bits.read(kx[c]));
@@ -218,9 +228,32 @@ export function rejectUnsupported(header: PredictedHeader02): void {
     if (header.lineReferences) {
         throw new Error("Predicted line endpoint references are not supported yet");
     }
-    if (header.runAligned) {
-        throw new Error("Run-aligned Predicted vertices are not supported yet");
+}
+
+/**
+ * Marks the vertices run-aligned bit data pads before: the first of every run, and the first of every point feature.
+ * A point feature start inside a run or past the last vertex comes only from malformed topology, and pads nothing.
+ */
+export function alignedVertices02(
+    runs: readonly Run02[],
+    pointFeatures: ArrayLike<number>,
+    vertexCount: number,
+): Uint8Array {
+    const aligned = new Uint8Array(vertexCount);
+    const inRun = new Uint8Array(vertexCount);
+    for (const { start, length } of runs) {
+        if (length > 0) {
+            aligned[start] = 1;
+            inRun.fill(1, start, start + length);
+        }
     }
+    for (let f = 0; f < pointFeatures.length; f++) {
+        const start = pointFeatures[f];
+        if (start < vertexCount && !inRun[start]) {
+            aligned[start] = 1;
+        }
+    }
+    return aligned;
 }
 
 function minContinuedLength(lineGuess: LineGuess02): number {
