@@ -56,19 +56,13 @@ export enum VertexClass02 {
 
 export const VERTEX_CLASS_COUNT = 6;
 
-/** What a vertex is guessed from. */
 enum VertexGuess02 {
-    /** The vertex before it, or the origin for vertex 0. */
     Previous,
-    /** The first vertex of the run before, or the origin for the first run. */
     RunStart,
-    /** The parallelogram `p[i-3] + p[i-1] - p[i-2]`. */
     Corner,
-    /** The last edge continued, `2 p[i-1] - p[i-2]`. */
     ContinuedEdge,
 }
 
-/** The class and the guess of every vertex. */
 interface VertexPlan02 {
     classes: Uint8Array;
     guesses: Uint8Array;
@@ -91,10 +85,6 @@ export function decodePredictedHeader02(byte: number): PredictedHeader02 {
     };
 }
 
-/**
- * The class and the guess of each of `vertexCount` vertices over `runs`, which only the topology and the header's guesses decide.
- * Runs must be in vertex order and must not overlap.
- */
 export function classifyVertices02(
     runs: readonly Run02[],
     vertexCount: number,

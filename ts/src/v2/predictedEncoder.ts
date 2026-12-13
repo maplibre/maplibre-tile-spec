@@ -25,10 +25,7 @@ export function encodePredictedHeader02(header: PredictedHeader02): number {
     );
 }
 
-/**
- * Writes the interleaved `(x, y)` pairs `vertices` over `runs` as a Predicted payload with the guesses of `header`.
- * Each class takes the parameters that write its residuals in the fewest bits.
- */
+/** Each class takes the parameters that write its residuals in the fewest bits. */
 export function encodePredicted02(vertices: Int32Array, runs: readonly Run02[], header: PredictedHeader02): Uint8Array {
     rejectUnsupported(header);
     if (vertices.length % 2 !== 0) {
