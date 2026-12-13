@@ -11,7 +11,6 @@ const KNOWN_ACCEPTED = new Set([
     "frame_size_varint_overlong.mlt",
     "frame_size_varint_truncated.mlt",
     "frame_size_zero.mlt",
-    "layer_name_invalid_utf8.mlt",
 ]);
 
 const NOT_SUPPORTED_YET = new Set([
