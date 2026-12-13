@@ -2,6 +2,7 @@ use std::path::Path;
 
 use insta::assert_snapshot;
 use mlt_core::{Decoder, MltResult, Parser};
+use rstest::rstest;
 use test_each_file::test_each_path;
 
 test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected }
@@ -960,6 +961,40 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         name => panic!(r#"you need to add "{name}" => assert_snapshot!(err, @"{err}"),"#),
     }
+}
+
+#[rstest]
+#[case::linestring_without_parts_stream(
+    "0x01/linestring_without_parts_stream",
+    "geometry[0]: LineString requires part_offsets"
+)]
+#[case::multipoint_without_geometries_stream(
+    "0x01/multipoint_without_geometries_stream",
+    "geometry[0]: MultiPoint requires geometry_offsets"
+)]
+#[case::multipolygon_without_rings_stream(
+    "0x01/multipolygon_without_rings_stream",
+    "geometry[0]: MultiPolygon requires ring_offsets"
+)]
+#[case::polygon_without_rings_stream(
+    "0x01/polygon_without_rings_stream",
+    "geometry[0]: Polygon requires ring_offsets"
+)]
+#[case::polygon_without_topology_streams(
+    "0x01/polygon_without_topology_streams",
+    "geometry[0]: Polygon requires part_offsets"
+)]
+#[case::tessellated_polygon_without_outlines(
+    "0x01/tessellated_polygon_without_outlines",
+    "geometry[0]: Polygon requires part_offsets"
+)]
+fn is_rejected_before_features_are_built(#[case] name: &str, #[case] expected: &str) {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../test/malformed/{name}.mlt"));
+    let data = std::fs::read(path).unwrap();
+    let layers = Parser::default().parse_layers(&data).unwrap();
+    let err = Decoder::default().decode_all(layers).unwrap_err();
+    assert_eq!(err.to_string(), expected);
 }
 
 fn decode_tile(data: &[u8]) -> MltResult<()> {
