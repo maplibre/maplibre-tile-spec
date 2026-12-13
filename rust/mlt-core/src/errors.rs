@@ -487,6 +487,8 @@ pub enum MltError {
     RingLengthsWithoutPartLengths,
     #[error("geometry[{0}]: {1} requires outlines, which a triangles-only layer does not store")]
     NonPolygonWithoutOutlines(usize, GeometryType),
+    #[error("triangle counts and a triangle index come as a pair")]
+    UnpairedTriangleStreams,
     #[error("geometry[{feature}]: triangle index {index} is past the feature's {count} vertices")]
     TriangleIndexPastFeature {
         feature: usize,

@@ -336,6 +336,9 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             ))?,
         };
 
+        if triangles.is_some() != index_buffer.is_some() {
+            return Err(MltError::UnpairedTriangleStreams);
+        }
         let layout = if index_buffer.is_some() {
             GeometryLayout::Tessellated
         } else {
