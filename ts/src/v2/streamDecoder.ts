@@ -1,5 +1,6 @@
 import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { PresenceCoding, skipPresence } from "../codecs/presence.ts";
+import { readBigVarint02, readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
 import { decodeUint32sLE } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
@@ -366,7 +367,7 @@ function readAlp(data: Uint8Array, offset: IntWrapper): Alp02 {
     }
     const e = Math.floor((Math.sqrt(8 * scale + 1) - 1) / 2);
     const f = scale - (e * (e + 1)) / 2;
-    const base = decodeZigZagInt64Value(readVarint64(data, offset, "ALP base"));
+    const base = decodeZigZagInt64Value(readBigVarint02(data, offset, "ALP base"));
     return { e, f, base };
 }
 
@@ -394,50 +395,4 @@ function readU8(data: Uint8Array, offset: IntWrapper, what: string): number {
     }
     offset.set(pos + 1);
     return data[pos];
-}
-
-/** Reads an unsigned varint of up to 64 bits, rejecting one with a redundant zero byte at its end. */
-function readVarint64(data: Uint8Array, offset: IntWrapper, what: string): bigint {
-    let pos = offset.get();
-    let value = 0n;
-    for (let i = 0; ; i++) {
-        if (pos >= data.length) {
-            throw new Error(`The v2 stream ends inside its ${what}`);
-        }
-        const byte = data[pos++];
-        if (i === 9 && byte > 1) {
-            throw new Error(`The ${what} varint exceeds 64 bits`);
-        }
-        value |= BigInt(byte & 0x7f) << BigInt(7 * i);
-        if (byte < 0x80) {
-            if (i > 0 && byte === 0) {
-                throw new Error(`The ${what} varint ends in a redundant zero byte`);
-            }
-            offset.set(pos);
-            return value;
-        }
-    }
-}
-
-/** Reads an unsigned varint of up to 32 bits, rejecting one with a redundant zero byte at its end. */
-function readVarint02(data: Uint8Array, offset: IntWrapper, what: string): number {
-    let pos = offset.get();
-    let value = 0;
-    for (let i = 0; ; i++) {
-        if (pos >= data.length) {
-            throw new Error(`The v2 stream ends inside its ${what}`);
-        }
-        const byte = data[pos++];
-        if (i === 4 && byte > 0xf) {
-            throw new Error(`The ${what} varint exceeds 32 bits`);
-        }
-        value += (byte & 0x7f) * 2 ** (7 * i);
-        if (byte < 0x80) {
-            if (i > 0 && byte === 0) {
-                throw new Error(`The ${what} varint ends in a redundant zero byte`);
-            }
-            offset.set(pos);
-            return value;
-        }
-    }
 }
