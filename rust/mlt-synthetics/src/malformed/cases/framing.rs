@@ -441,5 +441,11 @@ pub fn cases() -> Vec<Case> {
             "2 property columns named `active`",
         )
         .set_bytes("layer[0]/column_schema[3]/name", b"\x06active"),
+        Case::new(
+            "0x02/duplicate_layer_name",
+            "0x02/point",
+            "2 layers named `layer1`",
+        )
+        .duplicate("layer[0]"),
     ]
 }

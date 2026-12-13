@@ -407,6 +407,7 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/dict_layout_vertices_not_morton" => {
             assert_snapshot!(err, @"the vertex stream of a PointsDict layout must be Morton coded");
         }
+        "0x02/duplicate_layer_name" => assert_snapshot!(err, @"two v2 layers are named layer1"),
         "0x02/duplicate_m_value_name" => {
             assert_snapshot!(err, @"duplicate column name m0: the m-value column repeats the m-value column");
         }

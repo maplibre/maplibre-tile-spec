@@ -177,10 +177,20 @@ impl Parser {
     /// Parse a sequence of binary layers, reserving decoded memory against this parser's budget.
     #[hotpath::measure]
     pub fn parse_layers<'a>(&mut self, mut input: &'a [u8]) -> MltResult<Vec<Layer<'a>>> {
-        let mut result = Vec::new();
+        let mut result: Vec<Layer<'a>> = Vec::new();
         while !input.is_empty() {
             let layer;
             (input, layer) = Layer::from_bytes(input, self)?;
+            #[cfg(feature = "unstable-v2")]
+            if let Layer::Tag02(l) = &layer {
+                let name = l.layer().name();
+                if result
+                    .iter()
+                    .any(|seen| matches!(seen, Layer::Tag02(s) if s.layer().name() == name))
+                {
+                    return Err(MltError::DuplicateLayerName(name.to_string()));
+                }
+            }
             result.push(layer);
         }
         Ok(result)
