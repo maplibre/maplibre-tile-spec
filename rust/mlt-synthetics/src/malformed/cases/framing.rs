@@ -403,5 +403,11 @@ pub fn cases() -> Vec<Case> {
             "layer[0]/column[0]/data/encoding",
             &[0x88, 0xff, 0xff, 0xff, 0xff, 0x10],
         ),
+        Case::new(
+            "0x01/column_type_int8",
+            "0x01/prop_u32",
+            "A column of type code 13, unassigned in v1 and nullable `Int8` in other decoders",
+        )
+        .set_byte("layer[0]/column_schema[1]/type", 0x0d),
     ]
 }

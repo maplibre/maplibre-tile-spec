@@ -116,6 +116,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/column_count_overflow.mlt` | 15 | A column count of 4,294,967,295 and no columns |
 | `0x01/column_name_invalid_utf8.mlt` | 40 | A column name with a `0xFF` byte |
 | `0x01/column_name_length_past_end.mlt` | 40 | A column name of 127 bytes in a 39-byte layer |
+| `0x01/column_type_int8.mlt` | 40 | A column of type code 13, unassigned in v1 and nullable `Int8` in other decoders |
 | `0x01/column_type_out_of_range.mlt` | 40 | A column of type code 32, unassigned in v1 |
 | `0x01/column_type_unassigned.mlt` | 40 | A column of type code 5, unassigned in v1 |
 | `0x01/data_count_mismatch_present.mlt` | 41 | 2 values for 1 present bit |

@@ -38,6 +38,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/column_name_length_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 127 bytes)");
         }
+        "0x01/column_type_int8" => {
+            assert_snapshot!(err, @"error parsing column type: code=13");
+        }
         "0x01/column_type_out_of_range" => {
             assert_snapshot!(err, @"error parsing column type: code=32");
         }
