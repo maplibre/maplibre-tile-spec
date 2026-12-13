@@ -86,7 +86,19 @@ exports[`malformed tiles > rejects rings_stream_too_short.mlt 1`] = `[Error: Inv
 
 exports[`malformed tiles > rejects second_layer_size_past_end.mlt 1`] = `[Error: Block overruns tile: 33 > 32]`;
 
+exports[`malformed tiles > rejects shared_dict_child_count_overflow.mlt 1`] = `[Error: Unsupported field type code 2. Supported: 10-29(scalars), 30(STRUCT), 31(MAP)]`;
+
+exports[`malformed tiles > rejects shared_dict_child_type_unassigned.mlt 1`] = `[Error: Unsupported field type code 5. Supported: 10-29(scalars), 30(STRUCT), 31(MAP)]`;
+
+exports[`malformed tiles > rejects shared_dict_fsst_without_symbol_lengths.mlt 1`] = `[Error: Incomplete shared FSST dictionary for column "name:de"]`;
+
+exports[`malformed tiles > rejects shared_dict_without_dictionary_lengths.mlt 1`] = `[Error: Incomplete shared dictionary for column "name:"]`;
+
 exports[`malformed tiles > rejects stream_category_unassigned.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 0, but there are only 0]`;
+
+exports[`malformed tiles > rejects string_dictionary_without_offsets.mlt 1`] = `[Error: Incomplete dictionary string column "val"]`;
+
+exports[`malformed tiles > rejects string_fsst_without_dictionary.mlt 1`] = `[Error: Incomplete FSST dictionary string column "val"]`;
 
 exports[`malformed tiles > rejects types_stream_holds_mesh.mlt 1`] = `[Error: The specified geometry type (6) is currently not supported.]`;
 

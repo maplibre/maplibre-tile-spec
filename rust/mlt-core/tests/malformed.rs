@@ -7,9 +7,13 @@ use test_each_file::test_each_path;
 test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected }
 
 const KNOWN_ACCEPTED: &[&str] = &[
+    "0x01/fsst_too_many_symbols",
     "0x01/morton_dictionary_without_offsets",
+    "0x01/string_dictionary_without_offsets",
+    "0x01/string_stream_type_wrong",
     "0x01/tessellation_index_past_feature_vertices",
     "0x01/tessellation_triangles_without_index",
+    "0x02/fsst_too_many_symbols",
     "0x02/plain_layout_vertices_not_predicted",
 ];
 
@@ -126,6 +130,21 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x01/frame_size_zero" => assert_snapshot!(err, @"layer has zero size"),
+        "0x01/fsst_corpus_ends_on_escape" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: corpus ends on an escape marker");
+        }
+        "0x01/fsst_invalid_utf8" => {
+            assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 11");
+        }
+        "0x01/fsst_symbol_code_missing" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: corpus references a symbol the symbol table does not have");
+        }
+        "0x01/fsst_symbol_length_out_of_range" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: a symbol is longer than eight bytes");
+        }
+        "0x01/fsst_symbol_lengths_exceed_table" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: symbol lengths overrun the symbol table");
+        }
         "0x01/geometries_stream_too_short" => {
             assert_snapshot!(err, @"geometry[1]: index out of bounds");
         }
@@ -217,11 +236,47 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/second_layer_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
+        "0x01/shared_dict_child_count_overflow" => {
+            assert_snapshot!(err, @"buffer underflow: needed 2147483647 bytes, but only 112 remain");
+        }
+        "0x01/shared_dict_child_stream_count_wrong" => {
+            assert_snapshot!(err, @"struct child data streams expected exactly 1 value, got 2");
+        }
+        "0x01/shared_dict_child_type_unassigned" => {
+            assert_snapshot!(err, @"error parsing column type: code=5");
+        }
+        "0x01/shared_dict_code_past_end" => {
+            assert_snapshot!(err, @"dictionary index 1 out of bounds (len=1)");
+        }
+        "0x01/shared_dict_fsst_without_symbol_lengths" => {
+            assert_snapshot!(err, @"shared dictionary requires at least 2 streams, got 3");
+        }
+        "0x01/shared_dict_stream_count_wrong" => {
+            assert_snapshot!(err, @"SharedDict stream count is 8, expected 6");
+        }
+        "0x01/shared_dict_without_dictionary_lengths" => {
+            assert_snapshot!(err, @"shared dictionary requires at least 2 streams, got 1");
+        }
         "0x01/stream_category_unassigned" => {
             assert_snapshot!(err, @"error parsing stream type: code=67");
         }
         "0x01/stream_subtype_unassigned" => {
             assert_snapshot!(err, @"error parsing stream type: code=23");
+        }
+        "0x01/string_dict_code_past_end" => {
+            assert_snapshot!(err, @"dictionary index 2 out of bounds (len=1)");
+        }
+        "0x01/string_dict_entry_past_corpus" => {
+            assert_snapshot!(err, @"buffer underflow: needed 31 bytes, but only 30 remain");
+        }
+        "0x01/string_fsst_without_dictionary" => {
+            assert_snapshot!(err, @"unexpected stream type Length(Symbol), expected StreamType::Length(LengthType::VarBinary | LengthType::Dictionary) for lengths");
+        }
+        "0x01/string_invalid_utf8" => {
+            assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
+        }
+        "0x01/string_stream_count_unsupported" => {
+            assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 1");
         }
         "0x01/tessellation_index_count_not_3x_triangles" => {
             assert_snapshot!(err, @"geometry[6]: index out of bounds");
@@ -381,6 +436,9 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x02/frame_size_zero" => assert_snapshot!(err, @"layer has zero size"),
+        "0x02/front_coded_entry_invalid_utf8" => {
+            assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
+        }
         "0x02/front_coding_first_prefix_nonzero" => {
             assert_snapshot!(err, @"front-coded entry 0 shares 1 bytes with a predecessor of only 0");
         }
@@ -395,6 +453,21 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/front_coding_suffix_past_blob" => {
             assert_snapshot!(err, @"front-coded entry 2 needs 2 suffix bytes, but 1 remain in the blob");
+        }
+        "0x02/fsst_corpus_ends_on_escape" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: corpus ends on an escape marker");
+        }
+        "0x02/fsst_invalid_utf8" => {
+            assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 52");
+        }
+        "0x02/fsst_symbol_code_missing" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: corpus references a symbol the symbol table does not have");
+        }
+        "0x02/fsst_symbol_length_out_of_range" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: a symbol is longer than eight bytes");
+        }
+        "0x02/fsst_symbol_lengths_exceed_table" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: symbol lengths overrun the symbol table");
         }
         "0x02/geometry_layout_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 geometry layout: code=15");
@@ -489,6 +562,18 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/shared_presence_rle_overrun" => {
             assert_snapshot!(err, @"presence runs overflow the 200 features they cover");
+        }
+        "0x02/string_dict_code_past_end" => {
+            assert_snapshot!(err, @"dictionary index 3 out of bounds (len=3)");
+        }
+        "0x02/string_dict_entry_invalid_utf8" => {
+            assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
+        }
+        "0x02/string_dict_entry_past_corpus" => {
+            assert_snapshot!(err, @"buffer underflow: needed 31 bytes, but only 30 remain");
+        }
+        "0x02/string_invalid_utf8" => {
+            assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
         }
         "0x02/tess_polygons_non_polygon_feature" => {
             assert_snapshot!(err, @"geometry[0]: LineString requires outlines, which a triangles-only layer does not store");

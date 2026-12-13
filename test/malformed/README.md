@@ -144,6 +144,12 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/float_stream_varint.mlt` | 43 | An `f32` stream of physical technique `VarInt` with 4 raw float bytes |
 | `0x01/frame_size_varint_truncated.mlt` | 25 | A second frame `size` varint cut after `80` by the end of the tile |
 | `0x01/frame_size_zero.mlt` | 26 | A second frame of `size` 0, followed by a tag byte |
+| `0x01/fsst_corpus_ends_on_escape.mlt` | 227 | An FSST corpus that ends on the escape byte `0xff` |
+| `0x01/fsst_invalid_utf8.mlt` | 228 | An FSST string with a symbol of byte `0xff` |
+| `0x01/fsst_symbol_code_missing.mlt` | 228 | FSST symbol code 15 with a symbol table of 15 symbols |
+| `0x01/fsst_symbol_length_out_of_range.mlt` | 228 | An FSST symbol length of 9 bytes |
+| `0x01/fsst_symbol_lengths_exceed_table.mlt` | 228 | FSST symbols of 29 bytes in all in a symbol table of 27 bytes |
+| `0x01/fsst_too_many_symbols.mlt` | 475 | An FSST symbol table of 256 symbols |
 | `0x01/geometries_stream_too_short.mlt` | 82 | 2 `MultiPolygon` features with 1 `Length/Geometries` value |
 | `0x01/geometry_duplicate_stream.mlt` | 38 | A geometry column of 4 streams with the `Length/Parts` stream twice |
 | `0x01/geometry_stream_count_past_end.mlt` | 24 | A geometry column of 3 streams and only 2 in the tile |
@@ -180,8 +186,22 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/rle_runs_header_mismatch.mlt` | 42 | An RLE id stream of 2 runs with 2 run lengths and no values |
 | `0x01/rle_runs_sum_mismatch.mlt` | 42 | An RLE id stream of `num_rle_values` 4 with one run of 5 |
 | `0x01/second_layer_size_past_end.mlt` | 32 | A second frame of `size` 2 with only its tag byte left |
+| `0x01/shared_dict_child_count_overflow.mlt` | 146 | A shared dictionary of 2,147,483,647 children and only 1 in the tile |
+| `0x01/shared_dict_child_stream_count_wrong.mlt` | 104 | A nullable shared dictionary child of 3 streams and only 2 in the tile |
+| `0x01/shared_dict_child_type_unassigned.mlt` | 104 | A shared dictionary child of type code 5, unassigned in v1 |
+| `0x01/shared_dict_code_past_end.mlt` | 104 | Shared dictionary code 1 into a dictionary of 1 entry |
+| `0x01/shared_dict_fsst_without_symbol_lengths.mlt` | 96 | An FSST shared dictionary without a `Length/Symbol` stream |
+| `0x01/shared_dict_stream_count_wrong.mlt` | 104 | A shared dictionary of 8 streams and only 6 in the tile |
+| `0x01/shared_dict_without_dictionary_lengths.mlt` | 99 | A shared dictionary without a `Length/Dictionary` stream |
 | `0x01/stream_category_unassigned.mlt` | 24 | A stream of category 4, unassigned in v1 |
 | `0x01/stream_subtype_unassigned.mlt` | 24 | A `Data` stream of subtype 7, unassigned in v1 |
+| `0x01/string_dict_code_past_end.mlt` | 88 | Dictionary code 2 into a dictionary of 1 entry |
+| `0x01/string_dict_entry_past_corpus.mlt` | 88 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
+| `0x01/string_dictionary_without_offsets.mlt` | 80 | A dictionary string column without an `Offset/String` stream |
+| `0x01/string_fsst_without_dictionary.mlt` | 92 | An FSST string column with a symbol table and no corpus, lengths or offsets |
+| `0x01/string_invalid_utf8.mlt` | 234 | A plain string with a `0xff` byte |
+| `0x01/string_stream_count_unsupported.mlt` | 59 | A string column of 1 stream besides `Present`: lengths without string data |
+| `0x01/string_stream_type_wrong.mlt` | 234 | A plain string column with a `Length/Dictionary` stream |
 | `0x01/tessellation_index_count_not_3x_triangles.mlt` | 50 | 2 triangles with 3 triangle indices |
 | `0x01/tessellation_index_past_feature_vertices.mlt` | 50 | A triangle through vertex 9 of a polygon of 3 vertices |
 | `0x01/tessellation_index_without_triangles.mlt` | 45 | An `Offset/Index` stream without a `Length/Triangles` stream |
@@ -238,11 +258,18 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/frame_size_past_end.mlt` | 18 | A layer `size` 1 byte past the end of the tile |
 | `0x02/frame_size_varint_truncated.mlt` | 20 | A second frame `size` varint cut after `80` by the end of the tile |
 | `0x02/frame_size_zero.mlt` | 21 | A second frame of `size` 0, followed by a tag byte |
+| `0x02/front_coded_entry_invalid_utf8.mlt` | 84 | A front-coded dictionary string with a `0xff` byte |
 | `0x02/front_coding_first_prefix_nonzero.mlt` | 84 | A prefix of 1 byte on the first front-coded entry |
 | `0x02/front_coding_leftover_suffix.mlt` | 85 | Front-coded suffixes of 32 bytes in a 33-byte blob |
 | `0x02/front_coding_odd_length_count.mlt` | 84 | 5 front-coded lengths, not a prefix and a suffix per entry |
 | `0x02/front_coding_prefix_too_long.mlt` | 84 | A front-coded prefix of 32 bytes after an entry of 31 bytes |
 | `0x02/front_coding_suffix_past_blob.mlt` | 85 | Front-coded suffixes of 34 bytes in a 33-byte blob |
+| `0x02/fsst_corpus_ends_on_escape.mlt` | 228 | An FSST corpus that ends on the escape byte `0xff` |
+| `0x02/fsst_invalid_utf8.mlt` | 230 | An FSST string with a symbol of byte `0xff` |
+| `0x02/fsst_symbol_code_missing.mlt` | 229 | FSST symbol code 254 with a symbol table of 21 symbols |
+| `0x02/fsst_symbol_length_out_of_range.mlt` | 230 | An FSST symbol length of 9 bytes |
+| `0x02/fsst_symbol_lengths_exceed_table.mlt` | 229 | FSST symbols of 47 bytes in all in a symbol table of 46 bytes |
+| `0x02/fsst_too_many_symbols.mlt` | 702 | An FSST symbol table of 256 symbols |
 | `0x02/geometry_layout_unassigned.mlt` | 19 | Geometry layout `0xF`, unassigned in v2 |
 | `0x02/geometry_type_unassigned.mlt` | 36 | A feature of geometry type 7, unassigned in v2 |
 | `0x02/implicit_length_on_delta.mlt` | 23 | A `Delta` stream of physical technique `00`, without a `byte_length` |
@@ -276,6 +303,10 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/shared_presence_ref_past_count.mlt` | 38 | A column on shared presence field 1, with only field 0 in the layer |
 | `0x02/shared_presence_rle_cut_by_layer_end.mlt` | 15 | A shared Boolean RLE run cut by the layer end before its value byte |
 | `0x02/shared_presence_rle_overrun.mlt` | 293 | A shared Boolean RLE run of 130 bytes in 25 presence bytes for 200 features |
+| `0x02/string_dict_code_past_end.mlt` | 84 | Dictionary code 3 into a dictionary of 3 entries |
+| `0x02/string_dict_entry_invalid_utf8.mlt` | 67 | A dictionary string with a `0xff` byte |
+| `0x02/string_dict_entry_past_corpus.mlt` | 67 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
+| `0x02/string_invalid_utf8.mlt` | 214 | A plain string with a `0xff` byte |
 | `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
 | `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
 | `0x02/tree_symbol_above_3.mlt` | 74 | A triangle tree with symbol 4 |
