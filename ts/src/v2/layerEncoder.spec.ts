@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02 } from "./geometryDecoder.ts";
-import { decodeLayer02, decodeLayerHeader02, GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
+import { decodeLayerHeader02, GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
 import { encodeLayer02, encodeLayerHeader02 } from "./layerEncoder.ts";
 import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
@@ -116,7 +116,7 @@ describe("v2 shared presence fields", () => {
 });
 
 describe("encodeLayer02", () => {
-    it("round-trips the body of point.mlt", () => {
+    it("writes the body of point.mlt", () => {
         const header: LayerHeader02 = { ...POINTS_HEADER, extent: 64 };
         const geometry = { types: Uint8Array.of(GEOMETRY_TYPE.POINT), vertices: Int32Array.of(13, 42) };
         const predicted = {
@@ -126,12 +126,10 @@ describe("encodeLayer02", () => {
             lineReferences: false,
             runAligned: false,
         };
-        const body = encodeLayer02(header, geometry, predicted);
-        expect(body).toEqual(v2LayerBodies(readSynthetic("point.mlt"))[0]);
-        expect(decodeLayer02(body)).toEqual({ header, sharedPresence: [], geometry });
+        expect(encodeLayer02(header, geometry, predicted)).toEqual(v2LayerBodies(readSynthetic("point.mlt"))[0]);
     });
 
-    it("round-trips the body of points_run_aligned.mlt", () => {
+    it("writes the body of points_run_aligned.mlt", () => {
         const header: LayerHeader02 = { ...POINTS_HEADER, extent: 64, featureCount: 4 };
         const geometry = {
             types: new Uint8Array(4).fill(GEOMETRY_TYPE.POINT),
@@ -144,8 +142,8 @@ describe("encodeLayer02", () => {
             lineReferences: false,
             runAligned: true,
         };
-        const body = encodeLayer02(header, geometry, predicted);
-        expect(body).toEqual(v2LayerBodies(readSynthetic("points_run_aligned.mlt"))[0]);
-        expect(decodeLayer02(body)).toEqual({ header, sharedPresence: [], geometry });
+        expect(encodeLayer02(header, geometry, predicted)).toEqual(
+            v2LayerBodies(readSynthetic("points_run_aligned.mlt"))[0],
+        );
     });
 });

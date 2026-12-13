@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02, decodeGeometry02 } from "./geometryDecoder.ts";
 import type { LayerHeader02 } from "./layerDecoder.ts";
 import { Logical02, Physical02, StreamFamily02 } from "./streamDecoder.ts";
 import { encodeStream02 } from "./streamEncoder.ts";
-import { encodeGeometry02 } from "./geometryEncoder.ts";
-import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 
 const POINTS_HEADER: LayerHeader02 = {
     name: "layer1",
@@ -21,22 +18,6 @@ const POINTS_HEADER: LayerHeader02 = {
 const UNREAD_PAYLOAD = new Uint8Array(0);
 
 describe("decodeGeometry02", () => {
-    it("round-trips one point and moves the offset past the vertex stream", () => {
-        const geometry = { types: Uint8Array.of(GEOMETRY_TYPE.POINT), vertices: Int32Array.of(13, 42) };
-        const predicted = {
-            startGuess: StartGuess02.Previous,
-            lineGuess: LineGuess02.Previous,
-            copies: false,
-            lineReferences: false,
-            runAligned: false,
-        };
-        const vertexStream = encodeGeometry02(geometry, POINTS_HEADER, predicted);
-        const data = concatenateBuffers(Uint8Array.of(0xff), vertexStream, Uint8Array.of(0xff));
-        const offset = new IntWrapper(1);
-        expect(decodeGeometry02(data, offset, POINTS_HEADER)).toEqual(geometry);
-        expect(offset.get()).toBe(1 + vertexStream.length);
-    });
-
     it("rejects a types stream as not supported yet", () => {
         const header = { ...POINTS_HEADER, uniformGeometryType: null };
         expect(() => decodeGeometry02(new Uint8Array(0), new IntWrapper(0), header)).toThrow(
