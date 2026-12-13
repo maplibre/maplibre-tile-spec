@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.27.0...rust-mlt-core-v0.28.0) - 2026-12-13
+
+### Added
+
+- *(rust)* add ParsedLayer01::into_geometry_values to move owned geometry buffers ([#2231](https://github.com/maplibre/maplibre-tile-spec/pull/2231))
+- *(rust)* [**breaking**] v2 FastPFOR covers 64-bit integer streams ([#2228](https://github.com/maplibre/maplibre-tile-spec/pull/2228))
+
 ## [0.27.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.26.0...rust-mlt-core-v0.27.0) - 2026-12-11
 
 ### Added
