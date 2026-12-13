@@ -55,6 +55,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/column_type_unassigned" => {
             assert_snapshot!(err, @"error parsing column type: code=5");
         }
+        "0x01/data_count_mismatch_present" => {
+            assert_snapshot!(err, @"presence stream has 1 bits set but 2 values provided");
+        }
         "0x01/extent_zero" => assert_snapshot!(err, @"invalid extent: 0"),
         "0x01/f32_stream_shorter_than_count" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 3");
@@ -189,6 +192,12 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/polygon_ring_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
+        "0x01/present_stream_missing" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
+        }
+        "0x01/present_stream_on_non_nullable" => {
+            assert_snapshot!(err, @"found 2 bytes after the expected end of layer");
+        }
         "0x01/raw_int_stream_shorter_than_count" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 1");
         }
@@ -271,6 +280,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/bitpacked_physical_nonzero" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x48");
         }
+        "0x02/bool_bitmap_past_layer_end" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
+        }
         "0x02/bool_family_code_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x20");
         }
@@ -294,6 +306,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/column_name_length_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 16383 bytes)");
+        }
+        "0x02/data_count_mismatch_present" => {
+            assert_snapshot!(err, @"presence stream has 2 bits set but 3 values provided");
         }
         "0x02/dict_layout_vertices_not_morton" => {
             assert_snapshot!(err, @"the vertex stream of a PointsDict layout must be Morton coded");
@@ -396,6 +411,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/layer_body_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
         }
+        "0x02/layer_ends_before_shared_presence_byte" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
+        }
         "0x02/layer_ends_before_stream" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
@@ -430,6 +448,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/presence_nibble_reserved" => {
             assert_snapshot!(err, @"error parsing column type: code=54");
         }
+        "0x02/presence_rle_overrun" => {
+            assert_snapshot!(err, @"presence runs overflow the 2000 features they cover");
+        }
         "0x02/raw_float_physical_varint" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x08");
         }
@@ -451,11 +472,23 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/rle_runs_sum_mismatch" => {
             assert_snapshot!(err, @"decodable stream size expected 2, got 1");
         }
+        "0x02/shared_presence_bitmap_past_layer_end" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
+        }
+        "0x02/shared_presence_encoding_byte_reserved" => {
+            assert_snapshot!(err, @"unknown presence coding byte: 0x11");
+        }
         "0x02/shared_presence_flag_without_fields" => {
             assert_snapshot!(err, @"error parsing v2 layer layout byte: 0x80");
         }
         "0x02/shared_presence_ref_past_count" => {
             assert_snapshot!(err, @"error parsing column type: code=86");
+        }
+        "0x02/shared_presence_rle_cut_by_layer_end" => {
+            assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+        }
+        "0x02/shared_presence_rle_overrun" => {
+            assert_snapshot!(err, @"presence runs overflow the 200 features they cover");
         }
         "0x02/tess_polygons_non_polygon_feature" => {
             assert_snapshot!(err, @"geometry[0]: LineString requires outlines, which a triangles-only layer does not store");
