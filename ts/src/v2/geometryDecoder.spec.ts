@@ -110,6 +110,22 @@ describe("decodeGeometry02", () => {
         );
     });
 
+    it("rejects vertex copies as not supported yet, before a vertex count only copies can hold", () => {
+        const header = { ...POINTS_HEADER, featureCount: 128 };
+        const copiesBit = 0x08;
+        const data = encodeStream02(
+            {
+                header: { logical: Logical02.Predicted, numValues: 128, zAxis: null },
+                payload: Uint8Array.of(copiesBit, 0x00),
+            },
+            StreamFamily02.Vertex,
+            128,
+        );
+        expect(() => decodeGeometry02(data, new IntWrapper(0), header)).toThrow(
+            "Predicted vertex copies are not supported yet",
+        );
+    });
+
     it("rejects a vertex count other than the feature count", () => {
         const data = encodeStream02(
             { header: { logical: Logical02.Predicted, numValues: 2, zAxis: null }, payload: UNREAD_PAYLOAD },

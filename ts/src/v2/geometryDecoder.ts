@@ -1,7 +1,7 @@
 import type IntWrapper from "../decoding/intWrapper.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import type { LayerHeader02 } from "./layerDecoder.ts";
-import { checkPredictedVertexCount02, decodePredicted02 } from "./predictedDecoder.ts";
+import { decodePredicted02, readPredictedHeader02 } from "./predictedDecoder.ts";
 import { decodeStream02, Logical02, StreamFamily02 } from "./streamDecoder.ts";
 
 /** The geometry layout, the low nibble of the layer layout byte. `0xF` is unassigned. */
@@ -64,7 +64,7 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
         );
     }
 
-    checkPredictedVertexCount02(stream.payload, featureCount);
+    readPredictedHeader02(stream.payload, featureCount);
     const pointFeatures = Uint32Array.from({ length: featureCount }, (_, i) => i);
     return {
         types: new Uint8Array(featureCount).fill(GEOMETRY_TYPE.POINT),
