@@ -94,7 +94,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
      you need to add "0x01/layer_name_empty" => assert_snapshot!(err, @"missing layer name"),
      ```
 
-   - TypeScript, `0x01/` tiles only: `just ts::bless` writes the error to `ts/src/__snapshots__/malformedTile.spec.ts.snap`.
+   - TypeScript, `0x01/` tiles only: `just ts::test` fails for the new tile, and `just ts::bless` writes its error to `ts/src/__snapshots__/malformedTile.spec.ts.snap`.
 
    If a decoder accepts the tile, list it as a [known gap](#a-tile-your-decoder-accepts) instead.
 
