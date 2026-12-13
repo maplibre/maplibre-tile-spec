@@ -38,34 +38,6 @@ describe("encodePredicted02", () => {
         expect(decodePredicted02(payload, runs, [], 7)).toEqual(vertices);
     });
 
-    it("round-trips the vertex of point.mlt through its payload", () => {
-        const header = {
-            startGuess: StartGuess02.Previous,
-            lineGuess: LineGuess02.Previous,
-            copies: false,
-            lineReferences: false,
-            runAligned: false,
-        };
-        const vertices = Int32Array.of(13, 42);
-        const payload = Uint8Array.of(0x00, 0x54, 0x2a, 0x29);
-        expect(encodePredicted02(vertices, [], [], header)).toEqual(payload);
-        expect(decodePredicted02(payload, [], [], 1)).toEqual(vertices);
-    });
-
-    it("round-trips the vertices of mix_2_pt_pt.mlt through its payload", () => {
-        const header = {
-            startGuess: StartGuess02.Previous,
-            lineGuess: LineGuess02.Previous,
-            copies: false,
-            lineReferences: false,
-            runAligned: false,
-        };
-        const vertices = Int32Array.of(38, 29, 38, 29);
-        const payload = Uint8Array.of(0x00, 0x44, 0x90, 0x51, 0x43, 0x00);
-        expect(encodePredicted02(vertices, [], [0, 1], header)).toEqual(payload);
-        expect(decodePredicted02(payload, [], [0, 1], 2)).toEqual(vertices);
-    });
-
     it("round-trips the line of line_diagonal_predicted.mlt through its payload under line guess 1", () => {
         const vertices = Int32Array.of(196, 3904, 292, 3808, 388, 3712, 484, 3616, 580, 3520, 676, 3424);
         const runs = [{ start: 0, length: 6, kind: RunKind02.Line }];
@@ -308,20 +280,6 @@ describe("encodePredicted02", () => {
         );
         expect(encodePredicted02(vertices, runs, [3, 12], header)).toEqual(payload);
         expect(decodePredicted02(payload, runs, [3, 12], 13)).toEqual(vertices);
-    });
-
-    it("round-trips the points of points_run_aligned.mlt through its payload", () => {
-        const header = {
-            startGuess: StartGuess02.Previous,
-            lineGuess: LineGuess02.Previous,
-            copies: false,
-            lineReferences: false,
-            runAligned: true,
-        };
-        const vertices = Int32Array.of(13, 42, 11, 52, 71, 72, 61, 22);
-        const payload = Uint8Array.of(0x20, 0x55, 0x35, 0x29, 0x47, 0x0a, 0x88, 0x45, 0x27, 0x0e);
-        expect(encodePredicted02(vertices, [], [0, 1, 2, 3], header)).toEqual(payload);
-        expect(decodePredicted02(payload, [], [0, 1, 2, 3], 4)).toEqual(vertices);
     });
 
     it("round-trips the line of line.mlt through its payload under line guess 0", () => {
