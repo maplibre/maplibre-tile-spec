@@ -449,6 +449,8 @@ pub enum MltError {
     MortonStreamNotMortonDelta(LogicalEncoding),
     #[error("MortonDelta codes belong in a Data(Morton) stream, not {0:?}")]
     MortonDeltaOutsideMortonStream(StreamType),
+    #[error("a Morton vertex dictionary needs an Offset(Vertex) stream to index it")]
+    MortonDictionaryWithoutOffsets,
 
     // Geometry decode errors (field = variable name, geom_type for context)
     #[error("MVT error: {0}")]

@@ -305,6 +305,12 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             }
         }
 
+        if vertex_offsets.is_none()
+            && vertex_stream.as_ref().map(|s| s.meta.stream_type)
+                == Some(StreamType::Data(DictionaryType::Morton))
+        {
+            return Err(MltError::MortonDictionaryWithoutOffsets);
+        }
         #[cfg(feature = "unstable-v2")]
         if meshes {
             if z_axis.is_none() {
