@@ -9,7 +9,6 @@ test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected
 const KNOWN_ACCEPTED: &[&str] = &[
     "0x01/string_dictionary_without_offsets",
     "0x01/string_stream_type_wrong",
-    "0x01/tessellation_index_past_feature_vertices",
     "0x01/tessellation_triangles_without_index",
 ];
 
@@ -294,6 +293,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/tessellation_index_count_not_3x_triangles" => {
             assert_snapshot!(err, @"geometry[6]: index out of bounds");
+        }
+        "0x01/tessellation_index_past_feature_vertices" => {
+            assert_snapshot!(err, @"geometry[0]: triangle index 9 is past the feature's 3 vertices");
         }
         "0x01/tessellation_index_without_triangles" => {
             assert_snapshot!(err, @"geometry[0]: index out of bounds");
