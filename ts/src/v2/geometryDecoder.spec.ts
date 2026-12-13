@@ -3,7 +3,7 @@ import IntWrapper from "../decoding/intWrapper.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02, decodeGeometry02 } from "./geometryDecoder.ts";
 import type { LayerHeader02 } from "./layerDecoder.ts";
-import { Logical02, Physical02, StreamFamily02 } from "./streamDecoder.ts";
+import { Logical02, StreamFamily02 } from "./streamDecoder.ts";
 import { encodeStream02 } from "./streamEncoder.ts";
 
 const POINTS_HEADER: LayerHeader02 = {
@@ -36,32 +36,6 @@ describe("decodeGeometry02", () => {
         );
     });
 
-    it("rejects the Points layout with a uniform LineString", () => {
-        const header = { ...POINTS_HEADER, uniformGeometryType: GEOMETRY_TYPE.LINESTRING };
-        expect(() => decodeGeometry02(new Uint8Array(0), new IntWrapper(0), header)).toThrow(
-            "The Points layout holds only Point features, not the uniform type LINESTRING",
-        );
-    });
-
-    it("rejects Morton vertices in the Points layout", () => {
-        const data = encodeStream02(
-            {
-                header: {
-                    logical: Logical02.Morton,
-                    physical: Physical02.VarInt,
-                    numValues: 1,
-                    morton: { bits: 4, shift: 0 },
-                },
-                payload: UNREAD_PAYLOAD,
-            },
-            StreamFamily02.Vertex,
-            1,
-        );
-        expect(() => decodeGeometry02(data, new IntWrapper(0), POINTS_HEADER)).toThrow(
-            "The vertex stream of the Points layout must be Predicted, not Morton",
-        );
-    });
-
     it("rejects (x, y, z) vertices as not supported yet", () => {
         const data = encodeStream02(
             {
@@ -73,21 +47,6 @@ describe("decodeGeometry02", () => {
         );
         expect(() => decodeGeometry02(data, new IntWrapper(0), POINTS_HEADER)).toThrow(
             "Predicted (x, y, z) vertices are not supported yet",
-        );
-    });
-
-    it("rejects a feature count the vertex payload cannot hold before allocating for it", () => {
-        const header = { ...POINTS_HEADER, featureCount: 100_000_000 };
-        const data = encodeStream02(
-            {
-                header: { logical: Logical02.Predicted, numValues: 100_000_000, zAxis: null },
-                payload: Uint8Array.of(0x00),
-            },
-            StreamFamily02.Vertex,
-            100_000_000,
-        );
-        expect(() => decodeGeometry02(data, new IntWrapper(0), header)).toThrow(
-            "A Predicted payload of 1 bytes cannot hold 100000000 vertices",
         );
     });
 

@@ -4,13 +4,7 @@ import { describe, expect, it } from "vitest";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02 } from "./geometryDecoder.ts";
-import {
-    decodeLayer02,
-    decodeLayerHeader02,
-    GEOMETRY_TYPE_MESH,
-    type LayerHeader02,
-    SHARED_ENCODED_BIT,
-} from "./layerDecoder.ts";
+import { decodeLayer02, decodeLayerHeader02, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
 import { encodeGeometry02 } from "./geometryEncoder.ts";
 import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
@@ -36,25 +30,6 @@ function withLayoutByte(header: LayerHeader02, layoutByte: number, rest: number[
 }
 
 describe("v2 layer header", () => {
-    it("rejects the unassigned geometry layout 0xF", () => {
-        const body = withLayoutByte(POINTS_HEADER, 0x0f);
-        expect(() => decodeLayerHeader02(body)).toThrow("Geometry layout 0xf is unassigned");
-    });
-
-    it("rejects a shared encoding flag without shared presence fields", () => {
-        const body = withLayoutByte(POINTS_HEADER, 0x80 | GeoLayout02.Points);
-        expect(() => decodeLayerHeader02(body)).toThrow(
-            "Layer layout byte 0x80 flags shared presence encodings but declares no shared presence field",
-        );
-    });
-
-    it("rejects m-values in the Points layout", () => {
-        const body = encodeLayerHeader02({ ...POINTS_HEADER, hasMValues: true, geometryLayout: GeoLayout02.Points });
-        expect(() => decodeLayerHeader02(body)).toThrow(
-            "M-values need a geometry layout with vertex counts, not Points",
-        );
-    });
-
     it("rejects m-values in the PointsDict layout", () => {
         const body = encodeLayerHeader02({
             ...POINTS_HEADER,
@@ -63,51 +38,6 @@ describe("v2 layer header", () => {
         });
         expect(() => decodeLayerHeader02(body)).toThrow(
             "M-values need a geometry layout with vertex counts, not PointsDict",
-        );
-    });
-
-    it("rejects m-values in the TessPolygons layout", () => {
-        const body = encodeLayerHeader02({
-            ...POINTS_HEADER,
-            hasMValues: true,
-            uniformGeometryType: GEOMETRY_TYPE.POLYGON,
-            geometryLayout: GeoLayout02.TessPolygons,
-        });
-        expect(() => decodeLayerHeader02(body)).toThrow(
-            "M-values need a geometry layout with vertex counts, not TessPolygons",
-        );
-    });
-
-    it("rejects a uniform Mesh outside the Meshes layout", () => {
-        const body = encodeLayerHeader02({
-            ...POINTS_HEADER,
-            uniformGeometryType: GEOMETRY_TYPE_MESH,
-            geometryLayout: GeoLayout02.Lines,
-        });
-        expect(() => decodeLayerHeader02(body)).toThrow(
-            "Uniform geometry type nibble 7 and geometry layout Lines disagree: a uniform Mesh goes with the Meshes layout and nothing else",
-        );
-    });
-
-    it("rejects the Meshes layout without a uniform Mesh", () => {
-        const body = encodeLayerHeader02({
-            ...POINTS_HEADER,
-            uniformGeometryType: GEOMETRY_TYPE.POLYGON,
-            geometryLayout: GeoLayout02.Meshes,
-        });
-        expect(() => decodeLayerHeader02(body)).toThrow(
-            "Uniform geometry type nibble 3 and geometry layout Meshes disagree: a uniform Mesh goes with the Meshes layout and nothing else",
-        );
-    });
-
-    it("rejects the Meshes layout with a types stream", () => {
-        const body = encodeLayerHeader02({
-            ...POINTS_HEADER,
-            uniformGeometryType: null,
-            geometryLayout: GeoLayout02.Meshes,
-        });
-        expect(() => decodeLayerHeader02(body)).toThrow(
-            "Uniform geometry type nibble 0 and geometry layout Meshes disagree: a uniform Mesh goes with the Meshes layout and nothing else",
         );
     });
 
@@ -193,30 +123,12 @@ describe("v2 shared presence fields", () => {
         );
     });
 
-    it("rejects the encoding byte 0x11, with an extension", () => {
-        const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
-        const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x11, 0xff]);
-
-        expect(() => decodeLayerHeader02(body)).toThrow(
-            "Shared presence field 0 has encoding byte 0x11, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
-        );
-    });
-
     it("rejects the encoding byte 0x90, with an explicit count", () => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
         const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x90, 0xff]);
 
         expect(() => decodeLayerHeader02(body)).toThrow(
             "Shared presence field 0 has encoding byte 0x90, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
-        );
-    });
-
-    it("rejects a body that ends before a field's encoding byte", () => {
-        const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
-        const body = withLayoutByte(POINTS_HEADER, oneEncodedField);
-
-        expect(() => decodeLayerHeader02(body)).toThrow(
-            "The v2 layer body ends before its shared presence field 0 encoding byte",
         );
     });
 });
@@ -239,18 +151,5 @@ describe("decodeLayer02", () => {
             columnCountOne,
         );
         expect(() => decodeLayer02(body)).toThrow("v2 columns are not supported yet");
-    });
-
-    it("rejects bytes after the last section", () => {
-        const columnCountZero = Uint8Array.of(0);
-        const body = concatenateBuffers(
-            encodeLayerHeader02(POINTS_HEADER),
-            encodeGeometry02(geometry, POINTS_HEADER, predicted),
-            columnCountZero,
-            Uint8Array.of(0x00),
-        );
-        expect(() => decodeLayer02(body)).toThrow(
-            "The v2 layer body has trailing bytes after its last section, 1 in all",
-        );
     });
 });

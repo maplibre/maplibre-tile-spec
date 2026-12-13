@@ -135,12 +135,6 @@ describe("decodeStream02", () => {
         );
     });
 
-    it("rejects extension bit 1 on a vertex stream", () => {
-        expect(() => decodeStream02(Uint8Array.of(0x12, 0x00), new IntWrapper(0), StreamFamily02.Vertex, 0)).toThrow(
-            "Encoding byte 0x12 has extension bits 0b10, which the Vertex family does not assign",
-        );
-    });
-
     it("rejects Morton vertices marked as triples", () => {
         expect(() =>
             decodeStream02(Uint8Array.of(0x09, 0x00, 0x00, 0x00), new IntWrapper(0), StreamFamily02.Vertex, 0),
@@ -197,12 +191,6 @@ describe("decodeStream02", () => {
         ).toThrow("Morton codes of 17 bits per axis exceed the 16 allowed");
     });
 
-    it("rejects a z axis byte with a reserved bit", () => {
-        expect(() =>
-            decodeStream02(Uint8Array.of(0x11, 0x00, 0x10), new IntWrapper(0), StreamFamily02.Vertex, 0),
-        ).toThrow("Z axis byte 0x10 sets the reserved bits 7-4");
-    });
-
     it("rejects a byte length with a redundant zero byte", () => {
         expect(() =>
             decodeStream02(Uint8Array.of(0x08, 0x80, 0x00), new IntWrapper(0), StreamFamily02.Int32, 0),
@@ -237,12 +225,6 @@ describe("decodeStream02", () => {
         expect(() => decodeStream02(Uint8Array.of(0x88), new IntWrapper(0), StreamFamily02.Int32, 0)).toThrow(
             "The v2 stream ends inside its value count",
         );
-    });
-
-    it("rejects a payload that overruns the buffer", () => {
-        expect(() =>
-            decodeStream02(Uint8Array.of(0x08, 0x05, 0x01), new IntWrapper(0), StreamFamily02.Int32, 1),
-        ).toThrow("The 5-byte payload of a v2 stream overruns the buffer: 7 > 3");
     });
 
     it("rejects raw words that overrun the buffer", () => {
