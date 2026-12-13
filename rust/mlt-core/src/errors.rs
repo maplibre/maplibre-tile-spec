@@ -454,6 +454,8 @@ pub enum MltError {
     VertexMortonNotCompatibleWithExtent { extent: u32, required_bits: u32 },
     #[error("Morton stream uses {0} bits, but at most 16 bits are supported")]
     InvalidMortonBits(u32),
+    #[error("Morton stream shifts by {0}, but the shift is at most 2^31 - 1")]
+    InvalidMortonShift(u32),
     #[error(
         "a Data(Morton) stream holds {0:?} values, but a Morton dictionary holds MortonDelta codes"
     )]

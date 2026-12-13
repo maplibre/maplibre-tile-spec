@@ -785,7 +785,7 @@ The parameters are two varints in the stream header:
 | `bits` | Bits per axis, at most `16` |
 | `shift` | Added to `x` and to `y` before interleaving, so that both are non-negative |
 
-`bits > 16` MUST be rejected.
+`bits > 16` MUST be rejected, and so MUST `shift > 2^31 - 1`.
 
 Encoders derive both from the whole layer's vertices.
 `shift` is `-min` when the smallest coordinate `min` on either axis is negative, else `0`.

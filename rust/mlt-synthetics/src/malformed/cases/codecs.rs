@@ -478,5 +478,11 @@ pub fn cases() -> Vec<Case> {
             "A `LongId` stream of 1 varint in 3 bytes that all continue",
         )
         .truncate("layer[0]/column[0]/id/data", 2),
+        Case::new(
+            "0x01/morton_shift_overflow",
+            "0x01/line_morton_curve_morton",
+            "A Morton vertex dictionary of `shift` 2,147,483,648",
+        )
+        .set_varint("layer[0]/column[0]/stream[2]/shift", 0x8000_0000),
     ]
 }

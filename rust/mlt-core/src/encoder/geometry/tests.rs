@@ -540,6 +540,7 @@ fn encoded_stream_types(data: &[u8]) -> HashSet<StreamType> {
 
 #[cfg(feature = "unstable-v2")]
 mod v2 {
+    use geo_types::MultiPoint;
     use insta::assert_snapshot;
     use pretty_assertions::assert_eq;
 
@@ -629,6 +630,18 @@ mod v2 {
         let err =
             forced_layer_bytes(&decoded, VertexBufferType::Morton, WireVersion::V02).unwrap_err();
         assert_snapshot!(err, @"a Morton vertex dictionary needs at least one vertex");
+    }
+
+    #[rstest]
+    fn a_forced_morton_layout_rejects_a_shift_past_i32_max(
+        #[values(WireVersion::V01, WireVersion::V02)] version: WireVersion,
+    ) {
+        let mut decoded = GeometryValues::default();
+        let corner = Point::new(i32::MIN, i32::MIN);
+        let next = Point::new(i32::MIN + 1, i32::MIN + 1);
+        decoded.push_geom(&MultiPoint::new(vec![corner, next]).into());
+        let err = forced_layer_bytes(&decoded, VertexBufferType::Morton, version).unwrap_err();
+        assert_snapshot!(err, @"Morton stream shifts by 2147483648, but the shift is at most 2^31 - 1");
     }
 
     #[test]

@@ -173,6 +173,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/morton_bits_above_16.mlt` | 65 | A Morton vertex dictionary of 17 bits per coordinate |
 | `0x01/morton_delta_on_plain_vertex_stream.mlt` | 25 | Morton codes in a `Data/Vertex` vertex stream |
 | `0x01/morton_dictionary_without_offsets.mlt` | 55 | A Morton vertex dictionary without an `Offset/Vertex` stream |
+| `0x01/morton_shift_overflow.mlt` | 59 | A Morton vertex dictionary of `shift` 2,147,483,648 |
 | `0x01/morton_stream_not_morton_delta.mlt` | 79 | A `Data/Morton` vertex dictionary of `ComponentwiseDelta` vertices |
 | `0x01/multipoint_point_count_overflow.mlt` | 37 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x01/multipolygon_polygon_count_overflow.mlt` | 87 | A `MultiPolygon` of 2,147,483,646 polygons in a tile of 4 polygons |

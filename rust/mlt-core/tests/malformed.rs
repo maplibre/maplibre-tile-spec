@@ -201,6 +201,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/morton_dictionary_without_offsets" => {
             assert_snapshot!(err, @"a Morton vertex dictionary needs an Offset(Vertex) stream to index it");
         }
+        "0x01/morton_shift_overflow" => {
+            assert_snapshot!(err, @"Morton stream shifts by 2147483648, but the shift is at most 2^31 - 1");
+        }
         "0x01/morton_stream_not_morton_delta" => {
             assert_snapshot!(err, @"a Data(Morton) stream holds Vertex(ComponentwiseDelta) values, but a Morton dictionary holds MortonDelta codes");
         }

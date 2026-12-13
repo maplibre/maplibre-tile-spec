@@ -36,6 +36,7 @@ const KNOWN_ACCEPTED = new Set([
     "layer_trailing_bytes.mlt",
     "logical_combination_invalid.mlt",
     "morton_bits_above_16.mlt",
+    "morton_shift_overflow.mlt",
     "morton_stream_not_morton_delta.mlt",
     "present_stream_missing.mlt",
     "present_stream_on_non_nullable.mlt",
