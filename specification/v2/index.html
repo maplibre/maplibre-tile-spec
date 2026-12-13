@@ -1008,7 +1008,8 @@ Gzipped v2 is 10-18% smaller than gzipped MVT.
 See <a href="../../benchmarks/">benchmarks</a>.</p>
 <h2 id="tile-layout">Tile Layout<a class="headerlink" href="#tile-layout" title="Link to this section">&para;</a></h2>
 <p>Unchanged from <a href="../v1/#tile-layout">v1</a>, except that a v2 frame has <code>tag = 0x02</code>.
-A tile MAY contain both v1 and v2 layers.</p>
+A tile MAY contain both v1 and v2 layers.
+Unlike v1 layers, two v2 layers of a tile MUST NOT share a name, and a decoder MUST reject a tile where they do.</p>
 <p><a class="inspector-example" href="../../inspector/app/?fixture=0x02%2Fpoint.mlt&amp;at=size" target="_blank">View example</a> - a single <code>Point</code> and the layer around it.</p>
 <h2 id="layer-body">Layer Body<a class="headerlink" href="#layer-body" title="Link to this section">&para;</a></h2>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>body := [string name]                    non-empty, UTF-8, VarInt length prefix

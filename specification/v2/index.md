@@ -26,7 +26,7 @@ Over whole planets, an uncompressed v2 tile is 9-10% smaller than v1 and 4-8% sm
 
 ## Tile Layout
 
-Unchanged from [v1](<https://maplibre.org/maplibre-tile-spec/specification/v1/index.md#tile-layout>), except that a v2 frame has `tag = 0x02`. A tile MAY contain both v1 and v2 layers.
+Unchanged from [v1](<https://maplibre.org/maplibre-tile-spec/specification/v1/index.md#tile-layout>), except that a v2 frame has `tag = 0x02`. A tile MAY contain both v1 and v2 layers. Unlike v1 layers, two v2 layers of a tile MUST NOT share a name, and a decoder MUST reject a tile where they do.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fpoint.mlt&at=size>) - a single `Point` and the layer around it.
 

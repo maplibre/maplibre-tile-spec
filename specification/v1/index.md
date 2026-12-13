@@ -33,6 +33,8 @@ body := [string name]
         column_data * column_count
 ```
 
+The body MUST end exactly at the layer's `size`. Trailing bytes are an error.
+
 Strings are a `VarInt` byte length followed by that many UTF-8 bytes:
 
 ```text
@@ -60,7 +62,7 @@ column_meta := [u8 column_type]
 child_meta  := [u8 column_type] [string name]
 ```
 
-Id and Geometry columns are named implicitly by their type and carry no name field.
+Id and Geometry columns are named implicitly by their type and carry no name field. A shared dictionary child is named by its column's name followed by its own, with nothing between. A name repeated by a second column MUST be rejected.
 
 #### Column Types
 

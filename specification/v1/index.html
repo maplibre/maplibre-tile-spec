@@ -915,6 +915,8 @@ Layers are encoded independently, so they can be concatenated without re-encodin
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>        column_meta * column_count
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>        column_data * column_count
 </span></code></pre></div>
+<p>The body MUST end exactly at the layer's <code>size</code>.
+Trailing bytes are an error.</p>
 <p>Strings are a <code>VarInt</code> byte length followed by that many UTF-8 bytes:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>string := [varint length] [u8 bytes[length]]
 </span></code></pre></div>
@@ -978,7 +980,9 @@ Encoders MAY default to <code>4096</code> when a user does not specify the exten
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>               [varint child_count] [child_meta*]         -- SharedDict only
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>child_meta  := [u8 column_type] [string name]
 </span></code></pre></div>
-<p>Id and Geometry columns are named implicitly by their type and carry no name field.</p>
+<p>Id and Geometry columns are named implicitly by their type and carry no name field.
+A shared dictionary child is named by its column's name followed by its own, with nothing between.
+A name repeated by a second column MUST be rejected.</p>
 <h4 id="column-types">Column Types<a class="headerlink" href="#column-types" title="Link to this section">&para;</a></h4>
 <p>The low bit of the type byte is the nullability flag: an odd code is the nullable variant of the even code below it.
 A nullable column writes a <code>Present</code> stream before its data.</p>

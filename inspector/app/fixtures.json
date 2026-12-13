@@ -13498,6 +13498,115 @@
     }
   },
   {
+    "name": "coordinates_outside_extent.mlt",
+    "directory": "0x01-rust",
+    "bytes": 33,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "duplicate_layer_names.mlt",
+    "directory": "0x01-rust",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "fsst_symbol_spans_values.mlt",
+    "directory": "0x01-rust",
+    "bytes": 69,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str!"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "fsst-dict"
+      ],
+      "dictLayout": [
+        "plain"
+      ],
+      "streamType": [
+        "data[fsst]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "rle"
+      ]
+    }
+  },
+  {
     "name": "id64_max_delta.mlt",
     "directory": "0x01-rust",
     "bytes": 30,
@@ -13601,6 +13710,43 @@
       ],
       "logical": [
         "componentwise-delta",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "id_delta_wraps.mlt",
+    "directory": "0x01-rust",
+    "bytes": 39,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "delta",
         "rle"
       ]
     }
@@ -15746,6 +15892,43 @@
       ],
       "logical": [
         "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "presence_padding_bits_set.mlt",
+    "directory": "0x01-rust",
+    "bytes": 40,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]",
+        "present"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "rle"
       ]
     }
   },
@@ -21440,6 +21623,321 @@
     }
   },
   {
+    "name": "ring_winding_reversed.mlt",
+    "directory": "0x01-rust",
+    "bytes": 38,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "shared_dict_no_children.mlt",
+    "directory": "0x01-rust",
+    "bytes": 72,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [
+        "dict"
+      ],
+      "dictLayout": [
+        "plain"
+      ],
+      "streamType": [
+        "data[shared]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "shared_dict_stream_count_plus_one.mlt",
+    "directory": "0x01-rust",
+    "bytes": 104,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict"
+      ],
+      "dictLayout": [
+        "plain"
+      ],
+      "streamType": [
+        "data[shared]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[var-binary]",
+        "offset[string]",
+        "present"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "unknown_tag_before_layer.mlt",
+    "directory": "0x01-rust",
+    "bytes": 27,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "unknown_tag_between_layers.mlt",
+    "directory": "0x01-rust",
+    "bytes": 62,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "unknown_tag_empty_body.mlt",
+    "directory": "0x01-rust",
+    "bytes": 26,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "vertex_delta_wraps.mlt",
+    "directory": "0x01-rust",
+    "bytes": 37,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "vertex_dictionary_unordered.mlt",
+    "directory": "0x01-rust",
+    "bytes": 43,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "bitpack_padding_bits_set.mlt",
+    "directory": "0x02",
+    "bytes": 39,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "i32!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "bit-packed"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "bool_rle.mlt",
     "directory": "0x02",
     "bytes": 44,
@@ -21471,6 +21969,40 @@
       "logical": [
         "predicted",
         "rle"
+      ]
+    }
+  },
+  {
+    "name": "coordinates_outside_extent.mlt",
+    "directory": "0x02",
+    "bytes": 26,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -25429,6 +25961,42 @@
     }
   },
   {
+    "name": "explicit_count_equal_to_implied.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "extent_131072.mlt",
     "directory": "0x02",
     "bytes": 28,
@@ -25701,6 +26269,161 @@
     }
   },
   {
+    "name": "extent_nibble_15.mlt",
+    "directory": "0x02",
+    "bytes": 19,
+    "facets": {
+      "extent": [
+        "2097152"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]"
+      ],
+      "physical": [],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "front_coding_on_plain_values.mlt",
+    "directory": "0x02",
+    "bytes": 65,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str!"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "plain"
+      ],
+      "dictLayout": [
+        "front-coded"
+      ],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "front_coding_prefix_splits_utf8.mlt",
+    "directory": "0x02",
+    "bytes": 43,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str!"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict"
+      ],
+      "dictLayout": [
+        "front-coded"
+      ],
+      "streamType": [
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "fsst_symbol_spans_values.mlt",
+    "directory": "0x02",
+    "bytes": 47,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str!"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "fsst"
+      ],
+      "dictLayout": [],
+      "streamType": [
+        "data[fsst]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[symbol]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "id.mlt",
     "directory": "0x02",
     "bytes": 23,
@@ -25916,6 +26639,116 @@
       "logical": [
         "predicted",
         "rle"
+      ]
+    }
+  },
+  {
+    "name": "id_delta2_wraps.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "delta2",
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "id_delta_wraps.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "id_explicit_count_equal_to_implied.mlt",
+    "directory": "0x02",
+    "bytes": 24,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -27254,6 +28087,40 @@
     }
   },
   {
+    "name": "line_ref_other_slot.mlt",
+    "directory": "0x02",
+    "bytes": 40,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "line_wandering_predicted.mlt",
     "directory": "0x02",
     "bytes": 63,
@@ -27312,6 +28179,45 @@
       "streamType": [
         "data[vertex]",
         "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "mesh_duplicate_vertex.mlt",
+    "directory": "0x02",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "mesh"
+      ],
+      "geomLayout": [
+        "meshes"
+      ],
+      "zStep": [
+        "1cm"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
       ],
       "physical": [
         "varint"
@@ -27488,6 +28394,84 @@
     }
   },
   {
+    "name": "mesh_order_permuted.mlt",
+    "directory": "0x02",
+    "bytes": 70,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "mesh"
+      ],
+      "geomLayout": [
+        "meshes"
+      ],
+      "zStep": [
+        "1m"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "mesh_repeated_corner.mlt",
+    "directory": "0x02",
+    "bytes": 48,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "mesh"
+      ],
+      "geomLayout": [
+        "meshes"
+      ],
+      "zStep": [
+        "1cm"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "mesh_roof_wall.mlt",
     "directory": "0x02",
     "bytes": 69,
@@ -27530,6 +28514,45 @@
     "name": "mesh_triangle.mlt",
     "directory": "0x02",
     "bytes": 43,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "mesh"
+      ],
+      "geomLayout": [
+        "meshes"
+      ],
+      "zStep": [
+        "1cm"
+      ],
+      "heightMode": [
+        "absolute"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[triangles]",
+        "offset[tree-cycles]",
+        "offset[tree-symbols]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "mesh_unused_vertex.mlt",
+    "directory": "0x02",
+    "bytes": 46,
     "facets": {
       "extent": [
         "64"
@@ -36565,6 +37588,43 @@
     }
   },
   {
+    "name": "mixed_v1_v2_layers.mlt",
+    "directory": "0x02",
+    "bytes": 53,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string",
+        "point"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "multiline.mlt",
     "directory": "0x02",
     "bytes": 39,
@@ -38097,6 +39157,44 @@
     }
   },
   {
+    "name": "nested_explicit_count_where_implied.mlt",
+    "directory": "0x02",
+    "bytes": 61,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [
+        "plain"
+      ],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]",
+        "present"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "nested_list_map.mlt",
     "directory": "0x02",
     "bytes": 82,
@@ -38400,6 +39498,40 @@
       "physical": [
         "varint"
       ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "none_with_byte_length.mlt",
+    "directory": "0x02",
+    "bytes": 30,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -39893,6 +41025,40 @@
       "physical": [
         "varint"
       ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "presence_padding_bits_set.mlt",
+    "directory": "0x02",
+    "bytes": 27,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "bool?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -48821,6 +49987,304 @@
       "logical": [
         "predicted",
         "rle"
+      ]
+    }
+  },
+  {
+    "name": "shared_dict_name_equals_column.mlt",
+    "directory": "0x02",
+    "bytes": 71,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str!"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "plain"
+      ],
+      "dictLayout": [
+        "plain"
+      ],
+      "streamType": [
+        "data",
+        "data[shared]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[var-binary]",
+        "offset[string]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "shared_dict_no_children.mlt",
+    "directory": "0x02",
+    "bytes": 80,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [
+        "dict"
+      ],
+      "dictLayout": [
+        "front-coded"
+      ],
+      "streamType": [
+        "data[shared]",
+        "data[vertex]",
+        "length[dictionary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "shared_presence_flag_all_bitmap.mlt",
+    "directory": "0x02",
+    "bytes": 39,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "shared_presence_no_user.mlt",
+    "directory": "0x02",
+    "bytes": 40,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "shared_presence_one_user.mlt",
+    "directory": "0x02",
+    "bytes": 39,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "shared_presence_padding_bits_set.mlt",
+    "directory": "0x02",
+    "bytes": 38,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "shared_presence_rle_where_bitmap_smaller.mlt",
+    "directory": "0x02",
+    "bytes": 40,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "vertex_delta_wraps.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [
+        "lines"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },

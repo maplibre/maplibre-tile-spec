@@ -55,7 +55,7 @@ In v2 a stream whose logical encoding is also `None` may leave out `byte_length`
 
 ### VarInt
 
-Each word is stored in 7-bit groups, least significant group first. Bit 7 of each byte is set when another byte follows. A 32-bit word takes 1 to 5 bytes and a 64-bit word 1 to 10.
+Each word is stored in 7-bit groups, least significant group first. Bit 7 of each byte is set when another byte follows. A 32-bit word takes 1 to 5 bytes and a 64-bit word 1 to 10. A varint MUST take the fewest bytes its value needs, so a decoder MUST reject one of two or more bytes whose last byte is `0x00`.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fprops_u32_np.mlt&at=column%5B0%5D>) - four `9000`s, two bytes each, the first byte of each with bit 7 set.
 
@@ -574,7 +574,7 @@ The parameters are two varints in the stream header:
 | `bits` | Bits per axis, at most `16` |
 | `shift` | Added to `x` and to `y` before interleaving, so that both are non-negative |
 
-`bits > 16` MUST be rejected.
+`bits > 16` MUST be rejected, and so MUST `shift > 2^31 - 1`.
 
 Encoders derive both from the whole layer's vertices. `shift` is `-min` when the smallest coordinate `min` on either axis is negative, else `0`. `bits` is the bit width of `max + shift`, the largest shifted coordinate.
 

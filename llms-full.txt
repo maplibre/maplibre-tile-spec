@@ -368,6 +368,8 @@ body := [string name]
         column_data * column_count
 ```
 
+The body MUST end exactly at the layer's `size`. Trailing bytes are an error.
+
 Strings are a `VarInt` byte length followed by that many UTF-8 bytes:
 
 ```text
@@ -395,7 +397,7 @@ column_meta := [u8 column_type]
 child_meta  := [u8 column_type] [string name]
 ```
 
-Id and Geometry columns are named implicitly by their type and carry no name field.
+Id and Geometry columns are named implicitly by their type and carry no name field. A shared dictionary child is named by its column's name followed by its own, with nothing between. A name repeated by a second column MUST be rejected.
 
 #### Column Types
 
@@ -1262,7 +1264,7 @@ Over whole planets, an uncompressed v2 tile is 9-10% smaller than v1 and 4-8% sm
 
 ## Tile Layout
 
-Unchanged from [v1](<https://maplibre.org/maplibre-tile-spec/specification/v1/index.md#tile-layout>), except that a v2 frame has `tag = 0x02`. A tile MAY contain both v1 and v2 layers.
+Unchanged from [v1](<https://maplibre.org/maplibre-tile-spec/specification/v1/index.md#tile-layout>), except that a v2 frame has `tag = 0x02`. A tile MAY contain both v1 and v2 layers. Unlike v1 layers, two v2 layers of a tile MUST NOT share a name, and a decoder MUST reject a tile where they do.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fpoint.mlt&at=size>) - a single `Point` and the layer around it.
 
@@ -2974,7 +2976,7 @@ In v2 a stream whose logical encoding is also `None` may leave out `byte_length`
 
 ### VarInt
 
-Each word is stored in 7-bit groups, least significant group first. Bit 7 of each byte is set when another byte follows. A 32-bit word takes 1 to 5 bytes and a 64-bit word 1 to 10.
+Each word is stored in 7-bit groups, least significant group first. Bit 7 of each byte is set when another byte follows. A 32-bit word takes 1 to 5 bytes and a 64-bit word 1 to 10. A varint MUST take the fewest bytes its value needs, so a decoder MUST reject one of two or more bytes whose last byte is `0x00`.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fprops_u32_np.mlt&at=column%5B0%5D>) - four `9000`s, two bytes each, the first byte of each with bit 7 set.
 
@@ -3493,7 +3495,7 @@ The parameters are two varints in the stream header:
 | `bits` | Bits per axis, at most `16` |
 | `shift` | Added to `x` and to `y` before interleaving, so that both are non-negative |
 
-`bits > 16` MUST be rejected.
+`bits > 16` MUST be rejected, and so MUST `shift > 2^31 - 1`.
 
 Encoders derive both from the whole layer's vertices. `shift` is `-min` when the smallest coordinate `min` on either axis is negative, else `0`. `bits` is the bit width of `max + shift`, the largest shifted coordinate.
 
