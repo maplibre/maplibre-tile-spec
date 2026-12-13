@@ -158,14 +158,14 @@ v1 and v2 use different variants:
 The payload consists of whole 32-bit words, whatever the width of the values:
 
 ```
-payload := [u32 block_values]          values in whole blocks, a multiple of 128
+payload := [u32 block_values]          values in whole blocks, a multiple of the block size
            [page; ceil(block_values / 65536)]
            [u8 tail[...]]              the remaining values, variable-byte encoded
 ```
 
-`block_values` is the value count rounded down to a multiple of `128`.
-The values after the last whole block, at most `127`, are the [tail](#fastpfor-tail).
-A stream of fewer than `128` values has `block_values = 0`, no page, and only a tail.
+`block_values` is the value count rounded down to a multiple of the block size.
+The values after the last whole block, fewer than one block, are the [tail](#fastpfor-tail).
+A stream of fewer values than one block has `block_values = 0`, no page, and only a tail.
 A stream of zero values has an empty payload.
 A payload whose length is not a multiple of 4 MUST be rejected.
 
@@ -173,13 +173,13 @@ A payload whose length is not a multiple of 4 MUST be rejected.
 
 #### Pages
 
-A page holds up to `65536` values, which is `512` blocks.
+A page holds up to `65536` values, which is `512` v2 blocks or `256` v1 blocks.
 Every page but the last is full.
 Exceptions are collected per page, so that the blocks of a page share one set of exception arrays.
 
 ```
 page := [u32 meta_offset]              words from this word to meta_size, 1 + the packed words
-        [packed block; blocks]         4 * width words each
+        [packed block; blocks]         block size * width / 32 words each
         [u32 meta_size]                bytes of block metadata
         [u8 meta[meta_size]]           zero-padded to whole words
         [bitmap]                       1 word for u32 values, 2 words for u64, low word first
@@ -190,7 +190,7 @@ The metadata is one entry per block, in block order:
 
 ```
 block_meta := [u8 width]               0-32 for u32, 0-64 for u64
-              [u8 exceptions]          0-127
+              [u8 exceptions]          fewer than the block size
               if exceptions > 0:
                 [u8 max_width]         bit width of the widest value in the block
                 [u8 position; exceptions]
@@ -198,7 +198,8 @@ block_meta := [u8 width]               0-32 for u32, 0-64 for u64
 
 `width` is the bit width the block is packed at.
 A value that needs more is an **exception**: its low `width` bits stay in the block, and its high bits go to an exception array.
-`position` is the index of the exception in the block, `0` to `127`, and encoders write the positions in ascending order.
+`position` is the index of the exception in the block, below the block size, and encoders write the positions in ascending order.
+A v1 `position` byte cannot reach `256`.
 
 An exception array can exist for each width `k` from `2` to the value width, and bit `k - 1` of the bitmap says whether it does.
 Array `k` holds the high bits of every exception in the page with `max_width - width = k`, in block order and then position order.
@@ -208,11 +209,12 @@ exception_array := [u32 count]
                    [count values at k bits each]
 ```
 
-The values of an array are packed in groups of 128 [interleaved](#fastpfor-packing), then the rest in groups of 32 [sequentially](#fastpfor-packing).
+In v2 the values of an array are packed in groups of 128 [interleaved](#fastpfor-packing), then the rest in groups of 32 [sequentially](#fastpfor-packing).
+In v1 they are all packed in groups of 32 sequentially.
 The last 32-value group is padded with zero values, and the words the padding alone would fill are not written, so the remainder takes `ceil(remainder * k / 32)` words.
 Arrays follow in ascending `k`.
 
-A block is decoded by unpacking its `128` values at `width` bits, then patching its exceptions:
+A block is decoded by unpacking its values at `width` bits, then patching its exceptions:
 
 ```
 index = max_width - width
@@ -229,7 +231,7 @@ A decoder MUST reject
 
 - a `width` or `max_width` above the value width,
 - a `max_width` that is not above `width` where there are exceptions,
-- a `position` of `128` or more,
+- a `position` at or past the block size,
 - an exception without a value left in its array,
 - an array with more than `65536` values,
 - packed words after the last block of a page, before its `meta_size`,
@@ -282,14 +284,14 @@ A decoder reads until the payload ends, and the number of values it read MUST be
 
 The width is the encoder's choice, and any width that decodes to the values is valid.
 The reference encoder counts the values of a block by bit length and tries each `width` below the widest value's `max_width`.
-With `e` values wider than `width`, it costs
+With `e` values wider than `width` and a block size `B`, it costs
 
 ```
-128 * width + e * 8 + e * (max_width - width) + 8        bits
+B * width + e * 8 + e * (max_width - width) + 8        bits
 ```
 
 for the packed block, the position bytes, the exception bits and the `max_width` byte.
-It picks the cheapest, and `max_width` itself when no smaller width beats `128 * max_width`.
+It picks the cheapest, and `max_width` itself when no smaller width beats `B * max_width`.
 It never picks a `width` that makes every value an exception.
 
 #### Example
