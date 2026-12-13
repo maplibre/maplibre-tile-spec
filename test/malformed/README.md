@@ -143,6 +143,12 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/float_stream_varint.mlt` | 43 | An `f32` stream of physical technique `VarInt` with 4 raw float bytes |
 | `0x01/frame_size_varint_truncated.mlt` | 25 | A second frame `size` varint cut after `80` by the end of the tile |
 | `0x01/frame_size_zero.mlt` | 26 | A second frame of `size` 0, followed by a tag byte |
+| `0x01/geometries_stream_too_short.mlt` | 82 | 2 `MultiPolygon` features with 1 `Length/Geometries` value |
+| `0x01/geometry_duplicate_stream.mlt` | 38 | A geometry column of 4 streams with the `Length/Parts` stream twice |
+| `0x01/geometry_stream_count_past_end.mlt` | 24 | A geometry column of 3 streams and only 2 in the tile |
+| `0x01/geometry_type_unassigned.mlt` | 24 | A feature of geometry type 9, unassigned in v1 |
+| `0x01/geometry_without_streams.mlt` | 13 | A geometry column of 0 streams, without geometry types or vertices |
+| `0x01/geometry_without_vertex_stream.mlt` | 18 | A `Point` feature without a `Data/Vertex` stream |
 | `0x01/int_stream_componentwise_delta.mlt` | 40 | An `i32` property stream with `ComponentwiseDelta` |
 | `0x01/int_stream_morton.mlt` | 53 | A `u64` property stream with `Morton` + `Delta` |
 | `0x01/layer_body_truncated.mlt` | 23 | A vertex stream 1 byte past the end of its layer and the tile |
@@ -150,29 +156,44 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/layer_name_invalid_utf8.mlt` | 24 | A layer name with a `0xFF` byte |
 | `0x01/layer_name_length_past_end.mlt` | 24 | A layer name of 127 bytes in a 23-byte layer |
 | `0x01/layer_size_past_tile_end.mlt` | 23 | A layer `size` 1 byte past the end of the tile |
+| `0x01/length_prefix_sum_wraps.mlt` | 45 | `LineString` lengths 4,294,967,295 and 7, with a `u32` running sum that wraps to 6 |
 | `0x01/linestring_vertex_count_overflow.mlt` | 32 | A `LineString` of 30,000,000 vertices in a tile of 1 vertex |
 | `0x01/logical_combination_invalid.mlt` | 40 | An integer stream of logical `Morton` + `None` |
 | `0x01/long_id_varint_too_long.mlt` | 40 | An 11-byte `LongId` varint |
 | `0x01/long_id_varint_truncated.mlt` | 32 | A `LongId` stream of 1 varint in 3 bytes that all continue |
 | `0x01/morton_bits_above_16.mlt` | 65 | A Morton vertex dictionary of 17 bits per coordinate |
+| `0x01/morton_dictionary_without_offsets.mlt` | 55 | A Morton vertex dictionary without an `Offset/Vertex` stream |
+| `0x01/multipolygon_polygon_count_overflow.mlt` | 87 | A `MultiPolygon` of 2,147,483,646 polygons in a tile of 4 polygons |
 | `0x01/no_geometry_column.mlt` | 11 | A layer of 0 columns, without a geometry column |
+| `0x01/parts_stream_too_short.mlt` | 40 | 2 `LineString` features with 1 `Length/Parts` value |
 | `0x01/physical_code_11.mlt` | 24 | A vertex stream of physical technique `0b11`, unassigned in v1 |
 | `0x01/point_feature_count_overflow.mlt` | 33 | An RLE geometry-type run of 60,000,000 `Point` features in a tile of 1 vertex |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
 | `0x01/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
 | `0x01/raw_int_stream_shorter_than_count.mlt` | 40 | A raw `u32` stream of 1 value in 1 byte |
+| `0x01/ring_vertex_count_past_end.mlt` | 47 | 2 rings of 4 vertices in a tile of 6 vertices |
+| `0x01/rings_stream_too_short.mlt` | 79 | Polygons of 6 rings in all with 2 `Length/Rings` values |
 | `0x01/rle_run_length_overflow.mlt` | 56 | An RLE `i32` stream of `num_rle_values` 4 with one run of 4,294,967,295 |
 | `0x01/rle_runs_header_mismatch.mlt` | 42 | An RLE id stream of 2 runs with 2 run lengths and no values |
 | `0x01/rle_runs_sum_mismatch.mlt` | 42 | An RLE id stream of `num_rle_values` 4 with one run of 5 |
 | `0x01/second_layer_size_past_end.mlt` | 32 | A second frame of `size` 2 with only its tag byte left |
 | `0x01/stream_category_unassigned.mlt` | 24 | A stream of category 4, unassigned in v1 |
 | `0x01/stream_subtype_unassigned.mlt` | 24 | A `Data` stream of subtype 7, unassigned in v1 |
+| `0x01/tessellation_index_count_not_3x_triangles.mlt` | 50 | 2 triangles with 3 triangle indices |
+| `0x01/tessellation_index_past_feature_vertices.mlt` | 50 | A triangle through vertex 9 of a polygon of 3 vertices |
+| `0x01/tessellation_index_without_triangles.mlt` | 45 | An `Offset/Index` stream without a `Length/Triangles` stream |
+| `0x01/tessellation_triangles_without_index.mlt` | 43 | A `Length/Triangles` stream without an `Offset/Index` stream |
+| `0x01/triangle_count_overflow.mlt` | 54 | 4,294,967,295 triangles with 3 triangle indices |
 | `0x01/two_geometry_columns.mlt` | 37 | A layer of 2 `Geometry` columns |
 | `0x01/two_id_columns.mlt` | 36 | A layer of 3 columns, 2 of them `Id` columns |
+| `0x01/types_stream_holds_mesh.mlt` | 36 | A feature of geometry type 6, the v2 `Mesh` type |
 | `0x01/unknown_tag_size_past_end.mlt` | 27 | A frame of tag `0x7F` and `size` 3 with 2 bytes left |
 | `0x01/varint_payload_truncated.mlt` | 40 | A 1-byte `VarInt` stream with its continuation bit set |
 | `0x01/varint_stream_value_count_exceeds_bytes.mlt` | 40 | A `VarInt` stream of 2 values in 1 byte |
 | `0x01/vertex_encoding_unassigned.mlt` | 24 | A vertex stream of logical technique code 5, unassigned in v1 |
+| `0x01/vertex_offset_past_dictionary.mlt` | 65 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
+| `0x01/vertex_offset_stream_shorter_than_topology.mlt` | 55 | A `LineString` of 16 vertices with 15 vertex offsets |
+| `0x01/vertex_stream_odd_word_count.mlt` | 25 | A vertex stream of 3 values, the last an `x` without its `y` |
 | `0x02/alp_base_above_64_bits.mlt` | 50 | A 10-byte ALP base varint with bit 64 set |
 | `0x02/alp_scale_above_189.mlt` | 42 | An ALP scale byte of 190 |
 | `0x02/bitpack_payload_length_mismatch.mlt` | 40 | 5 values bit-packed at width 11 in 8 bytes, not 7 |
@@ -187,6 +208,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/bytes_family_code_unassigned.mlt` | 67 | A byte blob of logical code 2, unassigned for byte blobs |
 | `0x02/column_name_invalid_utf8.mlt` | 214 | A column name with a `0xFF` byte |
 | `0x02/column_name_length_past_end.mlt` | 215 | A column name of 16,383 bytes in a 213-byte layer |
+| `0x02/dict_layout_vertices_not_morton.mlt` | 39 | A `Predicted` vertex dictionary in a `PointsDict` layout |
 | `0x02/duplicate_m_value_name.mlt` | 162 | 2 m-value columns named `m0` |
 | `0x02/duplicate_property_name.mlt` | 38 | 2 property columns named `a` |
 | `0x02/extension_bits_on_plain_stream.mlt` | 23 | Extension bits `01` on a plain integer stream |
@@ -217,6 +239,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/front_coding_prefix_too_long.mlt` | 84 | A front-coded prefix of 32 bytes after an entry of 31 bytes |
 | `0x02/front_coding_suffix_past_blob.mlt` | 85 | Front-coded suffixes of 34 bytes in a 33-byte blob |
 | `0x02/geometry_layout_unassigned.mlt` | 19 | Geometry layout `0xF`, unassigned in v2 |
+| `0x02/geometry_type_unassigned.mlt` | 36 | A feature of geometry type 7, unassigned in v2 |
 | `0x02/implicit_length_on_delta.mlt` | 23 | A `Delta` stream of physical technique `00`, without a `byte_length` |
 | `0x02/int_encoding_unassigned.mlt` | 23 | An integer stream of logical code 6, unassigned for integers |
 | `0x02/layer_body_truncated.mlt` | 18 | A column count 1 byte past the end of its layer and the tile |
@@ -226,22 +249,37 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/layer_name_invalid_utf8.mlt` | 19 | A layer name with a `0xFF` byte |
 | `0x02/layer_name_length_past_end.mlt` | 19 | A layer name of 127 bytes in an 18-byte layer |
 | `0x02/layer_trailing_bytes.mlt` | 20 | A `00` byte after the last column, inside the layer `size` |
+| `0x02/linestring_vertex_count_overflow.mlt` | 33 | A `LineString` of 4,294,967,295 vertices in a tile of 3 vertices |
 | `0x02/m_value_name_repeats_property.mlt` | 65 | An m-value column named `prop`, like a property column |
 | `0x02/morton_bits_above_16.mlt` | 39 | A Morton vertex dictionary of 17 bits per coordinate |
 | `0x02/nested_name_repeats_property.mlt` | 67 | A `Bool` property column named `obj`, like a nested column |
+| `0x02/plain_layout_vertices_not_predicted.mlt` | 18 | A Morton vertex stream in a `Points` layout |
 | `0x02/predicted_physical_nonzero.mlt` | 19 | A `Predicted` vertex stream of physical technique `01` |
 | `0x02/presence_nibble_reserved.mlt` | 38 | A column of presence code 3, unassigned in v2 |
 | `0x02/raw_float_physical_varint.mlt` | 34 | A raw `f64` stream of physical technique `VarInt` |
 | `0x02/raw_u32_byte_length_not_4n.mlt` | 29 | A raw `u32` stream of 3 bytes |
+| `0x02/ring_vertex_count_past_end.mlt` | 38 | Rings of 3 and 4 vertices in a tile of 6 vertices |
 | `0x02/rle_odd_varint_count.mlt` | 68 | An RLE stream of 3 varints, an odd count for (run, value) pairs |
 | `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
 | `0x02/rle_run_length_overflow.mlt` | 33 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
 | `0x02/rle_runs_sum_mismatch.mlt` | 67 | An RLE stream of 2 values with one run of 1 |
 | `0x02/shared_presence_flag_without_fields.mlt` | 19 | The shared presence flag with 0 shared fields |
 | `0x02/shared_presence_ref_past_count.mlt` | 38 | A column on shared presence field 1, with only field 0 in the layer |
+| `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
+| `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
+| `0x02/tree_symbol_above_3.mlt` | 74 | A triangle tree with symbol 4 |
+| `0x02/tree_symbols_end_inside_tree.mlt` | 74 | A symbol stream that ends while the last triangle tree expects a child |
+| `0x02/tri_index_past_layer_vertices.mlt` | 74 | A triangle cycle through vertex 12 in a layer of 12 vertices |
+| `0x02/tri_lengths_sum_not_symbol_count.mlt` | 74 | 9 triangles in all with tree symbols for 8 |
+| `0x02/triangle_counts_fewer_than_features.mlt` | 73 | 0 triangle counts for 1 polygon feature |
+| `0x02/triangles_only_layout_with_point_type.mlt` | 36 | A `TessPolygons` layout of only `Point` features |
 | `0x02/two_id_columns.mlt` | 27 | A layer of 2 `Id` columns |
+| `0x02/types_stream_holds_mesh.mlt` | 36 | A `Mesh` feature in a types stream |
+| `0x02/types_stream_type_outside_layout.mlt` | 47 | A `Polygon` feature in a `LinesDict` layout |
 | `0x02/uniform_type_disagrees_with_layout.mlt` | 19 | A uniform `Polygon` type on the `Points` layout |
 | `0x02/value_count_above_32_bits.mlt` | 32 | A `u32` value count of 4,563,402,751 |
 | `0x02/varint_payload_truncated.mlt` | 23 | A 1-byte `VarInt` stream with its continuation bit set |
+| `0x02/vertex_count_overflow.mlt` | 42 | A vertex stream of 4,294,967,295 vertices in a tile of 6 vertices |
 | `0x02/vertex_family_code_unassigned.mlt` | 19 | A vertex stream of logical code 2, unassigned for vertices |
+| `0x02/vertex_offset_past_dictionary.mlt` | 39 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
 <!-- cases:end -->

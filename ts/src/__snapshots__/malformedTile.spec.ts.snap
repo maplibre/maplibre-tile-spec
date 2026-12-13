@@ -44,11 +44,19 @@ exports[`malformed tiles > rejects fastpfor_zero_values_with_payload.mlt 1`] = `
 
 exports[`malformed tiles > rejects frame_size_varint_truncated.mlt 1`] = `[Error: Block overruns tile: 29 > 25]`;
 
+exports[`malformed tiles > rejects geometries_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
+
+exports[`malformed tiles > rejects geometry_type_unassigned.mlt 1`] = `[Error: The specified geometry type (9) is currently not supported.]`;
+
+exports[`malformed tiles > rejects geometry_without_vertex_stream.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 0, but there are only 0]`;
+
 exports[`malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: Missing layer name]`;
 
 exports[`malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
 
 exports[`malformed tiles > rejects layer_size_past_tile_end.mlt 1`] = `[Error: Block overruns tile: 24 > 23]`;
+
+exports[`malformed tiles > rejects length_prefix_sum_wraps.mlt 1`] = `[Error: Invalid geometry: 8589934590 vertex coordinates needed from index 0, but there are only 12]`;
 
 exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[Error: Invalid geometry: 60000000 vertex coordinates needed from index 0, but there are only 2]`;
 
@@ -56,7 +64,11 @@ exports[`malformed tiles > rejects long_id_varint_too_long.mlt 1`] = `[Error: Va
 
 exports[`malformed tiles > rejects long_id_varint_truncated.mlt 1`] = `[Error: FastPFOR decode: 0 words cannot hold 1 values (at most 1024 per word)]`;
 
+exports[`malformed tiles > rejects morton_dictionary_without_offsets.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 16, but there are only 16]`;
+
 exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
+
+exports[`malformed tiles > rejects parts_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the part offsets decrease at entry 2]`;
 
 exports[`malformed tiles > rejects physical_code_11.mlt 1`] = `[Error: Specified physicalLevelTechnique undefined is not supported (yet).]`;
 
@@ -68,10 +80,20 @@ exports[`malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: Inva
 
 exports[`malformed tiles > rejects raw_int_stream_shorter_than_count.mlt 1`] = `[RangeError: Offset is outside the bounds of the DataView]`;
 
+exports[`malformed tiles > rejects ring_vertex_count_past_end.mlt 1`] = `[Error: Invalid geometry: 8 vertex coordinates needed from index 8, but there are only 12]`;
+
+exports[`malformed tiles > rejects rings_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the ring offsets decrease at entry 3]`;
+
 exports[`malformed tiles > rejects second_layer_size_past_end.mlt 1`] = `[Error: Block overruns tile: 33 > 32]`;
 
 exports[`malformed tiles > rejects stream_category_unassigned.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 0, but there are only 0]`;
 
+exports[`malformed tiles > rejects types_stream_holds_mesh.mlt 1`] = `[Error: The specified geometry type (6) is currently not supported.]`;
+
 exports[`malformed tiles > rejects unknown_tag_size_past_end.mlt 1`] = `[Error: Block overruns tile: 28 > 27]`;
 
 exports[`malformed tiles > rejects vertex_encoding_unassigned.mlt 1`] = `[Error: The specified Logical level technique is not supported: undefined]`;
+
+exports[`malformed tiles > rejects vertex_offset_past_dictionary.mlt 1`] = `[Error: Invalid geometry: 1 Morton vertices needed from index 63, but there are only 16]`;
+
+exports[`malformed tiles > rejects vertex_offset_stream_shorter_than_topology.mlt 1`] = `[Error: Invalid geometry: 16 vertex offsets needed from index 0, but there are only 15]`;

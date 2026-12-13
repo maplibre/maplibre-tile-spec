@@ -18,6 +18,9 @@ const KNOWN_ACCEPTED = new Set([
     "float_stream_delta.mlt",
     "float_stream_varint.mlt",
     "frame_size_zero.mlt",
+    "geometry_duplicate_stream.mlt",
+    "geometry_stream_count_past_end.mlt",
+    "geometry_without_streams.mlt",
     "int_stream_componentwise_delta.mlt",
     "int_stream_morton.mlt",
     "layer_body_truncated.mlt",
@@ -28,13 +31,22 @@ const KNOWN_ACCEPTED = new Set([
     "rle_runs_header_mismatch.mlt",
     "rle_runs_sum_mismatch.mlt",
     "stream_subtype_unassigned.mlt",
+    "tessellation_index_count_not_3x_triangles.mlt",
+    "tessellation_index_past_feature_vertices.mlt",
+    "tessellation_index_without_triangles.mlt",
+    "tessellation_triangles_without_index.mlt",
+    "triangle_count_overflow.mlt",
     "two_geometry_columns.mlt",
     "two_id_columns.mlt",
     "varint_payload_truncated.mlt",
     "varint_stream_value_count_exceeds_bytes.mlt",
 ]);
 
-const KNOWN_CRASHES = new Set(["column_count_overflow.mlt"]);
+const KNOWN_CRASHES = new Set([
+    "column_count_overflow.mlt",
+    "multipolygon_polygon_count_overflow.mlt",
+    "vertex_stream_odd_word_count.mlt",
+]);
 
 /** Decode every feature of a tile, with the same calls maplibre-gl makes. */
 function decode(file: string) {
