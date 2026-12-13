@@ -138,6 +138,9 @@ pub(crate) fn parse_layer02<'a>(
     let header = LayerHeader02::parse(header_byte)?;
     let extent = Extent::new(header.extent.get())?;
     let (input, feature_count) = parse_varint::<u32>(input)?;
+    if i32::try_from(feature_count).is_err() {
+        return Err(MltError::FeatureCountAboveI32Max(feature_count));
+    }
     let (input, layout_byte) = parse_u8(input)?;
     let layout = LayerLayout::parse(layout_byte)?;
     check_header_layout(header, layout)?;

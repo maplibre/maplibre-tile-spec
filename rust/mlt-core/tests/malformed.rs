@@ -440,7 +440,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/fastpfor_zero_values_with_payload" => {
             assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 0");
         }
-        "0x02/feature_count_above_i32_max" => assert_snapshot!(err, @"Integer overflow"),
+        "0x02/feature_count_above_i32_max" => {
+            assert_snapshot!(err, @"feature count 2147483648 is above the 2^31 - 1 features a layer can hold");
+        }
         "0x02/feature_count_overflow" => {
             assert_snapshot!(err, @"memory limit exceeded: limit=67108864, used=0, requested=960000000");
         }
