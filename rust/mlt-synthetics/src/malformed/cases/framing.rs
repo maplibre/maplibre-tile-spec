@@ -403,5 +403,37 @@ pub fn cases() -> Vec<Case> {
             "layer[0]/column[0]/data/encoding",
             &[0x88, 0xff, 0xff, 0xff, 0xff, 0x10],
         ),
+        Case::new(
+            "0x01/column_type_int8",
+            "0x01/prop_u32",
+            "A column of type code 13, unassigned in v1 and nullable `Int8` in other decoders",
+        )
+        .set_byte("layer[0]/column_schema[1]/type", 0x0d),
+        Case::new(
+            "0x01/frame_size_varint_overlong",
+            "0x01/point",
+            "A layer `size` of 23 written in 2 bytes, `97 00`",
+        )
+        .set_bytes("layer[0]/size", &[0x97, 0x00])
+        .keep_lengths(),
+        Case::new(
+            "0x02/frame_size_varint_overlong",
+            "0x02/point",
+            "A layer `size` of 18 written in 2 bytes, `92 00`",
+        )
+        .set_bytes("layer[0]/size", &[0x92, 0x00])
+        .keep_lengths(),
+        Case::new(
+            "0x01/varint_not_canonical",
+            "0x01/prop_u32",
+            "A `VarInt` value of 42 written in 2 bytes, `AA 00`",
+        )
+        .set_bytes("layer[0]/column[1]/data/data", &[0xaa, 0x00]),
+        Case::new(
+            "0x02/varint_not_canonical",
+            "0x02/prop_u32_np",
+            "A stream `byte_length` of 1 written in 2 bytes, `81 00`",
+        )
+        .set_bytes("layer[0]/column[0]/data/byte_length", &[0x81, 0x00]),
     ]
 }

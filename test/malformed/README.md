@@ -116,6 +116,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/column_count_overflow.mlt` | 15 | A column count of 4,294,967,295 and no columns |
 | `0x01/column_name_invalid_utf8.mlt` | 40 | A column name with a `0xFF` byte |
 | `0x01/column_name_length_past_end.mlt` | 40 | A column name of 127 bytes in a 39-byte layer |
+| `0x01/column_type_int8.mlt` | 40 | A column of type code 13, unassigned in v1 and nullable `Int8` in other decoders |
 | `0x01/column_type_out_of_range.mlt` | 40 | A column of type code 32, unassigned in v1 |
 | `0x01/column_type_unassigned.mlt` | 40 | A column of type code 5, unassigned in v1 |
 | `0x01/data_count_mismatch_present.mlt` | 41 | 2 values for 1 present bit |
@@ -141,6 +142,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/fastpfor_zero_values_with_payload.mlt` | 75 | A `FastPFOR` stream of 0 values with a 4-byte payload |
 | `0x01/float_stream_delta.mlt` | 43 | An `f32` stream with `Delta` |
 | `0x01/float_stream_varint.mlt` | 43 | An `f32` stream of physical technique `VarInt` with 4 raw float bytes |
+| `0x01/frame_size_varint_overlong.mlt` | 25 | A layer `size` of 23 written in 2 bytes, `97 00` |
 | `0x01/frame_size_varint_truncated.mlt` | 25 | A second frame `size` varint cut after `80` by the end of the tile |
 | `0x01/frame_size_zero.mlt` | 26 | A second frame of `size` 0, followed by a tag byte |
 | `0x01/fsst_corpus_ends_on_escape.mlt` | 227 | An FSST corpus that ends on the escape byte `0xff` |
@@ -162,6 +164,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/layer_name_invalid_utf8.mlt` | 24 | A layer name with a `0xFF` byte |
 | `0x01/layer_name_length_past_end.mlt` | 24 | A layer name of 127 bytes in a 23-byte layer |
 | `0x01/layer_size_past_tile_end.mlt` | 23 | A layer `size` 1 byte past the end of the tile |
+| `0x01/layer_trailing_bytes.mlt` | 25 | A `00` byte after the last column, inside the layer `size` |
 | `0x01/length_prefix_sum_wraps.mlt` | 45 | `LineString` lengths 4,294,967,295 and 7, with a `u32` running sum that wraps to 6 |
 | `0x01/linestring_vertex_count_overflow.mlt` | 32 | A `LineString` of 30,000,000 vertices in a tile of 1 vertex |
 | `0x01/logical_combination_invalid.mlt` | 40 | An integer stream of logical `Morton` + `None` |
@@ -216,6 +219,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/two_id_columns.mlt` | 36 | A layer of 3 columns, 2 of them `Id` columns |
 | `0x01/types_stream_holds_mesh.mlt` | 36 | A feature of geometry type 6, the v2 `Mesh` type |
 | `0x01/unknown_tag_size_past_end.mlt` | 27 | A frame of tag `0x7F` and `size` 3 with 2 bytes left |
+| `0x01/varint_not_canonical.mlt` | 41 | A `VarInt` value of 42 written in 2 bytes, `AA 00` |
 | `0x01/varint_payload_truncated.mlt` | 40 | A 1-byte `VarInt` stream with its continuation bit set |
 | `0x01/varint_stream_value_count_exceeds_bytes.mlt` | 40 | A `VarInt` stream of 2 values in 1 byte |
 | `0x01/vertex_encoding_unassigned.mlt` | 24 | A vertex stream of logical technique code 5, unassigned in v1 |
@@ -261,6 +265,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/float_alp_without_physical.mlt` | 34 | An `Alp` stream of physical technique `00` |
 | `0x02/float_family_code_unassigned.mlt` | 42 | A float stream of logical code 2, unassigned for floats |
 | `0x02/frame_size_past_end.mlt` | 18 | A layer `size` 1 byte past the end of the tile |
+| `0x02/frame_size_varint_overlong.mlt` | 20 | A layer `size` of 18 written in 2 bytes, `92 00` |
 | `0x02/frame_size_varint_truncated.mlt` | 20 | A second frame `size` varint cut after `80` by the end of the tile |
 | `0x02/frame_size_zero.mlt` | 21 | A second frame of `size` 0, followed by a tag byte |
 | `0x02/front_coded_entry_invalid_utf8.mlt` | 84 | A front-coded dictionary string with a `0xff` byte |
@@ -393,6 +398,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/uniform_mesh_outside_meshes_layout.mlt` | 19 | A uniform `Mesh` type on the `Points` layout |
 | `0x02/uniform_type_disagrees_with_layout.mlt` | 19 | A uniform `Polygon` type on the `Points` layout |
 | `0x02/value_count_above_32_bits.mlt` | 32 | A `u32` value count of 4,563,402,751 |
+| `0x02/varint_not_canonical.mlt` | 28 | A stream `byte_length` of 1 written in 2 bytes, `81 00` |
 | `0x02/varint_payload_truncated.mlt` | 23 | A 1-byte `VarInt` stream with its continuation bit set |
 | `0x02/vertex_count_overflow.mlt` | 42 | A vertex stream of 4,294,967,295 vertices in a tile of 6 vertices |
 | `0x02/vertex_extension_bit_1.mlt` | 19 | A vertex stream with extension bit 1, reserved in v2 |

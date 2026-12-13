@@ -38,6 +38,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/column_name_length_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 127 bytes)");
         }
+        "0x01/column_type_int8" => {
+            assert_snapshot!(err, @"error parsing column type: code=13");
+        }
         "0x01/column_type_out_of_range" => {
             assert_snapshot!(err, @"error parsing column type: code=32");
         }
@@ -111,6 +114,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/float_stream_varint" => {
             assert_snapshot!(err, @"unsupported physical encoding: varint floats");
         }
+        "0x01/frame_size_varint_overlong" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
+        }
         "0x01/frame_size_varint_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
@@ -169,6 +175,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/layer_size_past_tile_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 22 bytes)");
+        }
+        "0x01/layer_trailing_bytes" => {
+            assert_snapshot!(err, @"found 1 bytes after the expected end of layer");
         }
         "0x01/length_prefix_sum_wraps" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/linestring_vertex_count_overflow" => {
@@ -320,6 +329,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/unknown_tag_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
         }
+        "0x01/varint_not_canonical" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
+        }
         "0x01/varint_payload_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
@@ -454,6 +466,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/frame_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 17 bytes)");
+        }
+        "0x02/frame_size_varint_overlong" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
         }
         "0x02/frame_size_varint_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
@@ -836,6 +851,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/value_count_above_32_bits" => {
             assert_snapshot!(err, @"varint does not fit in 32 bits");
+        }
+        "0x02/varint_not_canonical" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
         }
         "0x02/varint_payload_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");

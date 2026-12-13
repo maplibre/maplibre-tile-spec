@@ -18,6 +18,7 @@ const KNOWN_ACCEPTED = new Set([
     "extent_zero.mlt",
     "float_stream_delta.mlt",
     "float_stream_varint.mlt",
+    "frame_size_varint_overlong.mlt",
     "frame_size_zero.mlt",
     "fsst_corpus_ends_on_escape.mlt",
     "fsst_invalid_utf8.mlt",
@@ -32,6 +33,7 @@ const KNOWN_ACCEPTED = new Set([
     "int_stream_morton.mlt",
     "layer_body_truncated.mlt",
     "layer_name_invalid_utf8.mlt",
+    "layer_trailing_bytes.mlt",
     "logical_combination_invalid.mlt",
     "morton_bits_above_16.mlt",
     "morton_stream_not_morton_delta.mlt",
@@ -57,6 +59,7 @@ const KNOWN_ACCEPTED = new Set([
     "triangle_count_overflow.mlt",
     "two_geometry_columns.mlt",
     "two_id_columns.mlt",
+    "varint_not_canonical.mlt",
     "varint_payload_truncated.mlt",
     "varint_stream_value_count_exceeds_bytes.mlt",
 ]);

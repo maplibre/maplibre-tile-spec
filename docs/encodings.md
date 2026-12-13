@@ -81,6 +81,7 @@ See [byte length](specification/v2.md#byte-length).
 Each word is stored in 7-bit groups, least significant group first.
 Bit 7 of each byte is set when another byte follows.
 A 32-bit word takes 1 to 5 bytes and a 64-bit word 1 to 10.
+A varint MUST take the fewest bytes its value needs, so a decoder MUST reject one of two or more bytes whose last byte is `0x00`.
 
 [View example](inspector/app/?fixture=0x02%2Fprops_u32_np.mlt&at=column%5B0%5D){target=_blank .inspector-example} - four `9000`s, two bytes each, the first byte of each with bit 7 set.
 

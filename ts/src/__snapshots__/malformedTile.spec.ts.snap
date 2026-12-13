@@ -1,5 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`malformed tiles > rejects column_type_int8.mlt 1`] = `[Error: The specified data type for the field is currently not supported: [object Object]]`;
+
 exports[`malformed tiles > rejects column_type_out_of_range.mlt 1`] = `[Error: Unsupported column type code 32. Supported: 0-3(ID), 4(GEOMETRY), 10-29(scalars), 30(STRUCT), 31(MAP)]`;
 
 exports[`malformed tiles > rejects column_type_unassigned.mlt 1`] = `[Error: Unsupported column type code 5. Supported: 0-3(ID), 4(GEOMETRY), 10-29(scalars), 30(STRUCT), 31(MAP)]`;
