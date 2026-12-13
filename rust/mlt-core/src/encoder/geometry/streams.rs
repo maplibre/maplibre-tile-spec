@@ -402,12 +402,14 @@ pub(super) fn seed_curve_caches(enc: &mut Encoder, vertices: &[i32]) {
     }
 }
 
-/// Pre-populated by [`StagedLayer::encode_into`](crate::encoder::StagedLayer::encode_into);
-/// callers must have gated on [`dict_may_be_beneficial`] which rejects layers
-/// whose extent does not fit Morton.
-fn get_morton(enc: &Encoder) -> Morton {
-    enc.morton_cache.expect(
-        "morton_cache populated by StagedLayer::encode_into; gated by dict_may_be_beneficial",
+/// The layer's Morton parameters, or the error that kept them out of the cache.
+fn get_morton(enc: &Encoder) -> MltResult<Morton> {
+    enc.morton_cache.map_or_else(
+        || {
+            let p = get_hilbert_params(enc);
+            Morton::new(p.bits, p.shift)
+        },
+        Ok,
     )
 }
 
@@ -505,7 +507,7 @@ pub(super) fn encode_morton_vertex_streams(
     enc: &mut Encoder,
     codecs: &mut Codecs,
 ) -> MltResult<u8> {
-    let morton = get_morton(enc);
+    let morton = get_morton(enc)?;
     let (dict, offsets) = build_morton_dict(vertices, morton)?;
     let mut n: u8 = 0;
 
@@ -565,7 +567,7 @@ pub(super) fn encode_morton_vertex_streams02(
     enc: &mut Encoder,
     codecs: &mut Codecs,
 ) -> MltResult<()> {
-    let morton = get_morton(enc);
+    let morton = get_morton(enc)?;
     let (dict, offsets) = build_morton_dict(vertices, morton)?;
 
     // Take the scratch buffer out: the dictionary write below borrows it while

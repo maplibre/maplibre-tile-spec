@@ -86,7 +86,7 @@ impl Drop for PooledCodecs {
 }
 
 /// Seed the encoder's curve-derived caches so the Hilbert/Morton dictionary
-/// builders skip their min/max scan. `Morton::new` returns `Err` when bits > 16;
+/// builders skip their min/max scan. `Morton::new` returns `Err` when bits > 16 or the shift passes `i32::MAX`;
 /// `dict_may_be_beneficial` reads `morton_cache.is_none()` and falls back to
 /// a plain-only path in that case.
 fn seed_curve_caches(enc: &mut Encoder, curve_params: CurveParams) {
