@@ -1,0 +1,21 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`malformed tiles > rejects column_type_unassigned.mlt 1`] = `[Error: Unsupported column type code 5. Supported: 0-3(ID), 4(GEOMETRY), 10-29(scalars), 30(STRUCT), 31(MAP)]`;
+
+exports[`malformed tiles > rejects f32_stream_shorter_than_count.mlt 1`] = `[RangeError: byte length of Float32Array should be a multiple of 4]`;
+
+exports[`malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: Missing layer name]`;
+
+exports[`malformed tiles > rejects layer_size_past_tile_end.mlt 1`] = `[Error: Block overruns tile: 24 > 23]`;
+
+exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[Error: Invalid geometry: 60000000 vertex coordinates needed from index 0, but there are only 2]`;
+
+exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
+
+exports[`malformed tiles > rejects point_feature_count_overflow.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 2, but there are only 2]`;
+
+exports[`malformed tiles > rejects polygon_ring_count_overflow.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 2]`;
+
+exports[`malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: Invalid geometry: a polygon has no rings]`;
+
+exports[`malformed tiles > rejects vertex_encoding_unassigned.mlt 1`] = `[Error: The specified Logical level technique is not supported: undefined]`;
