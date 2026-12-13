@@ -7,7 +7,6 @@ use test_each_file::test_each_path;
 test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected }
 
 const KNOWN_ACCEPTED: &[&str] = &[
-    "0x01/morton_dictionary_without_offsets",
     "0x01/string_dictionary_without_offsets",
     "0x01/string_stream_type_wrong",
     "0x01/tessellation_index_past_feature_vertices",
@@ -201,6 +200,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/morton_delta_on_plain_vertex_stream" => {
             assert_snapshot!(err, @"MortonDelta codes belong in a Data(Morton) stream, not Data(Vertex)");
+        }
+        "0x01/morton_dictionary_without_offsets" => {
+            assert_snapshot!(err, @"a Morton vertex dictionary needs an Offset(Vertex) stream to index it");
         }
         "0x01/morton_stream_not_morton_delta" => {
             assert_snapshot!(err, @"a Data(Morton) stream holds Vertex(ComponentwiseDelta) values, but a Morton dictionary holds MortonDelta codes");
