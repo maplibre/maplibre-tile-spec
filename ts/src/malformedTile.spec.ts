@@ -15,6 +15,7 @@ const KNOWN_ACCEPTED = new Set([
     "column_name_invalid_utf8.mlt",
     "column_name_length_past_end.mlt",
     "data_count_mismatch_present.mlt",
+    "duplicate_property_name.mlt",
     "extent_zero.mlt",
     "float_stream_delta.mlt",
     "float_stream_varint.mlt",

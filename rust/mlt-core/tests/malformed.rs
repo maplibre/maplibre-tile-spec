@@ -50,6 +50,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/data_count_mismatch_present" => {
             assert_snapshot!(err, @"presence stream has 1 bits set but 2 values provided");
         }
+        "0x01/duplicate_property_name" => {
+            assert_snapshot!(err, @"duplicate column name active: the property column repeats the property column");
+        }
         "0x01/extent_zero" => assert_snapshot!(err, @"invalid extent: 0"),
         "0x01/f32_stream_shorter_than_count" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 3");

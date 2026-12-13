@@ -17,7 +17,7 @@ use crate::decoder::{
     RawStrings, RawStringsEncoding, StreamType, ValueKind,
 };
 use crate::errors::AsMltError as _;
-use crate::tile::Extent;
+use crate::tile::{ColumnRole, Extent, reject_taken_name};
 use crate::utils::{SetOptionOnce as _, parse_string};
 use crate::{Lazy, MltRefResult, MltResult, Parser};
 
@@ -347,6 +347,32 @@ fn parse_shared_dict_column<'a>(
     ))
 }
 
+/// Reject a column name used twice, a shared dictionary child being named by its column's name followed by its own.
+fn reject_repeated_names(columns: &[Column<'_>]) -> MltResult<()> {
+    let mut names: Vec<String> = Vec::new();
+    for column in columns {
+        let Some(name) = column.name else { continue };
+        let own = if column.typ == ColumnType::SharedDict {
+            column
+                .children
+                .iter()
+                .map(|child| format!("{name}{}", child.name.unwrap_or("")))
+                .collect()
+        } else {
+            vec![name.to_string()]
+        };
+        for full in own {
+            reject_taken_name(
+                &full,
+                ColumnRole::Property,
+                names.iter().map(|n| (n.as_str(), ColumnRole::Property)),
+            )?;
+            names.push(full);
+        }
+    }
+    Ok(())
+}
+
 fn parse_columns_meta<'a>(
     mut input: &'a [u8],
     column_count: u32,
@@ -395,6 +421,7 @@ fn parse_columns_meta<'a>(
     if ids > 1 {
         return Err(MultipleIdColumns);
     }
+    reject_repeated_names(&col_info)?;
 
     Ok((input, (col_info, column_count - geometries - ids)))
 }
