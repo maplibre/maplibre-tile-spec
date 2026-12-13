@@ -8,7 +8,7 @@ import {
     RunKind02,
     StartGuess02,
 } from "./predictedDecoder.ts";
-import { encodePredictedHeader02 } from "./predictedEncoder.ts";
+import { encodePredicted02, encodePredictedHeader02 } from "./predictedEncoder.ts";
 
 describe("Predicted header byte", () => {
     it("round-trips the start guess 1 and line guess 2 of the spec's example through 0x05", () => {
@@ -82,23 +82,18 @@ describe("decodePredicted02", () => {
     });
 
     it("rejects a set padding bit before a point feature", () => {
-        const payload = Uint8Array.of(
-            0x20,
-            0x33,
-            0x33,
-            0x01,
-            0x12,
-            0x24,
-            0x49,
-            0x54,
-            0x82,
-            0x40,
-            0x01,
-            0x5d,
-            0x09,
-            0x37,
-        );
+        const vertices = Int32Array.of(10, 10, 12, 11, 15, 13, 40, 40, 41, 42, 39, 41);
         const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: true,
+        };
+        const payload = encodePredicted02(vertices, runs, [3, 5], header);
+        const lastByteOfTheLine = 8;
+        payload[lastByteOfTheLine] |= 0x80;
         expect(() => decodePredicted02(payload, runs, [3, 5], 6)).toThrow("A Rice padding bit is set");
     });
 
