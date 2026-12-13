@@ -1,5 +1,6 @@
 import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { PresenceCoding, skipPresence } from "../codecs/presence.ts";
+import { readBigVarint02, readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
 import { decodeUint32sLE } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
@@ -259,7 +260,7 @@ function readStream(
                 "sets the explicit count bit on a byte blob, whose count is its byte length",
             );
         }
-        numValues = readVarint(data, offset, "value count");
+        numValues = readVarint02(data, offset, "value count");
     } else if (family !== StreamFamily02.Bytes) {
         if (impliedCount === null) {
             throw encodingByteError(encodingByte, "has no explicit count, and the stream's position implies none");
@@ -275,7 +276,7 @@ function readStream(
         skipPresence(data, end, numValues, coding);
         byteLength = end.get() - start;
     } else if (writesByteLength) {
-        byteLength = readVarint(data, offset, "byte length");
+        byteLength = readVarint02(data, offset, "byte length");
     } else {
         byteLength = numValues * rawElementBytes(family);
     }
@@ -338,7 +339,7 @@ export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
         const values = new Uint32Array(numValues);
         const offset = new IntWrapper(0);
         for (let i = 0; i < numValues; i++) {
-            values[i] = readVarint(payload, offset, "payload");
+            values[i] = readVarint02(payload, offset, "payload");
         }
         return values;
     }
@@ -366,16 +367,16 @@ function readAlp(data: Uint8Array, offset: IntWrapper): Alp02 {
     }
     const e = Math.floor((Math.sqrt(8 * scale + 1) - 1) / 2);
     const f = scale - (e * (e + 1)) / 2;
-    const base = decodeZigZagInt64Value(readVarint64(data, offset, "ALP base"));
+    const base = decodeZigZagInt64Value(readBigVarint02(data, offset, "ALP base"));
     return { e, f, base };
 }
 
 function readMorton(data: Uint8Array, offset: IntWrapper): Morton02 {
-    const bits = readVarint(data, offset, "Morton bits");
+    const bits = readVarint02(data, offset, "Morton bits");
     if (bits > MAX_MORTON_BITS) {
         throw new Error(`Morton codes of ${bits} bits per axis exceed the ${MAX_MORTON_BITS} allowed`);
     }
-    const shift = readVarint(data, offset, "Morton shift");
+    const shift = readVarint02(data, offset, "Morton shift");
     return { bits, shift };
 }
 
@@ -394,50 +395,4 @@ function readU8(data: Uint8Array, offset: IntWrapper, what: string): number {
     }
     offset.set(pos + 1);
     return data[pos];
-}
-
-/** Reads an unsigned varint of up to 64 bits, rejecting one with a redundant zero byte at its end. */
-function readVarint64(data: Uint8Array, offset: IntWrapper, what: string): bigint {
-    let pos = offset.get();
-    let value = 0n;
-    for (let i = 0; ; i++) {
-        if (pos >= data.length) {
-            throw new Error(`The v2 stream ends inside its ${what}`);
-        }
-        const byte = data[pos++];
-        if (i === 9 && byte > 1) {
-            throw new Error(`The ${what} varint exceeds 64 bits`);
-        }
-        value |= BigInt(byte & 0x7f) << BigInt(7 * i);
-        if (byte < 0x80) {
-            if (i > 0 && byte === 0) {
-                throw new Error(`The ${what} varint ends in a redundant zero byte`);
-            }
-            offset.set(pos);
-            return value;
-        }
-    }
-}
-
-/** Reads an unsigned varint of up to 32 bits, rejecting one with a redundant zero byte at its end. */
-function readVarint(data: Uint8Array, offset: IntWrapper, what: string): number {
-    let pos = offset.get();
-    let value = 0;
-    for (let i = 0; ; i++) {
-        if (pos >= data.length) {
-            throw new Error(`The v2 stream ends inside its ${what}`);
-        }
-        const byte = data[pos++];
-        if (i === 4 && byte > 0xf) {
-            throw new Error(`The ${what} varint exceeds 32 bits`);
-        }
-        value += (byte & 0x7f) * 2 ** (7 * i);
-        if (byte < 0x80) {
-            if (i > 0 && byte === 0) {
-                throw new Error(`The ${what} varint ends in a redundant zero byte`);
-            }
-            offset.set(pos);
-            return value;
-        }
-    }
 }

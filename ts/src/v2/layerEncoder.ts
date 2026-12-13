@@ -2,9 +2,9 @@ import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
+import { GeoLayout02 } from "./geometryDecoder.ts";
 import {
     EXTENT_EXPONENT_OFFSET,
-    GeoLayout02,
     GEOMETRY_TYPE_MESH,
     type LayerHeader02,
     M_VALUES_BIT,
