@@ -49,7 +49,7 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/int_encoding_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x68");
         }
-        name => panic!("{name} has no expected error, it is rejected with: {err}"),
+        name => panic!(r#"you need to add "{name}" => assert_snapshot!(err, @"{err}"),"#),
     }
 }
 
