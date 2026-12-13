@@ -35,6 +35,7 @@
     "typecheck": "tsc --noEmit && tsc --project tsconfig.dist.json",
     "bench": "vitest bench --run src",
     "test": "vitest run --coverage",
+    "test:bless": "vitest run --update",
     "lint": "eslint",
     "format": "biome format --write ./src ./rolldown.config.ts",
     "format:check": "biome format ./src ./rolldown.config.ts"

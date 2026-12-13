@@ -10,10 +10,17 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 publish = false
+default-run = "mlt-synthetics"
+
+[[bin]]
+name = "malformed"
+path = "src/malformed/main.rs"
 
 [dependencies]
 clap.workspace = true
 fastpfor.workspace = true
+hex.workspace = true
+hex-literal.workspace = true
 mlt-core = { workspace = true, features = ["__private", "unstable-v2"] }
 serde_json.workspace = true
 thiserror.workspace = true

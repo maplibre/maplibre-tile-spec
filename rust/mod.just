@@ -23,6 +23,7 @@ bless *args: (just 'cargo-install' 'cargo-insta') (just 'cargo-install' 'cargo-h
     # fixtures first, then the snippets: mlt's docs_hexdumps test reads them, so it fails the
     # insta run below unless they are already current
     {{just}} rust::generate-synthetic-mlts
+    {{just}} rust::generate-malformed-mlts
     {{just}} rust::sync-docs-hexdumps
 
     # __private-v2 is the union of mlt-core's test-gating features, so one pass reaches every
@@ -115,7 +116,7 @@ ci-lint: ci-env-info test-fmt clippy ci-docs-rs
     {{just}} assert-git-is-clean  # call it explicitly to avoid just optimizing it to just one call
 
 # Run all tests as expected by CI, except the docs, which `ci-test-doc` runs as a job of its own
-ci-test: ci-env-info test-features generate-synthetic-mlts
+ci-test: ci-env-info test-features generate-synthetic-mlts generate-malformed-mlts
     {{just}} assert-git-is-clean  # call it explicitly to avoid just optimizing it to just one call
 
 # Build the docs and run the doctests as expected by CI
@@ -578,6 +579,7 @@ alias t := test
 # Run all tests
 test: test-features
     {{just}} rust::generate-synthetic-mlts
+    {{just}} rust::generate-malformed-mlts
     {{just}} rust::test-doc
 
 # Build every feature combination, then run each test once.
@@ -636,6 +638,16 @@ generate-synthetic-mlts *args:
     cargo run -p mlt-synthetics -- {{args}}
     {{just}} rust::validate-synthetic
     {{just}} _assert-all-mlt-files-different
+
+# Generate test/malformed from the synthetic .mlt files, and the table in its README
+generate-malformed-mlts *args:
+    cargo run -p mlt-synthetics --bin malformed -- {{args}}
+
+# Decode every tile in test/malformed and compare each error with its pinned one
+test-malformed:
+    # test_each_path lists the tiles at compile time, and cargo does not rebuild when one is added
+    touch mlt-core/tests/malformed.rs
+    cargo test -p mlt-core --test malformed --features decoding,unstable-v2
 
 # Write an annotated .mlt.hexdump next to every .mlt in test/synthetic
 generate-synthetic-hexdumps: _build-mlt-release (just 'cargo-install' 'fd' 'fd-find')

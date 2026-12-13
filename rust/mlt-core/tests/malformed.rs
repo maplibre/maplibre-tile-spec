@@ -18,7 +18,38 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/polygon_ring_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
-        name => panic!("{name} has no expected error, it is rejected with: {err}"),
+        "0x01/layer_name_empty" => assert_snapshot!(err, @"missing layer name"),
+        "0x01/column_type_unassigned" => {
+            assert_snapshot!(err, @"error parsing column type: code=5");
+        }
+        "0x01/vertex_encoding_unassigned" => {
+            assert_snapshot!(err, @"error parsing logical technique: code=160");
+        }
+        "0x01/no_geometry_column" => {
+            assert_snapshot!(err, @"missing geometry column in feature table");
+        }
+        "0x01/layer_size_past_tile_end" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 22 bytes)");
+        }
+        "0x01/f32_stream_shorter_than_count" => {
+            assert_snapshot!(err, @"decodable stream size expected 4, got 3");
+        }
+        "0x02/feature_count_overflow" => {
+            assert_snapshot!(err, @"memory limit exceeded: limit=67108864, used=0, requested=960000000");
+        }
+        "0x02/geometry_layout_unassigned" => {
+            assert_snapshot!(err, @"error parsing v2 geometry layout: code=15");
+        }
+        "0x02/two_id_columns" => {
+            assert_snapshot!(err, @"duplicate value found where unique required");
+        }
+        "0x02/layer_trailing_bytes" => {
+            assert_snapshot!(err, @"found 1 bytes after the expected end of layer");
+        }
+        "0x02/int_encoding_unassigned" => {
+            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x68");
+        }
+        name => panic!(r#"you need to add "{name}" => assert_snapshot!(err, @"{err}"),"#),
     }
 }
 
