@@ -148,6 +148,7 @@ export function decodePredicted02(payload: Uint8Array, runs: readonly Run02[], v
     }
     const header = decodePredictedHeader02(payload[0]);
     rejectUnsupported(header);
+    checkPredictedVertexCount02(payload, vertexCount);
     const { classes, guesses } = classifyVertices02(runs, vertexCount, header);
     const counts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
     for (const c of classes) {
@@ -209,6 +210,17 @@ export function guessComponent(
             return (vertices[2 * (i - 3) + axis] + previous - vertices[2 * (i - 2) + axis]) | 0;
         case VertexGuess02.ContinuedEdge:
             return (2 * previous - vertices[2 * (i - 2) + axis]) | 0;
+    }
+}
+
+/**
+ * Rejects a vertex count the payload is too short for, before anything is allocated for it.
+ * Without shared vertices, every vertex takes at least one bit per axis.
+ */
+export function checkPredictedVertexCount02(payload: Uint8Array, vertexCount: number): void {
+    const maxVertices = 4 * Math.max(payload.length - 1, 0);
+    if (vertexCount > maxVertices) {
+        throw new Error(`A Predicted payload of ${payload.length} bytes cannot hold ${vertexCount} vertices`);
     }
 }
 

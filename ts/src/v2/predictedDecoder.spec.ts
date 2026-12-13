@@ -285,6 +285,12 @@ describe("decodePredicted02", () => {
         );
     });
 
+    it("rejects more vertices than the payload has bits for before decoding them", () => {
+        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x00), [], 5)).toThrow(
+            "A Predicted payload of 2 bytes cannot hold 5 vertices",
+        );
+    });
+
     it("rejects a whole byte after the last codeword", () => {
         expect(() => decodePredicted02(Uint8Array.of(0x00, 0x54, 0x2a, 0x29, 0x00), [], 1)).toThrow(
             "A whole byte of Rice bit data follows the last codeword",
