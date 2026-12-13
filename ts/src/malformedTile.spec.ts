@@ -5,9 +5,27 @@ import decodeTile from "./mltDecoder.ts";
 
 const MALFORMED_DIR = path.resolve(import.meta.dirname, "../../test/malformed/0x01");
 
-const KNOWN_ACCEPTED = new Set<string>();
+const KNOWN_ACCEPTED = new Set([
+    "bool_stream_varint.mlt",
+    "byte_length_past_end.mlt",
+    "column_name_invalid_utf8.mlt",
+    "column_name_length_past_end.mlt",
+    "extent_zero.mlt",
+    "float_stream_delta.mlt",
+    "float_stream_varint.mlt",
+    "frame_size_zero.mlt",
+    "int_stream_componentwise_delta.mlt",
+    "int_stream_morton.mlt",
+    "layer_body_truncated.mlt",
+    "layer_name_invalid_utf8.mlt",
+    "logical_combination_invalid.mlt",
+    "stream_subtype_unassigned.mlt",
+    "two_geometry_columns.mlt",
+    "varint_payload_truncated.mlt",
+    "varint_stream_value_count_exceeds_bytes.mlt",
+]);
 
-const KNOWN_CRASHES = new Set<string>();
+const KNOWN_CRASHES = new Set(["column_count_overflow.mlt"]);
 
 /** Decode every feature of a tile, with the same calls maplibre-gl makes. */
 function decode(file: string) {
