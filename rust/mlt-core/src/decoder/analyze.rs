@@ -114,7 +114,7 @@ impl Analyze for RawFsstData<'_> {
 impl Analyze for RawStringsEncoding<'_> {
     fn for_each_stream(&self, cb: &mut dyn FnMut(StreamMeta)) {
         match self {
-            Self::Plain(plain_data) => plain_data.for_each_stream(cb),
+            Self::Plain(plain_data, _) => plain_data.for_each_stream(cb),
             Self::Dictionary {
                 plain_data,
                 offsets,

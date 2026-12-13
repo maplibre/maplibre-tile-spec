@@ -97,8 +97,8 @@ pub struct RawStrings<'a> {
     expect(dead_code, reason = "only the parser builds this raw form")
 )]
 pub enum RawStringsEncoding<'a> {
-    /// Plain: length stream + data stream
-    Plain(RawPlainData<'a>),
+    /// Plain: length stream + data stream, the blob plain or front-coded
+    Plain(RawPlainData<'a>, DictLayout),
     /// Dictionary: lengths + offsets + dictionary data
     Dictionary {
         plain_data: RawPlainData<'a>,

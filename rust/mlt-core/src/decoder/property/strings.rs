@@ -354,8 +354,8 @@ impl<'a> RawFsstData<'a> {
 impl<'a> RawStringsEncoding<'a> {
     #[cfg(feature = "decoding")]
     #[must_use]
-    pub fn plain(plain_data: RawPlainData<'a>) -> Self {
-        Self::Plain(plain_data)
+    pub fn plain(plain_data: RawPlainData<'a>, blob: DictLayout) -> Self {
+        Self::Plain(plain_data, blob)
     }
 
     #[cfg(feature = "decoding")]
@@ -425,7 +425,10 @@ impl<'a> RawStrings<'a> {
     #[must_use]
     pub(crate) fn storage(&self) -> ColumnStorage {
         let (string, dictionary) = match &self.encoding {
-            RawStringsEncoding::Plain(_) => (StringLayout::Plain, None),
+            RawStringsEncoding::Plain(_, blob) => (
+                StringLayout::Plain,
+                Some(*blob).filter(|&b| b != DictLayout::Plain),
+            ),
             RawStringsEncoding::Dictionary { dict, .. } => (StringLayout::Dict, Some(*dict)),
             RawStringsEncoding::FsstPlain(_) => (StringLayout::Fsst, None),
             RawStringsEncoding::FsstDictionary { dict, .. } => {
@@ -445,12 +448,13 @@ impl<'a> RawStrings<'a> {
         let presence = self.presence.decode_bits(dec)?;
 
         let parsed = match self.encoding {
-            RawStringsEncoding::Plain(plain_data) => {
-                let (data, lengths) = plain_data.decode(dec)?;
+            RawStringsEncoding::Plain(plain_data, blob) => {
+                let (data, lengths) = plain_data.decode_bytes(dec)?;
+                let (data, lengths) = rebuild_dictionary(blob, &lengths, data, dec)?;
                 ParsedStrings {
                     name,
                     lengths: to_absolute_lengths(&lengths, presence.as_deref(), dec)?,
-                    data: data.into(),
+                    data,
                     codes: None,
                 }
             }

@@ -254,7 +254,7 @@ fn parse_str_column<'a>(
         [Some(lengths), Some(data), None, None, None] => {
             validate_stream!(data, StreamType::Data(DictionaryType::None));
             validate_stream!(lengths, StreamType::Length(LengthType::VarBinary));
-            RawStringsEncoding::plain(RawPlainData::new(lengths, data)?)
+            RawStringsEncoding::plain(RawPlainData::new(lengths, data)?, DictLayout::Plain)
         }
         [Some(lengths), Some(offsets), Some(data), None, None] => {
             validate_stream!(data, StreamType::Data(DictionaryType::Single));
