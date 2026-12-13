@@ -16,7 +16,7 @@ describe("encodePredicted02", () => {
             lineReferences: false,
             runAligned: false,
         };
-        expect(encodePredicted02(vertices, runs, header)).toEqual(
+        expect(encodePredicted02(vertices, runs, [], header)).toEqual(
             Uint8Array.of(
                 0x05,
                 0x76,
@@ -46,7 +46,7 @@ describe("encodePredicted02", () => {
             lineReferences: false,
             runAligned: false,
         };
-        expect(encodePredicted02(Int32Array.of(13, 42), [], header)).toEqual(Uint8Array.of(0x00, 0x54, 0x2a, 0x29));
+        expect(encodePredicted02(Int32Array.of(13, 42), [], [], header)).toEqual(Uint8Array.of(0x00, 0x54, 0x2a, 0x29));
     });
 
     it("writes the line of line_diagonal_predicted.mlt as its payload under line guess 1", () => {
@@ -59,7 +59,7 @@ describe("encodePredicted02", () => {
             lineReferences: false,
             runAligned: false,
         };
-        expect(encodePredicted02(vertices, runs, header)).toEqual(
+        expect(encodePredicted02(vertices, runs, [], header)).toEqual(
             Uint8Array.of(0x02, 0xc8, 0x67, 0x00, 0x22, 0x0a, 0xe8, 0x02, 0xf9, 0xff, 0x03),
         );
     });
@@ -77,7 +77,7 @@ describe("encodePredicted02", () => {
             lineReferences: false,
             runAligned: false,
         };
-        expect(encodePredicted02(vertices, runs, header)).toEqual(
+        expect(encodePredicted02(vertices, runs, [], header)).toEqual(
             Uint8Array.of(0x01, 0x64, 0x55, 0x9a, 0x28, 0x12, 0x77, 0x8a, 0x44, 0x3c, 0x9e, 0x27, 0x62, 0x0f),
         );
     });
@@ -107,7 +107,128 @@ describe("encodePredicted02", () => {
             lineReferences: false,
             runAligned: false,
         };
-        expect(decodePredicted02(encodePredicted02(vertices, runs, header), runs, 7)).toEqual(vertices);
+        expect(decodePredicted02(encodePredicted02(vertices, runs, [], header), runs, [], 7)).toEqual(vertices);
+    });
+
+    it("pads the spec's run-aligned example before the multipoint and the point", () => {
+        const vertices = Int32Array.of(10, 10, 12, 11, 15, 13, 40, 40, 41, 42, 39, 41);
+        const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: true,
+        };
+        expect(encodePredicted02(vertices, runs, [3, 5], header)).toEqual(
+            Uint8Array.of(0x20, 0x33, 0x33, 0x01, 0x12, 0x24, 0x49, 0x54, 0x02, 0x40, 0x01, 0x5d, 0x09, 0x37),
+        );
+    });
+
+    it("does not pad the same vertices without run alignment", () => {
+        const vertices = Int32Array.of(10, 10, 12, 11, 15, 13, 40, 40, 41, 42, 39, 41);
+        const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        expect(encodePredicted02(vertices, runs, [3, 5], header)).toEqual(
+            Uint8Array.of(0x00, 0x33, 0x33, 0x01, 0x12, 0x24, 0x49, 0x54, 0x02, 0x0a, 0xe8, 0xca, 0x1b),
+        );
+    });
+
+    it("writes the line, multipoint, polygon and point of mix_line_mpt_polyh_pt_run_aligned.mlt as its payload", () => {
+        const vertices = Int32Array.of(
+            11,
+            52,
+            71,
+            72,
+            61,
+            22,
+            6,
+            25,
+            21,
+            41,
+            23,
+            69,
+            11,
+            52,
+            61,
+            22,
+            71,
+            72,
+            65,
+            66,
+            55,
+            36,
+            35,
+            56,
+            13,
+            42,
+        );
+        const runs = [
+            { start: 0, length: 3, kind: RunKind02.Line },
+            { start: 6, length: 3, kind: RunKind02.Ring },
+            { start: 9, length: 3, kind: RunKind02.Ring },
+        ];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: true,
+        };
+        expect(encodePredicted02(vertices, runs, [3, 12], header)).toEqual(
+            Uint8Array.of(
+                0x20,
+                0x53,
+                0x45,
+                0x65,
+                0x46,
+                0x63,
+                0x34,
+                0x22,
+                0x71,
+                0x22,
+                0xe7,
+                0x08,
+                0xd8,
+                0x5a,
+                0x4f,
+                0x48,
+                0x10,
+                0x01,
+                0xbc,
+                0x01,
+                0xc9,
+                0x3d,
+                0x95,
+                0x04,
+                0xee,
+                0x3a,
+                0xef,
+                0x9e,
+                0x28,
+                0x2e,
+                0x17,
+            ),
+        );
+    });
+
+    it("writes the points of points_run_aligned.mlt as its payload", () => {
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: true,
+        };
+        expect(encodePredicted02(Int32Array.of(13, 42, 11, 52, 71, 72, 61, 22), [], [0, 1, 2, 3], header)).toEqual(
+            Uint8Array.of(0x20, 0x55, 0x35, 0x29, 0x47, 0x0a, 0x88, 0x45, 0x27, 0x0e),
+        );
     });
 
     it("rejects an odd number of words", () => {
@@ -118,7 +239,7 @@ describe("encodePredicted02", () => {
             lineReferences: false,
             runAligned: false,
         };
-        expect(() => encodePredicted02(Int32Array.of(1, 2, 3), [], header)).toThrow(
+        expect(() => encodePredicted02(Int32Array.of(1, 2, 3), [], [], header)).toThrow(
             "3 words are not a whole number of (x, y) pairs",
         );
     });

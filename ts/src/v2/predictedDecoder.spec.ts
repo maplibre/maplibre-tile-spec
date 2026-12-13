@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    alignedVertices02,
     classifyVertices02,
     decodePredicted02,
     decodePredictedHeader02,
@@ -69,6 +70,17 @@ describe("encodePredictedHeader02", () => {
             runAligned: true,
         };
         expect(encodePredictedHeader02(header)).toBe(0x3a);
+    });
+});
+
+describe("alignedVertices02", () => {
+    it("marks the first vertex of every run and of every point feature outside the runs", () => {
+        const runs = [
+            { start: 1, length: 3, kind: RunKind02.Line },
+            { start: 4, length: 0, kind: RunKind02.Ring },
+            { start: 4, length: 2, kind: RunKind02.Ring },
+        ];
+        expect(alignedVertices02(runs, [0, 6, 8], 9)).toEqual(Uint8Array.of(1, 1, 0, 0, 1, 0, 1, 0, 1));
     });
 });
 
@@ -236,7 +248,7 @@ describe("decodePredicted02", () => {
             { start: 0, length: 4, kind: RunKind02.Ring },
             { start: 4, length: 3, kind: RunKind02.Line },
         ];
-        expect(decodePredicted02(payload, runs, 7)).toEqual(
+        expect(decodePredicted02(payload, runs, [], 7)).toEqual(
             Int32Array.of(100, 200, 130, 200, 130, 240, 100, 240, 105, 205, 115, 205, 125, 207),
         );
     });
@@ -244,7 +256,7 @@ describe("decodePredicted02", () => {
     it("decodes the line of line_diagonal_predicted.mlt under line guess 1", () => {
         const payload = Uint8Array.of(0x02, 0xc8, 0x67, 0x00, 0x22, 0x0a, 0xe8, 0x02, 0xf9, 0xff, 0x03);
         const runs = [{ start: 0, length: 6, kind: RunKind02.Line }];
-        expect(decodePredicted02(payload, runs, 6)).toEqual(
+        expect(decodePredicted02(payload, runs, [], 6)).toEqual(
             Int32Array.of(196, 3904, 292, 3808, 388, 3712, 484, 3616, 580, 3520, 676, 3424),
         );
     });
@@ -270,54 +282,168 @@ describe("decodePredicted02", () => {
             { start: 0, length: 3, kind: RunKind02.Ring },
             { start: 3, length: 3, kind: RunKind02.Ring },
         ];
-        expect(decodePredicted02(payload, runs, 6)).toEqual(
+        expect(decodePredicted02(payload, runs, [], 6)).toEqual(
             Int32Array.of(11, 52, 61, 22, 71, 72, 23, 34, 13, 24, 73, 4),
         );
     });
 
+    it("decodes the run-aligned line part, multipoint and point of the spec's example", () => {
+        const payload = Uint8Array.of(
+            0x20,
+            0x33,
+            0x33,
+            0x01,
+            0x12,
+            0x24,
+            0x49,
+            0x54,
+            0x02,
+            0x40,
+            0x01,
+            0x5d,
+            0x09,
+            0x37,
+        );
+        const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
+        expect(decodePredicted02(payload, runs, [3, 5], 6)).toEqual(
+            Int32Array.of(10, 10, 12, 11, 15, 13, 40, 40, 41, 42, 39, 41),
+        );
+    });
+
+    it("decodes the run-aligned line, multipoint, polygon and point of mix_line_mpt_polyh_pt_run_aligned.mlt", () => {
+        const payload = Uint8Array.of(
+            0x20,
+            0x53,
+            0x45,
+            0x65,
+            0x46,
+            0x63,
+            0x34,
+            0x22,
+            0x71,
+            0x22,
+            0xe7,
+            0x08,
+            0xd8,
+            0x5a,
+            0x4f,
+            0x48,
+            0x10,
+            0x01,
+            0xbc,
+            0x01,
+            0xc9,
+            0x3d,
+            0x95,
+            0x04,
+            0xee,
+            0x3a,
+            0xef,
+            0x9e,
+            0x28,
+            0x2e,
+            0x17,
+        );
+        const runs = [
+            { start: 0, length: 3, kind: RunKind02.Line },
+            { start: 6, length: 3, kind: RunKind02.Ring },
+            { start: 9, length: 3, kind: RunKind02.Ring },
+        ];
+        expect(decodePredicted02(payload, runs, [3, 12], 13)).toEqual(
+            Int32Array.of(
+                11,
+                52,
+                71,
+                72,
+                61,
+                22,
+                6,
+                25,
+                21,
+                41,
+                23,
+                69,
+                11,
+                52,
+                61,
+                22,
+                71,
+                72,
+                65,
+                66,
+                55,
+                36,
+                35,
+                56,
+                13,
+                42,
+            ),
+        );
+    });
+
+    it("decodes the vertex payload of points_run_aligned.mlt", () => {
+        const payload = Uint8Array.of(0x20, 0x55, 0x35, 0x29, 0x47, 0x0a, 0x88, 0x45, 0x27, 0x0e);
+        expect(decodePredicted02(payload, [], [0, 1, 2, 3], 4)).toEqual(Int32Array.of(13, 42, 11, 52, 71, 72, 61, 22));
+    });
+
+    it("rejects a set padding bit before a point feature", () => {
+        const payload = Uint8Array.of(
+            0x20,
+            0x33,
+            0x33,
+            0x01,
+            0x12,
+            0x24,
+            0x49,
+            0x54,
+            0x82,
+            0x40,
+            0x01,
+            0x5d,
+            0x09,
+            0x37,
+        );
+        const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
+        expect(() => decodePredicted02(payload, runs, [3, 5], 6)).toThrow("A Rice padding bit is set");
+    });
+
     it("decodes the vertex payload of point.mlt", () => {
-        expect(decodePredicted02(Uint8Array.of(0x00, 0x54, 0x2a, 0x29), [], 1)).toEqual(Int32Array.of(13, 42));
+        expect(decodePredicted02(Uint8Array.of(0x00, 0x54, 0x2a, 0x29), [], [], 1)).toEqual(Int32Array.of(13, 42));
     });
 
     it("decodes the vertex payload of mix_2_pt_pt.mlt", () => {
         const payload = Uint8Array.of(0x00, 0x44, 0x90, 0x51, 0x43, 0x00);
-        expect(decodePredicted02(payload, [], 2)).toEqual(Int32Array.of(38, 29, 38, 29));
+        expect(decodePredicted02(payload, [], [], 2)).toEqual(Int32Array.of(38, 29, 38, 29));
     });
 
     it("rejects a payload without a header byte", () => {
-        expect(() => decodePredicted02(new Uint8Array(0), [], 0)).toThrow(
+        expect(() => decodePredicted02(new Uint8Array(0), [], [], 0)).toThrow(
             "A Predicted vertex payload has no header byte",
         );
     });
 
     it("rejects a payload that ends before the parameters of a class with vertices", () => {
         const runs = [{ start: 0, length: 4, kind: RunKind02.Ring }];
-        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x00), runs, 4)).toThrow(
+        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x00), runs, [], 4)).toThrow(
             "The Predicted vertex payload ends before the Rice parameters of the Ring class",
         );
     });
 
     it("rejects a whole byte after the last codeword", () => {
-        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x54, 0x2a, 0x29, 0x00), [], 1)).toThrow(
+        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x54, 0x2a, 0x29, 0x00), [], [], 1)).toThrow(
             "A whole byte of Rice bit data follows the last codeword",
         );
     });
 
     it("rejects vertex copies as not supported yet", () => {
-        expect(() => decodePredicted02(Uint8Array.of(0x08), [], 0)).toThrow(
+        expect(() => decodePredicted02(Uint8Array.of(0x08), [], [], 0)).toThrow(
             "Predicted vertex copies are not supported yet",
         );
     });
 
     it("rejects line endpoint references as not supported yet", () => {
-        expect(() => decodePredicted02(Uint8Array.of(0x10), [], 0)).toThrow(
+        expect(() => decodePredicted02(Uint8Array.of(0x10), [], [], 0)).toThrow(
             "Predicted line endpoint references are not supported yet",
-        );
-    });
-
-    it("rejects run-aligned bit data as not supported yet", () => {
-        expect(() => decodePredicted02(Uint8Array.of(0x20), [], 0)).toThrow(
-            "Run-aligned Predicted vertices are not supported yet",
         );
     });
 });
