@@ -6,6 +6,42 @@ exports[`malformed tiles > rejects column_type_unassigned.mlt 1`] = `[Error: Uns
 
 exports[`malformed tiles > rejects f32_stream_shorter_than_count.mlt 1`] = `[RangeError: byte length of Float32Array should be a multiple of 4]`;
 
+exports[`malformed tiles > rejects fastpfor_64bit_stream.mlt 1`] = `[Error: Specified physicalLevelTechnique FAST_PFOR is not supported (yet).]`;
+
+exports[`malformed tiles > rejects fastpfor_block_byte_count_overflow.mlt 1`] = `[Error: FastPFOR decode: invalid byteSize=4294967295 (metaInts=1073741824, pageStart=1, packedEnd=2, byteContainerStart=3) causes bitmapPos=1073741827 out of bounds (encoded.length=4)]`;
+
+exports[`malformed tiles > rejects fastpfor_block_header_truncated.mlt 1`] = `[Error: FastPFOR decode: byteContainer underflow at block=0 (need 2 bytes for [bitWidth, exceptionCount], bytePos=0, byteSize=1)]`;
+
+exports[`malformed tiles > rejects fastpfor_block_values_not_multiple.mlt 1`] = `[Error: FastPFOR decode: invalid alignedLength=257 (expected 256 for 257 values in blocks of 256)]`;
+
+exports[`malformed tiles > rejects fastpfor_block_width_above_32.mlt 1`] = `[Error: FastPFOR decode: invalid bitWidth=33 at block=0 (expected 0..32). This likely indicates corrupted or truncated input.]`;
+
+exports[`malformed tiles > rejects fastpfor_byte_length_past_layer_end.mlt 1`] = `[Error: FastPFOR: encodedByteLength=88 at offset=73 runs past the end of encodedBytes (length=157)]`;
+
+exports[`malformed tiles > rejects fastpfor_exception_array_short.mlt 1`] = `[Error: FastPFOR decode: exception positions underflow at block=0 (need=34, have=33)]`;
+
+exports[`malformed tiles > rejects fastpfor_exception_array_too_long.mlt 1`] = `[Error: FastPFOR decode: exception stream of 65537 values for bitWidth=2 exceeds the page size 65536]`;
+
+exports[`malformed tiles > rejects fastpfor_exception_list_missing.mlt 1`] = `[Error: FastPFOR decode: missing exception stream for exceptionBitWidth=9 (bitWidth=2, maxBits=11) at block 0]`;
+
+exports[`malformed tiles > rejects fastpfor_exception_positions_missing.mlt 1`] = `[Error: FastPFOR decode: byteContainer underflow at block=2 (need 2 bytes for [bitWidth, exceptionCount], bytePos=4, byteSize=4)]`;
+
+exports[`malformed tiles > rejects fastpfor_max_width_not_above_width.mlt 1`] = `[Error: FastPFOR decode: invalid exceptionBitWidth=0 at block=0 (bitWidth=2, maxBits=2)]`;
+
+exports[`malformed tiles > rejects fastpfor_meta_offset_past_payload.mlt 1`] = `[Error: FastPFOR decode: invalid whereMeta=65535 at pageStart=1 (expected > 0 and pageStart+whereMeta < encoded.length=40)]`;
+
+exports[`malformed tiles > rejects fastpfor_more_values_than_1024_per_word.mlt 1`] = `[Error: FastPFOR decode: 1 words cannot hold 1280 values (at most 1024 per word)]`;
+
+exports[`malformed tiles > rejects fastpfor_payload_not_word_aligned.mlt 1`] = `[Error: FastPFOR: invalid encodedByteLength=83 at offset=73 (encodedBytes.length=156; expected a multiple of 4 bytes for an int32 big-endian word stream)]`;
+
+exports[`malformed tiles > rejects fastpfor_payload_truncated.mlt 1`] = `[Error: FastPFOR decode: packed region mismatch (pageStart=1, packedStart=2, consumedPackedEnd=2, expectedPackedEnd=3, packedWords=1, encoded.length=6)]`;
+
+exports[`malformed tiles > rejects fastpfor_value_count_mismatch.mlt 1`] = `[Error: FastPFOR VByte: the tail holds 0 values, expected 1 (vbyteStart=21, vbyteEnd=21)]`;
+
+exports[`malformed tiles > rejects fastpfor_vbyte_unterminated.mlt 1`] = `[Error: FastPFOR VByte: unterminated value (expected MSB=1 terminator within 5 bytes; shift=35, partial=-1, decoded=0/1, inPos=2, inEnd=3)]`;
+
+exports[`malformed tiles > rejects fastpfor_zero_values_with_payload.mlt 1`] = `[Error: FastPFOR: expected no values, but encodedByteLength=4 at offset=71]`;
+
 exports[`malformed tiles > rejects frame_size_varint_truncated.mlt 1`] = `[Error: Block overruns tile: 29 > 25]`;
 
 exports[`malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: Missing layer name]`;
@@ -15,6 +51,10 @@ exports[`malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[TypeEr
 exports[`malformed tiles > rejects layer_size_past_tile_end.mlt 1`] = `[Error: Block overruns tile: 24 > 23]`;
 
 exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[Error: Invalid geometry: 60000000 vertex coordinates needed from index 0, but there are only 2]`;
+
+exports[`malformed tiles > rejects long_id_varint_too_long.mlt 1`] = `[Error: Varint too long]`;
+
+exports[`malformed tiles > rejects long_id_varint_truncated.mlt 1`] = `[Error: FastPFOR decode: 0 words cannot hold 1 values (at most 1024 per word)]`;
 
 exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
 

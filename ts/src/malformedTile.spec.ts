@@ -6,8 +6,12 @@ import decodeTile from "./mltDecoder.ts";
 const MALFORMED_DIR = path.resolve(import.meta.dirname, "../../test/malformed/0x01");
 
 const KNOWN_ACCEPTED = new Set([
+    "bool_bitmap_short.mlt",
     "bool_stream_varint.mlt",
+    "boolean_rle_ends_early.mlt",
+    "boolean_rle_overrun.mlt",
     "byte_length_past_end.mlt",
+    "byte_rle_literal_truncated.mlt",
     "column_name_invalid_utf8.mlt",
     "column_name_length_past_end.mlt",
     "extent_zero.mlt",
@@ -19,8 +23,13 @@ const KNOWN_ACCEPTED = new Set([
     "layer_body_truncated.mlt",
     "layer_name_invalid_utf8.mlt",
     "logical_combination_invalid.mlt",
+    "morton_bits_above_16.mlt",
+    "rle_run_length_overflow.mlt",
+    "rle_runs_header_mismatch.mlt",
+    "rle_runs_sum_mismatch.mlt",
     "stream_subtype_unassigned.mlt",
     "two_geometry_columns.mlt",
+    "two_id_columns.mlt",
     "varint_payload_truncated.mlt",
     "varint_stream_value_count_exceeds_bytes.mlt",
 ]);
