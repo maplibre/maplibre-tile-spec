@@ -4,6 +4,7 @@ mod codecs;
 mod framing;
 mod geometry;
 mod props;
+mod v2;
 
 use hex_literal::hex;
 
@@ -157,5 +158,6 @@ pub fn cases() -> Vec<Case> {
     cases.extend(codecs::cases());
     cases.extend(geometry::cases());
     cases.extend(props::cases());
+    cases.extend(v2::cases());
     cases
 }

@@ -506,17 +506,184 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/linestring_vertex_count_overflow" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: a run ends past the last vertex");
         }
+        "0x02/m_value_count_mismatch_geometry" => {
+            assert_snapshot!(err, @"m-value column val holds 7 values, but needs 8: one per vertex, or per triangle when triangle-scoped");
+        }
         "0x02/m_value_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name prop: the m-value column repeats the property column");
+        }
+        "0x02/m_value_scope_reserved" => {
+            assert_snapshot!(err, @"m-value scope byte 2 is reserved: only 0 (vertex) and 1 (triangle) are defined");
+        }
+        "0x02/m_value_section_empty" => {
+            assert_snapshot!(err, @"the v2 layer header byte claims an m-value section, but it holds no columns");
+        }
+        "0x02/m_value_shared_presence_out_of_range" => {
+            assert_snapshot!(err, @"error parsing column type: code=70");
+        }
+        "0x02/m_value_stream_without_count" => {
+            assert_snapshot!(err, @"m-value column val has no implied count, so its leading stream must write one: encoding byte 0x08");
+        }
+        "0x02/m_value_type_id" => assert_snapshot!(err, @"error parsing column type: code=0"),
+        "0x02/m_value_type_shared_dict" => {
+            assert_snapshot!(err, @"error parsing column type: code=15");
+        }
+        "0x02/m_value_type_struct" => assert_snapshot!(err, @"error parsing column type: code=12"),
+        "0x02/m_values_on_points_layout" => {
+            assert_snapshot!(err, @"v2 geometry layout Points gives no per-feature vertex count, so it cannot carry m-values");
+        }
+        "0x02/m_values_on_tess_polygons_layout" => {
+            assert_snapshot!(err, @"v2 geometry layout TessPolygons gives no per-feature vertex count, so it cannot carry m-values");
+        }
+        "0x02/mesh_corner_outside_feature_run" => {
+            assert_snapshot!(err, @"a triangle of mesh feature 0 names vertex 5, outside the feature's run 0..4");
+        }
+        "0x02/mesh_geo_lengths_sum_mismatch" => {
+            assert_snapshot!(err, @"the geo lengths of a Meshes layer sum to 4 vertices, but its vertex stream holds 3");
+        }
+        "0x02/mesh_geo_lengths_sum_overflow" => assert_snapshot!(err, @"Integer overflow"),
+        "0x02/mesh_index_past_vertex_count" => {
+            assert_snapshot!(err, @"triangle tree names vertex 3 of a layer with 3 vertices");
+        }
+        "0x02/mesh_tri_lengths_sum_mismatch" => {
+            assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
+        }
+        "0x02/mesh_triangles_without_vertices" => {
+            assert_snapshot!(err, @"a triangle of mesh feature 0 names vertex 0, outside the feature's run 0..0");
+        }
+        "0x02/mesh_vertices_without_z" => {
+            assert_snapshot!(err, @"a mesh needs (x, y, z) vertices, so its layer needs a z step");
+        }
+        "0x02/meshes_layout_with_other_uniform_type" => {
+            assert_snapshot!(err, @"uniform geometry type Some(Polygon) cannot go with geometry layout Meshes: a Mesh needs the Meshes layout, which holds nothing else");
+        }
+        "0x02/meshes_layout_with_types_stream" => {
+            assert_snapshot!(err, @"uniform geometry type None cannot go with geometry layout Meshes: a Mesh needs the Meshes layout, which holds nothing else");
         }
         "0x02/morton_bits_above_16" => {
             assert_snapshot!(err, @"Morton stream uses 17 bits, but at most 16 bits are supported");
         }
+        "0x02/nested_leaf_below_list_without_count" => {
+            assert_snapshot!(err, @"nested node items.id has no implied count, so its leading stream must write one: encoding byte 0x08");
+        }
+        "0x02/nested_list_length_overflow" => assert_snapshot!(err, @"Integer overflow"),
+        "0x02/nested_list_lengths_disagree" => {
+            assert_snapshot!(err, @"a nested lengths stream sums to 4, but the node below it holds 3");
+        }
+        "0x02/nested_list_lengths_without_count" => {
+            assert_snapshot!(err, @"nested node items has no implied count, so its leading stream must write one: encoding byte 0x08");
+        }
+        "0x02/nested_map_keys_without_count" => {
+            assert_snapshot!(err, @"nested node tags has no implied count, so its leading stream must write one: encoding byte 0x09");
+        }
+        "0x02/nested_map_lengths_disagree" => {
+            assert_snapshot!(err, @"a nested lengths stream sums to 5, but the node below it holds 4");
+        }
         "0x02/nested_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name obj: the property column repeats the nested column");
         }
+        "0x02/nested_node_presence_reserved" => {
+            assert_snapshot!(err, @"error parsing column type: code=43");
+        }
+        "0x02/nested_node_type_id" => assert_snapshot!(err, @"error parsing column type: code=0"),
+        "0x02/nested_node_type_shared_dict" => {
+            assert_snapshot!(err, @"error parsing column type: code=15");
+        }
+        "0x02/nested_root_presence_overcount" => {
+            assert_snapshot!(err, @"nested column items runs over 4 values, but its root holds 3");
+        }
+        "0x02/nested_struct_duplicate_field_name" => {
+            assert_snapshot!(err, @"duplicate field name in a struct node: name");
+        }
+        "0x02/nested_struct_without_fields" => {
+            assert_snapshot!(err, @"a struct node holds no fields");
+        }
+        "0x02/nested_too_deep" => {
+            assert_snapshot!(err, @"a nested column is 9 levels deep, more than the 8 the format allows");
+        }
+        "0x02/predicted_bit_data_ends_in_codeword" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
+        }
+        "0x02/predicted_bit_data_trailing_byte" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: bytes after the last rice value");
+        }
+        "0x02/predicted_byte_len_not_minimal" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: bytes after the last rice value");
+        }
+        "0x02/predicted_byte_len_past_payload" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
+        }
+        "0x02/predicted_copy_dist_past_start" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: copy source out of range");
+        }
+        "0x02/predicted_copy_dist_zero" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: copy source out of range");
+        }
+        "0x02/predicted_copy_op_truncated" => {
+            assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+        }
+        "0x02/predicted_copy_past_last_vertex" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: copy past the last vertex");
+        }
+        "0x02/predicted_copy_single_backward" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: a one-vertex copy has a direction");
+        }
+        "0x02/predicted_copy_source_not_decoded" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: copy reads a vertex not yet decoded");
+        }
+        "0x02/predicted_count_varint_not_minimal" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
+        }
+        "0x02/predicted_empty_payload" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: no header byte");
+        }
+        "0x02/predicted_escape_value_above_u32" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice value exceeds 32 bits");
+        }
+        "0x02/predicted_escape_width_above_32" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice escape wider than 32 bits");
+        }
+        "0x02/predicted_header_reserved_bits" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: reserved header bit set");
+        }
+        "0x02/predicted_line_guess_3" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: unknown line guess");
+        }
+        "0x02/predicted_line_ref_byte_left_over" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: bytes after the last reference bit");
+        }
+        "0x02/predicted_line_ref_index_past_slots" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: reference index past the slots");
+        }
+        "0x02/predicted_line_ref_missing_bit" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: reference bits are cut short");
+        }
+        "0x02/predicted_line_ref_padding_bit_set" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: bytes after the last reference bit");
+        }
+        "0x02/predicted_padding_bit_set" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice padding bit is set");
+        }
+        "0x02/predicted_parameter_byte_missing" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice parameters are cut short");
+        }
         "0x02/predicted_physical_nonzero" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x14");
+        }
+        "0x02/predicted_run_alignment_padding_set" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice padding bit is set");
+        }
+        "0x02/predicted_shared_count_above_class" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: more shared vertices than vertices in a stream");
+        }
+        "0x02/predicted_shared_count_without_copy" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: shared vertices disagree with the stream lengths");
+        }
+        "0x02/predicted_z_param_reserved_bits" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: reserved z parameter bit set");
+        }
+        "0x02/predicted_z_zero_flag_with_k" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: z parameter with the zero flag has a nonzero k");
         }
         "0x02/presence_nibble_reserved" => {
             assert_snapshot!(err, @"error parsing column type: code=54");
@@ -544,6 +711,27 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/rle_runs_sum_mismatch" => {
             assert_snapshot!(err, @"decodable stream size expected 2, got 1");
+        }
+        "0x02/shared_dict_child_count_past_layer_end" => {
+            assert_snapshot!(err, @"buffer underflow: needed 18800635 bytes, but only 69 remain");
+        }
+        "0x02/shared_dict_child_names_duplicate" => {
+            assert_snapshot!(err, @"duplicate column name name:de: the property column repeats the property column");
+        }
+        "0x02/shared_dict_child_nested" => {
+            assert_snapshot!(err, @"error parsing column type: code=12");
+        }
+        "0x02/shared_dict_child_not_string" => {
+            assert_snapshot!(err, @"error parsing column type: code=5");
+        }
+        "0x02/shared_dict_code_past_end" => {
+            assert_snapshot!(err, @"dictionary index 3 out of bounds (len=3)");
+        }
+        "0x02/shared_dict_corpus_without_count" => {
+            assert_snapshot!(err, @"a v2 Length(Dictionary) stream carries no value count, and nothing in its context implies one: encoding byte 0x08");
+        }
+        "0x02/shared_dict_kind_reserved" => {
+            assert_snapshot!(err, @"error parsing column type: code=47");
         }
         "0x02/shared_presence_bitmap_past_layer_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
@@ -608,6 +796,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/types_stream_type_outside_layout" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires ring_offsets");
         }
+        "0x02/uniform_mesh_outside_meshes_layout" => {
+            assert_snapshot!(err, @"uniform geometry type Some(Mesh) cannot go with geometry layout Points: a Mesh needs the Meshes layout, which holds nothing else");
+        }
         "0x02/uniform_type_disagrees_with_layout" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires part_offsets");
         }
@@ -618,11 +809,19 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x02/vertex_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
+        "0x02/vertex_extension_bit_1" => {
+            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x12");
+        }
         "0x02/vertex_family_code_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x20");
         }
         "0x02/vertex_offset_past_dictionary" => {
             assert_snapshot!(err, @"dictionary index 63 out of bounds (len=16)");
+        }
+        "0x02/xyz_vertex_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
+        "0x02/z_axis_reserved_bits" => assert_snapshot!(err, @"z byte 18 sets a bit above bit 3"),
+        "0x02/z_with_morton" => {
+            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x09");
         }
         name => panic!(r#"you need to add "{name}" => assert_snapshot!(err, @"{err}"),"#),
     }
