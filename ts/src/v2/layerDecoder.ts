@@ -1,7 +1,8 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
+import { readVarint02 } from "../codecs/varint.ts";
 import { decodeString } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { GeoLayout02 } from "./geometryDecoder.ts";
+import { decodeGeometry02, GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 
@@ -47,6 +48,30 @@ export interface DecodedLayerHeader02 {
      * A view into the input, not a copy.
      */
     rest: Uint8Array;
+}
+
+export interface Layer02 {
+    header: LayerHeader02;
+    sharedPresence: BitVector[];
+    geometry: Geometry02;
+}
+
+/**
+ * Reads a v2 layer body, the bytes after the `0x02` tag.
+ * Columns and m-values are not supported yet.
+ */
+export function decodeLayer02(body: Uint8Array): Layer02 {
+    const { header, sharedPresence, rest } = decodeLayerHeader02(body);
+    const offset = new IntWrapper(0);
+    const geometry = decodeGeometry02(rest, offset, header);
+    if (readVarint02(rest, offset, "column counts") !== 0) {
+        throw new Error("v2 columns are not supported yet");
+    }
+    const trailing = rest.length - offset.get();
+    if (trailing > 0) {
+        throw new Error(`The v2 layer body has trailing bytes after its last section, ${trailing} in all`);
+    }
+    return { header, sharedPresence, geometry };
 }
 
 /** Reads a v2 layer body up to its geometry section. */

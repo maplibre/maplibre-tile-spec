@@ -2,7 +2,8 @@ import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { GeoLayout02 } from "./geometryDecoder.ts";
+import { GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
+import { encodeGeometry02 } from "./geometryEncoder.ts";
 import {
     EXTENT_EXPONENT_OFFSET,
     GEOMETRY_TYPE_MESH,
@@ -12,6 +13,7 @@ import {
     SHARED_ENCODED_BIT,
     TYPES_STREAM,
 } from "./layerDecoder.ts";
+import type { PredictedHeader02 } from "./predictedDecoder.ts";
 
 const MAX_EXTENT_CODE = 0xf;
 const MAX_SHARED_PRESENCE_COUNT = 7;
@@ -81,5 +83,22 @@ export function encodeLayerHeader02(
         ...fields.flatMap(({ coding, bytes }) =>
             encoded ? [Uint8Array.of(coding << SHARED_CODING_SHIFT), bytes] : [bytes],
         ),
+    );
+}
+
+/**
+ * Writes a whole v2 layer body without columns, its vertices as Predicted with the guesses and run alignment of `predicted`.
+ */
+export function encodeLayer02(
+    header: LayerHeader02,
+    geometry: Geometry02,
+    predicted: PredictedHeader02,
+    sharedPresence: readonly (readonly boolean[])[] = [],
+): Uint8Array {
+    const columnCountZero = Uint8Array.of(0);
+    return concatenateBuffers(
+        encodeLayerHeader02(header, sharedPresence),
+        encodeGeometry02(geometry, header, predicted),
+        columnCountZero,
     );
 }
