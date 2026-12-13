@@ -246,6 +246,18 @@ pub fn cases() -> Vec<Case> {
         .set_varint("layer[0]/column[1]/stream_count", 3)
         .delete("layer[0]/column[1]/stream[1]"),
         Case::new(
+            "0x01/string_dictionary_lengths_varbinary",
+            "0x01/props_offset_str",
+            "A dictionary string column with a `Length/VarBinary` stream",
+        )
+        .set_byte("layer[0]/column[1]/stream[0]/stream_type", 0x30),
+        Case::new(
+            "0x01/string_dictionary_data_none",
+            "0x01/props_offset_str",
+            "A dictionary string column with a `Data/None` stream",
+        )
+        .set_byte("layer[0]/column[1]/stream[2]/stream_type", 0x10),
+        Case::new(
             "0x01/shared_dict_child_type_unassigned",
             "0x01/props_shared_dict",
             "A shared dictionary child of type code 5, unassigned in v1",

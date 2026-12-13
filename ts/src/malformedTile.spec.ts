@@ -46,6 +46,7 @@ const KNOWN_ACCEPTED = new Set([
     "stream_subtype_unassigned.mlt",
     "string_dict_code_past_end.mlt",
     "string_dict_entry_past_corpus.mlt",
+    "string_dictionary_data_none.mlt",
     "string_invalid_utf8.mlt",
     "string_stream_count_unsupported.mlt",
     "string_stream_type_wrong.mlt",

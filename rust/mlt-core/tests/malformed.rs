@@ -6,18 +6,9 @@ use test_each_file::test_each_path;
 
 test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected }
 
-const KNOWN_ACCEPTED: &[&str] = &[
-    "0x01/string_dictionary_without_offsets",
-    "0x01/string_stream_type_wrong",
-];
-
 fn is_rejected([path]: [&Path; 1]) {
     let data = std::fs::read(path).unwrap();
     let name = fixture_name(path);
-    if KNOWN_ACCEPTED.contains(&name.as_str()) {
-        decode_tile(&data).expect("listed in KNOWN_ACCEPTED so it should decode, remove this");
-        return;
-    }
     let err = decode_tile(&data).unwrap_err();
     match name.as_str() {
         "0x01/bool_bitmap_short" => {
@@ -281,14 +272,26 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/string_dict_entry_past_corpus" => {
             assert_snapshot!(err, @"buffer underflow: needed 31 bytes, but only 30 remain");
         }
+        "0x01/string_dictionary_data_none" => {
+            assert_snapshot!(err, @"unexpected stream type Data(None), expected StreamType::Data(DictionaryType::Single) for data");
+        }
+        "0x01/string_dictionary_lengths_varbinary" => {
+            assert_snapshot!(err, @"unexpected stream type Length(VarBinary), expected StreamType::Length(LengthType::Dictionary) for lengths");
+        }
+        "0x01/string_dictionary_without_offsets" => {
+            assert_snapshot!(err, @"unexpected stream type Data(Single), expected StreamType::Data(DictionaryType::None) for data");
+        }
         "0x01/string_fsst_without_dictionary" => {
-            assert_snapshot!(err, @"unexpected stream type Length(Symbol), expected StreamType::Length(LengthType::VarBinary | LengthType::Dictionary) for lengths");
+            assert_snapshot!(err, @"unexpected stream type Data(Fsst), expected StreamType::Data(DictionaryType::None) for data");
         }
         "0x01/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
         }
         "0x01/string_stream_count_unsupported" => {
             assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 1");
+        }
+        "0x01/string_stream_type_wrong" => {
+            assert_snapshot!(err, @"unexpected stream type Length(Dictionary), expected StreamType::Length(LengthType::VarBinary) for lengths");
         }
         "0x01/tessellation_index_count_not_3x_triangles" => {
             assert_snapshot!(err, @"geometry[6]: index out of bounds");
