@@ -54,7 +54,7 @@ export class RiceReader {
     private quotient(): number {
         let q = 0;
         for (;;) {
-            const byteIndex = this.bitPos >>> 3;
+            const byteIndex = Math.floor(this.bitPos / 8);
             if (byteIndex >= this.data.length) {
                 throw new Error("The Rice bit data ends inside a codeword");
             }
@@ -79,7 +79,7 @@ export class RiceReader {
         let value = 0;
         let got = 0;
         while (got < count) {
-            const byteIndex = this.bitPos >>> 3;
+            const byteIndex = Math.floor(this.bitPos / 8);
             if (byteIndex >= this.data.length) {
                 throw new Error("The Rice bit data ends inside a codeword");
             }
