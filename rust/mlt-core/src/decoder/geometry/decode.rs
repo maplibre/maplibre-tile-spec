@@ -50,6 +50,34 @@ pub fn decode_geometry_types(
     Ok(vector_types)
 }
 
+/// Reject a v1 feature whose geometry type needs a length stream the column does not have.
+/// A multi geometry of length 0 reaches no stream below its geometry length.
+fn check_v1_topology(
+    types: &[GeometryType],
+    geometries: Option<&[u32]>,
+    parts: bool,
+    rings: bool,
+) -> MltResult<()> {
+    let mut lengths = geometries.unwrap_or_default().iter();
+    for (index, &geometry_type) in types.iter().enumerate() {
+        if geometry_type.is_multi() {
+            if geometries.is_none() {
+                return Err(MltError::NoGeometryOffsets(index, geometry_type));
+            }
+            if lengths.next() == Some(&0) {
+                continue;
+            }
+        }
+        if (geometry_type.is_linestring() || geometry_type.is_polygon()) && !parts {
+            return Err(MltError::NoPartOffsets(index, geometry_type));
+        }
+        if geometry_type.is_polygon() && !rings {
+            return Err(MltError::NoRingOffsets(index, geometry_type));
+        }
+    }
+    Ok(())
+}
+
 /// Turn one triangle count per polygon feature into offsets, starting at `0`.
 fn decode_triangle_offsets(lengths: &[u32], dec: &mut Decoder) -> MltResult<Vec<u32>> {
     let alloc_size = lengths.len().checked_add(1).or_overflow()?;
@@ -336,6 +364,14 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             ))?,
         };
 
+        if index_base == IndexBase::Feature {
+            check_v1_topology(
+                &vector_types,
+                geometry_offsets.as_deref(),
+                part_offsets.is_some(),
+                ring_offsets.is_some(),
+            )?;
+        }
         if triangles.is_some() != index_buffer.is_some() {
             return Err(MltError::UnpairedTriangleStreams);
         }

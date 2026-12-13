@@ -171,6 +171,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/layer_trailing_bytes.mlt` | 25 | A `00` byte after the last column, inside the layer `size` |
 | `0x01/length_prefix_sum_wraps.mlt` | 45 | `LineString` lengths 4,294,967,295 and 7, with a `u32` running sum that wraps to 6 |
 | `0x01/linestring_vertex_count_overflow.mlt` | 32 | A `LineString` of 30,000,000 vertices in a tile of 1 vertex |
+| `0x01/linestring_without_parts_stream.mlt` | 28 | A `LineString` feature without a `Length/Parts` stream |
 | `0x01/logical_combination_invalid.mlt` | 40 | An integer stream of logical `Morton` + `None` |
 | `0x01/long_id_varint_too_long.mlt` | 40 | An 11-byte `LongId` varint |
 | `0x01/long_id_varint_truncated.mlt` | 32 | A `LongId` stream of 1 varint in 3 bytes that all continue |
@@ -181,8 +182,10 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/morton_stream_not_morton_delta.mlt` | 79 | A `Data/Morton` vertex dictionary of `ComponentwiseDelta` vertices |
 | `0x01/multiline_part_lengths_unread.mlt` | 49 | 3 part lengths for 1 `MultiLineString` of 2 lines |
 | `0x01/multipoint_point_count_overflow.mlt` | 37 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
+| `0x01/multipoint_without_geometries_stream.mlt` | 28 | A `MultiPoint` feature without a `Length/Geometries` stream |
 | `0x01/multipolygon_polygon_count_overflow.mlt` | 87 | A `MultiPolygon` of 2,147,483,646 polygons in a tile of 4 polygons |
 | `0x01/multipolygon_ring_lengths_unread.mlt` | 57 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
+| `0x01/multipolygon_without_rings_stream.mlt` | 47 | A `MultiPolygon` feature without a `Length/Rings` stream |
 | `0x01/no_geometry_column.mlt` | 11 | A layer of 0 columns, without a geometry column |
 | `0x01/parts_stream_too_short.mlt` | 40 | 2 `LineString` features with 1 `Length/Parts` value |
 | `0x01/physical_code_11.mlt` | 24 | A vertex stream of physical technique `0b11`, unassigned in v1 |
@@ -191,6 +194,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/point_vertex_unreferenced.mlt` | 26 | 1 `Point` feature with 2 vertices |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
 | `0x01/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
+| `0x01/polygon_without_rings_stream.mlt` | 39 | A `Polygon` feature with a `Length/Parts` stream and no `Length/Rings` stream |
+| `0x01/polygon_without_topology_streams.mlt` | 28 | A `Polygon` feature without `Length/Parts` and `Length/Rings` streams |
 | `0x01/present_count_mismatch_features.mlt` | 40 | A present stream of 2 bits in a layer of 1 feature |
 | `0x01/present_stream_missing.mlt` | 34 | A nullable `OptI32` column without a `Present` stream |
 | `0x01/present_stream_on_non_nullable.mlt` | 40 | A `Present` stream on a non-nullable `I32` column |
@@ -225,6 +230,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/string_lengths_exceed_data.mlt` | 234 | 6 strings of 265 bytes in all in 169 bytes of string data |
 | `0x01/string_stream_count_unsupported.mlt` | 59 | A string column of 1 stream besides `Present`: lengths without string data |
 | `0x01/string_stream_type_wrong.mlt` | 234 | A plain string column with a `Length/Dictionary` stream |
+| `0x01/tessellated_polygon_without_outlines.mlt` | 40 | A tessellated `Polygon` without `Length/Parts` or `Length/Rings` streams |
 | `0x01/tessellation_index_count_not_3x_triangles.mlt` | 50 | 2 triangles with 3 triangle indices |
 | `0x01/tessellation_index_past_feature_vertices.mlt` | 50 | A triangle through vertex 9 of a polygon of 3 vertices |
 | `0x01/tessellation_index_without_triangles.mlt` | 45 | An `Offset/Index` stream without a `Length/Triangles` stream |

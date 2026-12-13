@@ -195,6 +195,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/linestring_vertex_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 30000000, but the layer holds 1 vertices");
         }
+        "0x01/linestring_without_parts_stream" => {
+            assert_snapshot!(err, @"geometry[0]: LineString requires part_offsets");
+        }
         "0x01/logical_combination_invalid" => {
             assert_snapshot!(err, @"invalid combination of logical encodings: Morton + None");
         }
@@ -225,9 +228,15 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/multipoint_point_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
         }
+        "0x01/multipoint_without_geometries_stream" => {
+            assert_snapshot!(err, @"geometry[0]: MultiPoint requires geometry_offsets");
+        }
         "0x01/multipolygon_polygon_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/multipolygon_ring_lengths_unread" => {
             assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
+        }
+        "0x01/multipolygon_without_rings_stream" => {
+            assert_snapshot!(err, @"geometry[0]: MultiPolygon requires ring_offsets");
         }
         "0x01/no_geometry_column" => {
             assert_snapshot!(err, @"missing geometry column in feature table");
@@ -247,6 +256,12 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/polygon_ring_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
+        "0x01/polygon_without_rings_stream" => {
+            assert_snapshot!(err, @"geometry[0]: Polygon requires ring_offsets");
+        }
+        "0x01/polygon_without_topology_streams" => {
+            assert_snapshot!(err, @"geometry[0]: Polygon requires part_offsets");
+        }
         "0x01/present_count_mismatch_features" => {
             assert_snapshot!(err, @"column val holds 2 values, but the layer has 1 features");
         }
@@ -346,6 +361,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/string_stream_type_wrong" => {
             assert_snapshot!(err, @"unexpected stream type Length(Dictionary), expected StreamType::Length(LengthType::VarBinary) for lengths");
+        }
+        "0x01/tessellated_polygon_without_outlines" => {
+            assert_snapshot!(err, @"geometry[0]: Polygon requires part_offsets");
         }
         "0x01/tessellation_index_count_not_3x_triangles" => {
             assert_snapshot!(err, @"2 triangles need 6 indices, but the index stream holds 3");

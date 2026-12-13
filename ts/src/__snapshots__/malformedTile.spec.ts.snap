@@ -66,6 +66,8 @@ exports[`malformed tiles > rejects length_prefix_sum_wraps.mlt 1`] = `[Error: In
 
 exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[Error: Invalid geometry: 60000000 vertex coordinates needed from index 0, but there are only 2]`;
 
+exports[`malformed tiles > rejects linestring_without_parts_stream.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
+
 exports[`malformed tiles > rejects long_id_varint_too_long.mlt 1`] = `[Error: Varint too long]`;
 
 exports[`malformed tiles > rejects long_id_varint_truncated.mlt 1`] = `[Error: FastPFOR decode: 0 words cannot hold 1 values (at most 1024 per word)]`;
@@ -75,6 +77,10 @@ exports[`malformed tiles > rejects morton_delta_on_plain_vertex_stream.mlt 1`] =
 exports[`malformed tiles > rejects morton_dictionary_without_offsets.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 16, but there are only 16]`;
 
 exports[`malformed tiles > rejects multipoint_point_count_overflow.mlt 1`] = `[Error: Invalid geometry: 8589934590 vertex coordinates needed from index 0, but there are only 6]`;
+
+exports[`malformed tiles > rejects multipoint_without_geometries_stream.mlt 1`] = `[Error: Invalid geometry: the geometry offsets have no entry 1]`;
+
+exports[`malformed tiles > rejects multipolygon_without_rings_stream.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 1]`;
 
 exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
 
@@ -87,6 +93,10 @@ exports[`malformed tiles > rejects point_feature_count_overflow.mlt 1`] = `[Erro
 exports[`malformed tiles > rejects polygon_ring_count_overflow.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 2]`;
 
 exports[`malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: Invalid geometry: a polygon has no rings]`;
+
+exports[`malformed tiles > rejects polygon_without_rings_stream.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 1]`;
+
+exports[`malformed tiles > rejects polygon_without_topology_streams.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
 
 exports[`malformed tiles > rejects raw_int_stream_shorter_than_count.mlt 1`] = `[RangeError: Offset is outside the bounds of the DataView]`;
 
@@ -117,6 +127,8 @@ exports[`malformed tiles > rejects string_dictionary_lengths_varbinary.mlt 1`] =
 exports[`malformed tiles > rejects string_dictionary_without_offsets.mlt 1`] = `[Error: Incomplete dictionary string column "val"]`;
 
 exports[`malformed tiles > rejects string_fsst_without_dictionary.mlt 1`] = `[Error: Incomplete FSST dictionary string column "val"]`;
+
+exports[`malformed tiles > rejects tessellated_polygon_without_outlines.mlt 1`] = `[Error: Cannot convert GpuVector to coordinates without topology information]`;
 
 exports[`malformed tiles > rejects types_stream_holds_mesh.mlt 1`] = `[Error: The specified geometry type (6) is currently not supported.]`;
 

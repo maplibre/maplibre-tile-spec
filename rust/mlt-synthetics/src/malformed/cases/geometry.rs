@@ -369,5 +369,49 @@ pub fn cases() -> Vec<Case> {
             "layer[0]/column[0]/stream[3]/data",
             &[0x01, 0x02, 0x00, 0x01, 0x02, 0x00],
         ),
+        Case::new(
+            "0x01/linestring_without_parts_stream",
+            "0x01/line",
+            "A `LineString` feature without a `Length/Parts` stream",
+        )
+        .set_varint("layer[0]/column[0]/stream_count", 2)
+        .delete("layer[0]/column[0]/stream[0]"),
+        Case::new(
+            "0x01/polygon_without_rings_stream",
+            "0x01/poly_hole",
+            "A `Polygon` feature with a `Length/Parts` stream and no `Length/Rings` stream",
+        )
+        .set_varint("layer[0]/column[0]/stream_count", 3)
+        .delete("layer[0]/column[0]/stream[1]"),
+        Case::new(
+            "0x01/polygon_without_topology_streams",
+            "0x01/poly",
+            "A `Polygon` feature without `Length/Parts` and `Length/Rings` streams",
+        )
+        .set_varint("layer[0]/column[0]/stream_count", 2)
+        .delete("layer[0]/column[0]/stream[0]")
+        .delete("layer[0]/column[0]/stream[1]"),
+        Case::new(
+            "0x01/multipolygon_without_rings_stream",
+            "0x01/poly_multi",
+            "A `MultiPolygon` feature without a `Length/Rings` stream",
+        )
+        .set_varint("layer[0]/column[0]/stream_count", 4)
+        .delete("layer[0]/column[0]/stream[2]"),
+        Case::new(
+            "0x01/multipoint_without_geometries_stream",
+            "0x01/multipoint",
+            "A `MultiPoint` feature without a `Length/Geometries` stream",
+        )
+        .set_varint("layer[0]/column[0]/stream_count", 2)
+        .delete("layer[0]/column[0]/stream[0]"),
+        Case::new(
+            "0x01/tessellated_polygon_without_outlines",
+            "0x01/poly_tes",
+            "A tessellated `Polygon` without `Length/Parts` or `Length/Rings` streams",
+        )
+        .set_varint("layer[0]/column[0]/stream_count", 4)
+        .delete("layer[0]/column[0]/stream[0]")
+        .delete("layer[0]/column[0]/stream[1]"),
     ]
 }
