@@ -153,6 +153,12 @@ pub fn cases() -> Vec<Case> {
             "An integer stream of logical code 6, unassigned for integers",
         )
         .set_encoding("layer[0]/column[0]/data", 0x68),
+        Case::new(
+            "0x01/layer_trailing_bytes",
+            "0x01/point",
+            "A `00` byte after the last column, inside the layer `size`",
+        )
+        .insert_after("layer[0]/column[0]", &[0]),
     ];
     cases.extend(framing::cases());
     cases.extend(codecs::cases());

@@ -164,6 +164,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/layer_name_invalid_utf8.mlt` | 24 | A layer name with a `0xFF` byte |
 | `0x01/layer_name_length_past_end.mlt` | 24 | A layer name of 127 bytes in a 23-byte layer |
 | `0x01/layer_size_past_tile_end.mlt` | 23 | A layer `size` 1 byte past the end of the tile |
+| `0x01/layer_trailing_bytes.mlt` | 25 | A `00` byte after the last column, inside the layer `size` |
 | `0x01/length_prefix_sum_wraps.mlt` | 45 | `LineString` lengths 4,294,967,295 and 7, with a `u32` running sum that wraps to 6 |
 | `0x01/linestring_vertex_count_overflow.mlt` | 32 | A `LineString` of 30,000,000 vertices in a tile of 1 vertex |
 | `0x01/logical_combination_invalid.mlt` | 40 | An integer stream of logical `Morton` + `None` |

@@ -176,6 +176,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/layer_size_past_tile_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 22 bytes)");
         }
+        "0x01/layer_trailing_bytes" => {
+            assert_snapshot!(err, @"found 1 bytes after the expected end of layer");
+        }
         "0x01/length_prefix_sum_wraps" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/linestring_vertex_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 30000000, but the layer holds 1 vertices");

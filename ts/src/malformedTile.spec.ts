@@ -33,6 +33,7 @@ const KNOWN_ACCEPTED = new Set([
     "int_stream_morton.mlt",
     "layer_body_truncated.mlt",
     "layer_name_invalid_utf8.mlt",
+    "layer_trailing_bytes.mlt",
     "logical_combination_invalid.mlt",
     "morton_bits_above_16.mlt",
     "morton_stream_not_morton_delta.mlt",
