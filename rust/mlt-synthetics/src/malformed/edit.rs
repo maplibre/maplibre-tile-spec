@@ -25,6 +25,7 @@ struct Edit {
 #[derive(Debug, Clone)]
 enum Op {
     Replace(Vec<u8>),
+    ReplaceAt(usize, Vec<u8>),
     Varint(u64),
     Bits { mask: u8, value: u8 },
     Encoding(u8),
@@ -42,6 +43,11 @@ pub trait Editor: Sized {
     /// Replace the region's bytes.
     fn set_bytes(self, path: &'static str, bytes: &[u8]) -> Self {
         push(self, path, Op::Replace(bytes.to_vec()))
+    }
+
+    /// Replace bytes inside the region, starting `offset` bytes into it.
+    fn set_bytes_at(self, path: &'static str, offset: usize, bytes: &[u8]) -> Self {
+        push(self, path, Op::ReplaceAt(offset, bytes.to_vec()))
     }
 
     /// Replace a one-byte region.
@@ -224,6 +230,18 @@ fn splice(regions: &[Region], tile: &[u8], edit: &Edit) -> Result<Splice, EditEr
     };
     Ok(match &edit.op {
         Op::Replace(bytes) => in_place(bytes.clone()),
+        Op::ReplaceAt(offset, bytes) => {
+            let len = offset + bytes.len();
+            if len > anchor.len() {
+                return Err(EditError::TooShort { path, len });
+            }
+            Splice {
+                at: anchor.start + offset,
+                remove: bytes.len(),
+                insert: bytes.clone(),
+                anchor: anchor.clone(),
+            }
+        }
         Op::Varint(value) => in_place(varint(*value)),
         Op::Bits { mask, value } => {
             let [byte] = tile[anchor.clone()] else {
@@ -447,6 +465,28 @@ mod tests {
         assert_eq!(
             fixed(POINT_V1, &Edits::default().set_bytes("layer[0]/name", &[0])),
             "110100400104023002010100134202021a54"
+        );
+    }
+
+    #[test]
+    fn set_bytes_at_replaces_inside_the_region() {
+        assert_eq!(
+            fixed(
+                ID_V2,
+                &Edits::default().set_bytes_at("layer[0]/name", 2, &[0x41, 0x42])
+            ),
+            "1602066c4142657231100100100400542a290100080164"
+        );
+    }
+
+    #[test]
+    fn set_bytes_at_past_the_region_end_is_an_error() {
+        assert_eq!(
+            run(
+                ID_V2,
+                &Edits::default().set_bytes_at("layer[0]/name", 6, &[0, 0])
+            ),
+            Err("layer[0]/name is shorter than 8 bytes".to_string())
         );
     }
 
