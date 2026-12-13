@@ -323,7 +323,7 @@ MLT uses a **length-based** encoding for geometry topology rather than explicit 
 
 #### Conceptual Hierarchy
 
-Each length counts entries of the level below it: geometries count parts, parts count rings, and rings count vertices.
+Each length counts entries of the level below it: geometries count parts, parts count rings, and rings count vertices. The lengths of each level MUST sum to exactly the entries of the level below, so a length, vertex offset or vertex that no geometry reaches MUST be rejected.
 
 A `Polygon` with a hole, then a `MultiPolygon` of a polygon with a hole and a triangle, from `mix_2_polyh_mpoly`.
 
@@ -447,7 +447,7 @@ Pre-tessellated polygons include additional streams for direct GPU rendering:
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x01%2Fmix_2_poly_mpoly_tes.mlt&at=stream%5B3%5D>) - the triangles and vertices drawn below.
 
 - **Triangles** (`LENGTH/TRIANGLES`) hold one triangle count per polygon feature.
-- **The index buffer** (`OFFSET/INDEX`) holds three vertex indices per triangle.
+- **The index buffer** (`OFFSET/INDEX`) holds three vertex indices per triangle, and any other number MUST be rejected.
 
 Each index counts from the first vertex of its own feature.
 

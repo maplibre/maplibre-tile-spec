@@ -1357,13 +1357,13 @@ It is described by <a href="https://arxiv.org/pdf/1209.2137.pdf">Lemire and Boyt
 </tbody>
 </table>
 <p>The payload consists of whole 32-bit words, whatever the width of the values:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>payload := [u32 block_values]          values in whole blocks, a multiple of 128
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>payload := [u32 block_values]          values in whole blocks, a multiple of the block size
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>           [page; ceil(block_values / 65536)]
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>           [u8 tail[...]]              the remaining values, variable-byte encoded
 </span></code></pre></div>
-<p><code>block_values</code> is the value count rounded down to a multiple of <code>128</code>.
-The values after the last whole block, at most <code>127</code>, are the <a href="#fastpfor-tail">tail</a>.
-A stream of fewer than <code>128</code> values has <code>block_values = 0</code>, no page, and only a tail.
+<p><code>block_values</code> is the value count rounded down to a multiple of the block size.
+The values after the last whole block, fewer than one block, are the <a href="#fastpfor-tail">tail</a>.
+A stream of fewer values than one block has <code>block_values = 0</code>, no page, and only a tail.
 A stream of zero values has an empty payload.
 A payload whose length is not a multiple of 4 MUST be rejected.</p>
 <p><svg class="mlt-diagram" viewBox="0 0 710 190" role="img" aria-label="A FastPFOR payload is a block_values word, pages and a tail. A page is a meta_offset, the packed blocks, meta_size, the block metadata, a bitmap and the exception arrays. The block metadata is a width and an exception count per block, then max_width and positions when there are exceptions" xmlns="http://www.w3.org/2000/svg">
@@ -1404,11 +1404,11 @@ A payload whose length is not a multiple of 4 MUST be rejected.</p>
 <text class="muted small" x="178" y="174">only with exceptions</text>
 </svg></p>
 <h4 id="pages">Pages<a class="headerlink" href="#pages" title="Link to this section">&para;</a></h4>
-<p>A page holds up to <code>65536</code> values, which is <code>512</code> blocks.
+<p>A page holds up to <code>65536</code> values, which is <code>512</code> v2 blocks or <code>256</code> v1 blocks.
 Every page but the last is full.
 Exceptions are collected per page, so that the blocks of a page share one set of exception arrays.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>page := [u32 meta_offset]              words from this word to meta_size, 1 + the packed words
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>        [packed block; blocks]         4 * width words each
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>        [packed block; blocks]         block size * width / 32 words each
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>        [u32 meta_size]                bytes of block metadata
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>        [u8 meta[meta_size]]           zero-padded to whole words
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>        [bitmap]                       1 word for u32 values, 2 words for u64, low word first
@@ -1416,23 +1416,25 @@ Exceptions are collected per page, so that the blocks of a page share one set of
 </span></code></pre></div>
 <p>The metadata is one entry per block, in block order:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>block_meta := [u8 width]               0-32 for u32, 0-64 for u64
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>              [u8 exceptions]          0-127
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>              [u8 exceptions]          fewer than the block size
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>              if exceptions &gt; 0:
 </span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>                [u8 max_width]         bit width of the widest value in the block
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>                [u8 position; exceptions]
 </span></code></pre></div>
 <p><code>width</code> is the bit width the block is packed at.
 A value that needs more is an <strong>exception</strong>: its low <code>width</code> bits stay in the block, and its high bits go to an exception array.
-<code>position</code> is the index of the exception in the block, <code>0</code> to <code>127</code>, and encoders write the positions in ascending order.</p>
+<code>position</code> is the index of the exception in the block, below the block size, and encoders write the positions in ascending order.
+A v1 <code>position</code> byte cannot reach <code>256</code>.</p>
 <p>An exception array can exist for each width <code>k</code> from <code>2</code> to the value width, and bit <code>k - 1</code> of the bitmap says whether it does.
 Array <code>k</code> holds the high bits of every exception in the page with <code>max_width - width = k</code>, in block order and then position order.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>exception_array := [u32 count]
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>                   [count values at k bits each]
 </span></code></pre></div>
-<p>The values of an array are packed in groups of 128 <a href="#fastpfor-packing">interleaved</a>, then the rest in groups of 32 <a href="#fastpfor-packing">sequentially</a>.
+<p>In v2 the values of an array are packed in groups of 128 <a href="#fastpfor-packing">interleaved</a>, then the rest in groups of 32 <a href="#fastpfor-packing">sequentially</a>.
+In v1 they are all packed in groups of 32 sequentially.
 The last 32-value group is padded with zero values, and the words the padding alone would fill are not written, so the remainder takes <code>ceil(remainder * k / 32)</code> words.
 Arrays follow in ascending <code>k</code>.</p>
-<p>A block is decoded by unpacking its <code>128</code> values at <code>width</code> bits, then patching its exceptions:</p>
+<p>A block is decoded by unpacking its values at <code>width</code> bits, then patching its exceptions:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>index = max_width - width
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>for each position p:
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    index == 1:  value[p] |= 1 &lt;&lt; width
@@ -1445,9 +1447,10 @@ Every array has its own read position, which starts at its first value on each p
 <ul>
 <li>a <code>width</code> or <code>max_width</code> above the value width,</li>
 <li>a <code>max_width</code> that is not above <code>width</code> where there are exceptions,</li>
-<li>a <code>position</code> of <code>128</code> or more,</li>
+<li>a <code>position</code> at or past the block size,</li>
 <li>an exception without a value left in its array,</li>
 <li>an array with more than <code>65536</code> values,</li>
+<li>packed words after the last block of a page, before its <code>meta_size</code>,</li>
 <li>and a payload that ends inside a page.</li>
 </ul>
 <h4 id="fastpfor-packing">Packing<a class="headerlink" href="#fastpfor-packing" title="Link to this section">&para;</a></h4>
@@ -1620,11 +1623,11 @@ A decoder reads until the payload ends, and the number of values it read MUST be
 <h4 id="choosing-the-width">Choosing the width<a class="headerlink" href="#choosing-the-width" title="Link to this section">&para;</a></h4>
 <p>The width is the encoder's choice, and any width that decodes to the values is valid.
 The reference encoder counts the values of a block by bit length and tries each <code>width</code> below the widest value's <code>max_width</code>.
-With <code>e</code> values wider than <code>width</code>, it costs</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>128 * width + e * 8 + e * (max_width - width) + 8        bits
+With <code>e</code> values wider than <code>width</code> and a block size <code>B</code>, it costs</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>B * width + e * 8 + e * (max_width - width) + 8        bits
 </span></code></pre></div>
 <p>for the packed block, the position bytes, the exception bits and the <code>max_width</code> byte.
-It picks the cheapest, and <code>max_width</code> itself when no smaller width beats <code>128 * max_width</code>.
+It picks the cheapest, and <code>max_width</code> itself when no smaller width beats <code>B * max_width</code>.
 It never picks a <code>width</code> that makes every value an exception.</p>
 <h4 id="example">Example<a class="headerlink" href="#example" title="Link to this section">&para;</a></h4>
 <p>Take 130 <code>u32</code> values, <code>i mod 8</code> for <code>i</code> from <code>0</code>, except <code>300</code> at <code>5</code>, <code>20</code> at <code>77</code>, <code>5</code> at <code>128</code> and <code>200</code> at <code>129</code>.
