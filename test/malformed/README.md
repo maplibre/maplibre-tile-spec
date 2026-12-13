@@ -155,6 +155,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/fsst_too_many_symbols.mlt` | 475 | An FSST symbol table of 256 symbols |
 | `0x01/geometries_stream_too_short.mlt` | 82 | 2 `MultiPolygon` features with 1 `Length/Geometries` value |
 | `0x01/geometry_duplicate_stream.mlt` | 38 | A geometry column of 4 streams with the `Length/Parts` stream twice |
+| `0x01/geometry_lengths_unread.mlt` | 48 | 2 geometry lengths for 1 `MultiLineString` |
 | `0x01/geometry_stream_count_past_end.mlt` | 24 | A geometry column of 3 streams and only 2 in the tile |
 | `0x01/geometry_type_unassigned.mlt` | 24 | A feature of geometry type 9, unassigned in v1 |
 | `0x01/geometry_without_streams.mlt` | 13 | A geometry column of 0 streams, without geometry types or vertices |
@@ -177,17 +178,22 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/morton_dictionary_without_offsets.mlt` | 55 | A Morton vertex dictionary without an `Offset/Vertex` stream |
 | `0x01/morton_shift_overflow.mlt` | 59 | A Morton vertex dictionary of `shift` 2,147,483,648 |
 | `0x01/morton_stream_not_morton_delta.mlt` | 79 | A `Data/Morton` vertex dictionary of `ComponentwiseDelta` vertices |
+| `0x01/multiline_part_lengths_unread.mlt` | 49 | 3 part lengths for 1 `MultiLineString` of 2 lines |
 | `0x01/multipoint_point_count_overflow.mlt` | 37 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x01/multipolygon_polygon_count_overflow.mlt` | 87 | A `MultiPolygon` of 2,147,483,646 polygons in a tile of 4 polygons |
+| `0x01/multipolygon_ring_lengths_unread.mlt` | 57 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
 | `0x01/no_geometry_column.mlt` | 11 | A layer of 0 columns, without a geometry column |
 | `0x01/parts_stream_too_short.mlt` | 40 | 2 `LineString` features with 1 `Length/Parts` value |
 | `0x01/physical_code_11.mlt` | 24 | A vertex stream of physical technique `0b11`, unassigned in v1 |
 | `0x01/point_feature_count_overflow.mlt` | 33 | An RLE geometry-type run of 60,000,000 `Point` features in a tile of 1 vertex |
+| `0x01/point_vertex_offset_unreferenced.mlt` | 67 | 16 `Point` features with 17 vertex offsets |
+| `0x01/point_vertex_unreferenced.mlt` | 26 | 1 `Point` feature with 2 vertices |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
 | `0x01/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
 | `0x01/present_stream_missing.mlt` | 34 | A nullable `OptI32` column without a `Present` stream |
 | `0x01/present_stream_on_non_nullable.mlt` | 40 | A `Present` stream on a non-nullable `I32` column |
 | `0x01/raw_int_stream_shorter_than_count.mlt` | 40 | A raw `u32` stream of 1 value in 1 byte |
+| `0x01/ring_lengths_unread.mlt` | 39 | 2 ring lengths for 1 `Polygon` of 1 ring |
 | `0x01/ring_lengths_without_part_lengths.mlt` | 42 | A `MultiPoint` of 4,294,967,295 points with `Length/Rings` and no `Length/Parts` |
 | `0x01/ring_vertex_count_past_end.mlt` | 47 | 2 rings of 4 vertices in a tile of 6 vertices |
 | `0x01/rings_stream_too_short.mlt` | 79 | Polygons of 6 rings in all with 2 `Length/Rings` values |

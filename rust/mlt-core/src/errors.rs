@@ -511,6 +511,10 @@ pub enum MltError {
     },
     #[error("the geometry offsets end at vertex {end}, but the layer holds {count} vertices")]
     OffsetsPastVertices { end: usize, count: usize },
+    #[error(
+        "{features} features without offsets or triangles need {features} vertices, but the layer holds {count}"
+    )]
+    PointVertexCount { features: usize, count: usize },
     #[error("a length stream holds {len} lengths, but the geometry reads {used} of them")]
     LengthsNotConsumed { used: usize, len: usize },
     #[error("{triangles} triangles need {} indices, but the index stream holds {indices}", u64::from(*.triangles) * 3)]

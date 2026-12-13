@@ -467,13 +467,24 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
         let deepest = [&ring_offsets, &part_offsets, &geometry_offsets]
             .into_iter()
             .find_map(|level| level.as_deref());
-        if let Some(&end) = deepest.and_then(<[u32]>::last)
-            && end.into_usize() != vertex_count
-        {
-            return Err(MltError::OffsetsPastVertices {
-                end: end.into_usize(),
-                count: vertex_count,
-            });
+        match deepest {
+            Some(level) => {
+                if let Some(&end) = level.last()
+                    && end.into_usize() != vertex_count
+                {
+                    return Err(MltError::OffsetsPastVertices {
+                        end: end.into_usize(),
+                        count: vertex_count,
+                    });
+                }
+            }
+            None if triangle_offsets.is_none() && vertex_count != vector_types.len() => {
+                return Err(MltError::PointVertexCount {
+                    features: vector_types.len(),
+                    count: vertex_count,
+                });
+            }
+            None => {}
         }
 
         let mut values = GeometryValues {

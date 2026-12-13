@@ -151,6 +151,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/geometry_duplicate_stream" => {
             assert_snapshot!(err, @"duplicate value found where unique required");
         }
+        "0x01/geometry_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 2 lengths, but the geometry reads 1 of them");
+        }
         "0x01/geometry_stream_count_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
@@ -161,7 +164,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"geometry requires at least 1 stream, got 0");
         }
         "0x01/geometry_without_vertex_stream" => {
-            assert_snapshot!(err, @"geometry[0]: vertex 0 out of bounds (count=0)");
+            assert_snapshot!(err, @"1 features without offsets or triangles need 1 vertices, but the layer holds 0");
         }
         "0x01/int_stream_componentwise_delta" => {
             assert_snapshot!(err, @"logical encoding ComponentwiseDelta is not one a Int stream has");
@@ -213,10 +216,16 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/morton_stream_not_morton_delta" => {
             assert_snapshot!(err, @"a Data(Morton) stream holds Vertex(ComponentwiseDelta) values, but a Morton dictionary holds MortonDelta codes");
         }
+        "0x01/multiline_part_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
+        }
         "0x01/multipoint_point_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
         }
         "0x01/multipolygon_polygon_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
+        "0x01/multipolygon_ring_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
+        }
         "0x01/no_geometry_column" => {
             assert_snapshot!(err, @"missing geometry column in feature table");
         }
@@ -226,6 +235,12 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/point_feature_count_overflow" => {
             assert_snapshot!(err, @"memory limit exceeded: limit=67108864, used=0, requested=480000000");
+        }
+        "0x01/point_vertex_offset_unreferenced" => {
+            assert_snapshot!(err, @"16 features without offsets or triangles need 16 vertices, but the layer holds 17");
+        }
+        "0x01/point_vertex_unreferenced" => {
+            assert_snapshot!(err, @"1 features without offsets or triangles need 1 vertices, but the layer holds 2");
         }
         "0x01/polygon_ring_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
@@ -237,6 +252,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/raw_int_stream_shorter_than_count" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 1");
+        }
+        "0x01/ring_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 2 lengths, but the geometry reads 1 of them");
         }
         "0x01/ring_lengths_without_part_lengths" => {
             assert_snapshot!(err, @"geometry: ring lengths without part lengths");
