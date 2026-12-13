@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RiceReader, RiceWriter } from "./rice.ts";
+import { bestRiceParameter, RiceReader, RiceWriter, riceCodewordBits } from "./rice.ts";
 
 describe("Rice codewords", () => {
     it("round-trips the bit data of the spec's example through its codewords", () => {
@@ -134,5 +134,33 @@ describe("RiceReader", () => {
         const reader = new RiceReader(Uint8Array.of(0x01, 0x00));
         reader.read(0);
         expect(() => reader.finish()).toThrow("A whole byte of Rice bit data follows the last codeword");
+    });
+});
+
+describe("riceCodewordBits", () => {
+    it("counts the quotient, the terminating one and the remainder", () => {
+        expect(riceCodewordBits(63, 2)).toBe(15 + 1 + 2);
+    });
+
+    it("counts an escape of value 0 as its width only", () => {
+        expect(riceCodewordBits(64, 2)).toBe(16 + 6);
+    });
+
+    it("counts the escape, its width and its value", () => {
+        expect(riceCodewordBits(64 + 5, 2)).toBe(16 + 6 + 3);
+    });
+});
+
+describe("bestRiceParameter", () => {
+    it("picks the parameter with the fewest bits", () => {
+        expect(bestRiceParameter([200, 10])).toBe(6);
+    });
+
+    it("picks the lowest parameter on a tie", () => {
+        expect(bestRiceParameter([1])).toBe(0);
+    });
+
+    it("picks 0 for no values", () => {
+        expect(bestRiceParameter([])).toBe(0);
     });
 });
