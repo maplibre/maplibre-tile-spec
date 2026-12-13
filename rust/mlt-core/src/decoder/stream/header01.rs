@@ -301,6 +301,17 @@ pub(crate) fn parse_stream_meta<'a>(
         }
     };
 
+    let morton_codes = matches!(
+        logical_encoding,
+        LogicalEncoding::Vertex(VertexLogical::MortonDelta(_))
+    );
+    if stream_type == StreamType::Data(DictionaryType::Morton) && !morton_codes {
+        return Err(MltError::MortonStreamNotMortonDelta(logical_encoding));
+    }
+    if stream_type != StreamType::Data(DictionaryType::Morton) && morton_codes {
+        return Err(MltError::MortonDeltaOutsideMortonStream(stream_type));
+    }
+
     // The v1 wire counts words, which a vertex stream holds in memory as vertices.
     let per_value = logical_encoding.words_per_value();
     if !num_values.is_multiple_of(per_value) {
@@ -630,7 +641,7 @@ mod tests {
         5
     ))]
     #[case::morton_delta(meta(
-        VERTEX,
+        StreamType::Data(DictionaryType::Morton),
         LogicalEncoding::Vertex(VertexLogical::MortonDelta(Morton::new(4, 0).unwrap())),
         PhysicalEncoding::VarInt,
         5

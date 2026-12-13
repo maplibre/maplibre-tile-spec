@@ -138,6 +138,25 @@ pub fn cases() -> Vec<Case> {
         )
         .set_byte("layer[0]/geometry/vertex_dict/morton_bits", 0x11),
         Case::new(
+            "0x01/morton_stream_not_morton_delta",
+            "0x01-rust/point_morton_dictionary",
+            "A `Data/Morton` vertex dictionary of `ComponentwiseDelta` vertices",
+        )
+        .set_encoding("layer[0]/column[0]/stream[1]", 0x42)
+        .delete("layer[0]/column[0]/stream[1]/bits")
+        .delete("layer[0]/column[0]/stream[1]/shift")
+        .set_varint("layer[0]/column[0]/stream[1]/num_values", 32)
+        .set_bytes("layer[0]/column[0]/stream[1]/data", &[0; 32]),
+        Case::new(
+            "0x01/morton_delta_on_plain_vertex_stream",
+            "0x01/point",
+            "Morton codes in a `Data/Vertex` vertex stream",
+        )
+        .set_encoding("layer[0]/column[0]/stream[0]", 0x86)
+        .insert_after("layer[0]/column[0]/stream[0]/byte_length", &[0x05, 0x00])
+        .set_varint("layer[0]/column[0]/stream[0]/num_values", 1)
+        .set_bytes("layer[0]/column[0]/stream[0]/data", &[0x40]),
+        Case::new(
             "0x02/front_coding_odd_length_count",
             "0x02/props_str_front_dict_np",
             "5 front-coded lengths, not a prefix and a suffix per entry",

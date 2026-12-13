@@ -34,6 +34,7 @@ const KNOWN_ACCEPTED = new Set([
     "layer_name_invalid_utf8.mlt",
     "logical_combination_invalid.mlt",
     "morton_bits_above_16.mlt",
+    "morton_stream_not_morton_delta.mlt",
     "present_stream_missing.mlt",
     "present_stream_on_non_nullable.mlt",
     "rle_run_length_overflow.mlt",

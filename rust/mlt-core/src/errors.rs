@@ -443,6 +443,12 @@ pub enum MltError {
     VertexMortonNotCompatibleWithExtent { extent: u32, required_bits: u32 },
     #[error("Morton stream uses {0} bits, but at most 16 bits are supported")]
     InvalidMortonBits(u32),
+    #[error(
+        "a Data(Morton) stream holds {0:?} values, but a Morton dictionary holds MortonDelta codes"
+    )]
+    MortonStreamNotMortonDelta(LogicalEncoding),
+    #[error("MortonDelta codes belong in a Data(Morton) stream, not {0:?}")]
+    MortonDeltaOutsideMortonStream(StreamType),
 
     // Geometry decode errors (field = variable name, geom_type for context)
     #[error("MVT error: {0}")]
