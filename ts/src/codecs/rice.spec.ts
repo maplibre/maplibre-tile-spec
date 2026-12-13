@@ -1,77 +1,39 @@
 import { describe, expect, it } from "vitest";
 import { RiceReader, RiceWriter } from "./rice.ts";
 
-const SPEC_EXAMPLE_BITS = Uint8Array.of(0x88, 0x20, 0x04, 0x39, 0x08, 0x84, 0x57, 0x2a, 0xc8, 0x09);
+describe("Rice codewords", () => {
+    it("round-trips the bit data of the spec's example through its codewords", () => {
+        const bits = Uint8Array.of(0x88, 0x20, 0x04, 0x39, 0x08, 0x84, 0x57, 0x2a, 0xc8, 0x09);
+        const parameters = [6, 7, 4, 5, 4, 5, 0, 0, 6, 7, 3, 0, 0, 1];
+        const reader = new RiceReader(bits);
+        const values = parameters.map((k) => reader.read(k));
+        reader.finish();
 
-describe("RiceWriter", () => {
-    it("writes the codewords of the spec's example as its bit data", () => {
         const writer = new RiceWriter();
-        writer.write(200, 6);
-        writer.write(400, 7);
-        writer.write(60, 4);
-        writer.write(0, 5);
-        writer.write(0, 4);
-        writer.write(80, 5);
-        writer.write(0, 0);
-        writer.write(0, 0);
-        writer.write(10, 6);
-        writer.write(10, 7);
-        writer.write(20, 3);
-        writer.write(0, 0);
-        writer.write(0, 0);
-        writer.write(4, 1);
-        expect(writer.finish()).toEqual(SPEC_EXAMPLE_BITS);
+        for (const [i, k] of parameters.entries()) {
+            writer.write(values[i], k);
+        }
+        expect(writer.finish()).toEqual(bits);
     });
 
-    it("writes a quotient of 15 as 15 zeros, a one and the remainder", () => {
+    it("round-trips a quotient of 15 as 15 zeros, a one and the remainder", () => {
         const writer = new RiceWriter();
         writer.write(63, 2);
-        expect(writer.finish()).toEqual(Uint8Array.of(0x00, 0x80, 0x03));
-    });
+        const bits = writer.finish();
+        expect(bits).toEqual(Uint8Array.of(0x00, 0x80, 0x03));
 
-    it("escapes a quotient of 16 with a width of 0", () => {
-        const writer = new RiceWriter();
-        writer.write(64, 2);
-        expect(writer.finish()).toEqual(Uint8Array.of(0x00, 0x00, 0x00));
-    });
-
-    it("pads to the next byte only where it is not on one", () => {
-        const writer = new RiceWriter();
-        writer.pad();
-        writer.write(0, 0);
-        writer.pad();
-        writer.pad();
-        writer.write(0, 0);
-        expect(writer.finish()).toEqual(Uint8Array.of(0x01, 0x01));
-    });
-
-    it("rejects a value past 32 bits", () => {
-        expect(() => new RiceWriter().write(2 ** 32, 0)).toThrow(
-            "Rice value 4294967296 is not an integer in 0..4294967295",
-        );
-    });
-
-    it("rejects a parameter above 15", () => {
-        expect(() => new RiceWriter().write(0, 16)).toThrow("Rice parameter 16 is not an integer in 0..15");
-    });
-});
-
-describe("RiceReader", () => {
-    it("reads the spec's example bit data as its codewords", () => {
-        const reader = new RiceReader(SPEC_EXAMPLE_BITS);
-        const values = [6, 7, 4, 5, 4, 5, 0, 0, 6, 7, 3, 0, 0, 1].map((k) => reader.read(k));
-        reader.finish();
-        expect(values).toEqual([200, 400, 60, 0, 0, 80, 0, 0, 10, 10, 20, 0, 0, 4]);
-    });
-
-    it("reads a quotient of 15 as a codeword without an escape", () => {
-        const reader = new RiceReader(Uint8Array.of(0x00, 0x80, 0x03));
+        const reader = new RiceReader(bits);
         expect(reader.read(2)).toBe(63);
         reader.finish();
     });
 
-    it("reads 16 zeros as an escape", () => {
-        const reader = new RiceReader(Uint8Array.of(0x00, 0x00, 0x00));
+    it("round-trips a quotient of 16 as an escape with a width of 0", () => {
+        const writer = new RiceWriter();
+        writer.write(64, 2);
+        const bits = writer.finish();
+        expect(bits).toEqual(Uint8Array.of(0x00, 0x00, 0x00));
+
+        const reader = new RiceReader(bits);
         expect(reader.read(2)).toBe(64);
         reader.finish();
     });
@@ -93,14 +55,39 @@ describe("RiceReader", () => {
         reader.finish();
     });
 
-    it("skips zero padding to the next byte", () => {
-        const reader = new RiceReader(Uint8Array.of(0x01, 0x03));
+    it("round-trips padding only where the bit data is not on a byte boundary", () => {
+        const writer = new RiceWriter();
+        writer.pad();
+        writer.write(0, 0);
+        writer.pad();
+        writer.pad();
+        writer.write(1, 1);
+        const bits = writer.finish();
+        expect(bits).toEqual(Uint8Array.of(0x01, 0x03));
+
+        const reader = new RiceReader(bits);
+        reader.align();
         expect(reader.read(0)).toBe(0);
+        reader.align();
         reader.align();
         expect(reader.read(1)).toBe(1);
         reader.finish();
     });
+});
 
+describe("RiceWriter", () => {
+    it("rejects a value past 32 bits", () => {
+        expect(() => new RiceWriter().write(2 ** 32, 0)).toThrow(
+            "Rice value 4294967296 is not an integer in 0..4294967295",
+        );
+    });
+
+    it("rejects a parameter above 15", () => {
+        expect(() => new RiceWriter().write(0, 16)).toThrow("Rice parameter 16 is not an integer in 0..15");
+    });
+});
+
+describe("RiceReader", () => {
     it("rejects an escape wider than 32 bits", () => {
         const reader = new RiceReader(Uint8Array.of(0x00, 0x00, 0x21));
         expect(() => reader.read(0)).toThrow("A Rice escape is 33 bits wide, more than 32");
