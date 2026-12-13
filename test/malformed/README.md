@@ -195,10 +195,12 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/rle_runs_sum_mismatch.mlt` | 42 | An RLE id stream of `num_rle_values` 4 with one run of 5 |
 | `0x01/second_layer_size_past_end.mlt` | 32 | A second frame of `size` 2 with only its tag byte left |
 | `0x01/shared_dict_child_count_overflow.mlt` | 146 | A shared dictionary of 2,147,483,647 children and only 1 in the tile |
+| `0x01/shared_dict_child_not_string.mlt` | 104 | A shared dictionary child of type `OptI32` |
 | `0x01/shared_dict_child_stream_count_wrong.mlt` | 104 | A nullable shared dictionary child of 3 streams and only 2 in the tile |
 | `0x01/shared_dict_child_type_unassigned.mlt` | 104 | A shared dictionary child of type code 5, unassigned in v1 |
 | `0x01/shared_dict_code_past_end.mlt` | 104 | Shared dictionary code 1 into a dictionary of 1 entry |
 | `0x01/shared_dict_fsst_without_symbol_lengths.mlt` | 96 | An FSST shared dictionary without a `Length/Symbol` stream |
+| `0x01/shared_dict_nesting_too_deep.mlt` | 3101 | Shared dictionary children nested 1,000 levels deep |
 | `0x01/shared_dict_stream_count_wrong.mlt` | 104 | A shared dictionary of 8 streams and only 6 in the tile |
 | `0x01/shared_dict_without_dictionary_lengths.mlt` | 99 | A shared dictionary without a `Length/Dictionary` stream |
 | `0x01/stream_category_unassigned.mlt` | 24 | A stream of category 4, unassigned in v1 |

@@ -9,8 +9,8 @@ use crate::LazyParsed::Raw;
 use crate::MltError::{
     BufferUnderflow, DuplicateColumnName, GeometryWithoutStreams, InvalidSharedDictStreamCount,
     MissingGeometry, MissingLayerName, MultipleGeometryColumns, MultipleIdColumns,
-    SharedDictRequiresStreams, TrailingLayerData, UnexpectedStructChildCount,
-    UnsupportedStringStreamCount,
+    SharedDictChildNotString, SharedDictRequiresStreams, TrailingLayerData,
+    UnexpectedStructChildCount, UnsupportedStringStreamCount,
 };
 use crate::codecs::varint::parse_varint;
 use crate::decoder::stream::header01;
@@ -421,6 +421,9 @@ fn parse_columns_meta<'a>(
                 for _ in 0..child_column_count {
                     let child;
                     (input, child) = Column::from_bytes(input, parser)?;
+                    if !matches!(child.typ, Str | OptStr) {
+                        return Err(SharedDictChildNotString(child.typ));
+                    }
                     children.push(child);
                 }
                 typ.children = children;

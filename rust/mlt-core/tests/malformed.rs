@@ -257,6 +257,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/shared_dict_child_count_overflow" => {
             assert_snapshot!(err, @"buffer underflow: needed 2147483647 bytes, but only 112 remain");
         }
+        "0x01/shared_dict_child_not_string" => {
+            assert_snapshot!(err, @"a shared dictionary child of type OptI32 is not a string column");
+        }
         "0x01/shared_dict_child_stream_count_wrong" => {
             assert_snapshot!(err, @"struct child data streams expected exactly 1 value, got 2");
         }
@@ -268,6 +271,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/shared_dict_fsst_without_symbol_lengths" => {
             assert_snapshot!(err, @"shared dictionary requires at least 2 streams, got 3");
+        }
+        "0x01/shared_dict_nesting_too_deep" => {
+            assert_snapshot!(err, @"a shared dictionary child of type SharedDict is not a string column");
         }
         "0x01/shared_dict_stream_count_wrong" => {
             assert_snapshot!(err, @"SharedDict stream count is 8, expected 6");

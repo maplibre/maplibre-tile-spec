@@ -78,6 +78,8 @@ pub enum MltError {
     NotEncoded,
     #[error("error parsing column type: code={0}")]
     ParsingColumnType(u8),
+    #[error("a shared dictionary child of type {0:?} is not a string column")]
+    SharedDictChildNotString(crate::decoder::ColumnType),
     #[error("error parsing v2 stream encoding byte: 0x{0:02X}")]
     ParsingEncodingByte(u8),
     #[cfg(feature = "unstable-v2")]
