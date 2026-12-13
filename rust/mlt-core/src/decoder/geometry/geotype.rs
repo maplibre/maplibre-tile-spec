@@ -11,7 +11,7 @@ use crate::Decoder;
 use crate::MltError::IntegerOverflow;
 use crate::MltError::{
     GeometryIndexOutOfBounds, GeometryOutOfBounds, GeometryVertexOutOfBounds, NoGeometryOffsets,
-    NoPartOffsets, NoRingOffsets,
+    NoPartOffsets, NoRingOffsets, PolygonWithoutRings,
 };
 #[cfg(feature = "unstable-v2")]
 use crate::MltError::{ZAlreadySet, ZVertexCountMismatch};
@@ -582,7 +582,7 @@ impl GeometryValues {
                     std::mem::replace(poly, empty_polygon()).into_inner();
                 match part_rng.next() {
                     Some(idx) => closed_ring(&mut exterior.0, ring_range(r, idx)?)?,
-                    None => exterior.0.clear(),
+                    None => return Err(PolygonWithoutRings(index)),
                 }
                 refill(&mut interiors, part_rng, empty_line, |ring, idx| {
                     closed_ring(&mut ring.0, ring_range(r, idx)?)
