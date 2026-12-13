@@ -149,6 +149,10 @@ name = "layer_writer_nested"
 required-features = ["decoding", "full-encoding", "unstable-v2"]
 
 [[test]]
+name = "malformed"
+required-features = ["decoding", "unstable-v2"]
+
+[[test]]
 name = "mvt_round_trip"
 required-features = ["__private"]
 

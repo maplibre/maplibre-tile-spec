@@ -468,6 +468,8 @@ pub enum MltError {
     NoPartOffsets(usize, GeometryType),
     #[error("geometry[{0}]: {1} requires ring_offsets")]
     NoRingOffsets(usize, GeometryType),
+    #[error("geometry[{0}]: polygon has no rings")]
+    PolygonWithoutRings(usize),
     #[error("geometry[{0}]: unexpected offset combination for {1}")]
     UnexpectedOffsetCombination(usize, GeometryType),
     #[error("geometry: ring lengths without part lengths")]
