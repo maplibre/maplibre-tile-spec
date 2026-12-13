@@ -36,6 +36,20 @@ Run the existing runners from the repository root:
 | Rust | `rust/mlt-core/tests/malformed.rs` | `just rust::test-malformed` |
 | TypeScript | `ts/src/malformedTile.spec.ts`, `0x01/` only | `just ts::test` |
 
+### A tile your decoder accepts
+
+Keep the tile, and list it as a known gap of that decoder.
+Do not delete it.
+
+| Language | List | Effect |
+|----------|------|--------|
+| Rust | `KNOWN_ACCEPTED` in `rust/mlt-core/tests/malformed.rs` | asserts the tile still decodes |
+| TypeScript | `KNOWN_ACCEPTED` in `ts/src/malformedTile.spec.ts` | asserts the tile still decodes |
+| TypeScript | `KNOWN_CRASHES` in `ts/src/malformedTile.spec.ts` | skips a tile that hangs or runs out of memory |
+
+When the decoder starts rejecting a listed tile, its test fails.
+Remove the entry then, and pin the error.
+
 ## Add a tile
 
 Every tile is generated. Do not edit an `.mlt` file by hand.
@@ -82,6 +96,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
      ```
 
    - TypeScript, `0x01/` tiles only: `just ts::bless` writes the error to `ts/src/__snapshots__/malformedTile.spec.ts.snap`.
+
+   If a decoder accepts the tile, list it as a [known gap](#a-tile-your-decoder-accepts) instead.
 
 ## Tiles
 

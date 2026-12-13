@@ -5,6 +5,10 @@ import decodeTile from "./mltDecoder.ts";
 
 const MALFORMED_DIR = path.resolve(import.meta.dirname, "../../test/malformed/0x01");
 
+const KNOWN_ACCEPTED = new Set<string>();
+
+const KNOWN_CRASHES = new Set<string>();
+
 /** Decode every feature of a tile, with the same calls maplibre-gl makes. */
 function decode(file: string) {
     return decodeTile(readFileSync(path.join(MALFORMED_DIR, file))).flatMap((table) => table.getFeatures());
@@ -17,12 +21,25 @@ function decode(file: string) {
  */
 describe("malformed tiles", () => {
     const files = readdirSync(MALFORMED_DIR).filter((file) => file.endsWith(".mlt"));
+    const rejected = files.filter((file) => !KNOWN_ACCEPTED.has(file) && !KNOWN_CRASHES.has(file));
 
     it("finds the fixtures", () => {
         expect(files.length).toBeGreaterThan(0);
     });
 
-    it.each(files)("rejects %s", (file) => {
+    it("lists only existing tiles as known gaps", () => {
+        expect([...KNOWN_ACCEPTED, ...KNOWN_CRASHES].filter((file) => !files.includes(file))).toEqual([]);
+    });
+
+    it.each(rejected)("rejects %s", (file) => {
         expect(() => decode(file)).toThrowErrorMatchingSnapshot();
+    });
+
+    it.each([...KNOWN_ACCEPTED])("still accepts %s", (file) => {
+        expect(() => decode(file)).not.toThrow();
+    });
+
+    it.skip.each([...KNOWN_CRASHES])("rejects %s", (file) => {
+        decode(file);
     });
 });
