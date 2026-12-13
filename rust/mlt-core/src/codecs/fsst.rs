@@ -66,10 +66,15 @@ struct SymbolTable {
 #[cfg(feature = "decoding")]
 impl SymbolTable {
     fn new(sym_lens: &[u32], symbols: &[u8]) -> MltResult<Self> {
+        if sym_lens.len() > usize::from(ESCAPE_MARKER) {
+            return Err(MltError::MalformedFsst(
+                "the symbol table holds more than 255 symbols",
+            ));
+        }
         let mut table = Self {
             words: [[0; MAX_SYMBOL_LEN]; 256],
             lens: [0; 256],
-            count: sym_lens.len().min(usize::from(ESCAPE_MARKER)),
+            count: sym_lens.len(),
         };
         let mut rest = symbols;
         for (index, &len) in sym_lens.iter().enumerate() {
@@ -84,11 +89,9 @@ impl SymbolTable {
                     "a symbol is longer than eight bytes",
                 ));
             }
-            if index < table.count {
-                table.words[index][..len].copy_from_slice(symbol);
-                table.lens[index] =
-                    u8::try_from(len).expect("infallible: checked against MAX_SYMBOL_LEN above");
-            }
+            table.words[index][..len].copy_from_slice(symbol);
+            table.lens[index] =
+                u8::try_from(len).expect("infallible: checked against MAX_SYMBOL_LEN above");
             rest = tail;
         }
         Ok(table)
