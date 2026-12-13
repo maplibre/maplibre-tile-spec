@@ -93,10 +93,12 @@ pub struct Morton {
 
 impl Morton {
     pub fn new(bits: u32, shift: u32) -> MltResult<Self> {
-        if bits <= 16 {
-            Ok(Self { bits, shift })
-        } else {
+        if bits > 16 {
             Err(MltError::InvalidMortonBits(bits))
+        } else if i32::try_from(shift).is_err() {
+            Err(MltError::InvalidMortonShift(shift))
+        } else {
+            Ok(Self { bits, shift })
         }
     }
 }
