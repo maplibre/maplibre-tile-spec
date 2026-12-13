@@ -1,5 +1,7 @@
 //! Every malformed tile, as a synthetic base plus edits, or as raw bytes.
 
+mod framing;
+
 use hex_literal::hex;
 
 use crate::edit::{Editor, Edits};
@@ -80,7 +82,7 @@ pub fn raw_cases() -> Vec<RawCase> {
 }
 
 pub fn cases() -> Vec<Case> {
-    vec![
+    let mut cases = vec![
         Case::new("0x01/layer_name_empty", "0x01/point", "An empty layer name")
             .set_bytes("layer[0]/name", &[0]),
         Case::new(
@@ -147,5 +149,7 @@ pub fn cases() -> Vec<Case> {
             "An integer stream of logical code 6, unassigned for integers",
         )
         .set_encoding("layer[0]/column[0]/data", 0x68),
-    ]
+    ];
+    cases.extend(framing::cases());
+    cases
 }

@@ -1,10 +1,16 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`malformed tiles > rejects column_type_out_of_range.mlt 1`] = `[Error: Unsupported column type code 32. Supported: 0-3(ID), 4(GEOMETRY), 10-29(scalars), 30(STRUCT), 31(MAP)]`;
+
 exports[`malformed tiles > rejects column_type_unassigned.mlt 1`] = `[Error: Unsupported column type code 5. Supported: 0-3(ID), 4(GEOMETRY), 10-29(scalars), 30(STRUCT), 31(MAP)]`;
 
 exports[`malformed tiles > rejects f32_stream_shorter_than_count.mlt 1`] = `[RangeError: byte length of Float32Array should be a multiple of 4]`;
 
+exports[`malformed tiles > rejects frame_size_varint_truncated.mlt 1`] = `[Error: Block overruns tile: 29 > 25]`;
+
 exports[`malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: Missing layer name]`;
+
+exports[`malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
 
 exports[`malformed tiles > rejects layer_size_past_tile_end.mlt 1`] = `[Error: Block overruns tile: 24 > 23]`;
 
@@ -12,10 +18,20 @@ exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[
 
 exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
 
+exports[`malformed tiles > rejects physical_code_11.mlt 1`] = `[Error: Specified physicalLevelTechnique undefined is not supported (yet).]`;
+
 exports[`malformed tiles > rejects point_feature_count_overflow.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 2, but there are only 2]`;
 
 exports[`malformed tiles > rejects polygon_ring_count_overflow.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 2]`;
 
 exports[`malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: Invalid geometry: a polygon has no rings]`;
+
+exports[`malformed tiles > rejects raw_int_stream_shorter_than_count.mlt 1`] = `[RangeError: Offset is outside the bounds of the DataView]`;
+
+exports[`malformed tiles > rejects second_layer_size_past_end.mlt 1`] = `[Error: Block overruns tile: 33 > 32]`;
+
+exports[`malformed tiles > rejects stream_category_unassigned.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 0, but there are only 0]`;
+
+exports[`malformed tiles > rejects unknown_tag_size_past_end.mlt 1`] = `[Error: Block overruns tile: 28 > 27]`;
 
 exports[`malformed tiles > rejects vertex_encoding_unassigned.mlt 1`] = `[Error: The specified Logical level technique is not supported: undefined]`;
