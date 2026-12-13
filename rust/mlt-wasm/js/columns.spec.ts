@@ -101,7 +101,7 @@ describe("the layers option", () => {
     fixture("0x01/fpf_align_1"),
     fixture("0x02/z_point"),
     fixture("0x01/fpf_align_2"),
-    fixture("0x02/z_point"),
+    fixture("0x01/point"),
   );
   const names = (options?: { layers: string[] }) =>
     decodeTileColumns(tile, options).layers.map((layer) => layer.name);
