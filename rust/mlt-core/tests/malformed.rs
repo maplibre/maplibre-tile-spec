@@ -6,10 +6,17 @@ use test_each_file::test_each_path;
 
 test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected }
 
+const KNOWN_ACCEPTED: &[&str] = &[];
+
 fn is_rejected([path]: [&Path; 1]) {
     let data = std::fs::read(path).unwrap();
+    let name = fixture_name(path);
+    if KNOWN_ACCEPTED.contains(&name.as_str()) {
+        decode_tile(&data).unwrap();
+        return;
+    }
     let err = decode_tile(&data).unwrap_err();
-    match fixture_name(path).as_str() {
+    match name.as_str() {
         "0x01/linestring_vertex_count_overflow" => {
             assert_snapshot!(err, @"geometry[0]: vertex 1 out of bounds (count=1)");
         }
