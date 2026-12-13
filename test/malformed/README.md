@@ -120,6 +120,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/column_type_out_of_range.mlt` | 40 | A column of type code 32, unassigned in v1 |
 | `0x01/column_type_unassigned.mlt` | 40 | A column of type code 5, unassigned in v1 |
 | `0x01/data_count_mismatch_present.mlt` | 41 | 2 values for 1 present bit |
+| `0x01/duplicate_property_name.mlt` | 202 | 2 property columns named `active` |
 | `0x01/extent_zero.mlt` | 24 | A layer `extent` of 0 |
 | `0x01/f32_stream_shorter_than_count.mlt` | 42 | An `f32` stream of 1 value in 3 bytes |
 | `0x01/fastpfor_64bit_stream.mlt` | 56 | A `u64` stream with `FastPFOR` |

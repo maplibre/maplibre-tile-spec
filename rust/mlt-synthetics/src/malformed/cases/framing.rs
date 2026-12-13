@@ -435,5 +435,11 @@ pub fn cases() -> Vec<Case> {
             "A stream `byte_length` of 1 written in 2 bytes, `81 00`",
         )
         .set_bytes("layer[0]/column[0]/data/byte_length", &[0x81, 0x00]),
+        Case::new(
+            "0x01/duplicate_property_name",
+            "0x01/props_mixed",
+            "2 property columns named `active`",
+        )
+        .set_bytes("layer[0]/column_schema[3]/name", b"\x06active"),
     ]
 }
