@@ -476,6 +476,8 @@ pub enum MltError {
     RingLengthsWithoutPartLengths,
     #[error("geometry[{0}]: {1} requires outlines, which a triangles-only layer does not store")]
     NonPolygonWithoutOutlines(usize, GeometryType),
+    #[error("the geometry offsets end at vertex {end}, but the layer holds {count} vertices")]
+    OffsetsPastVertices { end: usize, count: usize },
 
     #[cfg(any(feature = "decoding", feature = "full-encoding"))]
     #[error("FastPFor error: {0}")]

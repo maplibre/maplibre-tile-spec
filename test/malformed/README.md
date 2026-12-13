@@ -170,6 +170,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/long_id_varint_truncated.mlt` | 32 | A `LongId` stream of 1 varint in 3 bytes that all continue |
 | `0x01/morton_bits_above_16.mlt` | 65 | A Morton vertex dictionary of 17 bits per coordinate |
 | `0x01/morton_dictionary_without_offsets.mlt` | 55 | A Morton vertex dictionary without an `Offset/Vertex` stream |
+| `0x01/multipoint_point_count_overflow.mlt` | 37 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x01/multipolygon_polygon_count_overflow.mlt` | 87 | A `MultiPolygon` of 2,147,483,646 polygons in a tile of 4 polygons |
 | `0x01/no_geometry_column.mlt` | 11 | A layer of 0 columns, without a geometry column |
 | `0x01/parts_stream_too_short.mlt` | 40 | 2 `LineString` features with 1 `Length/Parts` value |
@@ -304,6 +305,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/meshes_layout_with_other_uniform_type.mlt` | 43 | A uniform `Polygon` type on the `Meshes` layout |
 | `0x02/meshes_layout_with_types_stream.mlt` | 43 | A types stream on the `Meshes` layout |
 | `0x02/morton_bits_above_16.mlt` | 39 | A Morton vertex dictionary of 17 bits per coordinate |
+| `0x02/multipoint_point_count_overflow.mlt` | 31 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x02/nested_leaf_below_list_without_count.mlt` | 63 | A leaf below a list without `num_values` |
 | `0x02/nested_list_length_overflow.mlt` | 68 | A list of 4,294,967,295 elements and only 3 in the tile |
 | `0x02/nested_list_lengths_disagree.mlt` | 64 | List lengths that sum to 4 for 3 elements |

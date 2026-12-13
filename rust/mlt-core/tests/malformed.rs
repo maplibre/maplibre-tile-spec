@@ -184,7 +184,7 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/length_prefix_sum_wraps" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/linestring_vertex_count_overflow" => {
-            assert_snapshot!(err, @"geometry[0]: vertex 1 out of bounds (count=1)");
+            assert_snapshot!(err, @"the geometry offsets end at vertex 30000000, but the layer holds 1 vertices");
         }
         "0x01/logical_combination_invalid" => {
             assert_snapshot!(err, @"invalid combination of logical encodings: Morton + None");
@@ -197,6 +197,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/morton_bits_above_16" => {
             assert_snapshot!(err, @"Morton stream uses 17 bits, but at most 16 bits are supported");
+        }
+        "0x01/multipoint_point_count_overflow" => {
+            assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
         }
         "0x01/multipolygon_polygon_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/no_geometry_column" => {
@@ -221,7 +224,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"decodable stream size expected 4, got 1");
         }
         "0x01/ring_vertex_count_past_end" => {
-            assert_snapshot!(err, @"geometry[0]: vertex 6 out of bounds (count=6)");
+            assert_snapshot!(err, @"the geometry offsets end at vertex 8, but the layer holds 6 vertices");
         }
         "0x01/rings_stream_too_short" => assert_snapshot!(err, @"geometry[2]: index out of bounds"),
         "0x01/rle_run_length_overflow" => {
@@ -312,7 +315,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"dictionary index 63 out of bounds (len=16)");
         }
         "0x01/vertex_offset_stream_shorter_than_topology" => {
-            assert_snapshot!(err, @"geometry[0]: vertex 15 out of bounds (count=15)");
+            assert_snapshot!(err, @"the geometry offsets end at vertex 16, but the layer holds 15 vertices");
         }
         "0x01/vertex_stream_odd_word_count" => {
             assert_snapshot!(err, @"a vertex stream of 3 words does not hold whole vertices of 2 words");
@@ -562,6 +565,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/morton_bits_above_16" => {
             assert_snapshot!(err, @"Morton stream uses 17 bits, but at most 16 bits are supported");
+        }
+        "0x02/multipoint_point_count_overflow" => {
+            assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
         }
         "0x02/nested_leaf_below_list_without_count" => {
             assert_snapshot!(err, @"nested node items.id has no implied count, so its leading stream must write one: encoding byte 0x08");

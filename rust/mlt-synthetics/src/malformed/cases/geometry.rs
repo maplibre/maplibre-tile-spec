@@ -122,6 +122,18 @@ pub fn cases() -> Vec<Case> {
             &[0x02, 0xfe, 0xff, 0xff, 0xff, 0x07],
         ),
         Case::new(
+            "0x01/multipoint_point_count_overflow",
+            "0x01/multipoint",
+            "A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices",
+        )
+        .set_varint("layer[0]/column[0]/stream[0]/data", 0xffff_ffff),
+        Case::new(
+            "0x02/multipoint_point_count_overflow",
+            "0x02/multipoint",
+            "A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices",
+        )
+        .set_varint("layer[0]/geometry/geo_lengths/data", 0xffff_ffff),
+        Case::new(
             "0x01/vertex_stream_odd_word_count",
             "0x01/point",
             "A vertex stream of 3 values, the last an `x` without its `y`",
