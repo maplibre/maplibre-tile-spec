@@ -27,6 +27,9 @@ pub fn parse_varint<T: VarInt>(input: &[u8]) -> MltRefResult<'_, T> {
             }
             Ok((&input[consumed..], value))
         }
+        None if input.iter().any(|&b| b & 0x80 == 0) => Err(MltError::VarIntOverflow(
+            u32::try_from(size_of::<T>() * 8).unwrap_or(u32::MAX),
+        )),
         None => Err(MltError::BufferUnderflow(
             u32::try_from(input.len().saturating_add(1)).unwrap_or(u32::MAX),
             input.len(),
