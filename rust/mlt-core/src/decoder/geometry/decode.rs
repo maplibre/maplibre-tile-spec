@@ -442,6 +442,19 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             vertices = Some(expanded);
         }
 
+        let vertex_count = vertices.as_ref().map_or(0, |v| v.len() / stride);
+        let deepest = [&ring_offsets, &part_offsets, &geometry_offsets]
+            .into_iter()
+            .find_map(|level| level.as_deref());
+        if let Some(&end) = deepest.and_then(<[u32]>::last)
+            && end.into_usize() > vertex_count
+        {
+            return Err(MltError::OffsetsPastVertices {
+                end: end.into_usize(),
+                count: vertex_count,
+            });
+        }
+
         let mut values = GeometryValues {
             vector_types,
             geometry_offsets,
