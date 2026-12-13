@@ -3,13 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import {
-    decodeLayer02,
-    GEOMETRY_TYPE_MESH,
-    GeoLayout02,
-    type LayerHeader02,
-    SHARED_ENCODED_BIT,
-} from "./layerDecoder.ts";
+import { GeoLayout02 } from "./geometryDecoder.ts";
+import { decodeLayer02, GEOMETRY_TYPE_MESH, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 

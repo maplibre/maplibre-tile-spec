@@ -1,6 +1,7 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { decodeString } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import { GeoLayout02 } from "./geometryDecoder.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 
@@ -8,25 +9,6 @@ import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 export const GEOMETRY_TYPE_MESH = 6;
 
 export type GeometryType02 = GEOMETRY_TYPE | typeof GEOMETRY_TYPE_MESH;
-
-/** The geometry layout, the low nibble of the layer layout byte. `0xF` is unassigned. */
-export enum GeoLayout02 {
-    Points = 0x0,
-    PointsDict = 0x1,
-    MultiPoints = 0x2,
-    MultiPointsDict = 0x3,
-    Lines = 0x4,
-    LinesDict = 0x5,
-    MultiLines = 0x6,
-    MultiLinesDict = 0x7,
-    Polygons = 0x8,
-    PolygonsDict = 0x9,
-    MultiPolygons = 0xa,
-    MultiPolygonsDict = 0xb,
-    TessPolygons = 0xc,
-    TessPolygonsWithOutlines = 0xd,
-    Meshes = 0xe,
-}
 
 /** The fields a v2 layer body starts with: its name, header byte, feature count and layout byte. */
 export interface LayerHeader02 {
