@@ -484,5 +484,21 @@ pub fn cases() -> Vec<Case> {
             "A Morton vertex dictionary of `shift` 2,147,483,648",
         )
         .set_varint("layer[0]/column[0]/stream[2]/shift", 0x8000_0000),
+        Case::new(
+            "0x01/fastpfor_unused_packed_words",
+            FPF_V1_BASE,
+            "5 unread words between a `FastPFOR` block and its page metadata",
+        )
+        .set_bytes(
+            FPF_V1_DATA,
+            &hex::decode(
+                "000001000000001624924924492492499249249224924924\
+                         492492499249249224924924492492499249249224924924\
+                         492492499249249224924924492492499249249224924924\
+                         0000000000000000000000000000000000000000\
+                         000000020000000200000000",
+            )
+            .unwrap(),
+        ),
     ]
 }

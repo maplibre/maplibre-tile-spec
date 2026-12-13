@@ -38,6 +38,8 @@ exports[`malformed tiles > rejects fastpfor_payload_not_word_aligned.mlt 1`] = `
 
 exports[`malformed tiles > rejects fastpfor_payload_truncated.mlt 1`] = `[Error: FastPFOR decode: packed region mismatch (pageStart=1, packedStart=2, consumedPackedEnd=2, expectedPackedEnd=3, packedWords=1, encoded.length=6)]`;
 
+exports[`malformed tiles > rejects fastpfor_unused_packed_words.mlt 1`] = `[Error: FastPFOR decode: packed region mismatch (pageStart=1, packedStart=2, consumedPackedEnd=18, expectedPackedEnd=23, packedWords=21, encoded.length=26)]`;
+
 exports[`malformed tiles > rejects fastpfor_value_count_mismatch.mlt 1`] = `[Error: FastPFOR VByte: the tail holds 0 values, expected 1 (vbyteStart=21, vbyteEnd=21)]`;
 
 exports[`malformed tiles > rejects fastpfor_vbyte_unterminated.mlt 1`] = `[Error: FastPFOR VByte: unterminated value (expected MSB=1 terminator within 5 bytes; shift=35, partial=-1, decoded=0/1, inPos=2, inEnd=3)]`;

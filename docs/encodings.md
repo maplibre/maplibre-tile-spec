@@ -232,6 +232,7 @@ A decoder MUST reject
 - a `position` of `128` or more,
 - an exception without a value left in its array,
 - an array with more than `65536` values,
+- packed words after the last block of a page, before its `meta_size`,
 - and a payload that ends inside a page.
 
 #### Packing {#fastpfor-packing}

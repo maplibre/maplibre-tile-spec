@@ -393,6 +393,18 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
         let triangle_offsets = triangles
             .map(|lengths| decode_triangle_offsets(&lengths, dec))
             .transpose()?;
+        if index_base == IndexBase::Feature
+            && let (Some(&triangles), Some(indices)) = (
+                triangle_offsets.as_ref().and_then(|o| o.last()),
+                index_buffer.as_ref(),
+            )
+            && u64::from(triangles) * 3 != indices.len() as u64
+        {
+            return Err(MltError::TriangleIndexCount {
+                triangles,
+                indices: indices.len(),
+            });
+        }
         #[cfg(feature = "unstable-v2")]
         if let Some(cycles) = &tree_cycles {
             let triangles = index_buffer.as_ref().map_or(0, |b| b.len() / 3);
@@ -455,13 +467,24 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
         let deepest = [&ring_offsets, &part_offsets, &geometry_offsets]
             .into_iter()
             .find_map(|level| level.as_deref());
-        if let Some(&end) = deepest.and_then(<[u32]>::last)
-            && end.into_usize() > vertex_count
-        {
-            return Err(MltError::OffsetsPastVertices {
-                end: end.into_usize(),
-                count: vertex_count,
-            });
+        match deepest {
+            Some(level) => {
+                if let Some(&end) = level.last()
+                    && end.into_usize() != vertex_count
+                {
+                    return Err(MltError::OffsetsPastVertices {
+                        end: end.into_usize(),
+                        count: vertex_count,
+                    });
+                }
+            }
+            None if triangle_offsets.is_none() && vertex_count != vector_types.len() => {
+                return Err(MltError::PointVertexCount {
+                    features: vector_types.len(),
+                    count: vertex_count,
+                });
+            }
+            None => {}
         }
 
         let mut values = GeometryValues {

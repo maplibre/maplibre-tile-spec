@@ -287,5 +287,87 @@ pub fn cases() -> Vec<Case> {
             "0 triangle counts for 1 polygon feature",
         )
         .set_bytes("layer[0]/geometry/tri_lengths", &[0x88, 0x00, 0x00]),
+        Case::new(
+            "0x01/unreferenced_vertices",
+            "0x01/poly_hole",
+            "2 rings of 2 vertices in a tile of 6 vertices",
+        )
+        .set_bytes("layer[0]/column[0]/stream[1]/data", &[0x02, 0x02]),
+        Case::new(
+            "0x01/geometry_lengths_unread",
+            "0x01/multiline",
+            "2 geometry lengths for 1 `MultiLineString`",
+        )
+        .set_varint("layer[0]/column[0]/stream[0]/num_values", 2)
+        .set_bytes("layer[0]/column[0]/stream[0]/data", &[0x02, 0x00]),
+        Case::new(
+            "0x01/multiline_part_lengths_unread",
+            "0x01/multiline",
+            "3 part lengths for 1 `MultiLineString` of 2 lines",
+        )
+        .set_varint("layer[0]/column[0]/stream[1]/num_values", 4)
+        .set_varint("layer[0]/column[0]/stream[1]/runs", 2)
+        .set_varint("layer[0]/column[0]/stream[1]/num_rle_values", 3)
+        .set_bytes(
+            "layer[0]/column[0]/stream[1]/data",
+            &[0x02, 0x01, 0x03, 0x00],
+        ),
+        Case::new(
+            "0x01/multipolygon_ring_lengths_unread",
+            "0x01/poly_multi",
+            "3 ring lengths for 1 `MultiPolygon` of 2 rings",
+        )
+        .set_varint("layer[0]/column[0]/stream[2]/num_values", 4)
+        .set_varint("layer[0]/column[0]/stream[2]/runs", 2)
+        .set_varint("layer[0]/column[0]/stream[2]/num_rle_values", 3)
+        .set_bytes(
+            "layer[0]/column[0]/stream[2]/data",
+            &[0x02, 0x01, 0x03, 0x00],
+        ),
+        Case::new(
+            "0x01/ring_lengths_unread",
+            "0x01/poly",
+            "2 ring lengths for 1 `Polygon` of 1 ring",
+        )
+        .set_varint("layer[0]/column[0]/stream[1]/num_values", 2)
+        .set_bytes("layer[0]/column[0]/stream[1]/data", &[0x03, 0x00]),
+        Case::new(
+            "0x01/point_vertex_unreferenced",
+            "0x01/point",
+            "1 `Point` feature with 2 vertices",
+        )
+        .set_varint("layer[0]/column[0]/stream[0]/num_values", 4)
+        .set_bytes(
+            "layer[0]/column[0]/stream[0]/data",
+            &[0x1a, 0x54, 0x02, 0x02],
+        ),
+        Case::new(
+            "0x01/point_vertex_offset_unreferenced",
+            "0x01-rust/point_morton_dictionary",
+            "16 `Point` features with 17 vertex offsets",
+        )
+        .set_varint("layer[0]/column[0]/stream[0]/num_values", 6)
+        .set_varint("layer[0]/column[0]/stream[0]/runs", 3)
+        .set_varint("layer[0]/column[0]/stream[0]/num_rle_values", 17)
+        .set_bytes(
+            "layer[0]/column[0]/stream[0]/data",
+            &[0x01, 0x0f, 0x01, 0x00, 0x02, 0x01],
+        ),
+        Case::new(
+            "0x01/vertex_offset_stream_longer_than_topology",
+            "0x01/line_morton_curve_morton",
+            "A `LineString` of 15 vertices with 16 vertex offsets",
+        )
+        .set_bytes("layer[0]/column[0]/stream[0]/data", &[0x0f]),
+        Case::new(
+            "0x01/triangle_index_buffer_longer_than_triangles",
+            "0x01/poly_tes",
+            "1 triangle with 6 triangle indices",
+        )
+        .set_varint("layer[0]/column[0]/stream[3]/num_values", 6)
+        .set_bytes(
+            "layer[0]/column[0]/stream[3]/data",
+            &[0x01, 0x02, 0x00, 0x01, 0x02, 0x00],
+        ),
     ]
 }

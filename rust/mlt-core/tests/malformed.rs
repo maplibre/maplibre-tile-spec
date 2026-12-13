@@ -102,6 +102,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/fastpfor_payload_truncated" => {
             assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
         }
+        "0x01/fastpfor_unused_packed_words" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
         "0x01/fastpfor_value_count_mismatch" => {
             assert_snapshot!(err, @"FastPFor error: Decoded 256 elements, expected 257");
         }
@@ -148,6 +151,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/geometry_duplicate_stream" => {
             assert_snapshot!(err, @"duplicate value found where unique required");
         }
+        "0x01/geometry_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 2 lengths, but the geometry reads 1 of them");
+        }
         "0x01/geometry_stream_count_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
@@ -158,7 +164,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"geometry requires at least 1 stream, got 0");
         }
         "0x01/geometry_without_vertex_stream" => {
-            assert_snapshot!(err, @"geometry[0]: vertex 0 out of bounds (count=0)");
+            assert_snapshot!(err, @"1 features without offsets or triangles need 1 vertices, but the layer holds 0");
         }
         "0x01/int_stream_componentwise_delta" => {
             assert_snapshot!(err, @"logical encoding ComponentwiseDelta is not one a Int stream has");
@@ -210,10 +216,16 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/morton_stream_not_morton_delta" => {
             assert_snapshot!(err, @"a Data(Morton) stream holds Vertex(ComponentwiseDelta) values, but a Morton dictionary holds MortonDelta codes");
         }
+        "0x01/multiline_part_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
+        }
         "0x01/multipoint_point_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
         }
         "0x01/multipolygon_polygon_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
+        "0x01/multipolygon_ring_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
+        }
         "0x01/no_geometry_column" => {
             assert_snapshot!(err, @"missing geometry column in feature table");
         }
@@ -223,6 +235,12 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/point_feature_count_overflow" => {
             assert_snapshot!(err, @"memory limit exceeded: limit=67108864, used=0, requested=480000000");
+        }
+        "0x01/point_vertex_offset_unreferenced" => {
+            assert_snapshot!(err, @"16 features without offsets or triangles need 16 vertices, but the layer holds 17");
+        }
+        "0x01/point_vertex_unreferenced" => {
+            assert_snapshot!(err, @"1 features without offsets or triangles need 1 vertices, but the layer holds 2");
         }
         "0x01/polygon_ring_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
@@ -234,6 +252,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/raw_int_stream_shorter_than_count" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 1");
+        }
+        "0x01/ring_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 2 lengths, but the geometry reads 1 of them");
         }
         "0x01/ring_lengths_without_part_lengths" => {
             assert_snapshot!(err, @"geometry: ring lengths without part lengths");
@@ -315,7 +336,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"unexpected stream type Length(Dictionary), expected StreamType::Length(LengthType::VarBinary) for lengths");
         }
         "0x01/tessellation_index_count_not_3x_triangles" => {
-            assert_snapshot!(err, @"geometry[6]: index out of bounds");
+            assert_snapshot!(err, @"2 triangles need 6 indices, but the index stream holds 3");
         }
         "0x01/tessellation_index_past_feature_vertices" => {
             assert_snapshot!(err, @"geometry[0]: triangle index 9 is past the feature's 3 vertices");
@@ -327,7 +348,10 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"triangle counts and a triangle index come as a pair");
         }
         "0x01/triangle_count_overflow" => {
-            assert_snapshot!(err, @"geometry[12884901885]: index out of bounds");
+            assert_snapshot!(err, @"4294967295 triangles need 12884901885 indices, but the index stream holds 3");
+        }
+        "0x01/triangle_index_buffer_longer_than_triangles" => {
+            assert_snapshot!(err, @"1 triangles need 3 indices, but the index stream holds 6");
         }
         "0x01/two_geometry_columns" => {
             assert_snapshot!(err, @"multiple geometry columns found (only one allowed)");
@@ -340,6 +364,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/unknown_tag_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
+        }
+        "0x01/unreferenced_vertices" => {
+            assert_snapshot!(err, @"the geometry offsets end at vertex 4, but the layer holds 6 vertices");
         }
         "0x01/varint_not_canonical" => {
             assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
@@ -355,6 +382,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/vertex_offset_past_dictionary" => {
             assert_snapshot!(err, @"dictionary index 63 out of bounds (len=16)");
+        }
+        "0x01/vertex_offset_stream_longer_than_topology" => {
+            assert_snapshot!(err, @"the geometry offsets end at vertex 15, but the layer holds 16 vertices");
         }
         "0x01/vertex_offset_stream_shorter_than_topology" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 16, but the layer holds 15 vertices");
