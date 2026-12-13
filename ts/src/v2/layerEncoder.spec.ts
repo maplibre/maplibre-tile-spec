@@ -6,6 +6,12 @@ import { decodeLayer02, GEOMETRY_TYPE_MESH, GeoLayout02, type LayerHeader02 } fr
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
+const PRESENCE_THE_ENCODER_NEVER_WRITES = new Set([
+    "shared_presence_flag_all_bitmap.mlt",
+    "shared_presence_padding_bits_set.mlt",
+    "shared_presence_rle_where_bitmap_smaller.mlt",
+]);
+
 const POINTS_HEADER: LayerHeader02 = {
     name: "layer1",
     extent: 4096,
@@ -89,7 +95,9 @@ describe("v2 shared presence fields", () => {
     });
 
     describe("writes the same bytes as every synthetic up to its geometry section", () => {
-        const fixtures = readdirSync(V2_SYNTHETICS).filter((file) => file.endsWith(".mlt"));
+        const fixtures = readdirSync(V2_SYNTHETICS).filter(
+            (file) => file.endsWith(".mlt") && !PRESENCE_THE_ENCODER_NEVER_WRITES.has(file),
+        );
         it.each(fixtures)("%s", (file) => {
             const [body] = v2LayerBodies(readSynthetic(file));
             const { header, sharedPresence, rest } = decodeLayer02(body);
