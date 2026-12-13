@@ -21,7 +21,7 @@ const POINTS_HEADER: LayerHeader02 = {
 const UNREAD_PAYLOAD = new Uint8Array(0);
 
 describe("decodeGeometry02", () => {
-    it("moves the offset past the vertex stream", () => {
+    it("round-trips one point and moves the offset past the vertex stream", () => {
         const geometry = { types: Uint8Array.of(GEOMETRY_TYPE.POINT), vertices: Int32Array.of(13, 42) };
         const predicted = {
             startGuess: StartGuess02.Previous,
@@ -33,7 +33,7 @@ describe("decodeGeometry02", () => {
         const vertexStream = encodeGeometry02(geometry, POINTS_HEADER, predicted);
         const data = concatenateBuffers(Uint8Array.of(0xff), vertexStream, Uint8Array.of(0xff));
         const offset = new IntWrapper(1);
-        decodeGeometry02(data, offset, POINTS_HEADER);
+        expect(decodeGeometry02(data, offset, POINTS_HEADER)).toEqual(geometry);
         expect(offset.get()).toBe(1 + vertexStream.length);
     });
 
