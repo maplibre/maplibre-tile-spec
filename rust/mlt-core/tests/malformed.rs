@@ -11,7 +11,6 @@ const KNOWN_ACCEPTED: &[&str] = &[
     "0x01/string_stream_type_wrong",
     "0x01/tessellation_index_past_feature_vertices",
     "0x01/tessellation_triangles_without_index",
-    "0x02/plain_layout_vertices_not_predicted",
 ];
 
 fn is_rejected([path]: [&Path; 1]) {
@@ -621,6 +620,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/nested_too_deep" => {
             assert_snapshot!(err, @"a nested column is 9 levels deep, more than the 8 the format allows");
+        }
+        "0x02/plain_layout_vertices_not_predicted" => {
+            assert_snapshot!(err, @"the vertex stream of a Points layout must be Predicted");
         }
         "0x02/predicted_bit_data_ends_in_codeword" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");

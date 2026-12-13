@@ -113,6 +113,14 @@ pub(crate) fn check_vertex_layout(
     {
         return Err(MltError::VertexDictionaryNotMorton(layout.into()));
     }
+    if !layout.is_dict()
+        && !matches!(
+            logical,
+            LogicalEncoding::Vertex(VertexLogical::Predicted | VertexLogical::PredictedXyz(_))
+        )
+    {
+        return Err(MltError::VerticesNotPredicted(layout.into()));
+    }
     Ok(())
 }
 
