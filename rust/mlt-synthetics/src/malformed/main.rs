@@ -57,6 +57,10 @@ enum Error {
 
 fn main() -> ExitCode {
     let args = Args::parse();
+    if let Err(err) = clear(&args) {
+        eprintln!("{err}");
+        return ExitCode::FAILURE;
+    }
     let mut failures = 0;
     let mut table = String::from(
         "> [!TIP]\n\
@@ -141,6 +145,20 @@ fn decode(data: &[u8]) -> MltResult<()> {
 }
 
 /// Write `bytes` to `path`, creating its directory.
+/// Delete the tiles of an earlier run, so a renamed or dropped case leaves none behind.
+fn clear(args: &Args) -> Result<(), Error> {
+    for version in ["0x01", "0x02"] {
+        let path = args.malformed.join(version);
+        match fs::remove_dir_all(&path) {
+            Err(source) if source.kind() != io::ErrorKind::NotFound => {
+                return Err(Error::Write { path, source });
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 fn write(path: &Path, bytes: &[u8]) -> Result<(), Error> {
     fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))
         .and_then(|()| fs::write(path, bytes))

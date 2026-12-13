@@ -141,7 +141,7 @@ pub struct Edited {
     pub must_reach: Option<usize>,
 }
 
-/// Replace `remove` bytes at `at` with `insert`, on behalf of the region at `anchor`.
+/// Replace `remove` bytes at `at` with `insert`. The length fields whose span holds `anchor` count the change.
 struct Splice {
     at: usize,
     remove: usize,
@@ -250,11 +250,12 @@ fn splice(regions: &[Region], tile: &[u8], edit: &Edit) -> Result<Splice, EditEr
             if *count > anchor.len() {
                 return Err(EditError::TooShort { path, len: *count });
             }
+            let cut = anchor.end - count..anchor.end;
             Splice {
-                at: anchor.end - count,
+                at: cut.start,
                 remove: *count,
                 insert: Vec::new(),
-                anchor: anchor.clone(),
+                anchor: cut,
             }
         }
         Op::Delete => in_place(Vec::new()),
@@ -477,6 +478,17 @@ mod tests {
             fixed(
                 PROP_F32_V1,
                 &Edits::default().truncate("layer[0]/column[1]/data/data", 1)
+            ),
+            "2901066c6179657231400204190376616c023002010100134202021a5400600102ff0110000103c3f548"
+        );
+    }
+
+    #[test]
+    fn truncate_a_whole_stream_fixes_its_byte_length_and_the_layer_size() {
+        assert_eq!(
+            fixed(
+                PROP_F32_V1,
+                &Edits::default().truncate("layer[0]/column[1]/data", 1)
             ),
             "2901066c6179657231400204190376616c023002010100134202021a5400600102ff0110000103c3f548"
         );

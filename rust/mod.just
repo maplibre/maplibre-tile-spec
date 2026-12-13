@@ -641,7 +641,6 @@ generate-synthetic-mlts *args:
 
 # Generate test/malformed from the synthetic .mlt files, and the table in its README
 generate-malformed-mlts *args:
-    rm -rf ../test/malformed/0x01 ../test/malformed/0x02
     cargo run -p mlt-synthetics --bin malformed -- {{args}}
 
 # Decode every tile in test/malformed and compare each error with its pinned one
