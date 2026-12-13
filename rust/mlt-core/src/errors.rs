@@ -317,6 +317,8 @@ pub enum MltError {
     ParsingStreamType(u8),
     #[error("found {0} bytes after the expected end of layer")]
     TrailingLayerData(usize),
+    #[error("two v2 layers are named {0}")]
+    DuplicateLayerName(String),
     #[error("unexpected end of input (unable to take {0} bytes)")]
     UnableToTake(u32),
     #[error("unexpected stream type {0:?}")]

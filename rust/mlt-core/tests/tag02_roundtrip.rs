@@ -122,13 +122,22 @@ fn assert_dump_covers(bytes: &[u8]) {
     render(&tree, bytes, &RenderOpts::default(), &mut Vec::new()).expect("render");
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "test ergonomics")]
 fn layer(
     geoms: Vec<Geometry<i32>>,
     ids: Option<Vec<Option<u64>>>,
     props: &[(&str, Vec<PropValue>)],
 ) -> TileLayer {
-    let mut builder = TileLayer::builder("test_layer", 4096).unwrap();
+    named_layer("test_layer", geoms, ids, props)
+}
+
+#[expect(clippy::needless_pass_by_value, reason = "test ergonomics")]
+fn named_layer(
+    name: &str,
+    geoms: Vec<Geometry<i32>>,
+    ids: Option<Vec<Option<u64>>>,
+    props: &[(&str, Vec<PropValue>)],
+) -> TileLayer {
+    let mut builder = TileLayer::builder(name, 4096).unwrap();
     let keys: Vec<_> = props
         .iter()
         .map(|(name, values)| builder.add_property(*name, values[0].kind()).unwrap())
@@ -472,8 +481,13 @@ fn presence_bitfield_byte_boundaries(#[values(1_u32, 7, 8, 9, 17)] n: u32) {
 
 #[test]
 fn multiple_layers() {
-    let a = layer(vec![pt(0, 0)], None, &[]);
-    let b = layer(vec![pt(5, 5), pt(6, 6)], Some(vec![Some(1), Some(2)]), &[]);
+    let a = named_layer("first", vec![pt(0, 0)], None, &[]);
+    let b = named_layer(
+        "second",
+        vec![pt(5, 5), pt(6, 6)],
+        Some(vec![Some(1), Some(2)]),
+        &[],
+    );
     let mut tile = a.encode(cfg_v2()).unwrap();
     tile.extend_from_slice(&b.encode(cfg_v2()).unwrap());
 

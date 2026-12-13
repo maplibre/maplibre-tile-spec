@@ -178,9 +178,17 @@ impl Parser {
     #[hotpath::measure]
     pub fn parse_layers<'a>(&mut self, mut input: &'a [u8]) -> MltResult<Vec<Layer<'a>>> {
         let mut result = Vec::new();
+        #[cfg(feature = "unstable-v2")]
+        let mut v2_names = std::collections::HashSet::new();
         while !input.is_empty() {
             let layer;
             (input, layer) = Layer::from_bytes(input, self)?;
+            #[cfg(feature = "unstable-v2")]
+            if let Layer::Tag02(l) = &layer
+                && !v2_names.insert(l.layer().name())
+            {
+                return Err(MltError::DuplicateLayerName(l.layer().name().to_string()));
+            }
             result.push(layer);
         }
         Ok(result)

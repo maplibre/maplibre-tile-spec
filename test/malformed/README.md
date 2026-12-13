@@ -245,6 +245,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/column_name_length_past_end.mlt` | 215 | A column name of 16,383 bytes in a 213-byte layer |
 | `0x02/data_count_mismatch_present.mlt` | 40 | 3 values for 2 present bits in a shared-presence column |
 | `0x02/dict_layout_vertices_not_morton.mlt` | 39 | A `Predicted` vertex dictionary in a `PointsDict` layout |
+| `0x02/duplicate_layer_name.mlt` | 38 | 2 layers named `layer1` |
 | `0x02/duplicate_m_value_name.mlt` | 162 | 2 m-value columns named `m0` |
 | `0x02/duplicate_property_name.mlt` | 38 | 2 property columns named `a` |
 | `0x02/extension_bits_on_plain_stream.mlt` | 23 | Extension bits `01` on a plain integer stream |
