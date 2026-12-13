@@ -7,13 +7,11 @@ use test_each_file::test_each_path;
 test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected }
 
 const KNOWN_ACCEPTED: &[&str] = &[
-    "0x01/fsst_too_many_symbols",
     "0x01/morton_dictionary_without_offsets",
     "0x01/string_dictionary_without_offsets",
     "0x01/string_stream_type_wrong",
     "0x01/tessellation_index_past_feature_vertices",
     "0x01/tessellation_triangles_without_index",
-    "0x02/fsst_too_many_symbols",
     "0x02/plain_layout_vertices_not_predicted",
 ];
 
@@ -144,6 +142,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/fsst_symbol_lengths_exceed_table" => {
             assert_snapshot!(err, @"FSST-compressed data is malformed: symbol lengths overrun the symbol table");
+        }
+        "0x01/fsst_too_many_symbols" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: the symbol table holds more than 255 symbols");
         }
         "0x01/geometries_stream_too_short" => {
             assert_snapshot!(err, @"geometry[1]: index out of bounds");
@@ -474,6 +475,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/fsst_symbol_lengths_exceed_table" => {
             assert_snapshot!(err, @"FSST-compressed data is malformed: symbol lengths overrun the symbol table");
+        }
+        "0x02/fsst_too_many_symbols" => {
+            assert_snapshot!(err, @"FSST-compressed data is malformed: the symbol table holds more than 255 symbols");
         }
         "0x02/geometry_layout_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 geometry layout: code=15");
