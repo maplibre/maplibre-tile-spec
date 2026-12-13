@@ -1,12 +1,16 @@
 //! Parser for tag `0x01` (v1) layer bodies.
 
+use std::borrow::Cow;
+use std::collections::HashSet;
+
 use usize_cast::IntoUsize as _;
 
 use crate::LazyParsed::Raw;
 use crate::MltError::{
-    BufferUnderflow, GeometryWithoutStreams, InvalidSharedDictStreamCount, MissingGeometry,
-    MissingLayerName, MultipleGeometryColumns, MultipleIdColumns, SharedDictRequiresStreams,
-    TrailingLayerData, UnexpectedStructChildCount, UnsupportedStringStreamCount,
+    BufferUnderflow, DuplicateColumnName, GeometryWithoutStreams, InvalidSharedDictStreamCount,
+    MissingGeometry, MissingLayerName, MultipleGeometryColumns, MultipleIdColumns,
+    SharedDictRequiresStreams, TrailingLayerData, UnexpectedStructChildCount,
+    UnsupportedStringStreamCount,
 };
 use crate::codecs::varint::parse_varint;
 use crate::decoder::stream::header01;
@@ -17,7 +21,7 @@ use crate::decoder::{
     RawStrings, RawStringsEncoding, StreamType, ValueKind,
 };
 use crate::errors::AsMltError as _;
-use crate::tile::{ColumnRole, Extent, reject_taken_name};
+use crate::tile::{ColumnRole, Extent};
 use crate::utils::{SetOptionOnce as _, parse_string};
 use crate::{Lazy, MltRefResult, MltResult, Parser};
 
@@ -348,28 +352,39 @@ fn parse_shared_dict_column<'a>(
 }
 
 /// Reject a column name used twice, a shared dictionary child being named by its column's name followed by its own.
-fn reject_repeated_names(columns: &[Column<'_>]) -> MltResult<()> {
-    let mut names: Vec<String> = Vec::new();
+///
+/// A child's full name is charged to the parser's budget before it is built, since a long column name repeats in every child.
+fn reject_repeated_names(columns: &[Column<'_>], parser: &mut Parser) -> MltResult<()> {
+    let mut names = HashSet::new();
     for column in columns {
         let Some(name) = column.name else { continue };
-        let own = if column.typ == ColumnType::SharedDict {
-            column
-                .children
-                .iter()
-                .map(|child| format!("{name}{}", child.name.unwrap_or("")))
-                .collect()
-        } else {
-            vec![name.to_string()]
-        };
-        for full in own {
-            reject_taken_name(
-                &full,
-                ColumnRole::Property,
-                names.iter().map(|n| (n.as_str(), ColumnRole::Property)),
-            )?;
-            names.push(full);
+        if column.typ != ColumnType::SharedDict {
+            insert_name(&mut names, Cow::Borrowed(name))?;
+            continue;
+        }
+        for child in &column.children {
+            let full = match child.name.unwrap_or("") {
+                "" => Cow::Borrowed(name),
+                own => {
+                    parser.reserve(u32::try_from(name.len() + own.len()).or_overflow()?)?;
+                    Cow::Owned(format!("{name}{own}"))
+                }
+            };
+            insert_name(&mut names, full)?;
         }
     }
+    Ok(())
+}
+
+fn insert_name<'a>(names: &mut HashSet<Cow<'a, str>>, name: Cow<'a, str>) -> MltResult<()> {
+    if names.contains(&name) {
+        return Err(DuplicateColumnName {
+            name: name.into_owned(),
+            role: ColumnRole::Property,
+            taken_by: ColumnRole::Property,
+        });
+    }
+    names.insert(name);
     Ok(())
 }
 
@@ -421,14 +436,41 @@ fn parse_columns_meta<'a>(
     if ids > 1 {
         return Err(MultipleIdColumns);
     }
-    reject_repeated_names(&col_info)?;
+    reject_repeated_names(&col_info, parser)?;
 
     Ok((input, (col_info, column_count - geometries - ids)))
 }
 
 #[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
+    use insta::assert_snapshot;
+
     use crate::{MltError, Parser};
+
+    /// A 1022-byte layer whose one column is a shared dictionary named by 1000 bytes, with four string children named `a` to `d`.
+    fn shared_dict_of_four_children() -> Vec<u8> {
+        let mut layer = vec![0xfe, 0x07, 1, 1, b'l', 0x80, 0x20, 1, 0x1e, 0xe8, 0x07];
+        layer.extend([b'n'; 1000]);
+        layer.push(4);
+        for child in b"abcd" {
+            layer.extend([0x1d, 1, *child]);
+        }
+        assert_eq!(layer.len(), 2 + 1022);
+        layer
+    }
+
+    #[test]
+    fn parse_layers_charges_each_shared_dict_child_its_full_name() {
+        let bytes = shared_dict_of_four_children();
+        let err = Parser::with_max_size(4003)
+            .parse_layers(&bytes)
+            .unwrap_err();
+        assert_snapshot!(err, @"memory limit exceeded: limit=4003, used=3003, requested=1001");
+        let err = Parser::with_max_size(4004)
+            .parse_layers(&bytes)
+            .unwrap_err();
+        assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+    }
 
     #[test]
     fn parse_layers_rejects_empty_layer_name() {
