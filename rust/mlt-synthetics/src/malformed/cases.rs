@@ -108,7 +108,7 @@ pub fn cases() -> Vec<Case> {
             "0x01/point",
             "A layer `size` 1 byte past the end of the tile",
         )
-        .truncate("", 1)
+        .truncate("layer[0]", 1)
         .keep_lengths(),
         Case::new(
             "0x01/f32_stream_shorter_than_count",

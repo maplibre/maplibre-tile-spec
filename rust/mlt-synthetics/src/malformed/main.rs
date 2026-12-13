@@ -59,7 +59,11 @@ fn main() -> ExitCode {
     let args = Args::parse();
     let mut failures = 0;
     let mut table = String::from(
-        "| File | Bytes | Defect |\n\
+        "> [!TIP]\n\
+         > `just rust::generate-malformed-mlts` writes this table from `rust/mlt-synthetics/src/malformed/`.\n\
+         > Do not edit it by hand.\n\
+         \n\
+         | File | Bytes | Defect |\n\
          |------|-------|--------|\n",
     );
     let mut by_content = HashMap::new();

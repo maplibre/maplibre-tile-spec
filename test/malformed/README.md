@@ -29,10 +29,12 @@ Several tiles give counts far larger than their bytes allow, for example a `Line
 A decoder that allocates from such a count runs out of memory.
 Check each count against the bytes that remain before you allocate.
 
+Run the existing runners from the repository root:
+
 | Language | Runner | Command |
 |----------|--------|---------|
-| Rust | `rust/mlt-core/tests/malformed.rs` | `cargo test -p mlt-core --test malformed --features decoding,unstable-v2` (in `rust/`) |
-| TypeScript | `ts/src/malformedTile.spec.ts`, `0x01/` only | `npx vitest run src/malformedTile.spec.ts` (in `ts/`) |
+| Rust | `rust/mlt-core/tests/malformed.rs` | `just rust::test-malformed` |
+| TypeScript | `ts/src/malformedTile.spec.ts`, `0x01/` only | `just ts::test` |
 
 ## Add a tile
 
@@ -58,7 +60,6 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 
    A path joins region labels with `/`, for example `layer[0]/column[1]/data/byte_length`.
    A path segment matches a label exactly, or up to the label's first space.
-   The empty path `""` names the whole tile.
    After the edits, the generator recomputes every layer `size` and stream `byte_length` that contains an edited byte.
    Call `.keep_lengths()` when the wrong length is the defect.
    For a tile no synthetic can be edited into, use `Case::raw(name, &hex!("..."), defect)` in `raw_cases()`.
@@ -71,30 +72,29 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 
    The generator reports a case whose base tile does not decode, whose edits change nothing, whose edited tile stops parsing before the first edit, or whose bytes equal another tile.
 
-4. Run the Rust test. It fails for the new tile and prints the error the decoder gives:
+4. Pin the error each decoder gives, and check that it names the defect:
 
-   ```text
-   0x01/layer_name_empty has no expected error, it is rejected with: missing layer name
-   ```
+   - Rust: `just rust::test-malformed` fails for the new tile and prints its error:
 
-   If that error names the defect, pin it in `rust/mlt-core/tests/malformed.rs`:
+     ```text
+     0x01/layer_name_empty has no expected error, it is rejected with: missing layer name
+     ```
 
-   ```rust
-   "0x01/layer_name_empty" => assert_snapshot!(err, @"missing layer name"),
-   ```
+     Pin it in `rust/mlt-core/tests/malformed.rs`:
 
-5. For a `0x01/` tile, pin the TypeScript error too, from `ts/`:
+     ```rust
+     "0x01/layer_name_empty" => assert_snapshot!(err, @"missing layer name"),
+     ```
 
-   ```sh
-   npx vitest run src/malformedTile.spec.ts -u
-   ```
-
-   This writes the error to `ts/src/__snapshots__/malformedTile.spec.ts.snap`.
-   Without `-u`, and under CI, the test fails for a tile with no snapshot.
+   - TypeScript, `0x01/` tiles only: `just ts::bless` writes the error to `ts/src/__snapshots__/malformedTile.spec.ts.snap`.
 
 ## Tiles
 
 <!-- cases:start -->
+> [!TIP]
+> `just rust::generate-malformed-mlts` writes this table from `rust/mlt-synthetics/src/malformed/`.
+> Do not edit it by hand.
+
 | File | Bytes | Defect |
 |------|-------|--------|
 | `0x01/column_type_unassigned.mlt` | 40 | A column of type code 5, unassigned in v1 |

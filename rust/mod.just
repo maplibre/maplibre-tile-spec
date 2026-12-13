@@ -644,6 +644,12 @@ generate-malformed-mlts *args:
     rm -rf ../test/malformed/0x01 ../test/malformed/0x02
     cargo run -p mlt-synthetics --bin malformed -- {{args}}
 
+# Decode every tile in test/malformed and compare each error with its pinned one
+test-malformed:
+    # test_each_path lists the tiles at compile time, and cargo does not rebuild when one is added
+    touch mlt-core/tests/malformed.rs
+    cargo test -p mlt-core --test malformed --features decoding,unstable-v2
+
 # Write an annotated .mlt.hexdump next to every .mlt in test/synthetic
 generate-synthetic-hexdumps: _build-mlt-release (just 'cargo-install' 'fd' 'fd-find')
     fd . ../test/synthetic -e mlt -x {{just}} rust::_hexdump-one {} {}.hexdump

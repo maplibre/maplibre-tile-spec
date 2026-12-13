@@ -9,7 +9,6 @@ use mlt_core::dump::{Region, annotate_tile};
 ///
 /// A path joins region labels with `/`, e.g. `layer[0]/column[1]/data/byte_length`.
 /// A segment matches a label exactly or up to the label's first space, so `column[1]` matches `column[1] OptF32 "val"`.
-/// The empty path names the whole tile.
 #[derive(Debug, Clone, Default)]
 pub struct Edits {
     list: Vec<Edit>,
@@ -210,7 +209,7 @@ fn must_reach(regions: &[Region], at: usize) -> usize {
 fn splice(regions: &[Region], tile: &[u8], edit: &Edit) -> Result<Splice, EditError> {
     let path = edit.path;
     let index = resolve(regions, path)?;
-    let anchor = index.map_or(0..tile.len(), |i| span(&regions[i]));
+    let anchor = span(&regions[index]);
     let in_place = |insert: Vec<u8>| Splice {
         at: anchor.start,
         remove: anchor.len(),
@@ -234,7 +233,8 @@ fn splice(regions: &[Region], tile: &[u8], edit: &Edit) -> Result<Splice, EditEr
             in_place(vec![(byte & !mask) | bits])
         }
         Op::Encoding(byte) => {
-            let Some((_, encoding)) = children(regions, index).find(|(_, r)| r.label == "encoding")
+            let Some((_, encoding)) =
+                children(regions, Some(index)).find(|(_, r)| r.label == "encoding")
             else {
                 return Err(EditError::NoEncoding { path });
             };
@@ -263,10 +263,10 @@ fn splice(regions: &[Region], tile: &[u8], edit: &Edit) -> Result<Splice, EditEr
     })
 }
 
-/// The index of the region `path` names, or `None` for the whole tile.
-fn resolve(regions: &[Region], path: &'static str) -> Result<Option<usize>, EditError> {
+/// The index of the region `path` names.
+fn resolve(regions: &[Region], path: &'static str) -> Result<usize, EditError> {
     let mut found = None;
-    for segment in path.split('/').filter(|s| !s.is_empty()) {
+    for segment in path.split('/') {
         let mut matches =
             children(regions, found).filter(|(_, r)| label_matches(&r.label, segment));
         found = match (matches.next(), matches.next()) {
@@ -275,7 +275,7 @@ fn resolve(regions: &[Region], path: &'static str) -> Result<Option<usize>, Edit
             (Some(_), Some(_)) => return Err(EditError::Ambiguous { segment, path }),
         };
     }
-    Ok(found)
+    Ok(found.expect("split yields at least one segment"))
 }
 
 fn label_matches(label: &str, segment: &str) -> bool {
@@ -483,9 +483,12 @@ mod tests {
     }
 
     #[test]
-    fn truncate_the_tile_keeps_the_layer_size() {
+    fn keep_lengths_keeps_the_layer_size_of_a_truncated_layer() {
         assert_eq!(
-            fixed(POINT_V1, &Edits::default().truncate("", 1)),
+            fixed(
+                POINT_V1,
+                &Edits::default().truncate("layer[0]", 1).keep_lengths()
+            ),
             "1701066c6179657231400104023002010100134202021a"
         );
     }

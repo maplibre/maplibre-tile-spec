@@ -39,6 +39,10 @@ lint: install
 test: install
     npm run test
 
+# Update the committed vitest snapshots, which `test` only verifies
+bless: install
+    npm run test:bless
+
 # Run benchmark
 bench: install
     npm run bench
