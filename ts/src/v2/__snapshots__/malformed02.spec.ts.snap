@@ -1,0 +1,65 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v2 malformed tiles > rejects byte_length_past_end.mlt 1`] = `[Error: The 127-byte payload of a v2 stream overruns the buffer: 129 > 7]`;
+
+exports[`v2 malformed tiles > rejects feature_count_above_i32_max.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 2147483648 vertices]`;
+
+exports[`v2 malformed tiles > rejects feature_count_overflow.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 60000000 vertices]`;
+
+exports[`v2 malformed tiles > rejects frame_size_past_end.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
+
+exports[`v2 malformed tiles > rejects geometry_layout_unassigned.mlt 1`] = `[Error: Geometry layout 0xf is unassigned]`;
+
+exports[`v2 malformed tiles > rejects layer_body_truncated.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
+
+exports[`v2 malformed tiles > rejects layer_ends_before_shared_presence_byte.mlt 1`] = `[Error: The v2 layer body ends before its shared presence field 0 encoding byte]`;
+
+exports[`v2 malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: A v2 layer name must not be empty]`;
+
+exports[`v2 malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[Error: The v2 layer name overruns the layer body: 128 > 17]`;
+
+exports[`v2 malformed tiles > rejects layer_trailing_bytes.mlt 1`] = `[Error: The v2 layer body has trailing bytes after its last section, 1 in all]`;
+
+exports[`v2 malformed tiles > rejects m_values_on_points_layout.mlt 1`] = `[Error: M-values need a geometry layout with vertex counts, not Points]`;
+
+exports[`v2 malformed tiles > rejects m_values_on_tess_polygons_layout.mlt 1`] = `[Error: M-values need a geometry layout with vertex counts, not TessPolygons]`;
+
+exports[`v2 malformed tiles > rejects meshes_layout_with_other_uniform_type.mlt 1`] = `[Error: Uniform geometry type nibble 3 and geometry layout Meshes disagree: a uniform Mesh goes with the Meshes layout and nothing else]`;
+
+exports[`v2 malformed tiles > rejects meshes_layout_with_types_stream.mlt 1`] = `[Error: Uniform geometry type nibble 0 and geometry layout Meshes disagree: a uniform Mesh goes with the Meshes layout and nothing else]`;
+
+exports[`v2 malformed tiles > rejects plain_layout_vertices_not_predicted.mlt 1`] = `[Error: The vertex stream of the Points layout must be Predicted, not Morton]`;
+
+exports[`v2 malformed tiles > rejects predicted_empty_payload.mlt 1`] = `[Error: A Predicted vertex payload has no header byte]`;
+
+exports[`v2 malformed tiles > rejects predicted_escape_value_above_u32.mlt 1`] = `[Error: A Rice escape decodes to 4295491583, past 32 bits]`;
+
+exports[`v2 malformed tiles > rejects predicted_escape_width_above_32.mlt 1`] = `[Error: A Rice escape is 33 bits wide, more than 32]`;
+
+exports[`v2 malformed tiles > rejects predicted_padding_bit_set.mlt 1`] = `[Error: A Rice padding bit is set]`;
+
+exports[`v2 malformed tiles > rejects predicted_parameter_byte_missing.mlt 1`] = `[Error: A Predicted payload of 1 bytes cannot hold 1 vertices]`;
+
+exports[`v2 malformed tiles > rejects predicted_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x14 has physical field 0b01, but Predicted defines its own payload layout]`;
+
+exports[`v2 malformed tiles > rejects predicted_run_alignment_padding_set.mlt 1`] = `[Error: A Rice padding bit is set]`;
+
+exports[`v2 malformed tiles > rejects shared_presence_bitmap_past_layer_end.mlt 1`] = `[Error: A bitmap of 9 bits needs 2 bytes, but only 1 are left]`;
+
+exports[`v2 malformed tiles > rejects shared_presence_encoding_byte_reserved.mlt 1`] = `[Error: Shared presence field 0 has encoding byte 0x11, not 0x00 (Bitmap) or 0x10 (Boolean RLE)]`;
+
+exports[`v2 malformed tiles > rejects shared_presence_flag_without_fields.mlt 1`] = `[Error: Layer layout byte 0x80 flags shared presence encodings but declares no shared presence field]`;
+
+exports[`v2 malformed tiles > rejects shared_presence_rle_cut_by_layer_end.mlt 1`] = `[Error: Boolean RLE of 200 bits ends before the value of a repeated run]`;
+
+exports[`v2 malformed tiles > rejects shared_presence_rle_overrun.mlt 1`] = `[Error: Boolean RLE has a run past the 25 bytes of its 200 bits]`;
+
+exports[`v2 malformed tiles > rejects uniform_mesh_outside_meshes_layout.mlt 1`] = `[Error: Uniform geometry type nibble 7 and geometry layout Points disagree: a uniform Mesh goes with the Meshes layout and nothing else]`;
+
+exports[`v2 malformed tiles > rejects uniform_type_disagrees_with_layout.mlt 1`] = `[Error: The Points layout holds only Point features, not the uniform type POLYGON]`;
+
+exports[`v2 malformed tiles > rejects vertex_extension_bit_1.mlt 1`] = `[Error: Encoding byte 0x12 has extension bits 0b10, which the Vertex family does not assign]`;
+
+exports[`v2 malformed tiles > rejects vertex_family_code_unassigned.mlt 1`] = `[Error: Encoding byte 0x20 has logical code 2, which the Vertex family does not assign]`;
+
+exports[`v2 malformed tiles > rejects z_axis_reserved_bits.mlt 1`] = `[Error: Z axis byte 0x12 sets the reserved bits 7-4]`;

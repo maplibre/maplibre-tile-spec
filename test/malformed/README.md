@@ -35,6 +35,7 @@ Run the existing runners from the repository root:
 |----------|--------|---------|
 | Rust | `rust/mlt-core/tests/malformed.rs` | `just rust::test-malformed` |
 | TypeScript | `ts/src/malformedTile.spec.ts`, `0x01/` only | `just ts::test` |
+| TypeScript | `ts/src/v2/malformed02.spec.ts`, `0x02/` layer by layer | `just ts::test` |
 
 ### A tile your decoder accepts
 
