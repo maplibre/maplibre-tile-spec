@@ -1,5 +1,6 @@
 //! Every malformed tile, as a synthetic base plus edits, or as raw bytes.
 
+mod codecs;
 mod framing;
 
 use hex_literal::hex;
@@ -151,5 +152,6 @@ pub fn cases() -> Vec<Case> {
         .set_encoding("layer[0]/column[0]/data", 0x68),
     ];
     cases.extend(framing::cases());
+    cases.extend(codecs::cases());
     cases
 }

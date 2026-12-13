@@ -17,11 +17,23 @@ fn is_rejected([path]: [&Path; 1]) {
     }
     let err = decode_tile(&data).unwrap_err();
     match name.as_str() {
+        "0x01/bool_bitmap_short" => {
+            assert_snapshot!(err, @"decodable stream size expected 1, got 0");
+        }
         "0x01/bool_stream_varint" => {
             assert_snapshot!(err, @"not implemented: unsupported bool stream encoding");
         }
+        "0x01/boolean_rle_ends_early" => {
+            assert_snapshot!(err, @"decodable stream size expected 2, got 1");
+        }
+        "0x01/boolean_rle_overrun" => {
+            assert_snapshot!(err, @"decodable stream size expected 1, got 3");
+        }
         "0x01/byte_length_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 127 bytes)");
+        }
+        "0x01/byte_rle_literal_truncated" => {
+            assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x01/column_count_overflow" => {
             assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 0 remain");
@@ -41,6 +53,60 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/extent_zero" => assert_snapshot!(err, @"invalid extent: 0"),
         "0x01/f32_stream_shorter_than_count" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 3");
+        }
+        "0x01/fastpfor_64bit_stream" => {
+            assert_snapshot!(err, @"unsupported physical encoding: v1 FastPFOR of u64");
+        }
+        "0x01/fastpfor_block_byte_count_overflow" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_block_header_truncated" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_block_values_not_multiple" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_block_width_above_32" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_byte_length_past_layer_end" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 88 bytes)");
+        }
+        "0x01/fastpfor_exception_array_short" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_exception_array_too_long" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_exception_list_missing" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_exception_positions_missing" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_max_width_not_above_width" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_meta_offset_past_payload" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_more_values_than_1024_per_word" => {
+            assert_snapshot!(err, @"FastPFor error: Expected element count 1280 exceeds maximum 1024");
+        }
+        "0x01/fastpfor_payload_not_word_aligned" => {
+            assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 83");
+        }
+        "0x01/fastpfor_payload_truncated" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_value_count_mismatch" => {
+            assert_snapshot!(err, @"FastPFor error: Decoded 256 elements, expected 257");
+        }
+        "0x01/fastpfor_vbyte_unterminated" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x01/fastpfor_zero_values_with_payload" => {
+            assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 0");
         }
         "0x01/float_stream_delta" => {
             assert_snapshot!(err, @"logical encoding Delta is not one a Float stream has");
@@ -77,6 +143,15 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/logical_combination_invalid" => {
             assert_snapshot!(err, @"invalid combination of logical encodings: Morton + None");
         }
+        "0x01/long_id_varint_too_long" => {
+            assert_snapshot!(err, @"buffer underflow: needed 12 bytes, but only 11 remain");
+        }
+        "0x01/long_id_varint_truncated" => {
+            assert_snapshot!(err, @"buffer underflow: needed 4 bytes, but only 3 remain");
+        }
+        "0x01/morton_bits_above_16" => {
+            assert_snapshot!(err, @"Morton stream uses 17 bits, but at most 16 bits are supported");
+        }
         "0x01/no_geometry_column" => {
             assert_snapshot!(err, @"missing geometry column in feature table");
         }
@@ -91,6 +166,15 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/raw_int_stream_shorter_than_count" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 1");
         }
+        "0x01/rle_run_length_overflow" => {
+            assert_snapshot!(err, @"decodable stream size expected 4, got 4294967295");
+        }
+        "0x01/rle_runs_header_mismatch" => {
+            assert_snapshot!(err, @"decodable stream size expected 4, got 2");
+        }
+        "0x01/rle_runs_sum_mismatch" => {
+            assert_snapshot!(err, @"decodable stream size expected 4, got 5");
+        }
         "0x01/second_layer_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
@@ -103,6 +187,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/two_geometry_columns" => {
             assert_snapshot!(err, @"multiple geometry columns found (only one allowed)");
         }
+        "0x01/two_id_columns" => {
+            assert_snapshot!(err, @"multiple ID columns found (only one allowed)");
+        }
         "0x01/unknown_tag_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
         }
@@ -114,6 +201,21 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/vertex_encoding_unassigned" => {
             assert_snapshot!(err, @"error parsing logical technique: code=160");
+        }
+        "0x02/alp_base_above_64_bits" => {
+            assert_snapshot!(err, @"buffer underflow: needed 18 bytes, but only 17 remain");
+        }
+        "0x02/alp_scale_above_189" => {
+            assert_snapshot!(err, @"invalid Framed, Exception-Free ALP scale byte 190");
+        }
+        "0x02/bitpack_payload_length_mismatch" => {
+            assert_snapshot!(err, @"decodable stream size expected 7, got 8");
+        }
+        "0x02/bitpack_width_above_32" => {
+            assert_snapshot!(err, @"bit-packed stream width 33 is outside 1..=32");
+        }
+        "0x02/bitpack_width_zero" => {
+            assert_snapshot!(err, @"bit-packed stream width 0 is outside 1..=32");
         }
         "0x02/bitpacked_physical_nonzero" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x48");
@@ -151,6 +253,48 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/extension_bits_on_plain_stream" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x09");
         }
+        "0x02/fastpfor_block_byte_count_overflow" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_block_values_not_multiple" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_block_width_above_32" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_byte_length_past_layer_end" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 116 bytes)");
+        }
+        "0x02/fastpfor_exception_array_short" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_exception_array_too_long" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_exception_position_outside_block" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_max_width_not_above_width" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_meta_offset_past_payload" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_more_values_than_1024_per_word" => {
+            assert_snapshot!(err, @"FastPFor error: Expected element count 1152 exceeds maximum 1024");
+        }
+        "0x02/fastpfor_payload_not_word_aligned" => {
+            assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 9");
+        }
+        "0x02/fastpfor_payload_truncated" => {
+            assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
+        }
+        "0x02/fastpfor_value_count_mismatch" => {
+            assert_snapshot!(err, @"FastPFor error: Decoded 3 elements, expected 4");
+        }
+        "0x02/fastpfor_zero_values_with_payload" => {
+            assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 0");
+        }
         "0x02/feature_count_above_i32_max" => assert_snapshot!(err, @"Integer overflow"),
         "0x02/feature_count_overflow" => {
             assert_snapshot!(err, @"memory limit exceeded: limit=67108864, used=0, requested=960000000");
@@ -168,6 +312,21 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x02/frame_size_zero" => assert_snapshot!(err, @"layer has zero size"),
+        "0x02/front_coding_first_prefix_nonzero" => {
+            assert_snapshot!(err, @"front-coded entry 0 shares 1 bytes with a predecessor of only 0");
+        }
+        "0x02/front_coding_leftover_suffix" => {
+            assert_snapshot!(err, @"front-coded dictionary leaves 1 suffix bytes after its last entry");
+        }
+        "0x02/front_coding_odd_length_count" => {
+            assert_snapshot!(err, @"front-coded lengths stream holds a prefix and a suffix length per entry, so its 5 values cannot be split in two");
+        }
+        "0x02/front_coding_prefix_too_long" => {
+            assert_snapshot!(err, @"front-coded entry 1 shares 32 bytes with a predecessor of only 31");
+        }
+        "0x02/front_coding_suffix_past_blob" => {
+            assert_snapshot!(err, @"front-coded entry 2 needs 2 suffix bytes, but 1 remain in the blob");
+        }
         "0x02/geometry_layout_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 geometry layout: code=15");
         }
@@ -199,6 +358,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/m_value_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name prop: the m-value column repeats the property column");
         }
+        "0x02/morton_bits_above_16" => {
+            assert_snapshot!(err, @"Morton stream uses 17 bits, but at most 16 bits are supported");
+        }
         "0x02/nested_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name obj: the property column repeats the nested column");
         }
@@ -214,8 +376,17 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/raw_u32_byte_length_not_4n" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 3");
         }
+        "0x02/rle_odd_varint_count" => {
+            assert_snapshot!(err, @"invalid RLE run length (cannot convert to usize): value=3");
+        }
         "0x02/rle_physical_nonzero" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x29");
+        }
+        "0x02/rle_run_length_overflow" => {
+            assert_snapshot!(err, @"invalid RLE run length (cannot convert to usize): value=4294967295");
+        }
+        "0x02/rle_runs_sum_mismatch" => {
+            assert_snapshot!(err, @"decodable stream size expected 2, got 1");
         }
         "0x02/shared_presence_flag_without_fields" => {
             assert_snapshot!(err, @"error parsing v2 layer layout byte: 0x80");

@@ -108,8 +108,12 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 
 | File | Bytes | Defect |
 |------|-------|--------|
+| `0x01/bool_bitmap_short.mlt` | 39 | A plain `bool` bitmap of 1 value in 0 bytes |
 | `0x01/bool_stream_varint.mlt` | 40 | A `bool` stream of physical technique `VarInt` |
+| `0x01/boolean_rle_ends_early.mlt` | 41 | A `bool` stream of 9 values with byte RLE that expands to 1 byte |
+| `0x01/boolean_rle_overrun.mlt` | 40 | A present stream of 1 bit with a byte-RLE run of 3 bytes |
 | `0x01/byte_length_past_end.mlt` | 24 | A vertex stream of 127 bytes with 2 bytes left in the layer |
+| `0x01/byte_rle_literal_truncated.mlt` | 41 | A byte-RLE literal run of 2 bytes with 1 byte left |
 | `0x01/column_count_overflow.mlt` | 15 | A column count of 4,294,967,295 and no columns |
 | `0x01/column_name_invalid_utf8.mlt` | 40 | A column name with a `0xFF` byte |
 | `0x01/column_name_length_past_end.mlt` | 40 | A column name of 127 bytes in a 39-byte layer |
@@ -117,6 +121,24 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/column_type_unassigned.mlt` | 40 | A column of type code 5, unassigned in v1 |
 | `0x01/extent_zero.mlt` | 24 | A layer `extent` of 0 |
 | `0x01/f32_stream_shorter_than_count.mlt` | 42 | An `f32` stream of 1 value in 3 bytes |
+| `0x01/fastpfor_64bit_stream.mlt` | 56 | A `u64` stream with `FastPFOR` |
+| `0x01/fastpfor_block_byte_count_overflow.mlt` | 88 | A `FastPFOR` block metadata of 4,294,967,295 bytes in a 16-byte payload |
+| `0x01/fastpfor_block_header_truncated.mlt` | 92 | A `FastPFOR` block metadata of 1 byte, too short for a width and an exception count |
+| `0x01/fastpfor_block_values_not_multiple.mlt` | 96 | A `FastPFOR` page of 257 block values, not a multiple of 256 |
+| `0x01/fastpfor_block_width_above_32.mlt` | 1150 | A `FastPFOR` block of `u32` values at bit width 33 |
+| `0x01/fastpfor_byte_length_past_layer_end.mlt` | 157 | A `FastPFOR` stream of 88 bytes with 84 bytes left in the layer |
+| `0x01/fastpfor_exception_array_short.mlt` | 234 | A `FastPFOR` exception array too short for its block's exceptions |
+| `0x01/fastpfor_exception_array_too_long.mlt` | 16488 | A `FastPFOR` exception array of more values than a page has |
+| `0x01/fastpfor_exception_list_missing.mlt` | 234 | A `FastPFOR` block of exceptions over 1 bit wide, without their exception array |
+| `0x01/fastpfor_exception_positions_missing.mlt` | 96 | A `FastPFOR` block of 2 exceptions with 1 position byte |
+| `0x01/fastpfor_max_width_not_above_width.mlt` | 234 | A `FastPFOR` block with exceptions and a `max_width` no wider than its `width` |
+| `0x01/fastpfor_meta_offset_past_payload.mlt` | 234 | A `FastPFOR` page metadata offset past the end of the payload |
+| `0x01/fastpfor_more_values_than_1024_per_word.mlt` | 76 | A `FastPFOR` stream of 1280 values in a 4-byte payload |
+| `0x01/fastpfor_payload_not_word_aligned.mlt` | 156 | A `FastPFOR` stream of 83 bytes, not whole 4-byte words |
+| `0x01/fastpfor_payload_truncated.mlt` | 96 | A `FastPFOR` payload that ends inside a page of one 256-value block |
+| `0x01/fastpfor_value_count_mismatch.mlt` | 157 | A `FastPFOR` stream of 257 values with a payload of 256 |
+| `0x01/fastpfor_vbyte_unterminated.mlt` | 83 | A `FastPFOR` tail of 1 value in variable bytes without an end bit |
+| `0x01/fastpfor_zero_values_with_payload.mlt` | 75 | A `FastPFOR` stream of 0 values with a 4-byte payload |
 | `0x01/float_stream_delta.mlt` | 43 | An `f32` stream with `Delta` |
 | `0x01/float_stream_varint.mlt` | 43 | An `f32` stream of physical technique `VarInt` with 4 raw float bytes |
 | `0x01/frame_size_varint_truncated.mlt` | 25 | A second frame `size` varint cut after `80` by the end of the tile |
@@ -130,20 +152,32 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/layer_size_past_tile_end.mlt` | 23 | A layer `size` 1 byte past the end of the tile |
 | `0x01/linestring_vertex_count_overflow.mlt` | 32 | A `LineString` of 30,000,000 vertices in a tile of 1 vertex |
 | `0x01/logical_combination_invalid.mlt` | 40 | An integer stream of logical `Morton` + `None` |
+| `0x01/long_id_varint_too_long.mlt` | 40 | An 11-byte `LongId` varint |
+| `0x01/long_id_varint_truncated.mlt` | 32 | A `LongId` stream of 1 varint in 3 bytes that all continue |
+| `0x01/morton_bits_above_16.mlt` | 65 | A Morton vertex dictionary of 17 bits per coordinate |
 | `0x01/no_geometry_column.mlt` | 11 | A layer of 0 columns, without a geometry column |
 | `0x01/physical_code_11.mlt` | 24 | A vertex stream of physical technique `0b11`, unassigned in v1 |
 | `0x01/point_feature_count_overflow.mlt` | 33 | An RLE geometry-type run of 60,000,000 `Point` features in a tile of 1 vertex |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
 | `0x01/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
 | `0x01/raw_int_stream_shorter_than_count.mlt` | 40 | A raw `u32` stream of 1 value in 1 byte |
+| `0x01/rle_run_length_overflow.mlt` | 56 | An RLE `i32` stream of `num_rle_values` 4 with one run of 4,294,967,295 |
+| `0x01/rle_runs_header_mismatch.mlt` | 42 | An RLE id stream of 2 runs with 2 run lengths and no values |
+| `0x01/rle_runs_sum_mismatch.mlt` | 42 | An RLE id stream of `num_rle_values` 4 with one run of 5 |
 | `0x01/second_layer_size_past_end.mlt` | 32 | A second frame of `size` 2 with only its tag byte left |
 | `0x01/stream_category_unassigned.mlt` | 24 | A stream of category 4, unassigned in v1 |
 | `0x01/stream_subtype_unassigned.mlt` | 24 | A `Data` stream of subtype 7, unassigned in v1 |
 | `0x01/two_geometry_columns.mlt` | 37 | A layer of 2 `Geometry` columns |
+| `0x01/two_id_columns.mlt` | 36 | A layer of 3 columns, 2 of them `Id` columns |
 | `0x01/unknown_tag_size_past_end.mlt` | 27 | A frame of tag `0x7F` and `size` 3 with 2 bytes left |
 | `0x01/varint_payload_truncated.mlt` | 40 | A 1-byte `VarInt` stream with its continuation bit set |
 | `0x01/varint_stream_value_count_exceeds_bytes.mlt` | 40 | A `VarInt` stream of 2 values in 1 byte |
 | `0x01/vertex_encoding_unassigned.mlt` | 24 | A vertex stream of logical technique code 5, unassigned in v1 |
+| `0x02/alp_base_above_64_bits.mlt` | 50 | A 10-byte ALP base varint with bit 64 set |
+| `0x02/alp_scale_above_189.mlt` | 42 | An ALP scale byte of 190 |
+| `0x02/bitpack_payload_length_mismatch.mlt` | 40 | 5 values bit-packed at width 11 in 8 bytes, not 7 |
+| `0x02/bitpack_width_above_32.mlt` | 39 | A bit-packed `i32` stream of width 33 |
+| `0x02/bitpack_width_zero.mlt` | 39 | A bit-packed stream of width 0 |
 | `0x02/bitpacked_physical_nonzero.mlt` | 39 | A `BitPacked` stream of physical technique `10` |
 | `0x02/bool_family_code_unassigned.mlt` | 26 | A `bool` stream of logical code 2, unassigned for booleans |
 | `0x02/bool_stream_physical_nonzero.mlt` | 26 | A `Bitmap` stream of physical technique `01` |
@@ -156,6 +190,20 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/duplicate_m_value_name.mlt` | 162 | 2 m-value columns named `m0` |
 | `0x02/duplicate_property_name.mlt` | 38 | 2 property columns named `a` |
 | `0x02/extension_bits_on_plain_stream.mlt` | 23 | Extension bits `01` on a plain integer stream |
+| `0x02/fastpfor_block_byte_count_overflow.mlt` | 48 | A `FastPFOR` block metadata of 4,294,967,295 bytes in a 16-byte payload |
+| `0x02/fastpfor_block_values_not_multiple.mlt` | 34 | A `FastPFOR` page of 5 block values, not a multiple of 128 |
+| `0x02/fastpfor_block_width_above_32.mlt` | 582 | A `FastPFOR` block of `u32` values at bit width 33 |
+| `0x02/fastpfor_byte_length_past_layer_end.mlt` | 145 | A `FastPFOR` stream of 116 bytes with 112 bytes left in the layer |
+| `0x02/fastpfor_exception_array_short.mlt` | 162 | A `FastPFOR` exception array too short for its block's exceptions |
+| `0x02/fastpfor_exception_array_too_long.mlt` | 16448 | A `FastPFOR` exception array of more values than a page has |
+| `0x02/fastpfor_exception_position_outside_block.mlt` | 162 | A `FastPFOR` exception at position 128 or more in a 128-value block |
+| `0x02/fastpfor_max_width_not_above_width.mlt` | 162 | A `FastPFOR` block with exceptions and a `max_width` no wider than its `width` |
+| `0x02/fastpfor_meta_offset_past_payload.mlt` | 162 | A `FastPFOR` page metadata offset past the end of the payload |
+| `0x02/fastpfor_more_values_than_1024_per_word.mlt` | 38 | A `FastPFOR` stream of 1152 values in a 4-byte payload |
+| `0x02/fastpfor_payload_not_word_aligned.mlt` | 35 | A `FastPFOR` stream of 9 bytes, not whole 4-byte words |
+| `0x02/fastpfor_payload_truncated.mlt` | 56 | A `FastPFOR` payload that ends inside a page of one 128-value block |
+| `0x02/fastpfor_value_count_mismatch.mlt` | 34 | A `FastPFOR` id stream of 4 values with a tail of 3 |
+| `0x02/fastpfor_zero_values_with_payload.mlt` | 31 | A `FastPFOR` stream of 0 values with a 4-byte payload |
 | `0x02/feature_count_above_i32_max.mlt` | 23 | A layer of 2,147,483,648 features and 1 vertex |
 | `0x02/feature_count_overflow.mlt` | 22 | A `Points` layer of 60,000,000 features and 1 vertex |
 | `0x02/float_alp_without_physical.mlt` | 34 | An `Alp` stream of physical technique `00` |
@@ -163,6 +211,11 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/frame_size_past_end.mlt` | 18 | A layer `size` 1 byte past the end of the tile |
 | `0x02/frame_size_varint_truncated.mlt` | 20 | A second frame `size` varint cut after `80` by the end of the tile |
 | `0x02/frame_size_zero.mlt` | 21 | A second frame of `size` 0, followed by a tag byte |
+| `0x02/front_coding_first_prefix_nonzero.mlt` | 84 | A prefix of 1 byte on the first front-coded entry |
+| `0x02/front_coding_leftover_suffix.mlt` | 85 | Front-coded suffixes of 32 bytes in a 33-byte blob |
+| `0x02/front_coding_odd_length_count.mlt` | 84 | 5 front-coded lengths, not a prefix and a suffix per entry |
+| `0x02/front_coding_prefix_too_long.mlt` | 84 | A front-coded prefix of 32 bytes after an entry of 31 bytes |
+| `0x02/front_coding_suffix_past_blob.mlt` | 85 | Front-coded suffixes of 34 bytes in a 33-byte blob |
 | `0x02/geometry_layout_unassigned.mlt` | 19 | Geometry layout `0xF`, unassigned in v2 |
 | `0x02/implicit_length_on_delta.mlt` | 23 | A `Delta` stream of physical technique `00`, without a `byte_length` |
 | `0x02/int_encoding_unassigned.mlt` | 23 | An integer stream of logical code 6, unassigned for integers |
@@ -174,12 +227,16 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/layer_name_length_past_end.mlt` | 19 | A layer name of 127 bytes in an 18-byte layer |
 | `0x02/layer_trailing_bytes.mlt` | 20 | A `00` byte after the last column, inside the layer `size` |
 | `0x02/m_value_name_repeats_property.mlt` | 65 | An m-value column named `prop`, like a property column |
+| `0x02/morton_bits_above_16.mlt` | 39 | A Morton vertex dictionary of 17 bits per coordinate |
 | `0x02/nested_name_repeats_property.mlt` | 67 | A `Bool` property column named `obj`, like a nested column |
 | `0x02/predicted_physical_nonzero.mlt` | 19 | A `Predicted` vertex stream of physical technique `01` |
 | `0x02/presence_nibble_reserved.mlt` | 38 | A column of presence code 3, unassigned in v2 |
 | `0x02/raw_float_physical_varint.mlt` | 34 | A raw `f64` stream of physical technique `VarInt` |
 | `0x02/raw_u32_byte_length_not_4n.mlt` | 29 | A raw `u32` stream of 3 bytes |
+| `0x02/rle_odd_varint_count.mlt` | 68 | An RLE stream of 3 varints, an odd count for (run, value) pairs |
 | `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
+| `0x02/rle_run_length_overflow.mlt` | 33 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
+| `0x02/rle_runs_sum_mismatch.mlt` | 67 | An RLE stream of 2 values with one run of 1 |
 | `0x02/shared_presence_flag_without_fields.mlt` | 19 | The shared presence flag with 0 shared fields |
 | `0x02/shared_presence_ref_past_count.mlt` | 38 | A column on shared presence field 1, with only field 0 in the layer |
 | `0x02/two_id_columns.mlt` | 27 | A layer of 2 `Id` columns |
