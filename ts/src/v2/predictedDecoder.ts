@@ -136,12 +136,7 @@ export function decodePredicted02(
     pointFeatures: ArrayLike<number>,
     vertexCount: number,
 ): Int32Array {
-    if (payload.length === 0) {
-        throw new Error("A Predicted vertex payload has no header byte");
-    }
-    const header = decodePredictedHeader02(payload[0]);
-    rejectUnsupported(header);
-    checkPredictedVertexCount02(payload, vertexCount);
+    const header = readPredictedHeader02(payload, vertexCount);
     const { classes, guesses } = classifyVertices02(runs, vertexCount, header);
     const counts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
     for (const c of classes) {
@@ -211,14 +206,20 @@ export function guessComponent(
 }
 
 /**
- * Rejects a vertex count the payload is too short for, before anything is allocated for it.
+ * Reads the header byte of a Predicted payload and rejects a vertex count the payload is too short for, before anything is allocated for it.
  * Without shared vertices, every vertex takes at least one bit per axis.
  */
-export function checkPredictedVertexCount02(payload: Uint8Array, vertexCount: number): void {
+export function readPredictedHeader02(payload: Uint8Array, vertexCount: number): PredictedHeader02 {
+    if (payload.length === 0) {
+        throw new Error("A Predicted vertex payload has no header byte");
+    }
+    const header = decodePredictedHeader02(payload[0]);
+    rejectUnsupported(header);
     const maxVertices = 4 * Math.max(payload.length - 1, 0);
     if (vertexCount > maxVertices) {
         throw new Error(`A Predicted payload of ${payload.length} bytes cannot hold ${vertexCount} vertices`);
     }
+    return header;
 }
 
 export function rejectUnsupported(header: PredictedHeader02): void {
