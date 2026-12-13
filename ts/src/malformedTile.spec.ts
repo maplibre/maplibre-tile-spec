@@ -58,6 +58,7 @@ const KNOWN_ACCEPTED = new Set([
     "string_dict_entry_past_corpus.mlt",
     "string_dictionary_data_none.mlt",
     "string_invalid_utf8.mlt",
+    "string_lengths_exceed_data.mlt",
     "string_stream_count_unsupported.mlt",
     "string_stream_type_wrong.mlt",
     "tessellation_index_count_not_3x_triangles.mlt",

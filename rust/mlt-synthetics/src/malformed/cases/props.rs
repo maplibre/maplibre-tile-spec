@@ -316,5 +316,23 @@ pub fn cases() -> Vec<Case> {
             "layer[0]/column_schema[1]/column_schema[0]",
             &[0x1e, 0x00, 0x01].repeat(1000),
         ),
+        Case::new(
+            "0x01/string_lengths_exceed_data",
+            "0x01/props_str",
+            "6 strings of 265 bytes in all in 169 bytes of string data",
+        )
+        .set_bytes_at("layer[0]/column[1]/stream[0]/data", 0, &[0x7f]),
+        Case::new(
+            "0x02/string_lengths_exceed_data",
+            "0x02/props_str_plain_np",
+            "6 strings of 265 bytes in all in 169 bytes of string data",
+        )
+        .set_bytes_at("layer[0]/column[0]/lengths/data", 0, &[0x7f]),
+        Case::new(
+            "0x02/fsst_decoded_length_mismatch",
+            "0x02/props_str_fsst_np",
+            "6 FSST strings of 265 bytes in all from a corpus that expands to 169 bytes",
+        )
+        .set_bytes_at("layer[0]/column[0]/lengths/data", 0, &[0x7f]),
     ]
 }

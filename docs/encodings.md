@@ -578,6 +578,7 @@ See the [framed, exception-free ALP example](specification/v2.md#examples) on th
 
 String values, dictionary values and FSST symbol tables are byte blobs.
 A blob's count is its `byte_length`, and a lengths stream beside it says where each value ends.
+A present value that ends past its blob, once decompressed, MUST be rejected rather than read as absent.
 
 A string column is stored with one of four encodings, which combine a blob with an optional dictionary:
 

@@ -219,6 +219,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/string_dictionary_without_offsets.mlt` | 80 | A dictionary string column without an `Offset/String` stream |
 | `0x01/string_fsst_without_dictionary.mlt` | 92 | An FSST string column with a symbol table and no corpus, lengths or offsets |
 | `0x01/string_invalid_utf8.mlt` | 234 | A plain string with a `0xff` byte |
+| `0x01/string_lengths_exceed_data.mlt` | 234 | 6 strings of 265 bytes in all in 169 bytes of string data |
 | `0x01/string_stream_count_unsupported.mlt` | 59 | A string column of 1 stream besides `Present`: lengths without string data |
 | `0x01/string_stream_type_wrong.mlt` | 234 | A plain string column with a `Length/Dictionary` stream |
 | `0x01/tessellation_index_count_not_3x_triangles.mlt` | 50 | 2 triangles with 3 triangle indices |
@@ -290,6 +291,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/front_coding_prefix_too_long.mlt` | 84 | A front-coded prefix of 32 bytes after an entry of 31 bytes |
 | `0x02/front_coding_suffix_past_blob.mlt` | 85 | Front-coded suffixes of 34 bytes in a 33-byte blob |
 | `0x02/fsst_corpus_ends_on_escape.mlt` | 228 | An FSST corpus that ends on the escape byte `0xff` |
+| `0x02/fsst_decoded_length_mismatch.mlt` | 229 | 6 FSST strings of 265 bytes in all from a corpus that expands to 169 bytes |
 | `0x02/fsst_invalid_utf8.mlt` | 230 | An FSST string with a symbol of byte `0xff` |
 | `0x02/fsst_symbol_code_missing.mlt` | 229 | FSST symbol code 254 with a symbol table of 21 symbols |
 | `0x02/fsst_symbol_length_out_of_range.mlt` | 230 | An FSST symbol length of 9 bytes |
@@ -399,6 +401,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/string_dict_entry_invalid_utf8.mlt` | 67 | A dictionary string with a `0xff` byte |
 | `0x02/string_dict_entry_past_corpus.mlt` | 67 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
 | `0x02/string_invalid_utf8.mlt` | 214 | A plain string with a `0xff` byte |
+| `0x02/string_lengths_exceed_data.mlt` | 214 | 6 strings of 265 bytes in all in 169 bytes of string data |
 | `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
 | `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
 | `0x02/tree_symbol_above_3.mlt` | 74 | A triangle tree with symbol 4 |

@@ -329,6 +329,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
         }
+        "0x01/string_lengths_exceed_data" => {
+            assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
+        }
         "0x01/string_stream_count_unsupported" => {
             assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 1");
         }
@@ -537,6 +540,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/fsst_corpus_ends_on_escape" => {
             assert_snapshot!(err, @"FSST-compressed data is malformed: corpus ends on an escape marker");
+        }
+        "0x02/fsst_decoded_length_mismatch" => {
+            assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
         }
         "0x02/fsst_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 52");
@@ -852,6 +858,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
+        }
+        "0x02/string_lengths_exceed_data" => {
+            assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
         }
         "0x02/tess_polygons_non_polygon_feature" => {
             assert_snapshot!(err, @"geometry[0]: LineString requires outlines, which a triangles-only layer does not store");
