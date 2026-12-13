@@ -85,6 +85,25 @@ pub(crate) fn check_header_layout(header: LayerHeader02, layout: LayerLayout) ->
             layout.geometry.into(),
         ));
     }
+    let geometry = layout.geometry;
+    if let Some(typ) = header.uniform_type
+        && !mesh_type
+        && geometry != GeoLayout::TessPolygons
+    {
+        // A multi with no members indexes nothing below its geometry level, so only a single
+        // line or polygon is sure to need part and ring lengths.
+        let lacks = |needed: bool, present: bool| needed && !present;
+        let single = !typ.is_multi();
+        if lacks(typ.is_multi(), geometry.has_geo_lengths())
+            || lacks(
+                single && (typ.is_linestring() || typ.is_polygon()),
+                geometry.has_part_lengths(),
+            )
+            || lacks(single && typ.is_polygon(), geometry.has_ring_lengths())
+        {
+            return Err(MltError::UniformTypeOutsideLayout(typ, geometry.into()));
+        }
+    }
     Ok(())
 }
 
