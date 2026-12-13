@@ -5,6 +5,11 @@ import decodeTile from "./mltDecoder.ts";
 
 const MALFORMED_DIR = path.resolve(import.meta.dirname, "../../test/malformed/0x01");
 
+/** Decode every feature of a tile, with the same calls maplibre-gl makes. */
+function decode(file: string) {
+    return decodeTile(readFileSync(path.join(MALFORMED_DIR, file))).flatMap((table) => table.getFeatures());
+}
+
 /*
  * Tiles that each break one rule of the wire format, see test/malformed/README.md. Before the counts were checked,
  * the count overflow tiles allocated tens of millions of objects from a ~30-byte tile and killed the process with a
@@ -17,11 +22,7 @@ describe("malformed tiles", () => {
         expect(files.length).toBeGreaterThan(0);
     });
 
-    for (const file of files) {
-        it(`rejects ${file}`, () => {
-            const data = readFileSync(path.join(MALFORMED_DIR, file));
-            // The same calls maplibre-gl makes
-            expect(() => decodeTile(data).flatMap((table) => table.getFeatures())).toThrowErrorMatchingSnapshot();
-        });
-    }
+    it.each(files)("rejects %s", (file) => {
+        expect(() => decode(file)).toThrowErrorMatchingSnapshot();
+    });
 });
