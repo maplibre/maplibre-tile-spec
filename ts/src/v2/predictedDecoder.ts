@@ -1,6 +1,5 @@
 /** The guess for the first vertex of a run, bit 0 of the header byte. */
 export enum StartGuess02 {
-    /** The vertex before it. */
     Previous,
     /** The first vertex of the run before, or the origin for the first run. */
     RunStart,
@@ -8,21 +7,15 @@ export enum StartGuess02 {
 
 /** The guess for a line part vertex from the third on, bits 1-2 of the header byte. `3` is reserved. */
 export enum LineGuess02 {
-    /** The vertex before it. */
     Previous,
-    /** The last edge continued in line parts of six or more vertices, the vertex before it in shorter ones. */
     ContinuedFromSix,
-    /** The last edge continued. */
     ContinuedFromThree,
 }
 
-/** The header byte of a Predicted vertex payload. */
 export interface PredictedHeader02 {
     startGuess: StartGuess02;
     lineGuess: LineGuess02;
-    /** The payload holds vertex copies. */
     copies: boolean;
-    /** The payload holds line endpoint references. */
     lineReferences: boolean;
     /** The bit data pads to a byte before the first vertex of every run and of every point feature. */
     runAligned: boolean;
