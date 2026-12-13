@@ -95,6 +95,21 @@ describe("decodeGeometry02", () => {
         );
     });
 
+    it("rejects a feature count the vertex payload cannot hold before allocating for it", () => {
+        const header = { ...POINTS_HEADER, featureCount: 100_000_000 };
+        const data = encodeStream02(
+            {
+                header: { logical: Logical02.Predicted, numValues: 100_000_000, zAxis: null },
+                payload: Uint8Array.of(0x00),
+            },
+            StreamFamily02.Vertex,
+            100_000_000,
+        );
+        expect(() => decodeGeometry02(data, new IntWrapper(0), header)).toThrow(
+            "A Predicted payload of 1 bytes cannot hold 100000000 vertices",
+        );
+    });
+
     it("rejects a vertex count other than the feature count", () => {
         const data = encodeStream02(
             { header: { logical: Logical02.Predicted, numValues: 2, zAxis: null }, payload: UNREAD_PAYLOAD },

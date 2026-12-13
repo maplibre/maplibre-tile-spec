@@ -19,6 +19,11 @@ export function encodeGeometry02(
         throw new Error("Only the v2 Points layout of uniform Point features is supported so far");
     }
     const { featureCount } = header;
+    if (geometry.vertices.length !== 2 * featureCount) {
+        throw new Error(
+            `The Points layout needs one (x, y) pair per feature, but ${geometry.vertices.length} words are given for ${featureCount} features`,
+        );
+    }
     const pointFeatures = Uint32Array.from({ length: featureCount }, (_, i) => i);
     const payload = encodePredicted02(geometry.vertices, [], pointFeatures, predicted);
     return encodeStream02(
