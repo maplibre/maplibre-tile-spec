@@ -142,6 +142,31 @@ describe("the mesh tiles", () => {
   });
 });
 
+describe("synthetic v2 meshes", () => {
+  const CASES = readdirSync(fileURLToPath(SYNTHETIC_V2))
+    .filter((file) => /^mesh_.*\.mlt$/.test(file))
+    .sort();
+
+  it.each(CASES)("has the vertices and triangles of %s's JSON", (file) => {
+    const data = new Uint8Array(readFileSync(new URL(file, SYNTHETIC_V2)));
+    const json = JSON.parse(
+      readFileSync(
+        new URL(file.replace(/\.mlt$/, ".json"), SYNTHETIC_V2),
+        "utf8",
+      ),
+    ) as { features: Pick<MeshFeature, "geometry" | "triangles">[] };
+    const [layer] = decodeTileColumns(data).layers;
+    const meshes = Array.from({ length: layer.featureCount }, (_, f) =>
+      featureGeometry(layer, f),
+    );
+    expect(
+      meshes.map(
+        (m) => m.kind === "mesh" && [triples(m.vertices), triples(m.triangles)],
+      ),
+    ).toEqual(json.features.map((f) => [f.geometry.coordinates, f.triangles]));
+  });
+});
+
 describe("synthetic v2 m-value columns", () => {
   const CASES = [
     "mvalues.mlt",

@@ -1,5 +1,6 @@
 //! Valid tiles that encoders do not usually write, which every decoder must still accept.
 
+use mlt_core::__private::predicted;
 use mlt_core::encoder::{
     IntEncoder as E, LogicalEncoder as L, StagedId as Id, StagedProperty as P, StrEncoding,
     VertexBufferType, WireVersion,
@@ -341,9 +342,30 @@ fn generate_geometry(w: &mut SynthWriter) {
         &[[50, 30, 10], [70, 30, 10], [70, 30, 0], [50, 30, 0]],
         &[[1, 0, 3], [2, 1, 3]],
     );
-    geo_varint()
-        .meshes(0, [roof, wall])
-        .write(w, "mesh_order_permuted");
+    let reversed: [[i32; 3]; 9] = [
+        [30, 10, 0],
+        [30, 30, 0],
+        [10, 30, 0],
+        [10, 10, 0],
+        [20, 20, 15],
+        [70, 30, 10],
+        [70, 30, 0],
+        [50, 30, 0],
+        [50, 30, 10],
+    ];
+    let vertices = predicted::encode_fast::<3>(reversed.as_flattened(), &[])
+        .expect("mesh vertices encode without runs");
+    let (_, tile) = edited_layer(
+        &geo_varint().meshes(0, [roof, wall]),
+        V2,
+        &Edits::default()
+            .set_bytes(
+                "layer[0]/geometry/tri_cycles/data",
+                &[4, 3, 2, 1, 0, 3, 8, 7, 6, 5],
+            )
+            .set_bytes("layer[0]/geometry/vertices/data", &vertices),
+    );
+    w.write_tile(V2, "mesh_order_permuted", &tile, DecodesAs::Itself);
 
     let lines = geo_varint()
         .extent(4096)
