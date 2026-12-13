@@ -12,7 +12,7 @@ fn is_rejected([path]: [&Path; 1]) {
     let data = std::fs::read(path).unwrap();
     let name = fixture_name(path);
     if KNOWN_ACCEPTED.contains(&name.as_str()) {
-        decode_tile(&data).unwrap();
+        decode_tile(&data).expect("listed in KNOWN_ACCEPTED so it should decode, remove this");
         return;
     }
     let err = decode_tile(&data).unwrap_err();
