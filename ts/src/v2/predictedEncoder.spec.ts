@@ -251,6 +251,34 @@ describe("encodePredicted02", () => {
         expect(decodePredicted02(payload, runs, 1)).toEqual(vertices);
     });
 
+    it("round-trips points whose one large jump escapes under the Rust encoder's parameter 0", () => {
+        const vertices = Int32Array.of(1, 5, 3375, 6, 3375, 11);
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        const payload = Uint8Array.of(0x00, 0x20, 0xa4, 0x00, 0x00, 0x0d, 0x93, 0x6e, 0x0a);
+        expect(encodePredicted02(vertices, [], header)).toEqual(payload);
+        expect(decodePredicted02(payload, [], 3)).toEqual(vertices);
+    });
+
+    it("round-trips points whose one large jump picks the Rust encoder's parameter 10 over an escape", () => {
+        const vertices = Int32Array.of(1, -4, 2973, -1, 2973, -5);
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: false,
+        };
+        const payload = Uint8Array.of(0x00, 0x2a, 0x05, 0x70, 0x10, 0x67, 0x0d, 0x80, 0x03);
+        expect(encodePredicted02(vertices, [], header)).toEqual(payload);
+        expect(decodePredicted02(payload, [], 3)).toEqual(vertices);
+    });
+
     it("rejects an odd number of words", () => {
         const header = {
             startGuess: StartGuess02.Previous,

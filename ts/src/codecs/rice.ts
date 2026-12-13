@@ -154,7 +154,7 @@ export class RiceWriter {
 }
 
 /** The bits the codeword of `value` takes with parameter `k`. */
-export function riceCodewordBits(value: number, k: number): number {
+function riceCodewordBits(value: number, k: number): number {
     const q = value >>> k;
     if (q < RICE_ESCAPE_Q) {
         return q + 1 + k;
