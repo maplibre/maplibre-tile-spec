@@ -34,8 +34,8 @@ export const SHARED_CODING_SHIFT = 4;
 /** The uniform geometry type nibble naming no type: the geometry section leads with a types stream. */
 export const TYPES_STREAM = 0;
 
-/** A v2 layer body, decoded as far as this decoder goes so far. */
-export interface Layer02 {
+/** The start of a v2 layer body, up to its geometry section. */
+export interface DecodedLayerHeader02 {
     header: LayerHeader02;
     /**
      * Presence fields that columns can share, at most 7, each with `featureCount` bits.
@@ -43,16 +43,14 @@ export interface Layer02 {
      */
     sharedPresence: BitVector[];
     /**
-     * The bytes not decoded yet, from the geometry section on.
+     * The bytes from the geometry section on.
      * A view into the input, not a copy.
-     *
-     * TODO: replace with the decoded sections as they are implemented.
      */
     rest: Uint8Array;
 }
 
-/** Reads a v2 layer body, the bytes after the `0x02` tag. */
-export function decodeLayer02(body: Uint8Array): Layer02 {
+/** Reads a v2 layer body up to its geometry section. */
+export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
     let pos = 0;
     const readU8 = (what: string): number => {
         if (pos >= body.length) {
@@ -151,7 +149,6 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
             geometryLayout,
         },
         sharedPresence,
-        // TODO: decode the geometry section, the columns and the m-value section.
         rest: body.subarray(pos),
     };
 }

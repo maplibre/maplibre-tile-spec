@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02 } from "./geometryDecoder.ts";
-import { decodeLayer02, GEOMETRY_TYPE_MESH, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
+import { decodeLayerHeader02, GEOMETRY_TYPE_MESH, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
@@ -30,19 +30,21 @@ function withLayoutByte(header: LayerHeader02, layoutByte: number, rest: number[
 describe("v2 layer header", () => {
     it("rejects the unassigned geometry layout 0xF", () => {
         const body = withLayoutByte(POINTS_HEADER, 0x0f);
-        expect(() => decodeLayer02(body)).toThrow("Geometry layout 0xf is unassigned");
+        expect(() => decodeLayerHeader02(body)).toThrow("Geometry layout 0xf is unassigned");
     });
 
     it("rejects a shared encoding flag without shared presence fields", () => {
         const body = withLayoutByte(POINTS_HEADER, 0x80 | GeoLayout02.Points);
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "Layer layout byte 0x80 flags shared presence encodings but declares no shared presence field",
         );
     });
 
     it("rejects m-values in the Points layout", () => {
         const body = encodeLayerHeader02({ ...POINTS_HEADER, hasMValues: true, geometryLayout: GeoLayout02.Points });
-        expect(() => decodeLayer02(body)).toThrow("M-values need a geometry layout with vertex counts, not Points");
+        expect(() => decodeLayerHeader02(body)).toThrow(
+            "M-values need a geometry layout with vertex counts, not Points",
+        );
     });
 
     it("rejects m-values in the PointsDict layout", () => {
@@ -51,7 +53,9 @@ describe("v2 layer header", () => {
             hasMValues: true,
             geometryLayout: GeoLayout02.PointsDict,
         });
-        expect(() => decodeLayer02(body)).toThrow("M-values need a geometry layout with vertex counts, not PointsDict");
+        expect(() => decodeLayerHeader02(body)).toThrow(
+            "M-values need a geometry layout with vertex counts, not PointsDict",
+        );
     });
 
     it("rejects m-values in the TessPolygons layout", () => {
@@ -61,7 +65,7 @@ describe("v2 layer header", () => {
             uniformGeometryType: GEOMETRY_TYPE.POLYGON,
             geometryLayout: GeoLayout02.TessPolygons,
         });
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "M-values need a geometry layout with vertex counts, not TessPolygons",
         );
     });
@@ -72,7 +76,7 @@ describe("v2 layer header", () => {
             uniformGeometryType: GEOMETRY_TYPE_MESH,
             geometryLayout: GeoLayout02.Lines,
         });
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "Uniform geometry type nibble 7 and geometry layout Lines disagree: a uniform Mesh goes with the Meshes layout and nothing else",
         );
     });
@@ -83,7 +87,7 @@ describe("v2 layer header", () => {
             uniformGeometryType: GEOMETRY_TYPE.POLYGON,
             geometryLayout: GeoLayout02.Meshes,
         });
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "Uniform geometry type nibble 3 and geometry layout Meshes disagree: a uniform Mesh goes with the Meshes layout and nothing else",
         );
     });
@@ -94,7 +98,7 @@ describe("v2 layer header", () => {
             uniformGeometryType: null,
             geometryLayout: GeoLayout02.Meshes,
         });
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "Uniform geometry type nibble 0 and geometry layout Meshes disagree: a uniform Mesh goes with the Meshes layout and nothing else",
         );
     });
@@ -108,7 +112,7 @@ describe("v2 layer header", () => {
             ) as { features: { properties: { _layer: string; _extent: number } }[] };
 
             const [body] = v2LayerBodies(tile);
-            const { name, extent, featureCount } = decodeLayer02(body).header;
+            const { name, extent, featureCount } = decodeLayerHeader02(body).header;
             const layerFeatures = features.filter((feature) => feature.properties._layer === name);
 
             expect({ name, extent, featureCount }).toEqual({
@@ -129,7 +133,7 @@ describe("v2 shared presence fields", () => {
         };
         const [body] = v2LayerBodies(readSynthetic("presence_shared_bitmap.mlt"));
 
-        const { sharedPresence } = decodeLayer02(body);
+        const { sharedPresence } = decodeLayerHeader02(body);
 
         expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
     });
@@ -142,7 +146,7 @@ describe("v2 shared presence fields", () => {
         };
         const [body] = v2LayerBodies(readSynthetic("presence_shared_rle.mlt"));
 
-        const { sharedPresence } = decodeLayer02(body);
+        const { sharedPresence } = decodeLayerHeader02(body);
 
         expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
     });
@@ -155,7 +159,7 @@ describe("v2 shared presence fields", () => {
         };
         const [body] = v2LayerBodies(readSynthetic("presence_shared_mixed.mlt"));
 
-        const { sharedPresence } = decodeLayer02(body);
+        const { sharedPresence } = decodeLayerHeader02(body);
 
         expect(sharedPresence.map(bitsOf)).toEqual([
             features.map((feature) => "bitmap1" in feature.properties),
@@ -167,7 +171,7 @@ describe("v2 shared presence fields", () => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
         const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x20, 0xff]);
 
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "Shared presence field 0 has encoding byte 0x20, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
         );
     });
@@ -176,7 +180,7 @@ describe("v2 shared presence fields", () => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
         const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x14, 0xff]);
 
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "Shared presence field 0 has encoding byte 0x14, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
         );
     });
@@ -185,7 +189,7 @@ describe("v2 shared presence fields", () => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
         const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x11, 0xff]);
 
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "Shared presence field 0 has encoding byte 0x11, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
         );
     });
@@ -194,7 +198,7 @@ describe("v2 shared presence fields", () => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
         const body = withLayoutByte({ ...POINTS_HEADER, featureCount: 8 }, oneEncodedField, [0x90, 0xff]);
 
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "Shared presence field 0 has encoding byte 0x90, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
         );
     });
@@ -203,7 +207,7 @@ describe("v2 shared presence fields", () => {
         const oneEncodedField = SHARED_ENCODED_BIT | (1 << 4) | GeoLayout02.Points;
         const body = withLayoutByte(POINTS_HEADER, oneEncodedField);
 
-        expect(() => decodeLayer02(body)).toThrow(
+        expect(() => decodeLayerHeader02(body)).toThrow(
             "The v2 layer body ends before its shared presence field 0 encoding byte",
         );
     });
