@@ -26,6 +26,10 @@ public class SyntheticsTest {
   /// decoding fails, so that implementing support trips this test rather than going unnoticed.
   private static final Set<Path> UNIMPLEMENTED_SYNTHETICS = Set.of();
 
+  /// Synthetics whose rings are wound against MVT on purpose, which decoders must still accept.
+  private static final Set<Path> UNWOUND_SYNTHETICS =
+      Set.of(Path.of("../../test/synthetic/0x01-rust/ring_winding_reversed.mlt"));
+
   @Test
   public void checkSynthetics() throws IOException {
     final var matcher = FileSystems.getDefault().getPathMatcher("glob:**/*.mlt");
@@ -51,7 +55,7 @@ public class SyntheticsTest {
         continue;
       }
 
-      if (!isWoundAsMvt(tile)) {
+      if (!isWoundAsMvt(tile) && !UNWOUND_SYNTHETICS.contains(path)) {
         unwoundPaths.add(path);
       }
 

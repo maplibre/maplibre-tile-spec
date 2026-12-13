@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::Path;
 
-use mlt_core::Parser;
 use mlt_core::dump::{Region, annotate_tile};
+use mlt_core::{Layer, Parser};
 use test_each_file::test_each_path;
 
 test_each_path! { for ["mlt"] in "../test/synthetic/0x01" as bytes_0x01 => matches_the_inspector }
@@ -19,8 +19,14 @@ fn matches_the_inspector([path]: [&Path; 1]) {
     };
     let parsed: Vec<_> = layers
         .iter()
-        .map(|layer| layer.bytes().expect("fixtures carry known tags"))
-        .map(|b| [b.size(), b.geometry(), b.properties(), b.ids()].map(|n| n as usize))
+        .map(|layer| {
+            if let Layer::Unknown(u) = layer {
+                [1 + u.data().len(), 0, 0, 0]
+            } else {
+                let b = layer.bytes().expect("a known tag has byte counts");
+                [b.size(), b.geometry(), b.properties(), b.ids()].map(|n| n as usize)
+            }
+        })
         .collect();
 
     assert_eq!(parsed, inspector_bytes(&tree.regions), "{}", path.display());
