@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decodePredictedHeader02, LineGuess02, type PredictedHeader02, StartGuess02 } from "./predictedDecoder.ts";
+import {
+    decodePredicted02,
+    decodePredictedHeader02,
+    LineGuess02,
+    type PredictedHeader02,
+    RunKind02,
+    StartGuess02,
+} from "./predictedDecoder.ts";
 import { encodePredictedHeader02 } from "./predictedEncoder.ts";
 
 describe("Predicted header byte", () => {
@@ -41,5 +48,67 @@ describe("decodePredictedHeader02", () => {
 
     it("rejects a set reserved bit 7", () => {
         expect(() => decodePredictedHeader02(0x80)).toThrow("Predicted header byte 0x80 sets the reserved bits 7-6");
+    });
+});
+
+describe("decodePredicted02", () => {
+    it("rejects overlapping runs", () => {
+        const runs = [
+            { start: 0, length: 3, kind: RunKind02.Line },
+            { start: 2, length: 2, kind: RunKind02.Line },
+        ];
+        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x00), runs, 4)).toThrow(
+            "A run at vertex 2 starts before the run ahead of it ends at 3",
+        );
+    });
+
+    it("rejects a run past the last vertex", () => {
+        const runs = [{ start: 1, length: 3, kind: RunKind02.Ring }];
+        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x00), runs, 3)).toThrow(
+            "A run of 3 vertices at vertex 1 ends past the 3 vertices",
+        );
+    });
+
+    it("rejects a payload without a header byte", () => {
+        expect(() => decodePredicted02(new Uint8Array(0), [], 0)).toThrow(
+            "A Predicted vertex payload has no header byte",
+        );
+    });
+
+    it("rejects a payload that ends before the parameters of a class with vertices", () => {
+        const runs = [{ start: 0, length: 4, kind: RunKind02.Ring }];
+        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x00), runs, 4)).toThrow(
+            "The Predicted vertex payload ends before the Rice parameters of the Ring class",
+        );
+    });
+
+    it("rejects more vertices than the payload has bits for before decoding them", () => {
+        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x00), [], 5)).toThrow(
+            "A Predicted payload of 2 bytes cannot hold 5 vertices",
+        );
+    });
+
+    it("rejects a whole byte after the last codeword", () => {
+        expect(() => decodePredicted02(Uint8Array.of(0x00, 0x54, 0x2a, 0x29, 0x00), [], 1)).toThrow(
+            "A whole byte of Rice bit data follows the last codeword",
+        );
+    });
+
+    it("rejects vertex copies as not supported yet", () => {
+        expect(() => decodePredicted02(Uint8Array.of(0x08), [], 0)).toThrow(
+            "Predicted vertex copies are not supported yet",
+        );
+    });
+
+    it("rejects line endpoint references as not supported yet", () => {
+        expect(() => decodePredicted02(Uint8Array.of(0x10), [], 0)).toThrow(
+            "Predicted line endpoint references are not supported yet",
+        );
+    });
+
+    it("rejects run-aligned bit data as not supported yet", () => {
+        expect(() => decodePredicted02(Uint8Array.of(0x20), [], 0)).toThrow(
+            "Run-aligned Predicted vertices are not supported yet",
+        );
     });
 });

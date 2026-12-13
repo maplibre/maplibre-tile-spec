@@ -20,13 +20,13 @@ export class RiceReader {
     read(k: number): number {
         const q = this.quotient();
         if (q < RICE_ESCAPE_Q) {
-            return q * 2 ** k + this.bits(k);
+            return (q << k) + this.bits(k);
         }
         const width = this.bits(ESCAPE_WIDTH_BITS);
         if (width > MAX_ESCAPE_WIDTH) {
             throw new Error(`A Rice escape is ${width} bits wide, more than ${MAX_ESCAPE_WIDTH}`);
         }
-        const value = RICE_ESCAPE_Q * 2 ** k + this.bits(width);
+        const value = (RICE_ESCAPE_Q << k) + this.bits(width);
         if (value > MAX_UINT32) {
             throw new Error(`A Rice escape decodes to ${value}, past 32 bits`);
         }
@@ -106,14 +106,14 @@ export class RiceWriter {
     write(value: number, k: number): void {
         assertUint("Rice value", value, MAX_UINT32);
         assertUint("Rice parameter", k, MAX_RICE_PARAMETER);
-        const q = Math.floor(value / 2 ** k);
+        const q = value >>> k;
         if (q < RICE_ESCAPE_Q) {
             this.put(0, q);
             this.put(1, 1);
             this.put(value, k);
             return;
         }
-        const excess = value - RICE_ESCAPE_Q * 2 ** k;
+        const excess = value - (RICE_ESCAPE_Q << k);
         const width = 32 - Math.clz32(excess);
         this.put(0, RICE_ESCAPE_Q);
         this.put(width, ESCAPE_WIDTH_BITS);
@@ -151,4 +151,29 @@ export class RiceWriter {
             }
         }
     }
+}
+
+function riceCodewordBits(value: number, k: number): number {
+    const q = value >>> k;
+    if (q < RICE_ESCAPE_Q) {
+        return q + 1 + k;
+    }
+    return RICE_ESCAPE_Q + ESCAPE_WIDTH_BITS + 32 - Math.clz32(value - (RICE_ESCAPE_Q << k));
+}
+
+/** The parameter from 0 to 15 that writes `values` in the fewest bits, the lowest on a tie. */
+export function bestRiceParameter(values: ArrayLike<number>): number {
+    let best = 0;
+    let bestBits = Number.POSITIVE_INFINITY;
+    for (let k = 0; k <= MAX_RICE_PARAMETER; k++) {
+        let bits = 0;
+        for (let i = 0; i < values.length; i++) {
+            bits += riceCodewordBits(values[i], k);
+        }
+        if (bits < bestBits) {
+            best = k;
+            bestBits = bits;
+        }
+    }
+    return best;
 }
