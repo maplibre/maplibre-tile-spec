@@ -114,6 +114,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/float_stream_varint" => {
             assert_snapshot!(err, @"unsupported physical encoding: varint floats");
         }
+        "0x01/frame_size_varint_overlong" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
+        }
         "0x01/frame_size_varint_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
@@ -323,6 +326,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/unknown_tag_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
         }
+        "0x01/varint_not_canonical" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
+        }
         "0x01/varint_payload_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
@@ -457,6 +463,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/frame_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 17 bytes)");
+        }
+        "0x02/frame_size_varint_overlong" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
         }
         "0x02/frame_size_varint_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
@@ -839,6 +848,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/value_count_above_32_bits" => {
             assert_snapshot!(err, @"varint does not fit in 32 bits");
+        }
+        "0x02/varint_not_canonical" => {
+            assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
         }
         "0x02/varint_payload_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
