@@ -224,6 +224,9 @@ pub enum MltError {
     #[error("the vertex stream of a {0} layout must be Morton coded")]
     VertexDictionaryNotMorton(&'static str),
     #[cfg(feature = "unstable-v2")]
+    #[error("feature count {0} is above the 2^31 - 1 features a layer can hold")]
+    FeatureCountAboveI32Max(u32),
+    #[cfg(feature = "unstable-v2")]
     #[error("the vertex stream of a {0} layout must be Predicted")]
     VerticesNotPredicted(&'static str),
     #[cfg(feature = "unstable-v2")]
