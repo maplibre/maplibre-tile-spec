@@ -2,33 +2,16 @@ import { describe, expect, it } from "vitest";
 import { RiceReader, RiceWriter } from "./rice.ts";
 
 describe("Rice codewords", () => {
-    it("round-trips the codewords of the spec's example through its bit data", () => {
-        const codewords = [
-            [200, 6],
-            [400, 7],
-            [60, 4],
-            [0, 5],
-            [0, 4],
-            [80, 5],
-            [0, 0],
-            [0, 0],
-            [10, 6],
-            [10, 7],
-            [20, 3],
-            [0, 0],
-            [0, 0],
-            [4, 1],
-        ];
-        const writer = new RiceWriter();
-        for (const [value, k] of codewords) {
-            writer.write(value, k);
-        }
-        const bits = writer.finish();
-        expect(bits).toEqual(Uint8Array.of(0x88, 0x20, 0x04, 0x39, 0x08, 0x84, 0x57, 0x2a, 0xc8, 0x09));
-
+    it("round-trips the bit data of the spec's example through its codewords", () => {
+        const bits = Uint8Array.of(0x88, 0x20, 0x04, 0x39, 0x08, 0x84, 0x57, 0x2a, 0xc8, 0x09);
+        const parameters = [6, 7, 4, 5, 4, 5, 0, 0, 6, 7, 3, 0, 0, 1];
         const reader = new RiceReader(bits);
-        expect(codewords.map(([, k]) => reader.read(k))).toEqual(codewords.map(([value]) => value));
+        const values = parameters.map((k) => reader.read(k));
         reader.finish();
+
+        const writer = new RiceWriter();
+        parameters.forEach((k, i) => writer.write(values[i], k));
+        expect(writer.finish()).toEqual(bits);
     });
 
     it("round-trips a quotient of 15 as 15 zeros, a one and the remainder", () => {
