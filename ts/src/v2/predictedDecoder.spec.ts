@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-    alignedVertices02,
     decodePredicted02,
     decodePredictedHeader02,
     LineGuess02,
@@ -49,17 +48,6 @@ describe("decodePredictedHeader02", () => {
 
     it("rejects a set reserved bit 7", () => {
         expect(() => decodePredictedHeader02(0x80)).toThrow("Predicted header byte 0x80 sets the reserved bits 7-6");
-    });
-});
-
-describe("alignedVertices02", () => {
-    it("marks the first vertex of every run and of every point feature outside the runs", () => {
-        const runs = [
-            { start: 1, length: 3, kind: RunKind02.Line },
-            { start: 4, length: 0, kind: RunKind02.Ring },
-            { start: 4, length: 2, kind: RunKind02.Ring },
-        ];
-        expect(alignedVertices02(runs, [0, 6, 8], 9)).toEqual(Uint8Array.of(1, 1, 0, 0, 1, 0, 1, 0, 1));
     });
 });
 

@@ -187,6 +187,51 @@ describe("encodePredicted02", () => {
         expect(decodePredicted02(payload, runs, [3, 5], 6)).toEqual(vertices);
     });
 
+    it("round-trips the spec's run-aligned example without padding for point starts inside the line or past the end", () => {
+        const vertices = Int32Array.of(10, 10, 12, 11, 15, 13, 40, 40, 41, 42, 39, 41);
+        const runs = [{ start: 0, length: 3, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: true,
+        };
+        const payload = Uint8Array.of(
+            0x20,
+            0x33,
+            0x33,
+            0x01,
+            0x12,
+            0x24,
+            0x49,
+            0x54,
+            0x02,
+            0x40,
+            0x01,
+            0x5d,
+            0x09,
+            0x37,
+        );
+        expect(encodePredicted02(vertices, runs, [1, 3, 5, 99], header)).toEqual(payload);
+        expect(decodePredicted02(payload, runs, [1, 3, 5, 99], 6)).toEqual(vertices);
+    });
+
+    it("round-trips the points around the empty line of empty_line_mid_run_aligned.mlt through its payload", () => {
+        const vertices = Int32Array.of(38, 29, 38, 29);
+        const runs = [{ start: 1, length: 0, kind: RunKind02.Line }];
+        const header = {
+            startGuess: StartGuess02.Previous,
+            lineGuess: LineGuess02.Previous,
+            copies: false,
+            lineReferences: false,
+            runAligned: true,
+        };
+        const payload = Uint8Array.of(0x20, 0x44, 0x90, 0x51, 0x01, 0x21, 0x00);
+        expect(encodePredicted02(vertices, runs, [0, 1], header)).toEqual(payload);
+        expect(decodePredicted02(payload, runs, [0, 1], 2)).toEqual(vertices);
+    });
+
     it("round-trips the line, multipoint, polygon and point of mix_line_mpt_polyh_pt_run_aligned.mlt through its payload", () => {
         const vertices = Int32Array.of(
             11,
