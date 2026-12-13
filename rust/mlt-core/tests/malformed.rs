@@ -199,6 +199,12 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/morton_bits_above_16" => {
             assert_snapshot!(err, @"Morton stream uses 17 bits, but at most 16 bits are supported");
         }
+        "0x01/morton_delta_on_plain_vertex_stream" => {
+            assert_snapshot!(err, @"MortonDelta codes belong in a Data(Morton) stream, not Data(Vertex)");
+        }
+        "0x01/morton_stream_not_morton_delta" => {
+            assert_snapshot!(err, @"a Data(Morton) stream holds Vertex(ComponentwiseDelta) values, but a Morton dictionary holds MortonDelta codes");
+        }
         "0x01/multipoint_point_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
         }

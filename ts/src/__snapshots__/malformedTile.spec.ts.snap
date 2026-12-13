@@ -64,6 +64,8 @@ exports[`malformed tiles > rejects long_id_varint_too_long.mlt 1`] = `[Error: Va
 
 exports[`malformed tiles > rejects long_id_varint_truncated.mlt 1`] = `[Error: FastPFOR decode: 0 words cannot hold 1 values (at most 1024 per word)]`;
 
+exports[`malformed tiles > rejects morton_delta_on_plain_vertex_stream.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 0, but there are only 1]`;
+
 exports[`malformed tiles > rejects morton_dictionary_without_offsets.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 16, but there are only 16]`;
 
 exports[`malformed tiles > rejects multipoint_point_count_overflow.mlt 1`] = `[Error: Invalid geometry: 8589934590 vertex coordinates needed from index 0, but there are only 6]`;
