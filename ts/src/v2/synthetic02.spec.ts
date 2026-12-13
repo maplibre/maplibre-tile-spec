@@ -14,7 +14,7 @@ import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { decodeLayer02, type Layer02 } from "./layerDecoder.ts";
 import { V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
-const SUPPORTED = new Set(["mix_2_pt_pt", "point", "points_run_aligned"]);
+const SUPPORTED = new Set(["extent_nibble_15", "mix_2_pt_pt", "point", "points_run_aligned"]);
 
 const UNSUPPORTED = [
     "0x01",
