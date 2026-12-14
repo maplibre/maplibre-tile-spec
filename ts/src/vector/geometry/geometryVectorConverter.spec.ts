@@ -264,6 +264,23 @@ describe("POLYGON - sequential vertex buffer, with hole", () => {
     });
 });
 
+describe("POLYGON - empty ring", () => {
+    it("keeps an empty ring of a sequential vertex buffer empty instead of closing it", () => {
+        const gv = encodePolygonGeometryVector([[]]);
+        expect(convertGeometryVector(gv)[0]).toEqual([[]]);
+    });
+
+    it("keeps an empty ring of VEC_2 vertex offsets empty instead of closing it", () => {
+        const gv = encodePolygonGeometryVectorWithOffsets([[]]);
+        expect(convertGeometryVector(gv)[0]).toEqual([[]]);
+    });
+
+    it("keeps an empty ring of Morton vertex offsets empty instead of closing it", () => {
+        const gv = encodePolygonGeometryVectorWithMortonOffsets([[]]);
+        expect(convertGeometryVector(gv)[0]).toEqual([[]]);
+    });
+});
+
 describe("POLYGON - VEC_2 dictionary encoded, no holes", () => {
     it("creates a closed polygon shell via VEC_2 vertex offsets", () => {
         const gv = encodePolygonGeometryVectorWithOffsets([

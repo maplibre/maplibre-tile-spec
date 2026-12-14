@@ -332,14 +332,15 @@ function getLineStringOrRing(
     isRing: boolean,
 ): Point[] {
     checkRange(startIndex, numVertices * 2, vertexBuffer.length, "vertex coordinates");
-    const vertices: Point[] = new Array(isRing ? numVertices + 1 : numVertices);
+    const closed = isRing && numVertices > 0;
+    const vertices: Point[] = new Array(closed ? numVertices + 1 : numVertices);
     for (let i = 0; i < numVertices * 2; i += 2) {
         const x = vertexBuffer[startIndex + i];
         const y = vertexBuffer[startIndex + i + 1];
         vertices[i / 2] = new Point(x, y);
     }
 
-    if (isRing) {
+    if (closed) {
         vertices[vertices.length - 1] = vertices[0];
     }
     return vertices;
@@ -352,7 +353,8 @@ function decodeVec2DictionaryEncodedVertices(
     numVertices: number,
     isRing: boolean,
 ): Point[] {
-    const vertices: Point[] = new Array(isRing ? numVertices + 1 : numVertices);
+    const closed = isRing && numVertices > 0;
+    const vertices: Point[] = new Array(closed ? numVertices + 1 : numVertices);
     for (let i = 0; i < numVertices * 2; i += 2) {
         const offset = vertexOffsets[vertexOffset + i / 2] * 2;
         checkRange(offset, 2, vertexBuffer.length, "vertex coordinates");
@@ -361,7 +363,7 @@ function decodeVec2DictionaryEncodedVertices(
         vertices[i / 2] = new Point(x, y);
     }
 
-    if (isRing) {
+    if (closed) {
         vertices[vertices.length - 1] = vertices[0];
     }
     return vertices;
@@ -375,7 +377,8 @@ function decodeMortonDictionaryEncodedVertices(
     isRing: boolean,
     mortonSettings: MortonSettings,
 ): Point[] {
-    const vertices: Point[] = new Array(isRing ? numVertices + 1 : numVertices);
+    const closed = isRing && numVertices > 0;
+    const vertices: Point[] = new Array(closed ? numVertices + 1 : numVertices);
     for (let i = 0; i < numVertices; i++) {
         const offset = vertexOffsets[vertexOffset + i];
         checkRange(offset, 1, vertexBuffer.length, "Morton vertices");
@@ -383,7 +386,7 @@ function decodeMortonDictionaryEncodedVertices(
         const vertex = decodeZOrderCurve(mortonEncodedVertex, mortonSettings.numBits, mortonSettings.coordinateShift);
         vertices[i] = new Point(vertex.x, vertex.y);
     }
-    if (isRing) {
+    if (closed) {
         vertices[vertices.length - 1] = vertices[0];
     }
 
