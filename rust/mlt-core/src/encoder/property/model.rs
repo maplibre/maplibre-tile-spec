@@ -1,5 +1,5 @@
 #[cfg(feature = "full-encoding")]
-use crate::DictRange;
+use crate::MltResult;
 
 /// Staged property column (encode-side, fully owned).
 ///
@@ -99,6 +99,36 @@ pub struct StagedSharedDict {
     pub(crate) prefix: String,
     pub(crate) data: String,
     pub items: Vec<StagedSharedDictItem>,
+}
+
+/// Per-feature byte range into a staged shared dictionary corpus, or [`Self::NULL`] for a null.
+///
+/// Equal `start` and `end` indicate an empty string.
+#[cfg(feature = "full-encoding")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DictRange {
+    pub start: i32,
+    pub end: i32,
+}
+
+#[cfg(feature = "full-encoding")]
+impl DictRange {
+    pub const NULL: Self = Self { start: -1, end: -1 };
+
+    pub(crate) fn new(start: u32, end: u32) -> MltResult<Self> {
+        Ok(Self {
+            start: i32::try_from(start)?,
+            end: i32::try_from(end)?,
+        })
+    }
+
+    /// The byte span, or [`None`] for a null.
+    pub(crate) fn span(self) -> Option<(u32, u32)> {
+        Some((
+            u32::try_from(self.start).ok()?,
+            u32::try_from(self.end).ok()?,
+        ))
+    }
 }
 
 /// A single child within a staged shared-dictionary column.

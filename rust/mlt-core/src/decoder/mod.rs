@@ -57,8 +57,7 @@ pub(crate) use model02::{ColumnKind02, IdWidth02, Interior02, ValuesColumn02};
 pub(crate) use model02::{ColumnValues, DataType02};
 #[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
 pub(crate) use model02::{Topology, VertexStorage};
-// Re-export strings sub-module so encoder can use `crate::decoder::strings::*`
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+#[cfg(feature = "decoding")]
 pub(crate) use property::strings;
 
 pub(crate) use crate::decoder::geometry::Geometry;
@@ -106,8 +105,8 @@ pub use crate::decoder::property::{
     ParsedSharedDictItem, ParsedStrings, StringLayout,
 };
 pub(crate) use crate::decoder::property::{
-    DictRange, Property, RawFsstData, RawPlainData, RawPresence, RawSharedDict,
-    RawSharedDictEncoding, RawStrings, RawStringsEncoding,
+    Property, RawFsstData, RawPlainData, RawPresence, RawSharedDict, RawSharedDictEncoding,
+    RawStrings, RawStringsEncoding,
 };
 #[cfg(any(feature = "decoding", feature = "unstable-v2"))]
 pub(crate) use crate::decoder::property::{RawFloats, RawProperty, RawScalar};

@@ -312,7 +312,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"dictionary index 2 out of bounds (len=1)");
         }
         "0x01/string_dict_entry_past_corpus" => {
-            assert_snapshot!(err, @"buffer underflow: needed 31 bytes, but only 30 remain");
+            assert_snapshot!(err, @"string 0 ends at byte 31, past the 30-byte corpus");
         }
         "0x01/string_dictionary_data_none" => {
             assert_snapshot!(err, @"unexpected stream type Data(None), expected StreamType::Data(DictionaryType::Single) for data");
@@ -848,7 +848,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
         }
         "0x02/string_dict_entry_past_corpus" => {
-            assert_snapshot!(err, @"buffer underflow: needed 31 bytes, but only 30 remain");
+            assert_snapshot!(err, @"string 0 ends at byte 31, past the 30-byte corpus");
         }
         "0x02/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");

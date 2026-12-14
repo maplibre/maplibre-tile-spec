@@ -17,7 +17,6 @@ use crate::decoder::stream::header01;
 use crate::decoder::stream::header02;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::stream::header02::{Family, StrLayout, StreamCtx02, WordWidth};
-use crate::decoder::strings::{checked_string_end, encode_null_end};
 use crate::decoder::{DictionaryType, LengthType, OffsetType, StreamMeta, StreamType, ValueKind};
 #[cfg(feature = "unstable-v2")]
 use crate::encoder::model::StrAt;
@@ -656,24 +655,7 @@ impl StagedStrings {
         name: impl Into<String>,
         values: impl IntoIterator<Item = impl AsRef<str>>,
     ) -> Self {
-        let name = name.into();
-        let iter = values.into_iter();
-        let (lower, _) = iter.size_hint();
-        let mut lengths = Vec::with_capacity(lower);
-        let mut data = String::new();
-        let mut end = 0_i32;
-        for value in iter {
-            let value = value.as_ref();
-            end = checked_string_end(end, value.len())
-                .expect("staged string corpus exceeds supported i32 range");
-            lengths.push(end);
-            data.push_str(value);
-        }
-        Self {
-            name,
-            lengths,
-            data,
-        }
+        Self::from_optional(name, values.into_iter().map(Some))
     }
 
     /// Stages a string column with optional values (nulls encoded in the length stream).
@@ -697,12 +679,14 @@ impl StagedStrings {
             match value {
                 Some(value) => {
                     let value = value.as_ref();
-                    end = checked_string_end(end, value.len())
+                    end = i32::try_from(value.len())
+                        .ok()
+                        .and_then(|len| end.checked_add(len))
                         .expect("staged string corpus exceeds supported i32 range");
                     lengths.push(end);
                     data.push_str(value);
                 }
-                None => lengths.push(encode_null_end(end)),
+                None => lengths.push(-end - 1),
             }
         }
         Self {

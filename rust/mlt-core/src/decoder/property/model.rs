@@ -3,9 +3,7 @@ use std::ops::Deref;
 #[cfg(feature = "unstable-v2")]
 use std::rc::Rc;
 
-#[cfg(feature = "unstable-v2")]
 use bitvec::order::Lsb0;
-#[cfg(feature = "unstable-v2")]
 use bitvec::slice::BitSlice;
 #[cfg(feature = "unstable-v2")]
 use bitvec::vec::BitVec;
@@ -14,6 +12,7 @@ use enum_dispatch::enum_dispatch;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::Alp;
 use crate::decoder::RawStream;
+use crate::decoder::property::StringTable;
 use crate::utils::PresentValues;
 use crate::{Analyze, DecodeState, Lazy, PropKind, StatType};
 
@@ -269,35 +268,14 @@ impl<'a, T: Copy + PartialEq> Deref for ParsedScalar<'a, T> {
     }
 }
 
-/// Per-feature byte range into a shared dictionary corpus.
-///
-/// `start` and `end` are signed byte offsets into the corpus string.
-/// The sentinel value [`DictRange::NULL`] (`-1, -1`) indicates a NULL (absent) entry.
-/// Equal `start` and `end` indicate an empty string.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct DictRange {
-    pub start: i32,
-    pub end: i32,
-}
-impl DictRange {
-    /// Sentinel value indicating a NULL (absent) entry.
-    #[cfg(any(feature = "decoding", feature = "full-encoding"))]
-    pub const NULL: Self = Self { start: -1, end: -1 };
-}
-
 /// A single sub-property within a shared dictionary parsed value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(all(not(test), feature = "arbitrary"), derive(arbitrary::Arbitrary))]
 pub struct ParsedSharedDictItem<'a> {
     /// The suffix name of this sub-property (appended to parent struct name).
     pub(crate) suffix: &'a str,
-    /// Per-feature byte ranges into the parsed shared corpus.
-    /// Non-null entries indicate a present string stored as
-    /// `shared_dict.corpus()[start..end]`.
-    /// [`DictRange::NULL`] indicates a NULL value.
-    /// Equal `start` and `end` indicate an empty string.
-    pub(crate) ranges: Vec<DictRange>,
+    /// The shared dictionary entry each feature names, or [`ParsedStrings::NULL_CODE`] for a null.
+    pub(crate) codes: Vec<u32>,
 }
 
 /// Parsed string values for a single property.
@@ -306,33 +284,28 @@ pub struct ParsedSharedDictItem<'a> {
 #[derive(Debug, Clone)]
 pub struct ParsedStrings<'a> {
     pub(crate) name: &'a str,
-    /// Per-feature cumulative end offsets into `data`.
-    /// Non-negative values indicate a present string and store its exclusive
-    /// end offset in `data`.
-    /// Negative values indicate NULL and encode the current offset as `-end-1`,
-    /// which is equivalent to `!end` in two's-complement form,
-    /// so the next item can still recover its start offset without scanning back
-    /// to the previous non-null value. This allows even the first item to be NULL.
-    /// In other words, if `lengths == [5, 5, -6, 8]`, then the strings are:
-    /// ```ignore
-    /// data[0..5], // 0th string
-    /// data[5..5], // 1st string is empty
-    /// NULL,       // 2nd string, offset stays 5 because -6 == -5-1
-    /// data[5..8], // 3rd string
-    /// ```
-    pub(crate) lengths: Vec<i32>,
-    pub(crate) data: Cow<'a, str>,
-    /// For a dictionary-coded column, the entry each value names, or
-    /// [`ParsedStrings::NULL_CODE`] for a null. `lengths` and `data` then hold the dictionary,
-    /// one present entry each, so that the values are never copied out of it.
-    pub(crate) codes: Option<Vec<u32>>,
+    pub(crate) table: StringTable<'a>,
+    pub(crate) rows: StringRows<'a>,
+}
+
+/// Which entry of a [`ParsedStrings`] table each feature holds.
+#[derive(Debug, Clone)]
+#[cfg_attr(
+    not(feature = "decoding"),
+    expect(dead_code, reason = "only the decoder builds string rows")
+)]
+pub(crate) enum StringRows<'a> {
+    /// Feature `i` holds entry `i`, or nothing where `presence` is unset.
+    Each(Option<Cow<'a, BitSlice<u8, Lsb0>>>),
+    /// Feature `i` holds entry `codes[i]`, or nothing for [`ParsedStrings::NULL_CODE`].
+    Coded(Vec<u32>),
 }
 
 /// Parsed shared dictionary payload shared by one or more child string properties.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedSharedDict<'a> {
     pub(crate) prefix: &'a str,
-    pub(crate) data: Cow<'a, str>,
+    pub(crate) table: StringTable<'a>,
     pub(crate) items: Vec<ParsedSharedDictItem<'a>>,
 }
 
@@ -493,7 +466,7 @@ impl Analyze for ParsedSharedDict<'_> {
         } else {
             0
         };
-        meta + self.data.len()
+        meta + self.table.corpus().len()
     }
 }
 
