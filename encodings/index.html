@@ -2236,7 +2236,8 @@ This is a limitation of that implementation, not of the format.</p>
 See the <a href="../specification/v2/#examples">framed, exception-free ALP example</a> on the v2 page for the whole layer.</p>
 <h2 id="strings">Strings<a class="headerlink" href="#strings" title="Link to this section">&para;</a></h2>
 <p>String values, dictionary values and FSST symbol tables are byte blobs.
-A blob's count is its <code>byte_length</code>, and a lengths stream beside it says where each value ends.</p>
+A blob's count is its <code>byte_length</code>, and a lengths stream beside it says where each value ends.
+A present value that ends past its blob, once decompressed, MUST be rejected rather than read as absent.</p>
 <p>A string column is stored with one of four encodings, which combine a blob with an optional dictionary:</p>
 <table>
 <thead>
