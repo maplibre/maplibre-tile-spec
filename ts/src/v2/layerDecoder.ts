@@ -1,9 +1,9 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { decodeGeometry02, GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
+import { decodeGeometry02, GeoLayout02, type Geometry02, layoutLengths02 } from "./geometryDecoder.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
-import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 
 /** Geometry type `6`, which v1 lacks and only the {@link GeoLayout02.Meshes} layout holds. */
 export const GEOMETRY_TYPE_MESH = 6;
@@ -155,6 +155,10 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
         );
     }
 
+    if (uniformGeometryType !== null && geometryLayout <= GeoLayout02.MultiPolygonsDict) {
+        rejectUniformTypeOutsideLayout(uniformGeometryType, geometryLayout);
+    }
+
     const sharedPresence: BitVector[] = [];
     for (let i = 0; i < sharedPresenceCount; i++) {
         const coding = sharedPresenceEncoded ? readSharedCoding(i) : PresenceCoding.Bitmap;
@@ -175,6 +179,23 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
         sharedPresence,
         rest: body.subarray(pos),
     };
+}
+
+/**
+ * Rejects a uniform type that reaches a length stream the layout does not store.
+ * A multi needs only geometry lengths, since an empty one reaches no level below them.
+ */
+function rejectUniformTypeOutsideLayout(type: GeometryType02, layout: GeoLayout02): void {
+    const stored = layoutLengths02(layout);
+    const multi = type >= GEOMETRY_TYPE.MULTIPOINT;
+    const missing = multi
+        ? !stored.geometries
+        : (type !== GEOMETRY_TYPE.POINT && !stored.parts) || (type === GEOMETRY_TYPE.POLYGON && !stored.rings);
+    if (missing) {
+        throw new Error(
+            `Uniform geometry type ${GEOMETRY_TYPE[type]} needs length streams the ${GeoLayout02[layout]} layout does not store`,
+        );
+    }
 }
 
 /** Whether a layout stores the per-feature vertex counts an m-value section needs. */

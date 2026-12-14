@@ -42,11 +42,6 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
     if (geometryLayout !== GeoLayout02.Points) {
         throw new Error(`The v2 ${GeoLayout02[geometryLayout]} geometry layout is not supported yet`);
     }
-    if (uniformGeometryType !== GEOMETRY_TYPE.POINT) {
-        throw new Error(
-            `The Points layout holds only Point features, not the uniform type ${GEOMETRY_TYPE[uniformGeometryType]}`,
-        );
-    }
 
     const stream = decodeStream02(data, offset, StreamFamily02.Vertex, featureCount);
     const vertexHeader = stream.header;
@@ -69,5 +64,21 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
     return {
         types: new Uint8Array(featureCount).fill(GEOMETRY_TYPE.POINT),
         vertices: decodePredicted02(stream.payload, [], pointFeatures, featureCount),
+    };
+}
+
+/** Which length streams a layout stores, in the order it writes them. */
+export interface LayoutLengths02 {
+    geometries: boolean;
+    parts: boolean;
+    rings: boolean;
+}
+
+/** The length streams of a layout up to {@link GeoLayout02.MultiPolygonsDict}, which a vertex dictionary does not change. */
+export function layoutLengths02(layout: GeoLayout02): LayoutLengths02 {
+    return {
+        geometries: (layout & GeoLayout02.MultiPoints) !== 0,
+        parts: layout >= GeoLayout02.Lines,
+        rings: layout >= GeoLayout02.Polygons,
     };
 }
