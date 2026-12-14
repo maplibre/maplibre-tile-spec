@@ -2,15 +2,23 @@ use std::path::Path;
 
 use insta::assert_snapshot;
 use mlt_core::{Decoder, MltResult, Parser};
-use rstest::rstest;
 use test_each_file::test_each_path;
 
 test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected }
 
+const REJECTED_WHEN_BUILT: &[&str] = &[
+    "0x01/polygon_without_rings",
+    "0x02/types_stream_type_outside_layout",
+];
+
 fn is_rejected([path]: [&Path; 1]) {
     let data = std::fs::read(path).unwrap();
     let name = fixture_name(path);
-    let err = decode_tile(&data).unwrap_err();
+    let err = if REJECTED_WHEN_BUILT.contains(&name.as_str()) {
+        build_tile(&data).unwrap_err()
+    } else {
+        decode_tile(&data).unwrap_err()
+    };
     match name.as_str() {
         "0x01/bool_bitmap_short" => {
             assert_snapshot!(err, @"decodable stream size expected 1, got 0");
@@ -963,41 +971,13 @@ fn is_rejected([path]: [&Path; 1]) {
     }
 }
 
-#[rstest]
-#[case::linestring_without_parts_stream(
-    "0x01/linestring_without_parts_stream",
-    "geometry[0]: LineString requires part_offsets"
-)]
-#[case::multipoint_without_geometries_stream(
-    "0x01/multipoint_without_geometries_stream",
-    "geometry[0]: MultiPoint requires geometry_offsets"
-)]
-#[case::multipolygon_without_rings_stream(
-    "0x01/multipolygon_without_rings_stream",
-    "geometry[0]: MultiPolygon requires ring_offsets"
-)]
-#[case::polygon_without_rings_stream(
-    "0x01/polygon_without_rings_stream",
-    "geometry[0]: Polygon requires ring_offsets"
-)]
-#[case::polygon_without_topology_streams(
-    "0x01/polygon_without_topology_streams",
-    "geometry[0]: Polygon requires part_offsets"
-)]
-#[case::tessellated_polygon_without_outlines(
-    "0x01/tessellated_polygon_without_outlines",
-    "geometry[0]: Polygon requires part_offsets"
-)]
-fn is_rejected_before_features_are_built(#[case] name: &str, #[case] expected: &str) {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../test/malformed/{name}.mlt"));
-    let data = std::fs::read(path).unwrap();
-    let layers = Parser::default().parse_layers(&data).unwrap();
-    let err = Decoder::default().decode_all(layers).unwrap_err();
-    assert_eq!(err.to_string(), expected);
+fn decode_tile(data: &[u8]) -> MltResult<()> {
+    Decoder::default().decode_all(Parser::default().parse_layers(data)?)?;
+    Ok(())
 }
 
-fn decode_tile(data: &[u8]) -> MltResult<()> {
+fn build_tile(data: &[u8]) -> MltResult<()> {
+    decode_tile(data).expect("a tile on REJECTED_WHEN_BUILT decodes");
     let mut dec = Decoder::default();
     for layer in Parser::default().parse_layers(data)? {
         layer.into_tile(&mut dec)?;
