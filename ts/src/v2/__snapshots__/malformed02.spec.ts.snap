@@ -12,6 +12,8 @@ exports[`v2 malformed tiles > rejects geometry_layout_unassigned.mlt 1`] = `[Err
 
 exports[`v2 malformed tiles > rejects geometry_lengths_unread.mlt 1`] = `[Error: The geometry lengths hold 2 values, but the features read 1 of them]`;
 
+exports[`v2 malformed tiles > rejects geometry_type_unassigned.mlt 1`] = `[Error: The types stream names geometry type 7 for feature 1, which is unassigned]`;
+
 exports[`v2 malformed tiles > rejects layer_body_truncated.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
 
 exports[`v2 malformed tiles > rejects layer_ends_before_shared_presence_byte.mlt 1`] = `[Error: The v2 layer body ends before its shared presence field 0 encoding byte]`;
@@ -89,6 +91,8 @@ exports[`v2 malformed tiles > rejects shared_presence_rle_cut_by_layer_end.mlt 1
 exports[`v2 malformed tiles > rejects shared_presence_rle_literal_cut_by_layer_end.mlt 1`] = `[Error: Boolean RLE of 200 bits ends inside a literal run of 2 bytes]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_rle_overrun.mlt 1`] = `[Error: Boolean RLE has a run past the 25 bytes of its 200 bits]`;
+
+exports[`v2 malformed tiles > rejects types_stream_holds_mesh.mlt 1`] = `[Error: The types stream names geometry type Mesh for feature 1, which only a Meshes layer's header byte may name]`;
 
 exports[`v2 malformed tiles > rejects uniform_mesh_outside_meshes_layout.mlt 1`] = `[Error: Uniform geometry type nibble 7 and geometry layout Points disagree: a uniform Mesh goes with the Meshes layout and nothing else]`;
 

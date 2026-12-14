@@ -47,6 +47,20 @@ describe("decodeTopology02", () => {
         );
     });
 
+    it("rejects a MultiPoint after a Point without geometry lengths", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.MULTIPOINT);
+        expect(() => decodeTopology02(types, {}, 2)).toThrow(
+            "Feature 1, a MULTIPOINT, needs geometry lengths the layout does not store",
+        );
+    });
+
+    it("rejects a Polygon after a LineString without ring lengths", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.POLYGON);
+        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(2, 1) }, 6)).toThrow(
+            "Feature 1, a POLYGON, needs ring lengths the layout does not store",
+        );
+    });
+
     it("rejects geometry lengths that cover more parts than the stored lengths and vertices can hold, before allocating them", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.MULTIPOINT);
         const lengths = { [Geometries]: Uint32Array.of(30_000_000), [Parts]: Uint32Array.of() };

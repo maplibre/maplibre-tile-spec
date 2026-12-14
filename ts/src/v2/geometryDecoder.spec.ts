@@ -26,10 +26,15 @@ const LINES_HEADER: LayerHeader02 = {
 const UNREAD_PAYLOAD = new Uint8Array(0);
 
 describe("decodeGeometry02", () => {
-    it("rejects a types stream as not supported yet", () => {
-        const header = { ...POINTS_HEADER, uniformGeometryType: null };
-        expect(() => decodeGeometry02(new Uint8Array(0), new IntWrapper(0), header)).toThrow(
-            "A v2 types stream is not supported yet",
+    it("rejects a types stream with fewer types than features", () => {
+        const header = { ...POINTS_HEADER, uniformGeometryType: null, featureCount: 2 };
+        const types = encodeStream02(
+            encodeU32Stream02(Uint32Array.of(GEOMETRY_TYPE.POINT), Physical02.VarInt),
+            StreamFamily02.Int32,
+            2,
+        );
+        expect(() => decodeGeometry02(types, new IntWrapper(0), header)).toThrow(
+            "The types stream has a count of 1, not the feature count 2",
         );
     });
 
