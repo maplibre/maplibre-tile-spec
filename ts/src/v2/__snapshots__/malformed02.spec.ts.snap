@@ -16,6 +16,8 @@ exports[`v2 malformed tiles > rejects layer_ends_before_shared_presence_byte.mlt
 
 exports[`v2 malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: A v2 layer name must not be empty]`;
 
+exports[`v2 malformed tiles > rejects layer_name_invalid_utf8.mlt 1`] = `[Error: The v2 layer name is not valid UTF-8]`;
+
 exports[`v2 malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[Error: The v2 layer name overruns the layer body: 128 > 17]`;
 
 exports[`v2 malformed tiles > rejects layer_trailing_bytes.mlt 1`] = `[Error: The v2 layer body has trailing bytes after its last section, 1 in all]`;

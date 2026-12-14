@@ -1,6 +1,5 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
-import { decodeString } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { decodeGeometry02, GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
@@ -122,7 +121,7 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
     if (nameEnd > body.length) {
         throw new Error(`The v2 layer name overruns the layer body: ${nameEnd} > ${body.length}`);
     }
-    const name = decodeString(body, pos, nameEnd);
+    const name = decodeLayerName(body.subarray(pos, nameEnd));
     pos = nameEnd;
 
     const headerByte = readU8("layer header byte");
@@ -181,4 +180,14 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
 /** Whether a layout stores the per-feature vertex counts an m-value section needs. */
 function allowsMValues(layout: GeoLayout02): boolean {
     return layout !== GeoLayout02.Points && layout !== GeoLayout02.PointsDict && layout !== GeoLayout02.TessPolygons;
+}
+
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+function decodeLayerName(bytes: Uint8Array): string {
+    try {
+        return strictUtf8.decode(bytes);
+    } catch {
+        throw new Error("The v2 layer name is not valid UTF-8");
+    }
 }
