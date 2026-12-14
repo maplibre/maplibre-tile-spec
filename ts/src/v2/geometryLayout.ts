@@ -30,7 +30,7 @@ const { Geometries, Parts, Rings } = TopologyLevel02;
  * The length streams each layout stores, in the order it writes them.
  * The tessellated and mesh layouts write their triangle streams after these.
  */
-export const LAYOUT_LEVELS: Readonly<Record<GeoLayout02, readonly TopologyLevel02[]>> = {
+export const LAYOUT_LEVELS = {
     [GeoLayout02.Points]: [],
     [GeoLayout02.PointsDict]: [],
     [GeoLayout02.MultiPoints]: [Geometries],
@@ -46,4 +46,4 @@ export const LAYOUT_LEVELS: Readonly<Record<GeoLayout02, readonly TopologyLevel0
     [GeoLayout02.TessPolygons]: [],
     [GeoLayout02.TessPolygonsWithOutlines]: [Geometries, Parts, Rings],
     [GeoLayout02.Meshes]: [Geometries],
-};
+} as const satisfies Record<GeoLayout02, readonly TopologyLevel02[]>;

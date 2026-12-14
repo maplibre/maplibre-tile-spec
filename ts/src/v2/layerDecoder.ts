@@ -191,7 +191,7 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
  * {@link GeoLayout02.TessPolygons} and meshes hold no topology of their own, so they are not checked.
  */
 function rejectUniformTypeOutsideLayout(type: GEOMETRY_TYPE, layout: GeoLayout02): void {
-    const stored = LAYOUT_LEVELS[layout];
+    const stored: readonly TopologyLevel02[] = LAYOUT_LEVELS[layout];
     if (levelsReached(type).some((level) => !stored.includes(level))) {
         throw new Error(
             `Uniform geometry type ${GEOMETRY_TYPE[type]} needs length streams the ${GeoLayout02[layout]} layout does not store`,
