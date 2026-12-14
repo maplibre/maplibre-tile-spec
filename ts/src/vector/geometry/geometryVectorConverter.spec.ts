@@ -265,19 +265,49 @@ describe("POLYGON - sequential vertex buffer, with hole", () => {
 });
 
 describe("POLYGON - empty ring", () => {
-    it("keeps an empty ring of a sequential vertex buffer empty instead of closing it", () => {
-        const gv = encodePolygonGeometryVector([[]]);
-        expect(convertGeometryVector(gv)[0]).toEqual([[]]);
+    it("closes the exterior and keeps an empty hole empty in a sequential vertex buffer", () => {
+        const gv = encodePolygonGeometryVector([
+            [
+                [0, 0],
+                [10, 0],
+                [0, 10],
+            ],
+            [],
+        ]);
+        expect(convertGeometryVector(gv)[0]).toEqual([
+            [new Point(0, 0), new Point(10, 0), new Point(0, 10), new Point(0, 0)],
+            [],
+        ]);
     });
 
-    it("keeps an empty ring of VEC_2 vertex offsets empty instead of closing it", () => {
-        const gv = encodePolygonGeometryVectorWithOffsets([[]]);
-        expect(convertGeometryVector(gv)[0]).toEqual([[]]);
+    it("closes the exterior and keeps an empty hole empty with VEC_2 vertex offsets", () => {
+        const gv = encodePolygonGeometryVectorWithOffsets([
+            [
+                [0, 0],
+                [10, 0],
+                [0, 10],
+            ],
+            [],
+        ]);
+        expect(convertGeometryVector(gv)[0]).toEqual([
+            [new Point(0, 0), new Point(10, 0), new Point(0, 10), new Point(0, 0)],
+            [],
+        ]);
     });
 
-    it("keeps an empty ring of Morton vertex offsets empty instead of closing it", () => {
-        const gv = encodePolygonGeometryVectorWithMortonOffsets([[]]);
-        expect(convertGeometryVector(gv)[0]).toEqual([[]]);
+    it("closes the exterior and keeps an empty hole empty with Morton vertex offsets", () => {
+        const gv = encodePolygonGeometryVectorWithMortonOffsets([
+            [
+                [0, 0],
+                [10, 0],
+                [0, 10],
+            ],
+            [],
+        ]);
+        expect(convertGeometryVector(gv)[0]).toEqual([
+            [new Point(0, 0), new Point(10, 0), new Point(0, 10), new Point(0, 0)],
+            [],
+        ]);
     });
 });
 
