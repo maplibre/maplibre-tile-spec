@@ -73428,6 +73428,53 @@
   {
     "name": "xlarge.mlt",
     "directory": "0x01-osm",
-    "bytes": 5451946
+    "bytes": 5451946,
+    "facets": {
+      "extent": [
+        "4096"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str!",
+        "str?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "dict",
+        "fsst-dict"
+      ],
+      "dictLayout": [
+        "plain"
+      ],
+      "streamType": [
+        "data[fsst]",
+        "data[shared]",
+        "data[single]",
+        "data[vertex]",
+        "length[dictionary]",
+        "length[parts]",
+        "length[symbol]",
+        "length[var-binary]",
+        "offset[string]",
+        "present"
+      ],
+      "physical": [
+        "fastpfor[256be]",
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "delta",
+        "delta-rle",
+        "rle"
+      ]
+    }
   }
 ]
