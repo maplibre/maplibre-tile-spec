@@ -78,7 +78,12 @@ export function decodeTopology02(types: Uint8Array, lengths: Lengths02, vertexCo
         itemCount = end;
     }
 
-    if (levels.length > 0 && itemCount !== vertexCount) {
+    if (levels.length === 0 && itemCount !== vertexCount) {
+        throw new Error(
+            `${itemCount} features without length streams need ${itemCount} vertices, but the layer holds ${vertexCount}`,
+        );
+    }
+    if (itemCount !== vertexCount) {
         throw new Error(`The geometry offsets end at vertex ${itemCount}, but the layer holds ${vertexCount} vertices`);
     }
     return { geometryOffsets: built[0], partOffsets: built[1], ringOffsets: built[2] };
@@ -92,32 +97,55 @@ export function maxTopologyItems02({ geometries, parts, rings }: Lengths02, vert
     return (geometries?.length ?? 0) + (parts?.length ?? 0) + (rings?.length ?? 0) + vertexCount;
 }
 
-/** The length streams `topology` stores, the inverse of {@link decodeTopology02}. */
+/**
+ * The length streams `topology` stores, the inverse of {@link decodeTopology02}.
+ * It rejects offsets {@link decodeTopology02} could not have produced, since their lengths would not decode back to them.
+ */
 export function encodeTopology02(types: Uint8Array, topology: TopologyVector): Lengths02 {
     const present = [topology.geometryOffsets, topology.partOffsets, topology.ringOffsets];
     const hasRings = topology.ringOffsets !== undefined;
     const levels: Uint32Array[] = [];
     const lengths: (Uint32Array | undefined)[] = [undefined, undefined, undefined];
+    let itemCount = types.length;
     for (const level of [Level02.Geometries, Level02.Parts, Level02.Rings]) {
         const offsets = present[level];
         if (offsets === undefined) {
             continue;
         }
+        const name = LEVEL_NAMES[level];
+        if (offsets.length !== itemCount + 1) {
+            throw new Error(
+                `The ${name} offsets hold ${offsets.length} entries, but the features reach ${itemCount} items, so they need ${itemCount + 1}`,
+            );
+        }
+        if (offsets[0] !== 0) {
+            throw new Error(`The ${name} offsets start at ${offsets[0]}, not 0`);
+        }
         const stored: number[] = [];
         forEachItem(types, levels, (feature, item) => {
+            const type = types[feature];
             const length = offsets[item + 1] - offsets[item];
-            if (storesLength(types[feature], level, hasRings)) {
+            if (length < 0) {
+                throw new Error(`The ${name} offsets decrease from ${offsets[item]} to ${offsets[item + 1]}`);
+            }
+            if (storesLength(type, level, hasRings)) {
+                if (length === 0 && level === Level02.Parts && hasRings && isPolygon(type)) {
+                    throw new Error(`Feature ${feature} has a polygon of 0 rings, which has no exterior`);
+                }
                 stored.push(length);
             } else if (length !== 1) {
                 throw new Error(
-                    `Feature ${feature}, a ${GEOMETRY_TYPE[types[feature]]}, stores no ${LEVEL_NAMES[level]} length, so it holds 1 item there, not ${length}`,
+                    `Feature ${feature}, a ${GEOMETRY_TYPE[type]}, stores no ${name} length, so it holds 1 item there, not ${length}`,
                 );
             }
         });
         levels.push(offsets);
         lengths[level] = Uint32Array.from(stored);
+        itemCount = offsets[itemCount];
     }
-    return { geometries: lengths[0], parts: lengths[1], rings: lengths[2] };
+    const encoded = { geometries: lengths[0], parts: lengths[1], rings: lengths[2] };
+    checkReached(types, encoded);
+    return encoded;
 }
 
 /**
