@@ -30,6 +30,11 @@ function withLayoutByte(header: LayerHeader02, layoutByte: number, rest: number[
 }
 
 describe("v2 layer header", () => {
+    it("round trips a layer name that starts with U+FEFF", () => {
+        const header = { ...POINTS_HEADER, name: "\uFEFFroads" };
+        expect(decodeLayerHeader02(encodeLayerHeader02(header)).header).toEqual(header);
+    });
+
     it("rejects m-values in the PointsDict layout", () => {
         const body = encodeLayerHeader02({
             ...POINTS_HEADER,

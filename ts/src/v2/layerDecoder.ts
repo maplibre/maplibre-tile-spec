@@ -182,7 +182,7 @@ function allowsMValues(layout: GeoLayout02): boolean {
     return layout !== GeoLayout02.Points && layout !== GeoLayout02.PointsDict && layout !== GeoLayout02.TessPolygons;
 }
 
-const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 function decodeLayerName(bytes: Uint8Array): string {
     try {
