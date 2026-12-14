@@ -290,6 +290,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/shared_dict_code_past_end" => {
             assert_snapshot!(err, @"dictionary index 1 out of bounds (len=1)");
         }
+        "0x01/shared_dict_entry_past_corpus" => {
+            assert_snapshot!(err, @"string 0 ends at byte 31, past the 30-byte corpus");
+        }
         "0x01/shared_dict_fsst_without_symbol_lengths" => {
             assert_snapshot!(err, @"shared dictionary requires at least 2 streams, got 3");
         }
@@ -328,6 +331,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
+        }
+        "0x01/string_lengths_exceed_data" => {
+            assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
         }
         "0x01/string_stream_count_unsupported" => {
             assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 1");
@@ -537,6 +543,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/fsst_corpus_ends_on_escape" => {
             assert_snapshot!(err, @"FSST-compressed data is malformed: corpus ends on an escape marker");
+        }
+        "0x02/fsst_decoded_length_mismatch" => {
+            assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
         }
         "0x02/fsst_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 52");
@@ -817,6 +826,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/shared_dict_code_past_end" => {
             assert_snapshot!(err, @"dictionary index 3 out of bounds (len=3)");
         }
+        "0x02/shared_dict_entry_past_corpus" => {
+            assert_snapshot!(err, @"string 0 ends at byte 7, past the 6-byte corpus");
+        }
         "0x02/shared_dict_corpus_without_count" => {
             assert_snapshot!(err, @"a v2 Length(Dictionary) stream carries no value count, and nothing in its context implies one: encoding byte 0x08");
         }
@@ -852,6 +864,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
+        }
+        "0x02/string_lengths_exceed_data" => {
+            assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
         }
         "0x02/tess_polygons_non_polygon_feature" => {
             assert_snapshot!(err, @"geometry[0]: LineString requires outlines, which a triangles-only layer does not store");
