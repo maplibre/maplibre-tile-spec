@@ -78,6 +78,12 @@ pub enum MltError {
     NotEncoded,
     #[error("error parsing column type: code={0}")]
     ParsingColumnType(u8),
+    #[error("column {name} holds {count} values, but the layer has {features} features")]
+    ColumnLengthMismatch {
+        name: String,
+        count: usize,
+        features: usize,
+    },
     #[error("string {index} ends at byte {end}, past the {len}-byte corpus")]
     StringPastCorpus { index: usize, end: u32, len: usize },
     #[error("string {index} ends at byte {end}, inside a character")]

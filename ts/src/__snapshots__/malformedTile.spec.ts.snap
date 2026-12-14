@@ -54,6 +54,8 @@ exports[`malformed tiles > rejects geometry_type_unassigned.mlt 1`] = `[Error: T
 
 exports[`malformed tiles > rejects geometry_without_vertex_stream.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 0, but there are only 0]`;
 
+exports[`malformed tiles > rejects id_count_mismatch_features.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 2, but there are only 2]`;
+
 exports[`malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: Missing layer name]`;
 
 exports[`malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;

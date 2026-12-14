@@ -447,5 +447,26 @@ pub fn cases() -> Vec<Case> {
             "2 layers named `layer1`",
         )
         .duplicate("layer[0]"),
+        Case::new(
+            "0x01/present_count_mismatch_features",
+            "0x01/prop_i32",
+            "A present stream of 2 bits in a layer of 1 feature",
+        )
+        .set_varint("layer[0]/column[1]/present/num_values", 2),
+        Case::new(
+            "0x01/id_count_mismatch_features",
+            "0x01/id",
+            "2 ids in a layer of 1 feature",
+        )
+        .set_varint("layer[0]/column[0]/id/num_values", 2)
+        .set_bytes("layer[0]/column[0]/id/data", &[0x64, 0x65]),
+        Case::new(
+            "0x02/explicit_count_above_implied",
+            "0x02/prop_u32_np",
+            "A `u32` column of 2 values in a layer of 1 feature",
+        )
+        .set_encoding("layer[0]/column[0]/data", 0x88)
+        .set_bytes("layer[0]/column[0]/data/byte_length", &[0x02, 0x02])
+        .set_bytes("layer[0]/column[0]/data/data", &[0x2a, 0x2b]),
     ]
 }

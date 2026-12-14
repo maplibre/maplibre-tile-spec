@@ -160,6 +160,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/geometry_type_unassigned.mlt` | 24 | A feature of geometry type 9, unassigned in v1 |
 | `0x01/geometry_without_streams.mlt` | 13 | A geometry column of 0 streams, without geometry types or vertices |
 | `0x01/geometry_without_vertex_stream.mlt` | 18 | A `Point` feature without a `Data/Vertex` stream |
+| `0x01/id_count_mismatch_features.mlt` | 31 | 2 ids in a layer of 1 feature |
 | `0x01/int_stream_componentwise_delta.mlt` | 40 | An `i32` property stream with `ComponentwiseDelta` |
 | `0x01/int_stream_morton.mlt` | 53 | A `u64` property stream with `Morton` + `Delta` |
 | `0x01/layer_body_truncated.mlt` | 23 | A vertex stream 1 byte past the end of its layer and the tile |
@@ -190,6 +191,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/point_vertex_unreferenced.mlt` | 26 | 1 `Point` feature with 2 vertices |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
 | `0x01/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
+| `0x01/present_count_mismatch_features.mlt` | 40 | A present stream of 2 bits in a layer of 1 feature |
 | `0x01/present_stream_missing.mlt` | 34 | A nullable `OptI32` column without a `Present` stream |
 | `0x01/present_stream_on_non_nullable.mlt` | 40 | A `Present` stream on a non-nullable `I32` column |
 | `0x01/raw_int_stream_shorter_than_count.mlt` | 40 | A raw `u32` stream of 1 value in 1 byte |
@@ -262,6 +264,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/duplicate_layer_name.mlt` | 38 | 2 layers named `layer1` |
 | `0x02/duplicate_m_value_name.mlt` | 162 | 2 m-value columns named `m0` |
 | `0x02/duplicate_property_name.mlt` | 38 | 2 property columns named `a` |
+| `0x02/explicit_count_above_implied.mlt` | 29 | A `u32` column of 2 values in a layer of 1 feature |
 | `0x02/extension_bits_on_plain_stream.mlt` | 23 | Extension bits `01` on a plain integer stream |
 | `0x02/fastpfor_block_byte_count_overflow.mlt` | 48 | A `FastPFOR` block metadata of 4,294,967,295 bytes in a 16-byte payload |
 | `0x02/fastpfor_block_values_not_multiple.mlt` | 34 | A `FastPFOR` page of 5 block values, not a multiple of 128 |

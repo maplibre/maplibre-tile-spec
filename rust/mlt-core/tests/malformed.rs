@@ -166,6 +166,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/geometry_without_vertex_stream" => {
             assert_snapshot!(err, @"1 features without offsets or triangles need 1 vertices, but the layer holds 0");
         }
+        "0x01/id_count_mismatch_features" => {
+            assert_snapshot!(err, @"column id holds 2 values, but the layer has 1 features");
+        }
         "0x01/int_stream_componentwise_delta" => {
             assert_snapshot!(err, @"logical encoding ComponentwiseDelta is not one a Int stream has");
         }
@@ -244,6 +247,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/polygon_ring_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
+        "0x01/present_count_mismatch_features" => {
+            assert_snapshot!(err, @"column val holds 2 values, but the layer has 1 features");
+        }
         "0x01/present_stream_missing" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
@@ -455,6 +461,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/duplicate_property_name" => {
             assert_snapshot!(err, @"duplicate column name a: the property column repeats the property column");
+        }
+        "0x02/explicit_count_above_implied" => {
+            assert_snapshot!(err, @"column val holds 2 values, but the layer has 1 features");
         }
         "0x02/extension_bits_on_plain_stream" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x09");
