@@ -47,3 +47,8 @@ export const LAYOUT_LEVELS = {
     [GeoLayout02.TessPolygonsWithOutlines]: [Geometries, Parts, Rings],
     [GeoLayout02.Meshes]: [Geometries],
 } as const satisfies Record<GeoLayout02, readonly TopologyLevel02[]>;
+
+/** Whether a layout stores only length streams and every vertex, with no vertex dictionary or tessellation. */
+export function isPlainLayout(layout: GeoLayout02): boolean {
+    return layout <= GeoLayout02.MultiPolygonsDict && (layout & 1) === 0;
+}
