@@ -1,55 +1,69 @@
 import type IntWrapper from "../decoding/intWrapper.ts";
-import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import type { TopologyVector } from "../vector/geometry/topologyVector.ts";
+import { GeoLayout02, isPlainLayout, LAYOUT_LEVELS } from "./geometryLayout.ts";
 import type { LayerHeader02 } from "./layerDecoder.ts";
 import { decodePredicted02, readPredictedHeader02 } from "./predictedDecoder.ts";
-import { GeoLayout02 } from "./geometryLayout.ts";
-import { decodeStream02, Logical02, StreamFamily02 } from "./streamDecoder.ts";
+import { decodeStream02, decodeU32Stream02, Logical02, StreamFamily02 } from "./streamDecoder.ts";
+import { decodeTopology02, type Lengths02, maxTopologyItems02, pointFeatures02, vertexRuns02 } from "./topology.ts";
 
-export interface Geometry02 {
+/** The geometry of a v2 layer, with the dense offset levels its layout stores. */
+export interface Geometry02 extends TopologyVector {
     /** A `GeometryType02` per feature, filled in for a uniform layer too. */
     types: Uint8Array;
-    /** Interleaved `(x, y)` pairs. */
+    /** Interleaved `(x, y)` pairs; a polygon ring's closing vertex is not stored. */
     vertices: Int32Array;
 }
 
 /**
  * Reads the geometry section of a v2 layer at `offset` and moves `offset` past it.
- * Only the Points layout with a uniform geometry type and `(x, y)` vertices is supported so far.
+ * Only layers with a uniform geometry type, a layout without vertex dictionary or tessellation, and `(x, y)` vertices are supported so far.
  */
 export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: LayerHeader02): Geometry02 {
     const { featureCount, geometryLayout, uniformGeometryType } = header;
     if (uniformGeometryType === null) {
         throw new Error("A v2 types stream is not supported yet");
     }
-    if (geometryLayout !== GeoLayout02.Points) {
+    if (!isPlainLayout(geometryLayout)) {
         throw new Error(`The v2 ${GeoLayout02[geometryLayout]} geometry layout is not supported yet`);
     }
-    if (uniformGeometryType !== GEOMETRY_TYPE.POINT) {
-        throw new Error(
-            `The Points layout holds only Point features, not the uniform type ${GEOMETRY_TYPE[uniformGeometryType]}`,
-        );
-    }
+    const lengthStreams = LAYOUT_LEVELS[geometryLayout].map((level) => ({
+        level,
+        stream: decodeStream02(data, offset, StreamFamily02.Int32, featureCount),
+    }));
 
     const stream = decodeStream02(data, offset, StreamFamily02.Vertex, featureCount);
     const vertexHeader = stream.header;
     if (vertexHeader.logical !== Logical02.Predicted) {
         throw new Error(
-            `The vertex stream of the Points layout must be Predicted, not ${Logical02[vertexHeader.logical]}`,
+            `The vertex stream of the ${GeoLayout02[geometryLayout]} layout must be Predicted, not ${Logical02[vertexHeader.logical]}`,
         );
     }
     if (vertexHeader.zAxis !== null) {
         throw new Error("Predicted (x, y, z) vertices are not supported yet");
     }
-    if (vertexHeader.numValues !== featureCount) {
+    const vertexCount = vertexHeader.numValues;
+    if (geometryLayout === GeoLayout02.Points && vertexCount !== featureCount) {
         throw new Error(
-            `The Points layout needs one vertex per feature, but its vertex stream holds ${vertexHeader.numValues} for ${featureCount} features`,
+            `The Points layout needs one vertex per feature, but its vertex stream holds ${vertexCount} for ${featureCount} features`,
         );
     }
+    readPredictedHeader02(stream.payload, vertexCount);
 
-    readPredictedHeader02(stream.payload, featureCount);
-    const pointFeatures = Uint32Array.from({ length: featureCount }, (_, i) => i);
-    return {
-        types: new Uint8Array(featureCount).fill(GEOMETRY_TYPE.POINT),
-        vertices: decodePredicted02(stream.payload, [], pointFeatures, featureCount),
-    };
+    const lengths: Lengths02 = {};
+    for (const { level, stream } of lengthStreams) {
+        lengths[level] = decodeU32Stream02(stream);
+    }
+    const maxItems = maxTopologyItems02(lengths, vertexCount);
+    if (featureCount > maxItems) {
+        throw new Error(`${featureCount} features are more than the ${maxItems} lengths and vertices stored`);
+    }
+    const types = new Uint8Array(featureCount).fill(uniformGeometryType);
+    const topology = decodeTopology02(types, lengths, vertexCount);
+    const vertices = decodePredicted02(
+        stream.payload,
+        vertexRuns02(types, topology),
+        pointFeatures02(types, topology),
+        vertexCount,
+    );
+    return { types, ...topology, vertices };
 }
