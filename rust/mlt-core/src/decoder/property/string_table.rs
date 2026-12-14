@@ -59,21 +59,6 @@ impl<'a> StringTable<'a> {
         presence: Option<&BitSlice<u8, Lsb0>>,
         dec: &mut Decoder,
     ) -> MltResult<Self> {
-        // An end past `corpus` or inside one of its characters is rejected.
-        let next_end = |index: usize, end: u32, len: u32| {
-            let end = end.checked_add(len).or_overflow()?;
-            if corpus.is_char_boundary(end.into_usize()) {
-                Ok(end)
-            } else if end.into_usize() > corpus.len() {
-                Err(MltError::StringPastCorpus {
-                    index,
-                    end,
-                    len: corpus.len(),
-                })
-            } else {
-                Err(MltError::StringSplitsChar { index, end })
-            }
-        };
         let mut ends = dec.alloc(presence.map_or(lengths.len(), BitSlice::len))?;
         let mut end = 0;
         let mut next = lengths.iter().copied();
@@ -83,7 +68,7 @@ impl<'a> StringTable<'a> {
             for present in presence.iter().by_vals() {
                 if present {
                     let len = next.next().ok_or_else(mismatch)?;
-                    end = next_end(ends.len(), end, len)?;
+                    end = Self::next_end(&corpus, ends.len(), end, len)?;
                 }
                 ends.push(end);
             }
@@ -92,11 +77,27 @@ impl<'a> StringTable<'a> {
             }
         } else {
             for len in next {
-                end = next_end(ends.len(), end, len)?;
+                end = Self::next_end(&corpus, ends.len(), end, len)?;
                 ends.push(end);
             }
         }
         Ok(Self { corpus, ends })
+    }
+
+    /// The end of entry `index`, `len` bytes after `end`, rejected past `corpus` or inside one of its characters.
+    fn next_end(corpus: &str, index: usize, end: u32, len: u32) -> MltResult<u32> {
+        let end = end.checked_add(len).or_overflow()?;
+        if corpus.is_char_boundary(end.into_usize()) {
+            Ok(end)
+        } else if end.into_usize() > corpus.len() {
+            Err(MltError::StringPastCorpus {
+                index,
+                end,
+                len: corpus.len(),
+            })
+        } else {
+            Err(MltError::StringSplitsChar { index, end })
+        }
     }
 
     /// One code per row, each checked against this table, and [`ParsedStrings::NULL_CODE`] where `presence` is unset.
@@ -107,16 +108,11 @@ impl<'a> StringTable<'a> {
         dec: &mut Decoder,
     ) -> MltResult<Vec<u32>> {
         let entries = self.len();
-        let check = |code: u32| {
-            if code.into_usize() < entries {
-                Ok(code)
-            } else {
-                Err(MltError::DictIndexOutOfBounds(code, entries))
-            }
-        };
         let Some(presence) = presence else {
             for &code in &codes {
-                check(code)?;
+                if code.into_usize() >= entries {
+                    return Err(MltError::DictIndexOutOfBounds(code, entries));
+                }
             }
             return Ok(codes);
         };
@@ -125,7 +121,11 @@ impl<'a> StringTable<'a> {
         let mut next = codes.iter().copied();
         for present in presence.iter().by_vals() {
             rows.push(if present {
-                check(next.next().ok_or_else(mismatch)?)?
+                let code = next.next().ok_or_else(mismatch)?;
+                if code.into_usize() >= entries {
+                    return Err(MltError::DictIndexOutOfBounds(code, entries));
+                }
+                code
             } else {
                 ParsedStrings::NULL_CODE
             });
