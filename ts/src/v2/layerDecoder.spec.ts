@@ -4,8 +4,16 @@ import { describe, expect, it } from "vitest";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02 } from "./geometryDecoder.ts";
-import { decodeLayerHeader02, GEOMETRY_TYPE_MESH, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
+import {
+    decodeLayer02,
+    decodeLayerHeader02,
+    GEOMETRY_TYPE_MESH,
+    type LayerHeader02,
+    SHARED_ENCODED_BIT,
+} from "./layerDecoder.ts";
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
+import { encodeGeometry02 } from "./geometryEncoder.ts";
+import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 const POINTS_HEADER: LayerHeader02 = {
@@ -209,6 +217,40 @@ describe("v2 shared presence fields", () => {
 
         expect(() => decodeLayerHeader02(body)).toThrow(
             "The v2 layer body ends before its shared presence field 0 encoding byte",
+        );
+    });
+});
+
+describe("decodeLayer02", () => {
+    const geometry = { types: Uint8Array.of(GEOMETRY_TYPE.POINT), vertices: Int32Array.of(13, 42) };
+    const predicted = {
+        startGuess: StartGuess02.Previous,
+        lineGuess: LineGuess02.Previous,
+        copies: false,
+        lineReferences: false,
+        runAligned: false,
+    };
+
+    it("rejects columns as not supported yet", () => {
+        const columnCountOne = Uint8Array.of(1);
+        const body = concatenateBuffers(
+            encodeLayerHeader02(POINTS_HEADER),
+            encodeGeometry02(geometry, POINTS_HEADER, predicted),
+            columnCountOne,
+        );
+        expect(() => decodeLayer02(body)).toThrow("v2 columns are not supported yet");
+    });
+
+    it("rejects bytes after the last section", () => {
+        const columnCountZero = Uint8Array.of(0);
+        const body = concatenateBuffers(
+            encodeLayerHeader02(POINTS_HEADER),
+            encodeGeometry02(geometry, POINTS_HEADER, predicted),
+            columnCountZero,
+            Uint8Array.of(0x00),
+        );
+        expect(() => decodeLayer02(body)).toThrow(
+            "The v2 layer body has trailing bytes after its last section, 1 in all",
         );
     });
 });
