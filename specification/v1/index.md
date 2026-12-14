@@ -342,6 +342,8 @@ Which streams are present depends on the geometry types in the column:
 
 \*When Polygons are also present in the column, LineString and MultiLineString vertex counts are stored in the NumRings stream instead of NumParts.
 
+A column MUST have every stream the table marks for each of its geometry types (tessellated or not) A decoder MUST reject a tile with an missing a column. The one exception is a multi geometry of length `0`, which needs no stream below its geometry length.
+
 #### Length Stream Encoding Rules
 
 Length values are stored only where an item can hold more than one entry. In NumGeometries, **simple types have an implicit count of 1**, while **Multi\* types store their counts explicitly**. Deeper streams store a length for each polygon (its ring count) and each ring or line string (its vertex count).

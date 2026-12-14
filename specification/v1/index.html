@@ -2600,6 +2600,9 @@ The lengths of each level MUST sum to exactly the entries of the level below, so
 </tbody>
 </table>
 <p>*When Polygons are also present in the column, LineString and MultiLineString vertex counts are stored in the NumRings stream instead of NumParts.</p>
+<p>A column MUST have every stream the table marks for each of its geometry types (tessellated or not)
+A decoder MUST reject a tile with an missing a column.
+The one exception is a multi geometry of length <code>0</code>, which needs no stream below its geometry length.</p>
 <h4 id="length-stream-encoding-rules">Length Stream Encoding Rules<a class="headerlink" href="#length-stream-encoding-rules" title="Link to this section">&para;</a></h4>
 <p>Length values are stored only where an item can hold more than one entry.
 In NumGeometries, <strong>simple types have an implicit count of 1</strong>, while <strong>Multi* types store their counts explicitly</strong>.
