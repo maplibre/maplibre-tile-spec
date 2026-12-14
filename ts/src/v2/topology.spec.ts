@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import { TopologyLevel02 } from "./geometryLayout.ts";
 import { RunKind02 } from "./predictedDecoder.ts";
 import { decodeTopology02, encodeTopology02, pointFeatures02, vertexRuns02 } from "./topology.ts";
+
+const { Geometries, Parts, Rings } = TopologyLevel02;
 
 const POINT_LINE_POLYGON_MULTIPOLYGON = Uint8Array.of(
     GEOMETRY_TYPE.POINT,
@@ -11,9 +14,9 @@ const POINT_LINE_POLYGON_MULTIPOLYGON = Uint8Array.of(
 );
 
 const MIXED_LENGTHS = {
-    geometries: Uint32Array.of(2),
-    parts: Uint32Array.of(2, 1, 1),
-    rings: Uint32Array.of(3, 4, 3, 4, 4),
+    [Geometries]: Uint32Array.of(2),
+    [Parts]: Uint32Array.of(2, 1, 1),
+    [Rings]: Uint32Array.of(3, 4, 3, 4, 4),
 };
 
 const MIXED_TOPOLOGY = {
@@ -31,7 +34,7 @@ describe("decodeTopology02 and encodeTopology02", () => {
 
     it("round trip an empty MultiLineString on a layout with only geometry lengths", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.MULTILINESTRING);
-        const lengths = { geometries: Uint32Array.of(0) };
+        const lengths = { [Geometries]: Uint32Array.of(0) };
         const topology = decodeTopology02(types, lengths, 0);
         expect(topology).toEqual({ geometryOffsets: Uint32Array.of(0, 0) });
         expect(encodeTopology02(types, topology)).toEqual(lengths);
@@ -41,35 +44,35 @@ describe("decodeTopology02 and encodeTopology02", () => {
 describe("decodeTopology02", () => {
     it("rejects part lengths that Point features do not read", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.POINT);
-        expect(() => decodeTopology02(types, { parts: Uint32Array.of(3) }, 1)).toThrow(
+        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(3) }, 1)).toThrow(
             "The part lengths hold 1 values, but the features read 0 of them",
         );
     });
 
     it("rejects fewer part lengths than LineString features", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.LINESTRING);
-        expect(() => decodeTopology02(types, { parts: Uint32Array.of(2) }, 2)).toThrow(
+        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(2) }, 2)).toThrow(
             "Feature 1 needs more than the 1 part lengths stored",
         );
     });
 
     it("rejects a non-empty MultiLineString without part lengths", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.MULTILINESTRING);
-        expect(() => decodeTopology02(types, { geometries: Uint32Array.of(2) }, 2)).toThrow(
+        expect(() => decodeTopology02(types, { [Geometries]: Uint32Array.of(2) }, 2)).toThrow(
             "Feature 0, a MULTILINESTRING, needs part lengths the layout does not store",
         );
     });
 
     it("rejects a polygon of 0 rings", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.POLYGON);
-        expect(() => decodeTopology02(types, { parts: Uint32Array.of(0), rings: Uint32Array.of() }, 0)).toThrow(
+        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(0), [Rings]: Uint32Array.of() }, 0)).toThrow(
             "Feature 0 has a polygon of 0 rings, which has no exterior",
         );
     });
 
     it("rejects geometry lengths that cover more parts than the stored lengths and vertices can hold, before allocating them", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.MULTIPOINT);
-        const lengths = { geometries: Uint32Array.of(30_000_000), parts: Uint32Array.of() };
+        const lengths = { [Geometries]: Uint32Array.of(30_000_000), [Parts]: Uint32Array.of() };
         expect(() => decodeTopology02(types, lengths, 0)).toThrow(
             "The part lengths would cover 30000000 items, more than the 1 lengths and vertices stored",
         );
@@ -77,7 +80,7 @@ describe("decodeTopology02", () => {
 
     it("rejects part lengths that sum past 2^32 - 1", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.LINESTRING);
-        expect(() => decodeTopology02(types, { parts: Uint32Array.of(0xffffffff, 1) }, 1)).toThrow(
+        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(0xffffffff, 1) }, 1)).toThrow(
             "The part lengths sum past 2^32 - 1",
         );
     });
@@ -98,7 +101,7 @@ describe("decodeTopology02", () => {
 
     it("rejects offsets that end before the last vertex", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING);
-        expect(() => decodeTopology02(types, { parts: Uint32Array.of(2) }, 3)).toThrow(
+        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(2) }, 3)).toThrow(
             "The geometry offsets end at vertex 2, but the layer holds 3 vertices",
         );
     });

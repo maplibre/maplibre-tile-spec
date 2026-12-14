@@ -1,23 +1,23 @@
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import type { TopologyVector } from "../vector/geometry/topologyVector.ts";
+import { TopologyLevel02 } from "./geometryLayout.ts";
 import { type Run02, RunKind02 } from "./predictedDecoder.ts";
 
-/** The length streams of a geometry section, each stored or not. */
-export interface Lengths02 {
-    geometries?: Uint32Array;
-    parts?: Uint32Array;
-    rings?: Uint32Array;
-}
+/** The length streams of a geometry section by level, each stored or not. */
+export type Lengths02 = Partial<Record<TopologyLevel02, Uint32Array>>;
 
 const MAX_UINT32 = 0xffffffff;
 
-enum Level02 {
-    Geometries,
-    Parts,
-    Rings,
-}
+const { Geometries, Parts, Rings } = TopologyLevel02;
 
-const LEVEL_NAMES = ["geometry", "part", "ring"];
+/** Every topology level, in the order a layout writes its length streams. */
+export const LEVELS = [Geometries, Parts, Rings] as const;
+
+const LEVEL_NAMES = {
+    [Geometries]: "geometry",
+    [Parts]: "part",
+    [Rings]: "ring",
+} as const satisfies Record<TopologyLevel02, string>;
 
 /**
  * Rebuilds the dense offset levels of a geometry section from the length streams it stores, which keep their v1 meaning.
@@ -28,15 +28,14 @@ const LEVEL_NAMES = ["geometry", "part", "ring"];
  */
 export function decodeTopology02(types: Uint8Array, lengths: Lengths02, vertexCount: number): TopologyVector {
     checkReached(types, lengths);
-    const stored = [lengths.geometries, lengths.parts, lengths.rings];
     const maxItems = maxTopologyItems02(lengths, vertexCount);
-    const hasRings = lengths.rings !== undefined;
+    const hasRings = lengths[Rings] !== undefined;
 
     const levels: Uint32Array[] = [];
     let itemCount = types.length;
-    const built: (Uint32Array | undefined)[] = [undefined, undefined, undefined];
-    for (const level of [Level02.Geometries, Level02.Parts, Level02.Rings]) {
-        const levelLengths = stored[level];
+    const built: (Uint32Array | undefined)[] = [];
+    for (const level of LEVELS) {
+        const levelLengths = lengths[level];
         if (levelLengths === undefined) {
             continue;
         }
@@ -58,7 +57,7 @@ export function decodeTopology02(types: Uint8Array, lengths: Lengths02, vertexCo
                     );
                 }
                 length = levelLengths[used++];
-                if (length === 0 && level === Level02.Parts && hasRings && isPolygon(type)) {
+                if (length === 0 && level === Parts && hasRings && isPolygon(type)) {
                     throw new Error(`Feature ${feature} has a polygon of 0 rings, which has no exterior`);
                 }
             }
@@ -86,15 +85,15 @@ export function decodeTopology02(types: Uint8Array, lengths: Lengths02, vertexCo
     if (itemCount !== vertexCount) {
         throw new Error(`The geometry offsets end at vertex ${itemCount}, but the layer holds ${vertexCount} vertices`);
     }
-    return { geometryOffsets: built[0], partOffsets: built[1], ringOffsets: built[2] };
+    return { geometryOffsets: built[Geometries], partOffsets: built[Parts], ringOffsets: built[Rings] };
 }
 
 /**
  * The most items any level of a valid topology holds: an item either stores a length or holds one item of the level below, and the deepest level holds the vertices.
  * The feature count is the item count of the outermost level, so a larger one is malformed.
  */
-export function maxTopologyItems02({ geometries, parts, rings }: Lengths02, vertexCount: number): number {
-    return (geometries?.length ?? 0) + (parts?.length ?? 0) + (rings?.length ?? 0) + vertexCount;
+export function maxTopologyItems02(lengths: Lengths02, vertexCount: number): number {
+    return LEVELS.reduce((sum, level) => sum + (lengths[level]?.length ?? 0), vertexCount);
 }
 
 /**
@@ -102,13 +101,13 @@ export function maxTopologyItems02({ geometries, parts, rings }: Lengths02, vert
  * It rejects offsets {@link decodeTopology02} could not have produced, since their lengths would not decode back to them.
  */
 export function encodeTopology02(types: Uint8Array, topology: TopologyVector): Lengths02 {
-    const present = [topology.geometryOffsets, topology.partOffsets, topology.ringOffsets];
-    const hasRings = topology.ringOffsets !== undefined;
+    const given = topologyLevels02(topology);
+    const hasRings = given[Rings] !== undefined;
     const levels: Uint32Array[] = [];
-    const lengths: (Uint32Array | undefined)[] = [undefined, undefined, undefined];
+    const encoded: Lengths02 = {};
     let itemCount = types.length;
-    for (const level of [Level02.Geometries, Level02.Parts, Level02.Rings]) {
-        const offsets = present[level];
+    for (const level of LEVELS) {
+        const offsets = given[level];
         if (offsets === undefined) {
             continue;
         }
@@ -129,7 +128,7 @@ export function encodeTopology02(types: Uint8Array, topology: TopologyVector): L
                 throw new Error(`The ${name} offsets decrease from ${offsets[item]} to ${offsets[item + 1]}`);
             }
             if (storesLength(type, level, hasRings)) {
-                if (length === 0 && level === Level02.Parts && hasRings && isPolygon(type)) {
+                if (length === 0 && level === Parts && hasRings && isPolygon(type)) {
                     throw new Error(`Feature ${feature} has a polygon of 0 rings, which has no exterior`);
                 }
                 stored.push(length);
@@ -140,10 +139,9 @@ export function encodeTopology02(types: Uint8Array, topology: TopologyVector): L
             }
         });
         levels.push(offsets);
-        lengths[level] = Uint32Array.from(stored);
+        encoded[level] = Uint32Array.from(stored);
         itemCount = offsets[itemCount];
     }
-    const encoded = { geometries: lengths[0], parts: lengths[1], rings: lengths[2] };
     checkReached(types, encoded);
     return encoded;
 }
@@ -192,7 +190,10 @@ export function pointFeatures02(types: Uint8Array, topology: TopologyVector): Ui
  * Rejects a feature that reaches a level the section does not store.
  * A multi geometry of length 0 reaches no level below its geometry lengths.
  */
-function checkReached(types: Uint8Array, { geometries, parts, rings }: Lengths02): void {
+function checkReached(types: Uint8Array, lengths: Lengths02): void {
+    const geometries = lengths[Geometries];
+    const parts = lengths[Parts];
+    const rings = lengths[Rings];
     if (geometries !== undefined && parts !== undefined && rings !== undefined) {
         return;
     }
@@ -221,13 +222,13 @@ function checkReached(types: Uint8Array, { geometries, parts, rings }: Lengths02
  * Whether an item of a feature of `type` stores its length at `level`, or holds exactly one item there.
  * A line stores its vertex count at the ring level where there is one, and at the part level otherwise.
  */
-function storesLength(type: number, level: Level02, hasRings: boolean): boolean {
+function storesLength(type: number, level: TopologyLevel02, hasRings: boolean): boolean {
     switch (level) {
-        case Level02.Geometries:
+        case Geometries:
             return type >= GEOMETRY_TYPE.MULTIPOINT;
-        case Level02.Parts:
+        case Parts:
             return hasRings ? isPolygon(type) : isLine(type);
-        case Level02.Rings:
+        case Rings:
             return isLine(type) || isPolygon(type);
     }
 }
@@ -257,8 +258,17 @@ function itemRange(levels: readonly Uint32Array[], feature: number): [number, nu
     return [first, end];
 }
 
-function presentLevels({ geometryOffsets, partOffsets, ringOffsets }: TopologyVector): Uint32Array[] {
-    return [geometryOffsets, partOffsets, ringOffsets].filter((level) => level !== undefined);
+/** The offset levels of `topology`, indexed by {@link TopologyLevel02}. */
+export function topologyLevels02({
+    geometryOffsets,
+    partOffsets,
+    ringOffsets,
+}: TopologyVector): (Uint32Array | undefined)[] {
+    return [geometryOffsets, partOffsets, ringOffsets];
+}
+
+function presentLevels(topology: TopologyVector): Uint32Array[] {
+    return topologyLevels02(topology).filter((level) => level !== undefined);
 }
 
 function isLine(type: number): boolean {
