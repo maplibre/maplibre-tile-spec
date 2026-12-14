@@ -262,6 +262,18 @@ describe("POLYGON - sequential vertex buffer, with hole", () => {
         expect(result[0][0]).toHaveLength(4); // shell has 3 points + 1 (closing point)
         expect(result[0][1]).toHaveLength(4); // hole has 3 points + 1 (closing point)
     });
+
+    it("keeps an empty hole empty", () => {
+        const gv = encodePolygonGeometryVector([
+            [
+                [0, 0],
+                [10, 0],
+                [0, 10],
+            ],
+            [],
+        ]);
+        expect(convertGeometryVector(gv)[0][1]).toEqual([]);
+    });
 });
 
 describe("POLYGON - VEC_2 dictionary encoded, no holes", () => {
@@ -300,6 +312,18 @@ describe("POLYGON - VEC_2 dictionary encoded, with hole", () => {
         expect(result[0]).toHaveLength(2);
         expect(result[0][0]).toHaveLength(4); // shell has 3 points + 1 (closing point)
         expect(result[0][1]).toHaveLength(4); // hole has 3 points + 1 (closing point)
+    });
+
+    it("keeps an empty hole empty", () => {
+        const gv = encodePolygonGeometryVectorWithOffsets([
+            [
+                [0, 0],
+                [10, 0],
+                [0, 10],
+            ],
+            [],
+        ]);
+        expect(convertGeometryVector(gv)[0][1]).toEqual([]);
     });
 });
 
@@ -340,6 +364,18 @@ describe("POLYGON - Morton dictionary encoded, with hole", () => {
         expect(result[0]).toHaveLength(2);
         expect(result[0][0]).toHaveLength(4); // shell has 3 points + 1 (closing point)
         expect(result[0][1]).toHaveLength(4); // hole has 3 points + 1 (closing point)
+    });
+
+    it("keeps an empty hole empty", () => {
+        const gv = encodePolygonGeometryVectorWithMortonOffsets([
+            [
+                [0, 0],
+                [10, 0],
+                [0, 10],
+            ],
+            [],
+        ]);
+        expect(convertGeometryVector(gv)[0][1]).toEqual([]);
     });
 });
 
