@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use crate::codecs::varint::parse_varint;
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::root02::parse_layer02;
@@ -6,8 +8,8 @@ use crate::decoder::{ColumnDecl, ColumnStorage, Layer01, LayerBytes, ParsedLayer
 use crate::decoder::{Layer02, ParsedLayer02};
 use crate::utils::{parse_u8, take};
 use crate::{
-    DecodeState, Decoder, Layer, Lazy, LazyParsed, MltError, MltRefResult, MltResult, ParsedLayer,
-    ParsedProperty, Parser,
+    ColNames, DecodeState, Decoder, Layer, Lazy, LazyParsed, MltError, MltRefResult, MltResult,
+    ParsedLayer, ParsedProperty, Parser,
 };
 
 impl<'a, S: DecodeState> Layer<'a, S> {
@@ -135,40 +137,38 @@ impl ParsedLayer01<'_> {
     /// Reject an id or property column that does not hold exactly one entry per feature.
     fn check_column_lengths(&self) -> MltResult<()> {
         let features = self.feature_count();
-        let check = |name: String, count: usize| {
-            if count == features {
-                Ok(())
-            } else {
-                Err(MltError::ColumnLengthMismatch {
-                    name,
-                    count,
-                    features,
-                })
-            }
+        let mismatch = |name: &dyn Display, count| MltError::ColumnLengthMismatch {
+            name: name.to_string(),
+            count,
+            features,
         };
-        if let Some(id) = &self.id {
-            check("id".to_string(), id.feature_count())?;
+        if let Some(id) = &self.id
+            && id.feature_count() != features
+        {
+            return Err(mismatch(&"id", id.feature_count()));
         }
         for column in &self.properties {
-            match column {
-                ParsedProperty::Bool(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::I8(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::U8(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::I32(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::U32(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::I64(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::U64(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::F32(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::F64(v) => check(v.name.to_string(), v.feature_count())?,
-                ParsedProperty::Str(v) => check(v.name.to_string(), v.feature_count())?,
+            let count = match column {
+                ParsedProperty::Bool(v) => v.feature_count(),
+                ParsedProperty::I8(v) => v.feature_count(),
+                ParsedProperty::U8(v) => v.feature_count(),
+                ParsedProperty::I32(v) => v.feature_count(),
+                ParsedProperty::U32(v) => v.feature_count(),
+                ParsedProperty::I64(v) => v.feature_count(),
+                ParsedProperty::U64(v) => v.feature_count(),
+                ParsedProperty::F32(v) => v.feature_count(),
+                ParsedProperty::F64(v) => v.feature_count(),
+                ParsedProperty::Str(v) => v.feature_count(),
                 ParsedProperty::SharedDict(dict) => {
-                    for item in dict.items() {
-                        check(
-                            format!("{}{}", dict.prefix, item.suffix),
-                            item.feature_count(),
-                        )?;
+                    let items = dict.items();
+                    if let Some(i) = items.iter().position(|i| i.feature_count() != features) {
+                        return Err(mismatch(&column.name_at(i), items[i].feature_count()));
                     }
+                    continue;
                 }
+            };
+            if count != features {
+                return Err(mismatch(&column.name_at(0), count));
             }
         }
         Ok(())
