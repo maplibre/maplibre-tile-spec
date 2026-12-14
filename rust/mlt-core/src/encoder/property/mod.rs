@@ -11,6 +11,8 @@ mod tests;
 #[cfg(feature = "full-encoding")]
 pub(crate) use shared_dict::group_string_properties;
 
+#[cfg(feature = "full-encoding")]
+pub(crate) use crate::encoder::property::model::DictRange;
 pub use crate::encoder::property::model::{
     StagedOptScalar, StagedProperty, StagedScalar, StagedStrings,
 };

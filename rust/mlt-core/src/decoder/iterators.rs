@@ -461,7 +461,7 @@ fn build_col_iters<'p>(columns: &'p [ParsedProperty<'p>]) -> Vec<ColValIter<'p>>
                     let item_ref: &'p _ = item;
                     let mut feat_idx = 0usize;
                     iters.push(Box::new(std::iter::from_fn(move || {
-                        if feat_idx >= item_ref.ranges.len() {
+                        if feat_idx >= item_ref.feature_count() {
                             return None;
                         }
                         let idx = feat_idx;

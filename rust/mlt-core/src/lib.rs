@@ -69,17 +69,19 @@ pub use crate::decoder::{
 pub(crate) use crate::decoder::Decoder;
 #[cfg(feature = "decoding")]
 pub(crate) use crate::decoder::RawPresence;
+pub(crate) use crate::decoder::RawSharedDict;
 #[cfg(feature = "decoding")]
 pub(crate) use crate::decoder::RawSharedDictItem;
 #[cfg(feature = "full-encoding")]
 pub(crate) use crate::decoder::{ColumnType, DictionaryType, LengthType, OffsetType, StreamType};
-pub(crate) use crate::decoder::{DictRange, RawSharedDict};
 #[cfg(feature = "unstable-v2")]
 pub use crate::decoder::{
     Layer02, MValueColumn, MValueSpans, MValues, Nested, ParsedInterior, ParsedLayer02, ParsedLeaf,
     ParsedList, ParsedMValue, ParsedMap, ParsedNested, ParsedNode, ParsedStruct, RawInterior,
     RawLeaf, RawList, RawMValue, RawMap, RawNested, RawNode, RawStruct,
 };
+#[cfg(feature = "full-encoding")]
+pub(crate) use crate::encoder::DictRange;
 pub use crate::errors::{MltError, MltResult};
 #[cfg(feature = "simple-encoding")]
 pub use crate::layer_writer::{FeatureWriter, LayerWriter};

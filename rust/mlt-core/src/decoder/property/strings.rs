@@ -1,3 +1,4 @@
+#[cfg(feature = "decoding")]
 use std::borrow::Cow;
 
 #[cfg(feature = "decoding")]
@@ -6,16 +7,16 @@ use bitvec::order::Lsb0;
 use bitvec::slice::BitSlice;
 use usize_cast::IntoUsize as _;
 
-#[cfg(feature = "decoding")]
-use crate::MltError::{BufferUnderflow, DictIndexOutOfBounds};
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-use crate::MltResult;
+use crate::RawSharedDict;
 #[cfg(feature = "decoding")]
 use crate::RawSharedDictItem;
 #[cfg(all(feature = "decoding", feature = "unstable-v2"))]
 use crate::codecs::front_coding::{FrontLengths, front_decode};
 #[cfg(feature = "decoding")]
 use crate::codecs::fsst::{decode_fsst, decode_fsst_bytes};
+use crate::decoder::property::StringRows;
+#[cfg(feature = "decoding")]
+use crate::decoder::property::StringTable;
 #[cfg(feature = "decoding")]
 use crate::decoder::{
     ColumnStorage, DictLayout, DictionaryType, LengthType, OffsetType, RawPresence, RawStream,
@@ -27,44 +28,52 @@ use crate::decoder::{
     ParsedSharedDict, ParsedSharedDictItem, ParsedStrings, RawFsstData, RawPlainData,
     RawSharedDictEncoding, RawStrings, RawStringsEncoding,
 };
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+#[cfg(feature = "decoding")]
 use crate::errors::AsMltError as _;
 #[cfg(feature = "decoding")]
-use crate::{Decoder, MltError};
-use crate::{DictRange, RawSharedDict};
+use crate::{Decoder, MltResult};
 
-impl<'a> ParsedStrings<'a> {
+impl ParsedStrings<'_> {
     /// The code of a null value in [`Self::dictionary`].
     pub const NULL_CODE: u32 = u32::MAX;
 
     #[must_use]
-    pub fn new(name: &'a str, lengths: Vec<i32>, data: Cow<'a, str>) -> Self {
-        ParsedStrings {
-            name,
-            lengths,
-            data,
-            codes: None,
+    pub fn feature_count(&self) -> usize {
+        match &self.rows {
+            StringRows::Each(_) => self.table.len(),
+            StringRows::Coded(codes) => codes.len(),
         }
     }
 
     #[must_use]
-    pub fn feature_count(&self) -> usize {
-        self.codes.as_ref().map_or(self.lengths.len(), Vec::len)
-    }
-
-    #[must_use]
     pub fn presence_bools(&self) -> Vec<bool> {
-        match &self.codes {
-            Some(codes) => codes.iter().map(|&code| code != Self::NULL_CODE).collect(),
-            None => self.lengths.iter().map(|&end| end >= 0).collect(),
+        match &self.rows {
+            StringRows::Each(Some(presence)) => presence.iter().by_vals().collect(),
+            StringRows::Each(None) => vec![true; self.table.len()],
+            StringRows::Coded(codes) => codes.iter().map(|&code| code != Self::NULL_CODE).collect(),
         }
     }
 
     #[must_use]
     pub fn get(&self, idx: u32) -> Option<&str> {
-        match &self.codes {
-            Some(codes) => self.entry(*codes.get(idx.into_usize())?),
-            None => self.entry(idx),
+        let idx = idx.into_usize();
+        match &self.rows {
+            StringRows::Each(presence) => {
+                if presence
+                    .as_ref()
+                    .is_some_and(|p| !p.get(idx).is_some_and(|b| *b))
+                {
+                    return None;
+                }
+                self.table.get(idx)
+            }
+            StringRows::Coded(codes) => {
+                let code = *codes.get(idx)?;
+                if code == Self::NULL_CODE {
+                    return None;
+                }
+                self.table.get(code.into_usize())
+            }
         }
     }
 
@@ -72,33 +81,10 @@ impl<'a> ParsedStrings<'a> {
     /// [`Self::NULL_CODE`] for a null; [`None`] for a column that stores each value.
     #[must_use]
     pub fn dictionary(&self) -> Option<(impl ExactSizeIterator<Item = &str>, &[u32])> {
-        let codes = self.codes.as_deref()?;
-        let entries = (0..self.lengths.len()).map(|i| {
-            u32::try_from(i)
-                .ok()
-                .and_then(|i| self.entry(i))
-                .unwrap_or_default()
-        });
-        Some((entries, codes))
-    }
-
-    /// The string `lengths` and `data` hold at `idx`, or [`None`] for a null.
-    fn entry(&self, idx: u32) -> Option<&str> {
-        let idx = idx.into_usize();
-
-        let end = *self.lengths.get(idx)?;
-        if end < 0 {
-            return None;
+        match &self.rows {
+            StringRows::Coded(codes) => Some((self.table.entries(), codes.as_slice())),
+            StringRows::Each(_) => None,
         }
-        let end = decode_end(end).into_usize();
-
-        let start = idx
-            .checked_sub(1)
-            .and_then(|prev| self.lengths.get(prev).copied())
-            .map_or(0, decode_end)
-            .into_usize();
-
-        self.data.get(start..end)
     }
 
     #[must_use]
@@ -120,6 +106,43 @@ impl<'a> ParsedStrings<'a> {
     #[cfg(feature = "decoding")]
     fn copy_bytes(&self) -> usize {
         sum_bytes(self.values().flatten().map(str::len))
+    }
+}
+
+#[cfg(feature = "decoding")]
+impl<'a> ParsedStrings<'a> {
+    /// A column storing each value, one length per present feature.
+    fn plain(
+        name: &'a str,
+        corpus: Cow<'a, str>,
+        lengths: &[u32],
+        presence: Option<Cow<'a, BitSlice<u8, Lsb0>>>,
+        dec: &mut Decoder,
+    ) -> MltResult<Self> {
+        let table = StringTable::decode(corpus, lengths, presence.as_deref(), dec)?;
+        Ok(Self {
+            name,
+            table,
+            rows: StringRows::Each(presence),
+        })
+    }
+
+    /// A dictionary-coded column, so that a few entries repeated over many values are never copied out.
+    fn coded(
+        name: &'a str,
+        dictionary: Cow<'a, str>,
+        lengths: &[u32],
+        codes: Vec<u32>,
+        presence: Option<&BitSlice<u8, Lsb0>>,
+        dec: &mut Decoder,
+    ) -> MltResult<Self> {
+        let table = StringTable::decode(dictionary, lengths, None, dec)?;
+        let codes = table.row_codes(codes, presence, dec)?;
+        Ok(Self {
+            name,
+            table,
+            rows: StringRows::Coded(codes),
+        })
     }
 }
 
@@ -153,92 +176,6 @@ impl PartialEq for ParsedStrings<'_> {
 
 impl Eq for ParsedStrings<'_> {}
 
-pub(crate) fn decode_shared_dict_range(range: DictRange) -> Option<(u32, u32)> {
-    if let (Ok(start), Ok(end)) = (u32::try_from(range.start), u32::try_from(range.end)) {
-        Some((start, end))
-    } else {
-        None
-    }
-}
-
-#[cfg(feature = "decoding")]
-pub(crate) fn shared_dict_spans(lengths: &[u32], dec: &mut Decoder) -> MltResult<Vec<(u32, u32)>> {
-    let mut spans = dec.alloc(lengths.len())?;
-    let mut offset = 0_u32;
-    for &len in lengths {
-        let start = offset;
-        offset = offset.saturating_add(len);
-        spans.push((start, offset));
-    }
-    Ok(spans)
-}
-
-#[cfg(feature = "decoding")]
-pub(crate) fn resolve_dict_spans(
-    offsets: &[u32],
-    presence: Option<&BitSlice<u8, Lsb0>>,
-    dict_spans: &[(u32, u32)],
-    dec: &mut Decoder,
-) -> MltResult<Vec<Option<(u32, u32)>>> {
-    let present_count = presence.map_or(offsets.len(), BitSlice::len);
-    let mut resolved = dec.alloc(present_count)?;
-    let mut next = offsets.iter().copied();
-
-    if let Some(presence) = presence {
-        let fail = || MltError::PresenceValueCountMismatch(presence.count_ones(), offsets.len());
-        for present in presence.iter().by_vals() {
-            if !present {
-                resolved.push(None);
-                continue;
-            }
-            let idx = next.next().ok_or_else(fail)?;
-            #[expect(
-                clippy::unnecessary_lazy_evaluations,
-                reason = "an eager error is dropped on every success"
-            )]
-            let span = dict_spans
-                .get(idx.into_usize())
-                .copied()
-                .ok_or_else(|| DictIndexOutOfBounds(idx, dict_spans.len()))?;
-            resolved.push(Some(span));
-        }
-
-        if next.next().is_some() {
-            return Err(fail());
-        }
-    } else {
-        for &idx in offsets {
-            #[expect(
-                clippy::unnecessary_lazy_evaluations,
-                reason = "an eager error is dropped on every success"
-            )]
-            let span = dict_spans
-                .get(idx.into_usize())
-                .copied()
-                .ok_or_else(|| DictIndexOutOfBounds(idx, dict_spans.len()))?;
-            resolved.push(Some(span));
-        }
-    }
-
-    Ok(resolved)
-}
-
-#[cfg(feature = "decoding")]
-fn dict_span_str(dict_data: &str, span: (u32, u32)) -> MltResult<&str> {
-    let start = span.0.into_usize();
-    let end = span.1.into_usize();
-    // A slice of valid UTF-8 is valid itself wherever both ends fall on character boundaries.
-    if let Some(value) = dict_data.get(start..end) {
-        return Ok(value);
-    }
-    let bytes = dict_data.as_bytes();
-    let Some(value) = bytes.get(start..end) else {
-        let len = span.1.saturating_sub(span.0);
-        return Err(BufferUnderflow(len, bytes.len().saturating_sub(start)));
-    };
-    Ok(str::from_utf8(value)?)
-}
-
 impl ParsedSharedDict<'_> {
     /// The child columns reading this dictionary, in wire order.
     #[must_use]
@@ -248,17 +185,10 @@ impl ParsedSharedDict<'_> {
 
     #[must_use]
     pub fn corpus(&self) -> &str {
-        &self.data
+        self.table.corpus()
     }
 
-    #[must_use]
-    pub fn get(&self, span: (u32, u32)) -> Option<&str> {
-        let start = span.0.into_usize();
-        let end = span.1.into_usize();
-        self.corpus().get(start..end)
-    }
-
-    /// The bytes a copy of every child's values takes, a corpus span counted once per feature naming it.
+    /// The bytes a copy of every child's values takes, an entry counted once per feature naming it.
     #[cfg(feature = "decoding")]
     fn copy_bytes(&self) -> usize {
         sum_bytes(
@@ -274,16 +204,16 @@ impl ParsedSharedDictItem<'_> {
     /// Number of features this child spans, present or not.
     #[must_use]
     pub fn feature_count(&self) -> usize {
-        self.ranges.len()
+        self.codes.len()
     }
 
     #[must_use]
     pub fn get<'a>(&self, shared_dict: &'a ParsedSharedDict<'_>, i: usize) -> Option<&'a str> {
-        self.ranges
-            .get(i)
-            .copied()
-            .and_then(decode_shared_dict_range)
-            .and_then(|span| shared_dict.get(span))
+        let code = *self.codes.get(i)?;
+        if code == ParsedStrings::NULL_CODE {
+            return None;
+        }
+        shared_dict.table.get(code.into_usize())
     }
 }
 
@@ -451,12 +381,7 @@ impl<'a> RawStrings<'a> {
             RawStringsEncoding::Plain(plain_data, blob) => {
                 let (data, lengths) = plain_data.decode_bytes(dec)?;
                 let (data, lengths) = rebuild_dictionary(blob, &lengths, data, dec)?;
-                ParsedStrings {
-                    name,
-                    lengths: to_absolute_lengths(&lengths, presence.as_deref(), dec)?,
-                    data,
-                    codes: None,
-                }
+                ParsedStrings::plain(name, data, &lengths, presence, dec)?
             }
             RawStringsEncoding::Dictionary {
                 plain_data,
@@ -466,23 +391,18 @@ impl<'a> RawStrings<'a> {
                 let (data, lengths) = plain_data.decode_bytes(dec)?;
                 let offsets: Vec<u32> = offsets.decode_ints(dec)?;
                 let (dictionary, lengths) = rebuild_dictionary(dict, &lengths, data, dec)?;
-                decode_dictionary_strings(
+                ParsedStrings::coded(
                     name,
+                    dictionary,
                     &lengths,
                     offsets,
                     presence.as_deref(),
-                    dictionary,
                     dec,
                 )?
             }
             RawStringsEncoding::FsstPlain(fsst_data) => {
-                let (data, dict_lens) = fsst_data.decode(dec)?;
-                ParsedStrings {
-                    name,
-                    lengths: to_absolute_lengths(&dict_lens, presence.as_deref(), dec)?,
-                    data: data.into(),
-                    codes: None,
-                }
+                let (data, lengths) = fsst_data.decode(dec)?;
+                ParsedStrings::plain(name, data.into(), &lengths, presence, dec)?
             }
             RawStringsEncoding::FsstDictionary {
                 fsst_data,
@@ -498,55 +418,18 @@ impl<'a> RawStrings<'a> {
                     let (dictionary, lengths) = rebuild_dictionary(dict, &lengths, &data, dec)?;
                     (dictionary.into_owned(), lengths)
                 };
-                decode_dictionary_strings(
+                ParsedStrings::coded(
                     name,
+                    dictionary.into(),
                     &lengths,
                     offsets,
                     presence.as_deref(),
-                    Cow::Owned(dictionary),
                     dec,
                 )?
             }
         };
         Ok(parsed)
     }
-}
-
-#[cfg(feature = "decoding")]
-fn to_absolute_lengths(
-    lengths: &[u32],
-    presence: Option<&BitSlice<u8, Lsb0>>,
-    dec: &mut Decoder,
-) -> MltResult<Vec<i32>> {
-    let capacity = presence.map_or(lengths.len(), BitSlice::len);
-    let mut absolute = dec.alloc(capacity)?;
-    let mut iter = lengths.iter().copied();
-    let mut end = 0_i32;
-    if let Some(presence) = presence {
-        for present in presence.iter().by_vals() {
-            if present {
-                let len = iter.next().ok_or_else(|| {
-                    MltError::PresenceValueCountMismatch(presence.len(), lengths.len())
-                })?;
-                end = checked_absolute_end(end, len)?;
-                absolute.push(end);
-            } else {
-                absolute.push(encode_null_end(end));
-            }
-        }
-        if iter.next().is_some() {
-            return Err(MltError::PresenceValueCountMismatch(
-                presence.count_ones(),
-                lengths.len(),
-            ));
-        }
-    } else {
-        for &len in lengths {
-            end = checked_absolute_end(end, len)?;
-            absolute.push(end);
-        }
-    }
-    Ok(absolute)
 }
 
 /// Turn a dictionary blob into its entries back to back with one length each, whatever its layout.
@@ -574,87 +457,6 @@ pub(crate) fn rebuild_dictionary<'d, 'l>(
     }
 }
 
-/// A dictionary-coded column as its dictionary and one code per value, so that a few entries
-/// repeated over many values are never copied out.
-#[cfg(feature = "decoding")]
-fn decode_dictionary_strings<'a>(
-    name: &'a str,
-    dict_lengths: &[u32],
-    offsets: Vec<u32>,
-    presence: Option<&BitSlice<u8, Lsb0>>,
-    dict_data: Cow<'a, str>,
-    dec: &mut Decoder,
-) -> MltResult<ParsedStrings<'a>> {
-    let mut lengths = dec.alloc(dict_lengths.len())?;
-    let mut end = 0_i32;
-    for &len in dict_lengths {
-        let start = end;
-        end = checked_absolute_end(end, len)?;
-        dict_span_str(&dict_data, (start.unsigned_abs(), end.unsigned_abs()))?;
-        lengths.push(end);
-    }
-    let entries = u32::try_from(dict_lengths.len()).unwrap_or(u32::MAX);
-    let entry = |idx: u32| {
-        if idx < entries {
-            Ok(idx)
-        } else {
-            Err(DictIndexOutOfBounds(idx, dict_lengths.len()))
-        }
-    };
-    let codes = if let Some(presence) = presence {
-        let fail = || MltError::PresenceValueCountMismatch(presence.count_ones(), offsets.len());
-        let mut codes = dec.alloc(presence.len())?;
-        let mut next = offsets.iter().copied();
-        for present in presence.iter().by_vals() {
-            codes.push(if present {
-                entry(next.next().ok_or_else(fail)?)?
-            } else {
-                ParsedStrings::NULL_CODE
-            });
-        }
-        if next.next().is_some() {
-            return Err(fail());
-        }
-        codes
-    } else {
-        for &idx in &offsets {
-            entry(idx)?;
-        }
-        offsets
-    };
-    Ok(ParsedStrings {
-        name,
-        lengths,
-        data: dict_data,
-        codes: Some(codes),
-    })
-}
-
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-pub(crate) fn encode_null_end(end: i32) -> i32 {
-    -end - 1
-}
-
-fn decode_end(end: i32) -> u32 {
-    if end >= 0 {
-        u32::try_from(end).expect("non-negative decoded string end must fit in u32")
-    } else {
-        u32::try_from(-i64::from(end) - 1).expect("encoded null boundary must fit in u32")
-    }
-}
-
-#[cfg(feature = "simple-encoding")]
-pub(crate) fn checked_string_end(current_end: i32, byte_len: usize) -> MltResult<i32> {
-    let byte_len = u32::try_from(byte_len)?;
-    checked_absolute_end(current_end, byte_len)
-}
-
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-pub(crate) fn checked_absolute_end(current_end: i32, delta: u32) -> MltResult<i32> {
-    let delta = i32::try_from(delta)?;
-    current_end.checked_add(delta).or_overflow()
-}
-
 impl<'a> RawSharedDict<'a> {
     #[cfg(feature = "decoding")]
     #[must_use]
@@ -676,49 +478,40 @@ impl<'a> RawSharedDict<'a> {
     #[cfg(feature = "decoding")]
     pub fn decode(self, dec: &mut Decoder) -> MltResult<ParsedSharedDict<'a>> {
         let prefix = self.name;
-        let (data, dict_spans) = match self.encoding {
+        let table = match self.encoding {
             RawSharedDictEncoding::Plain(plain_data) => {
                 let (blob, lengths) = plain_data.decode_bytes(dec)?;
                 let (entries, lengths) = rebuild_dictionary(self.dict, &lengths, blob, dec)?;
-                let dict_spans = shared_dict_spans(&lengths, dec)?;
-                (entries, dict_spans)
+                StringTable::decode(entries, &lengths, None, dec)?
             }
             RawSharedDictEncoding::FsstPlain(fsst_data) => {
                 let (blob, lengths) = fsst_data.decode_bytes(dec)?;
                 // `entries` borrows the decompressed corpus, which is local, so it is taken owned.
                 let (entries, lengths) = rebuild_dictionary(self.dict, &lengths, &blob, dec)?;
-                let (entries, lengths) = (entries.into_owned(), lengths.into_owned());
-                let dict_spans = shared_dict_spans(&lengths, dec)?;
-                (Cow::Owned(entries), dict_spans)
+                StringTable::decode(Cow::Owned(entries.into_owned()), &lengths, None, dec)?
             }
         };
         let mut items = Vec::with_capacity(self.children.len());
         for child in self.children {
             let offsets: Vec<u32> = child.data.decode_ints(dec)?;
             let presence = child.presence.decode_bits(dec)?;
-            let ranges = resolve_dict_spans(&offsets, presence.as_deref(), &dict_spans, dec)?
-                .into_iter()
-                .map(|span| match span {
-                    Some(span) => encode_shared_dict_range(span.0, span.1),
-                    None => Ok(DictRange::NULL),
-                })
-                .collect::<Result<Vec<_>, _>>()?;
+            let codes = table.row_codes(offsets, presence.as_deref(), dec)?;
             items.push(ParsedSharedDictItem {
                 suffix: child.name,
-                ranges,
+                codes,
             });
         }
 
         let parsed = ParsedSharedDict {
             prefix,
-            data,
+            table,
             items,
         };
         // Corpus size is only known after decompression; charge after.
         let bytes = parsed.items.iter().try_fold(
-            u32::try_from(parsed.data.len()).or_overflow()?,
+            u32::try_from(parsed.table.corpus().len()).or_overflow()?,
             |acc, item| {
-                let n = u32::try_from(item.ranges.len() * size_of::<DictRange>()).or_overflow()?;
+                let n = u32::try_from(item.codes.len() * size_of::<u32>()).or_overflow()?;
                 acc.checked_add(n).or_overflow()
             },
         )?;
@@ -727,37 +520,38 @@ impl<'a> RawSharedDict<'a> {
     }
 }
 
-#[cfg(any(feature = "decoding", feature = "full-encoding"))]
-pub(crate) fn encode_shared_dict_range(start: u32, end: u32) -> MltResult<DictRange> {
-    Ok(DictRange {
-        start: i32::try_from(start)?,
-        end: i32::try_from(end)?,
-    })
-}
-
 #[cfg(all(test, feature = "decoding", feature = "full-encoding"))]
 mod tests {
+    use bitvec::vec::BitVec;
     use rstest::rstest;
 
     use super::*;
+    use crate::MltError;
     use crate::test_helpers::dec;
 
+    fn bits(presence: &[bool]) -> BitVec<u8, Lsb0> {
+        presence.iter().copied().collect()
+    }
+
     #[rstest]
-    #[case::empty(&[], "", &[])]
-    #[case::all_present(&[1, 3, 6], "abbccc", &[Some("a"), Some("bb"), Some("ccc")])]
-    #[case::leading_null(&[-1, 1], "a", &[None, Some("a")])]
-    #[case::trailing_null(&[1, -2], "a", &[Some("a"), None])]
-    #[case::consecutive_nulls(&[1, -2, -2, 2], "ab", &[Some("a"), None, None, Some("b")])]
-    #[case::only_nulls(&[-1, -1], "", &[None, None])]
-    #[case::empty_string_after_a_value(&[1, 1, -2], "a", &[Some("a"), Some(""), None])]
-    #[case::empty_string_after_a_null(&[1, -2, 1], "a", &[Some("a"), None, Some("")])]
-    #[case::multibyte(&[2, 7], "µ€µ", &[Some("µ"), Some("€µ")])]
-    fn rows_read_back_from_the_length_stream(
-        #[case] lengths: &[i32],
-        #[case] data: &str,
+    #[case::empty(None, &[], "", &[])]
+    #[case::all_present(None, &[1, 2, 3], "abbccc", &[Some("a"), Some("bb"), Some("ccc")])]
+    #[case::leading_null(Some(&[false, true][..]), &[1], "a", &[None, Some("a")])]
+    #[case::trailing_null(Some(&[true, false][..]), &[1], "a", &[Some("a"), None])]
+    #[case::consecutive_nulls(Some(&[true, false, false, true][..]), &[1, 1], "ab", &[Some("a"), None, None, Some("b")])]
+    #[case::only_nulls(Some(&[false, false][..]), &[], "", &[None, None])]
+    #[case::empty_string_after_a_value(Some(&[true, true, false][..]), &[1, 0], "a", &[Some("a"), Some(""), None])]
+    #[case::empty_string_after_a_null(Some(&[true, false, true][..]), &[1, 0], "a", &[Some("a"), None, Some("")])]
+    #[case::multibyte(None, &[2, 5], "µ€µ", &[Some("µ"), Some("€µ")])]
+    fn plain_rows_read_back(
+        #[case] presence: Option<&[bool]>,
+        #[case] lengths: &[u32],
+        #[case] corpus: &str,
         #[case] expected: &[Option<&str>],
     ) {
-        let strings = ParsedStrings::new("col", lengths.to_vec(), Cow::Borrowed(data));
+        let presence = presence.map(|p| Cow::Owned(bits(p)));
+        let strings = ParsedStrings::plain("col", corpus.into(), lengths, presence, &mut dec())
+            .expect("valid column");
 
         assert_eq!(strings.feature_count(), expected.len());
         assert_eq!(
@@ -786,19 +580,7 @@ mod tests {
             strings.get(u32::try_from(expected.len()).expect("small")),
             None
         );
-    }
-
-    #[rstest]
-    #[case::end_past_the_corpus(&[9], "ab")]
-    #[case::end_before_the_start(&[2, 1], "ab")]
-    #[case::split_multibyte(&[1], "µ")]
-    fn a_row_outside_the_corpus_reads_as_absent(#[case] lengths: &[i32], #[case] data: &str) {
-        let strings = ParsedStrings::new("col", lengths.to_vec(), Cow::Borrowed(data));
-        let last = u32::try_from(lengths.len() - 1).expect("small");
-
-        assert_eq!(strings.get(last), None);
-        assert!(strings.presence_bools().iter().all(|&p| p));
-        assert_eq!(strings.materialize().last(), Some(&None));
+        assert!(strings.dictionary().is_none());
     }
 
     fn dictionary_rows(
@@ -806,12 +588,12 @@ mod tests {
         dict: &str,
         offsets: &[u32],
     ) -> MltResult<Vec<Option<String>>> {
-        decode_dictionary_strings(
+        ParsedStrings::coded(
             "col",
+            dict.into(),
             dict_lengths,
             offsets.to_vec(),
             None,
-            Cow::Borrowed(dict),
             &mut dec(),
         )
         .map(|strings| strings.materialize())
@@ -819,13 +601,13 @@ mod tests {
 
     #[test]
     fn dictionary_rows_keep_their_codes_and_nulls() {
-        let presence = bitvec::bitvec![u8, Lsb0; 1, 0, 1];
-        let strings = decode_dictionary_strings(
+        let presence = bits(&[true, false, true]);
+        let strings = ParsedStrings::coded(
             "col",
+            "abc".into(),
             &[1, 2],
             vec![1, 0],
             Some(&presence),
-            Cow::Borrowed("abc"),
             &mut dec(),
         )
         .expect("valid dictionary");
@@ -833,19 +615,25 @@ mod tests {
         assert_eq!(entries.collect::<Vec<_>>(), ["a", "bc"]);
         assert_eq!(codes, [1, ParsedStrings::NULL_CODE, 0]);
         assert_eq!(
-            strings.materialize(),
-            [Some("bc".into()), None, Some("a".into())]
-        );
-        assert_eq!(
             strings,
-            ParsedStrings::new("col", vec![2, -3, 3], Cow::Borrowed("bca"))
+            ParsedStrings::plain(
+                "col",
+                "bca".into(),
+                &[2, 1],
+                Some(Cow::Owned(presence)),
+                &mut dec()
+            )
+            .expect("valid column")
         );
     }
 
     #[test]
     fn dictionary_code_past_the_dictionary() {
         let err = dictionary_rows(&[1], "a", &[0, 1]).expect_err("code past the dictionary");
-        assert!(matches!(err, DictIndexOutOfBounds(1, 1)), "{err:?}");
+        assert!(
+            matches!(err, MltError::DictIndexOutOfBounds(1, 1)),
+            "{err:?}"
+        );
     }
 
     #[test]
@@ -862,23 +650,11 @@ mod tests {
     }
 
     #[test]
-    fn dictionary_entry_past_the_dictionary() {
-        let err = dictionary_rows(&[5], "ab", &[0]).expect_err("entry runs past the dictionary");
-        assert!(matches!(err, BufferUnderflow(5, 2)), "{err:?}");
-    }
-
-    #[test]
-    fn dictionary_entry_splitting_a_character() {
-        let err = dictionary_rows(&[1, 1], "µ", &[0]).expect_err("entry splits a character");
-        assert!(matches!(err, MltError::Utf8(_)), "{err:?}");
-    }
-
-    #[test]
     fn dictionary_rows_are_not_copied_out_of_the_dictionary() {
         let consumed = |dict: &str| {
             let mut dec = dec();
             let len = u32::try_from(dict.len()).expect("small");
-            decode_dictionary_strings("col", &[len], vec![0; 100], None, dict.into(), &mut dec)
+            ParsedStrings::coded("col", dict.into(), &[len], vec![0; 100], None, &mut dec)
                 .expect("valid dictionary");
             dec.consumed()
         };

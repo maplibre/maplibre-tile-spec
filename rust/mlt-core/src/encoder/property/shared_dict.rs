@@ -11,7 +11,6 @@ use xxhash_rust::xxh3::xxh3_64;
 
 use crate::MltError::DictIndexOutOfBounds;
 use crate::codecs::fsst::compress_fsst_with;
-use crate::decoder::strings::{decode_shared_dict_range, encode_shared_dict_range};
 use crate::encoder::model::{StrEncoding, StreamCtx};
 use crate::encoder::optimizer::{Presence, PropertyStats, SharedDictRole};
 use crate::encoder::property::strings::{write_fsst_data, write_raw_str_data};
@@ -268,9 +267,7 @@ impl StagedSharedDictItem {
     }
 
     pub fn presence_bools(&self) -> impl ExactSizeIterator<Item = bool> + '_ {
-        self.ranges
-            .iter()
-            .map(|&range| decode_shared_dict_range(range).is_some())
+        self.ranges.iter().map(|range| range.span().is_some())
     }
 
     /// The mask describing this child's nulls, or [`None`] when it has none.
@@ -284,9 +281,7 @@ impl StagedSharedDictItem {
     }
 
     pub fn dense_spans(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
-        self.ranges
-            .iter()
-            .filter_map(|&range| decode_shared_dict_range(range))
+        self.ranges.iter().filter_map(|range| range.span())
     }
 }
 
@@ -341,7 +336,7 @@ impl StagedSharedDict {
                                     dict_index.insert(s.to_owned(), (start, end));
                                     (start, end)
                                 };
-                                ranges.push(encode_shared_dict_range(start, end)?);
+                                ranges.push(DictRange::new(start, end)?);
                             }
                             None => ranges.push(DictRange::NULL),
                         }

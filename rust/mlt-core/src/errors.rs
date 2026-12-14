@@ -78,6 +78,10 @@ pub enum MltError {
     NotEncoded,
     #[error("error parsing column type: code={0}")]
     ParsingColumnType(u8),
+    #[error("string {index} ends at byte {end}, past the {len}-byte corpus")]
+    StringPastCorpus { index: usize, end: u32, len: usize },
+    #[error("string {index} ends at byte {end}, inside a character")]
+    StringSplitsChar { index: usize, end: u32 },
     #[error("a shared dictionary child of type {0:?} is not a string column")]
     SharedDictChildNotString(crate::decoder::ColumnType),
     #[error("error parsing v2 stream encoding byte: 0x{0:02X}")]
