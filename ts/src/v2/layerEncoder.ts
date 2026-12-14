@@ -4,7 +4,7 @@ import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
 import type { Geometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
-import { encodeGeometry02 } from "./geometryEncoder.ts";
+import { encodeGeometry02, type GeometryEncoding02 } from "./geometryEncoder.ts";
 import {
     EXTENT_EXPONENT_OFFSET,
     GEOMETRY_TYPE_MESH,
@@ -14,7 +14,6 @@ import {
     SHARED_ENCODED_BIT,
     TYPES_STREAM,
 } from "./layerDecoder.ts";
-import type { PredictedHeader02 } from "./predictedDecoder.ts";
 
 const MAX_EXTENT_CODE = 0xf;
 const MAX_SHARED_PRESENCE_COUNT = 7;
@@ -91,13 +90,13 @@ export function encodeLayerHeader02(
 export function encodeLayer02(
     header: LayerHeader02,
     geometry: Geometry02,
-    predicted: PredictedHeader02,
+    encoding: GeometryEncoding02,
     sharedPresence: readonly (readonly boolean[])[] = [],
 ): Uint8Array {
     const columnCountZero = Uint8Array.of(0);
     return concatenateBuffers(
         encodeLayerHeader02(header, sharedPresence),
-        encodeGeometry02(geometry, header, predicted),
+        encodeGeometry02(geometry, header, encoding),
         columnCountZero,
     );
 }

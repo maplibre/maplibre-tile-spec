@@ -11,10 +11,12 @@ import FeatureTable from "../vector/featureTable.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/flatGeometryVector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import type { GeometryEncoding02 } from "./geometryEncoder.ts";
+import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
 import { encodeLayer02 } from "./layerEncoder.ts";
 import { decodePredictedHeader02 } from "./predictedDecoder.ts";
-import { decodeStream02, StreamFamily02 } from "./streamDecoder.ts";
+import { decodeStream02, Physical02, StreamFamily02 } from "./streamDecoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 const SUPPORTED = new Set([
@@ -87,7 +89,7 @@ const SUPPORTED = new Set([
     "vertex_delta_wraps",
 ]);
 
-const ROUND_TRIPS = ["extent_nibble_15", "mix_2_pt_pt", "point", "points_run_aligned"];
+const GROUPED_BY_WINDING_IN_GEOJSON = ["empty_mpoly_gap_alone"];
 
 const UNSUPPORTED = [
     "0x01",
@@ -116,7 +118,7 @@ describe("MLT v2 decoder - synthetic tests", () => {
 });
 
 describe("MLT v2 encoder - synthetic round trips", () => {
-    it.each(ROUND_TRIPS)("writes the layers of %s back byte for byte", (name) => {
+    it.each([...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON])("writes the layers of %s back byte for byte", (name) => {
         const bodies = v2LayerBodies(readSynthetic(`${name}.mlt`));
         expect(bodies.map(reencode)).toEqual(bodies);
     });
@@ -124,13 +126,21 @@ describe("MLT v2 encoder - synthetic round trips", () => {
 
 function reencode(body: Uint8Array): Uint8Array {
     const { header, sharedPresence, geometry } = decodeLayer02(body);
-    return encodeLayer02(header, geometry, predictedHeaderOf(body), sharedPresence.map(bitsOf));
+    return encodeLayer02(header, geometry, geometryEncodingOf(body), sharedPresence.map(bitsOf));
 }
 
-function predictedHeaderOf(body: Uint8Array) {
+function geometryEncodingOf(body: Uint8Array): GeometryEncoding02 {
     const { header, rest } = decodeLayerHeader02(body);
-    const { payload } = decodeStream02(rest, new IntWrapper(0), StreamFamily02.Vertex, header.featureCount);
-    return decodePredictedHeader02(payload[0]);
+    const offset = new IntWrapper(0);
+    const lengthStreams = LAYOUT_LEVELS[header.geometryLayout].map(
+        () => decodeStream02(rest, offset, StreamFamily02.Int32, header.featureCount).header,
+    );
+    const { payload } = decodeStream02(rest, offset, StreamFamily02.Vertex, header.featureCount);
+    const first = lengthStreams[0];
+    return {
+        predicted: decodePredictedHeader02(payload[0]),
+        lengths: first !== undefined && "physical" in first ? first.physical : Physical02.VarInt,
+    };
 }
 
 async function decodeV2(mltFilePath: string) {
