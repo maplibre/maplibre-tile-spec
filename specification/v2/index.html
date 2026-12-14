@@ -3308,9 +3308,9 @@ There is no geometry code, since the geometry column is not a counted column.</p
 </tr>
 </tbody>
 </table>
-<p><code>Lengths</code> and <code>Codes</code> hold one value per present value.
+<p><code>Codes</code> holds one value per present value, and so does <code>Lengths</code> unless the <code>Values</code> blob is front-coded.
 The remaining streams carry their own counts, or, for byte blobs, take their count from <code>byte_length</code>.
-When the <code>DictValues</code> or <code>Corpus</code> stream's encoding byte names <a href="../../encodings/#front-coding">front coding</a>, the preceding lengths stream holds <code>2N</code> values: <code>N</code> shared-prefix lengths, then <code>N</code> suffix lengths.</p>
+When the <code>Values</code>, <code>DictValues</code> or <code>Corpus</code> stream's encoding byte names <a href="../../encodings/#front-coding">front coding</a>, the preceding lengths stream holds <code>2N</code> values: <code>N</code> shared-prefix lengths, then <code>N</code> suffix lengths.</p>
 <p><code>city</code> over four features, null on feature 3:</p>
 <p><svg class="mlt-diagram" viewBox="0 0 710 76" role="img" aria-label="Input: city is Mailand, Milan, Mailand, null" xmlns="http://www.w3.org/2000/svg">
 <text class="bold mid t0" x="180" y="14">feature 0</text>

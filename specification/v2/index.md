@@ -552,7 +552,7 @@ The extension bits of the leading stream's encoding byte give the column's layou
 | `10` | FSST | Lengths, SymbolLengths, SymbolTable, Corpus |
 | `11` | FsstDict | Codes, DictLengths, SymbolLengths, SymbolTable, Corpus |
 
-`Lengths` and `Codes` hold one value per present value. The remaining streams carry their own counts, or, for byte blobs, take their count from `byte_length`. When the `DictValues` or `Corpus` stream's encoding byte names [front coding](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>), the preceding lengths stream holds `2N` values: `N` shared-prefix lengths, then `N` suffix lengths.
+`Codes` holds one value per present value, and so does `Lengths` unless the `Values` blob is front-coded. The remaining streams carry their own counts, or, for byte blobs, take their count from `byte_length`. When the `Values`, `DictValues` or `Corpus` stream's encoding byte names [front coding](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>), the preceding lengths stream holds `2N` values: `N` shared-prefix lengths, then `N` suffix lengths.
 
 `city` over four features, null on feature 3:
 
