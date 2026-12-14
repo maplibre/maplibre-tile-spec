@@ -872,6 +872,8 @@ Bit 7 is set only when the stream's value count differs from the implied count. 
 - the number of present values the presence field names, for the data stream of any other column
 - the [parent or present count](<#counts>), for the streams of a nested node above the first `List` or `Map`
 
+An id or property column holds exactly one value per feature, or per present value, so an explicit count that differs on its leading stream MUST be rejected, unless that stream is the `Lengths` of a front-coded `Values` blob, which holds exactly two lengths per value.
+
 Bit 7 MUST be `0` on a byte blob. Bit 7 MUST be `1` on a [shared dictionary](<#shared-dictionary-columns>)'s corpus streams other than its blobs, which have no implied count. Bit 7 MUST be `1` on an [m-value column](<#m-values>)'s leading data stream, which has none either. Bit 7 MUST be `1` on the streams a [nested node](<#counts>) at or below a `List` or `Map` writes, which have none either.
 
 A vertex stream counts vertices: one per `(x, y)` pair, [`(x, y, z)`](<#z-coordinates>) triple or Morton code.

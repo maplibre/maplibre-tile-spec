@@ -1106,7 +1106,8 @@ Every <code>[stream]</code> below is one stream, laid out as described under <a 
 </tr>
 </tbody>
 </table>
-<p>A nullable column prefixes its data with a <code>Present</code> stream, which is counted in <code>stream_count</code> when the column has one.</p>
+<p>A nullable column prefixes its data with a <code>Present</code> stream, which is counted in <code>stream_count</code> when the column has one.
+An id or property column holds exactly one value or presence bit per feature.</p>
 <h2 id="streams">Streams<a class="headerlink" href="#streams" title="Link to this section">&para;</a></h2>
 <p>A logical column is split into several physical <code>streams</code> (sub-columns), a design inspired by the ORC file format.
 These streams are stored contiguously.

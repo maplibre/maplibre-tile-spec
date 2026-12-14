@@ -99,7 +99,7 @@ What follows in the data section depends on the column's type. Every `[stream]` 
 | `String` | `[varint stream_count]` `[stream * stream_count]` |
 | `SharedDict` | see [shared dictionary columns](<#shared-dictionary-columns>) |
 
-A nullable column prefixes its data with a `Present` stream, which is counted in `stream_count` when the column has one.
+A nullable column prefixes its data with a `Present` stream, which is counted in `stream_count` when the column has one. An id or property column holds exactly one value or presence bit per feature.
 
 ## Streams
 

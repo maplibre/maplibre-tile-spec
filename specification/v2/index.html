@@ -4959,6 +4959,7 @@ The implied count is:</p>
 <li>the number of present values the presence field names, for the data stream of any other column</li>
 <li>the <a href="#counts">parent or present count</a>, for the streams of a nested node above the first <code>List</code> or <code>Map</code></li>
 </ul>
+<p>An id or property column holds exactly one value per feature, or per present value, so an explicit count that differs on its leading stream MUST be rejected, unless that stream is the <code>Lengths</code> of a front-coded <code>Values</code> blob, which holds exactly two lengths per value.</p>
 <p>Bit 7 MUST be <code>0</code> on a byte blob.
 Bit 7 MUST be <code>1</code> on a <a href="#shared-dictionary-columns">shared dictionary</a>'s corpus streams other than its blobs, which have no implied count.
 Bit 7 MUST be <code>1</code> on an <a href="#m-values">m-value column</a>'s leading data stream, which has none either.
