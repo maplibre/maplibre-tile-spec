@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { GeoLayout02 } from "./geometryDecoder.ts";
+import { GeoLayout02 } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
 import { encodeGeometry02 } from "./geometryEncoder.ts";
