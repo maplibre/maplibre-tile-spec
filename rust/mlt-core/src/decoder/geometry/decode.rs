@@ -336,6 +336,14 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             ))?,
         };
 
+        let lengths = Levels {
+            geometries: geometry_offsets,
+            parts: part_offsets,
+            rings: ring_offsets,
+        };
+        if index_base == IndexBase::Feature {
+            lengths.check_reached(&vector_types)?;
+        }
         if triangles.is_some() != index_buffer.is_some() {
             return Err(MltError::UnpairedTriangleStreams);
         }
@@ -350,7 +358,7 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
         } else {
             layout
         };
-        if layout == GeometryLayout::Tessellated && part_offsets.is_none() {
+        if layout == GeometryLayout::Tessellated && lengths.parts.is_none() {
             if index_base == IndexBase::Feature {
                 return Err(MltError::NotImplemented(
                     "v1 triangles without outline topology",
@@ -365,15 +373,7 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             }
         }
 
-        let levels = decode_topology(
-            &vector_types,
-            Levels {
-                geometries: geometry_offsets,
-                parts: part_offsets,
-                rings: ring_offsets,
-            },
-            dec,
-        )?;
+        let levels = decode_topology(&vector_types, lengths, dec)?;
         let mut vertices = vertex_stream
             .map(|stream| {
                 decode_vertex_stream(

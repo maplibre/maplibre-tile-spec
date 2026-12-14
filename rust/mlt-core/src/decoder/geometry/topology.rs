@@ -259,6 +259,36 @@ pub(crate) struct Levels {
     pub(crate) rings: Option<Vec<u32>>,
 }
 
+#[cfg(feature = "decoding")]
+impl Levels {
+    /// Reject a feature that reaches a level the section does not store.
+    /// A multi geometry of length 0 reaches no level below its geometry length.
+    pub(crate) fn check_reached(&self, types: &[GeometryType]) -> MltResult<()> {
+        if self.geometries.is_some() && self.parts.is_some() && self.rings.is_some() {
+            return Ok(());
+        }
+        let mut lengths = self.geometries.as_deref().unwrap_or_default().iter();
+        for (index, &geometry_type) in types.iter().enumerate() {
+            if geometry_type.is_multi() {
+                if self.geometries.is_none() {
+                    return Err(MltError::NoGeometryOffsets(index, geometry_type));
+                }
+                if lengths.next() == Some(&0) {
+                    continue;
+                }
+            }
+            if self.parts.is_none() && (geometry_type.is_linestring() || geometry_type.is_polygon())
+            {
+                return Err(MltError::NoPartOffsets(index, geometry_type));
+            }
+            if self.rings.is_none() && geometry_type.is_polygon() {
+                return Err(MltError::NoRingOffsets(index, geometry_type));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Rebuild the dense offset levels from the length streams a section stores.
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) fn decode_topology(
