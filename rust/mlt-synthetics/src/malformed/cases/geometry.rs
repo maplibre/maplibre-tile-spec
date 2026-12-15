@@ -145,6 +145,43 @@ pub fn cases() -> Vec<Case> {
         )
         .set_varint("layer[0]/geometry/geo_lengths/data", 0xffff_ffff),
         Case::new(
+            "0x02/polygon_without_rings",
+            "0x02/poly",
+            "A `Polygon` of 0 rings",
+        )
+        .set_byte("layer[0]/geometry/part_lengths/data", 0x00),
+        Case::new(
+            "0x02/geometry_lengths_unread",
+            "0x02/multiline",
+            "2 geometry lengths for 1 `MultiLineString`",
+        )
+        .set_encoding("layer[0]/geometry/geo_lengths", 0x88)
+        .insert_after("layer[0]/geometry/geo_lengths/encoding", &[0x02])
+        .set_bytes("layer[0]/geometry/geo_lengths/data", &[0x02, 0x00]),
+        Case::new(
+            "0x02/multiline_part_lengths_unread",
+            "0x02/multiline",
+            "3 part lengths for 1 `MultiLineString` of 2 lines",
+        )
+        .set_varint("layer[0]/geometry/part_lengths/num_values", 3)
+        .set_bytes("layer[0]/geometry/part_lengths/data", &[0x03, 0x03, 0x00]),
+        Case::new(
+            "0x02/multipolygon_ring_lengths_unread",
+            "0x02/poly_multi",
+            "3 ring lengths for 1 `MultiPolygon` of 2 rings",
+        )
+        .set_encoding("layer[0]/geometry/ring_lengths", 0x88)
+        .set_varint("layer[0]/geometry/ring_lengths/num_values", 3)
+        .set_bytes("layer[0]/geometry/ring_lengths/data", &[0x03, 0x03, 0x00]),
+        Case::new(
+            "0x02/ring_lengths_unread",
+            "0x02/poly",
+            "2 ring lengths for 1 `Polygon` of 1 ring",
+        )
+        .set_encoding("layer[0]/geometry/ring_lengths", 0x88)
+        .insert_after("layer[0]/geometry/ring_lengths/encoding", &[0x02])
+        .set_bytes("layer[0]/geometry/ring_lengths/data", &[0x03, 0x00]),
+        Case::new(
             "0x01/vertex_stream_odd_word_count",
             "0x01/point",
             "A vertex stream of 3 values, the last an `x` without its `y`",
