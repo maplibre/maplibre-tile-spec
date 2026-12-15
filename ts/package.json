@@ -65,7 +65,7 @@
     "rolldown": "^1.5.0",
     "rolldown-plugin-dts": "^0.31.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.74.0",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^5.0.0"
   },
   "dependencies": {
