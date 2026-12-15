@@ -39,6 +39,7 @@ export function encodeGeometry02(
         throw new Error(`The offset levels given are not the ones the ${GeoLayout02[geometryLayout]} layout stores`);
     }
 
+    const lengths = encodeTopology02(geometry.types, geometry);
     const deepest = geometry.ringOffsets ?? geometry.partOffsets ?? geometry.geometryOffsets;
     const vertexCount = deepest === undefined ? featureCount : deepest[deepest.length - 1];
     if (geometry.vertices.length !== 2 * vertexCount) {
@@ -47,7 +48,6 @@ export function encodeGeometry02(
         );
     }
 
-    const lengths = encodeTopology02(geometry.types, geometry);
     const lengthStreams = stored.map((level) =>
         encodeStream02(
             encodeU32Stream02(lengths[level] ?? new Uint32Array(0), physical),
@@ -58,7 +58,7 @@ export function encodeGeometry02(
     const payload = encodePredicted02(
         geometry.vertices,
         vertexRuns02(geometry.types, geometry),
-        pointFeatures02(geometry.types, geometry),
+        predicted.runAligned ? pointFeatures02(geometry.types, geometry) : [],
         predicted,
     );
     const vertexStream = encodeStream02(

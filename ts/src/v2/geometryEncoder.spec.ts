@@ -69,4 +69,21 @@ describe("encodeGeometry02", () => {
             "The offset levels given are not the ones the Lines layout stores",
         );
     });
+
+    it("rejects empty part offsets by their entry count, before counting vertices", () => {
+        const header = {
+            ...TWO_POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE.LINESTRING,
+            featureCount: 1,
+            geometryLayout: GeoLayout02.Lines,
+        };
+        const geometry = {
+            types: Uint8Array.of(GEOMETRY_TYPE.LINESTRING),
+            partOffsets: new Uint32Array(0),
+            vertices: Int32Array.of(13, 42, 11, 52),
+        };
+        expect(() => encodeGeometry02(geometry, header, VARINT_LENGTHS_PREVIOUS_GUESSES)).toThrow(
+            "The part offsets hold 0 entries, but the features reach 1 items, so they need 2",
+        );
+    });
 });
