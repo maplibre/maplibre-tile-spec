@@ -47,7 +47,7 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
             `The Points layout needs one vertex per feature, but its vertex stream holds ${vertexCount} for ${featureCount} features`,
         );
     }
-    readPredictedHeader02(stream.payload, vertexCount);
+    const { runAligned } = readPredictedHeader02(stream.payload, vertexCount);
 
     const lengths: Lengths02 = {};
     for (const { level, stream } of lengthStreams) {
@@ -62,7 +62,7 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
     const vertices = decodePredicted02(
         stream.payload,
         vertexRuns02(types, topology),
-        pointFeatures02(types, topology),
+        runAligned ? pointFeatures02(types, topology) : [],
         vertexCount,
     );
     return { types, ...topology, vertices };
