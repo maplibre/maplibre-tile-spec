@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { GeoLayout02, decodeGeometry02 } from "./geometryDecoder.ts";
+import { decodeGeometry02 } from "./geometryDecoder.ts";
+import { GeoLayout02 } from "./geometryLayout.ts";
 import type { LayerHeader02 } from "./layerDecoder.ts";
 import { Logical02, StreamFamily02 } from "./streamDecoder.ts";
 import { encodeStream02 } from "./streamEncoder.ts";

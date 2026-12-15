@@ -1,7 +1,8 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { decodeGeometry02, GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
+import { decodeGeometry02, type Geometry02 } from "./geometryDecoder.ts";
+import { GeoLayout02 } from "./geometryLayout.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 
