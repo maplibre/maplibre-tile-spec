@@ -2,7 +2,8 @@ import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
+import type { Geometry02 } from "./geometryDecoder.ts";
+import { GeoLayout02 } from "./geometryLayout.ts";
 import { encodeGeometry02 } from "./geometryEncoder.ts";
 import {
     EXTENT_EXPONENT_OFFSET,

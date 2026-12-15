@@ -1,5 +1,6 @@
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
+import type { Geometry02 } from "./geometryDecoder.ts";
+import { GeoLayout02 } from "./geometryLayout.ts";
 import type { LayerHeader02 } from "./layerDecoder.ts";
 import type { PredictedHeader02 } from "./predictedDecoder.ts";
 import { encodePredicted02 } from "./predictedEncoder.ts";
