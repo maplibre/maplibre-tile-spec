@@ -26,6 +26,8 @@ exports[`v2 malformed tiles > rejects layer_trailing_bytes.mlt 1`] = `[Error: Th
 
 exports[`v2 malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[Error: The geometry offsets end at vertex 4294967295, but the layer holds 3 vertices]`;
 
+exports[`v2 malformed tiles > rejects m_value_count_overflow.mlt 1`] = `[Error: The column counts varint exceeds 32 bits]`;
+
 exports[`v2 malformed tiles > rejects m_values_on_points_layout.mlt 1`] = `[Error: M-values need a geometry layout with vertex counts, not Points]`;
 
 exports[`v2 malformed tiles > rejects m_values_on_tess_polygons_layout.mlt 1`] = `[Error: M-values need a geometry layout with vertex counts, not TessPolygons]`;
@@ -46,9 +48,13 @@ exports[`v2 malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: F
 
 exports[`v2 malformed tiles > rejects predicted_bit_data_ends_in_codeword.mlt 1`] = `[Error: The Rice bit data ends inside a codeword]`;
 
+exports[`v2 malformed tiles > rejects predicted_bit_data_missing.mlt 1`] = `[Error: The Rice bit data ends inside a codeword]`;
+
 exports[`v2 malformed tiles > rejects predicted_bit_data_trailing_byte.mlt 1`] = `[Error: A whole byte of Rice bit data follows the last codeword]`;
 
 exports[`v2 malformed tiles > rejects predicted_empty_payload.mlt 1`] = `[Error: A Predicted vertex payload has no header byte]`;
+
+exports[`v2 malformed tiles > rejects predicted_escape_bits_cut_short.mlt 1`] = `[Error: The Rice bit data ends inside a codeword]`;
 
 exports[`v2 malformed tiles > rejects predicted_escape_value_above_u32.mlt 1`] = `[Error: A Rice escape decodes to 4295491583, past 32 bits]`;
 

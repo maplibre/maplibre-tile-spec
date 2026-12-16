@@ -8,6 +8,8 @@ test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected
 
 const REJECTED_WHEN_BUILT: &[&str] = &[
     "0x01/polygon_without_rings",
+    "0x02/nested_leaf_presence_overcount",
+    "0x02/nested_map_presence_overcount",
     "0x02/polygon_without_rings",
     "0x02/types_stream_multiline_in_multipoints_dict",
     "0x02/types_stream_type_outside_layout",
@@ -697,6 +699,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/m_value_count_mismatch_geometry" => {
             assert_snapshot!(err, @"m-value column val holds 7 values, but needs 8: one per vertex, or per triangle when triangle-scoped");
         }
+        "0x02/m_value_count_overflow" => {
+            assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 28 remain");
+        }
         "0x02/m_value_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name prop: the m-value column repeats the property column");
         }
@@ -717,6 +722,9 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"error parsing column type: code=15");
         }
         "0x02/m_value_type_struct" => assert_snapshot!(err, @"error parsing column type: code=12"),
+        "0x02/m_value_varint_truncated" => {
+            assert_snapshot!(err, @"buffer underflow: needed 6 bytes, but only 5 remain");
+        }
         "0x02/m_values_on_points_layout" => {
             assert_snapshot!(err, @"v2 geometry layout Points gives no per-feature vertex count, so it cannot carry m-values");
         }
@@ -769,6 +777,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/nested_leaf_below_list_without_count" => {
             assert_snapshot!(err, @"nested node items.id has no implied count, so its leading stream must write one: encoding byte 0x08");
         }
+        "0x02/nested_leaf_presence_overcount" => {
+            assert_snapshot!(err, @"a nested leaf holds 8 values, so it has no value at index 8");
+        }
         "0x02/nested_list_length_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x02/nested_list_lengths_disagree" => {
             assert_snapshot!(err, @"a nested lengths stream sums to 4, but the node below it holds 3");
@@ -781,6 +792,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/nested_map_lengths_disagree" => {
             assert_snapshot!(err, @"a nested lengths stream sums to 5, but the node below it holds 4");
+        }
+        "0x02/nested_map_presence_overcount" => {
+            assert_snapshot!(err, @"a nested lengths stream holds 3 lengths, so it has no row 3");
         }
         "0x02/nested_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name obj: the property column repeats the nested column");
@@ -798,6 +812,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/nested_struct_duplicate_field_name" => {
             assert_snapshot!(err, @"duplicate field name in a struct node: name");
         }
+        "0x02/nested_struct_field_count_past_end" => {
+            assert_snapshot!(err, @"buffer underflow: needed 100 bytes, but only 31 remain");
+        }
         "0x02/nested_struct_without_fields" => {
             assert_snapshot!(err, @"a struct node holds no fields");
         }
@@ -811,6 +828,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_bit_data_ends_in_codeword" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
         }
+        "0x02/predicted_bit_data_missing" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
+        }
         "0x02/predicted_bit_data_trailing_byte" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: bytes after the last rice value");
         }
@@ -819,6 +839,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/predicted_byte_len_past_payload" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
+        }
+        "0x02/predicted_copy_backward_past_vertex_0" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: copy source out of range");
         }
         "0x02/predicted_copy_dist_past_start" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: copy source out of range");
@@ -844,6 +867,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_empty_payload" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: no header byte");
         }
+        "0x02/predicted_escape_bits_cut_short" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
+        }
         "0x02/predicted_escape_value_above_u32" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice value exceeds 32 bits");
         }
@@ -868,6 +894,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_line_ref_padding_bit_set" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: bytes after the last reference bit");
         }
+        "0x02/predicted_ops_len_past_payload" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: copy ops are cut short");
+        }
         "0x02/predicted_padding_bit_set" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice padding bit is set");
         }
@@ -883,8 +912,17 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_shared_count_above_class" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: more shared vertices than vertices in a stream");
         }
+        "0x02/predicted_shared_count_below_copies" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: shared vertices disagree with the stream lengths");
+        }
         "0x02/predicted_shared_count_without_copy" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: shared vertices disagree with the stream lengths");
+        }
+        "0x02/predicted_shared_start_without_copy" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: shared vertices disagree with the stream lengths");
+        }
+        "0x02/predicted_z_escape_width_above_32" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice escape wider than 32 bits");
         }
         "0x02/predicted_z_param_reserved_bits" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: reserved z parameter bit set");
