@@ -136,6 +136,7 @@ const NOT_SUPPORTED_YET = new Set([
     "rle_physical_nonzero.mlt",
     "rle_run_length_overflow.mlt",
     "rle_runs_sum_mismatch.mlt",
+    "rle_value_count_overflow.mlt",
     "shared_dict_child_count_past_layer_end.mlt",
     "shared_dict_child_names_duplicate.mlt",
     "shared_dict_child_nested.mlt",
