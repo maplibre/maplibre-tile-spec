@@ -455,5 +455,83 @@ pub fn cases() -> Vec<Case> {
         .set_varint("layer[0]/column[0]/stream_count", 4)
         .delete("layer[0]/column[0]/stream[0]")
         .delete("layer[0]/column[0]/stream[1]"),
+        Case::new(
+            "0x01/geometry_stream_data_none",
+            "0x01/line",
+            "A geometry stream of type `Data(None)`",
+        )
+        .set_byte("layer[0]/column[0]/stream[0]/stream_type", 0x10),
+        Case::new(
+            "0x01/geometry_stream_string_offsets",
+            "0x01/line",
+            "An `Offset/String` stream in a geometry column",
+        )
+        .set_byte("layer[0]/column[0]/stream[0]/stream_type", 0x22),
+        Case::new(
+            "0x01/geometry_stream_varbinary_lengths",
+            "0x01/line",
+            "A `Length/VarBinary` stream in a geometry column",
+        )
+        .set_byte("layer[0]/column[0]/stream[0]/stream_type", 0x30),
+        Case::new(
+            "0x01/multiline_parts_stream_too_short",
+            "0x01/multiline",
+            "A `MultiLineString` of 3 lines with 2 `Length/Parts` values",
+        )
+        .set_bytes("layer[0]/column[0]/stream[0]/data", &[3]),
+        Case::new(
+            "0x01/polygon_rings_stream_too_short",
+            "0x01/poly_hole",
+            "A `Polygon` of 3 rings with 2 `Length/Rings` values",
+        )
+        .set_bytes("layer[0]/column[0]/stream[0]/data", &[3]),
+        Case::new(
+            "0x01/triangle_lengths_sum_wraps",
+            "0x01/mix_2_poly_poly_tes",
+            "Triangle counts 4,294,967,295 and 1, whose `u32` sum wraps",
+        )
+        .set_bytes(
+            "layer[0]/column[0]/stream[2]/data",
+            &[0xff, 0xff, 0xff, 0xff, 0x0f, 0x01],
+        ),
+        Case::new(
+            "0x01/tessellated_points_without_outlines",
+            "0x01/mix_2_poly_poly_tes",
+            "2 `Point` features with triangle streams and no outlines",
+        )
+        .set_bytes("layer[0]/column[0]/meta/data", &[0, 0])
+        .set_varint("layer[0]/column[0]/stream_count", 4)
+        .delete("layer[0]/column[0]/stream[0]")
+        .delete("layer[0]/column[0]/stream[1]"),
+        Case::new(
+            "0x02/mesh_triangle_lengths_fewer_than_features",
+            "0x02/mesh_roof_wall",
+            "1 triangle length, of the right sum, for 2 meshes",
+        )
+        .set_encoding("layer[0]/geometry/tri_lengths", 0x88)
+        .insert_after("layer[0]/geometry/tri_lengths/encoding", &[0x01])
+        .set_bytes("layer[0]/geometry/tri_lengths/data", &[0x06]),
+        Case::new(
+            "0x02/mesh_geo_lengths_fewer_than_features",
+            "0x02/mesh_roof_wall",
+            "1 geo length for 2 meshes",
+        )
+        .set_encoding("layer[0]/geometry/geo_lengths", 0x88)
+        .insert_after("layer[0]/geometry/geo_lengths/encoding", &[0x01])
+        .set_bytes("layer[0]/geometry/geo_lengths/data", &[0x09]),
+        Case::new(
+            "0x02/types_stream_multiline_in_multipoints_dict",
+            "0x02/multipoint_morton_dictionary",
+            "A `MultiLineString` in a `MultiPointsDict` layout",
+        )
+        .set_byte("layer[0]/header", 0x00)
+        .insert_after("layer[0]/layout", &[0x08, 0x01, 0x04]),
+        Case::new(
+            "0x02/tree_cycles_end_inside_tree",
+            "0x02/mix_2_poly_mpoly_tri",
+            "13 triangle cycle entries for trees that take 14",
+        )
+        .set_varint("layer[0]/geometry/tri_cycles/num_values", 13)
+        .truncate("layer[0]/geometry/tri_cycles/data", 1),
     ]
 }

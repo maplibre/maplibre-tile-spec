@@ -9,6 +9,7 @@ test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected
 const REJECTED_WHEN_BUILT: &[&str] = &[
     "0x01/polygon_without_rings",
     "0x02/polygon_without_rings",
+    "0x02/types_stream_multiline_in_multipoints_dict",
     "0x02/types_stream_type_outside_layout",
 ];
 
@@ -167,6 +168,15 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/geometry_stream_count_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
+        "0x01/geometry_stream_data_none" => {
+            assert_snapshot!(err, @"unexpected stream type Data(None)");
+        }
+        "0x01/geometry_stream_string_offsets" => {
+            assert_snapshot!(err, @"unexpected stream type Offset(String)");
+        }
+        "0x01/geometry_stream_varbinary_lengths" => {
+            assert_snapshot!(err, @"unexpected stream type Length(VarBinary)");
+        }
         "0x01/geometry_type_unassigned" => {
             assert_snapshot!(err, @"num_enum conversion error: No discriminant in enum `GeometryType` matches the value `9`");
         }
@@ -235,6 +245,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/multiline_part_lengths_unread" => {
             assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
         }
+        "0x01/multiline_parts_stream_too_short" => {
+            assert_snapshot!(err, @"geometry[2]: index out of bounds");
+        }
         "0x01/multipoint_point_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
         }
@@ -265,6 +278,9 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"1 features without offsets or triangles need 1 vertices, but the layer holds 2");
         }
         "0x01/polygon_ring_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
+        "0x01/polygon_rings_stream_too_short" => {
+            assert_snapshot!(err, @"geometry[2]: index out of bounds");
+        }
         "0x01/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
         "0x01/polygon_without_rings_stream" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires ring_offsets");
@@ -372,6 +388,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/string_stream_type_wrong" => {
             assert_snapshot!(err, @"unexpected stream type Length(Dictionary), expected StreamType::Length(LengthType::VarBinary) for lengths");
         }
+        "0x01/tessellated_points_without_outlines" => {
+            assert_snapshot!(err, @"not implemented: v1 triangles without outline topology");
+        }
         "0x01/tessellated_polygon_without_outlines" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires part_offsets");
         }
@@ -392,6 +411,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/triangle_index_buffer_longer_than_triangles" => {
             assert_snapshot!(err, @"1 triangles need 3 indices, but the index stream holds 6");
+        }
+        "0x01/triangle_lengths_sum_wraps" => {
+            assert_snapshot!(err, @"Integer overflow");
         }
         "0x01/two_geometry_columns" => {
             assert_snapshot!(err, @"multiple geometry columns found (only one allowed)");
@@ -671,6 +693,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/mesh_corner_outside_feature_run" => {
             assert_snapshot!(err, @"a triangle of mesh feature 0 names vertex 5, outside the feature's run 0..4");
         }
+        "0x02/mesh_geo_lengths_fewer_than_features" => {
+            assert_snapshot!(err, @"a Meshes layer of 2 features holds 1 geo lengths, not one per feature");
+        }
         "0x02/mesh_geo_lengths_sum_mismatch" => {
             assert_snapshot!(err, @"the geo lengths of a Meshes layer sum to 4 vertices, but its vertex stream holds 3");
         }
@@ -680,6 +705,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/mesh_tri_lengths_sum_mismatch" => {
             assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
+        }
+        "0x02/mesh_triangle_lengths_fewer_than_features" => {
+            assert_snapshot!(err, @"triangle trees are malformed: a Meshes layer needs one triangle length per feature");
         }
         "0x02/mesh_triangles_without_vertices" => {
             assert_snapshot!(err, @"a triangle of mesh feature 0 names vertex 0, outside the feature's run 0..0");
@@ -924,6 +952,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/tree_cycles_count_mismatch" => {
             assert_snapshot!(err, @"triangle trees are malformed: cycles hold more entries than the trees take");
         }
+        "0x02/tree_cycles_end_inside_tree" => {
+            assert_snapshot!(err, @"triangle trees are malformed: cycles end inside a tree");
+        }
         "0x02/tree_symbol_above_3" => {
             assert_snapshot!(err, @"triangle trees are malformed: symbol above 3");
         }
@@ -947,6 +978,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/types_stream_holds_mesh" => {
             assert_snapshot!(err, @"a types stream names geometry type Mesh for feature 1, which only a Meshes layer's header byte may name");
+        }
+        "0x02/types_stream_multiline_in_multipoints_dict" => {
+            assert_snapshot!(err, @"geometry[0]: MultiLineString requires part_offsets");
         }
         "0x02/types_stream_type_outside_layout" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires ring_offsets");

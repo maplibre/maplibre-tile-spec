@@ -158,6 +158,9 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/geometry_duplicate_stream.mlt` | 38 | A geometry column of 4 streams with the `Length/Parts` stream twice |
 | `0x01/geometry_lengths_unread.mlt` | 48 | 2 geometry lengths for 1 `MultiLineString` |
 | `0x01/geometry_stream_count_past_end.mlt` | 24 | A geometry column of 3 streams and only 2 in the tile |
+| `0x01/geometry_stream_data_none.mlt` | 33 | A geometry stream of type `Data(None)` |
+| `0x01/geometry_stream_string_offsets.mlt` | 33 | An `Offset/String` stream in a geometry column |
+| `0x01/geometry_stream_varbinary_lengths.mlt` | 33 | A `Length/VarBinary` stream in a geometry column |
 | `0x01/geometry_type_unassigned.mlt` | 24 | A feature of geometry type 9, unassigned in v1 |
 | `0x01/geometry_without_streams.mlt` | 13 | A geometry column of 0 streams, without geometry types or vertices |
 | `0x01/geometry_without_vertex_stream.mlt` | 18 | A `Point` feature without a `Data/Vertex` stream |
@@ -182,6 +185,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/morton_shift_overflow.mlt` | 59 | A Morton vertex dictionary of `shift` 2,147,483,648 |
 | `0x01/morton_stream_not_morton_delta.mlt` | 79 | A `Data/Morton` vertex dictionary of `ComponentwiseDelta` vertices |
 | `0x01/multiline_part_lengths_unread.mlt` | 49 | 3 part lengths for 1 `MultiLineString` of 2 lines |
+| `0x01/multiline_parts_stream_too_short.mlt` | 47 | A `MultiLineString` of 3 lines with 2 `Length/Parts` values |
 | `0x01/multipoint_point_count_overflow.mlt` | 37 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x01/multipoint_without_geometries_stream.mlt` | 28 | A `MultiPoint` feature without a `Length/Geometries` stream |
 | `0x01/multipolygon_polygon_count_overflow.mlt` | 87 | A `MultiPolygon` of 2,147,483,646 polygons in a tile of 4 polygons |
@@ -194,6 +198,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/point_vertex_offset_unreferenced.mlt` | 67 | 16 `Point` features with 17 vertex offsets |
 | `0x01/point_vertex_unreferenced.mlt` | 26 | 1 `Point` feature with 2 vertices |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
+| `0x01/polygon_rings_stream_too_short.mlt` | 47 | A `Polygon` of 3 rings with 2 `Length/Rings` values |
 | `0x01/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
 | `0x01/polygon_without_rings_stream.mlt` | 39 | A `Polygon` feature with a `Length/Parts` stream and no `Length/Rings` stream |
 | `0x01/polygon_without_topology_streams.mlt` | 28 | A `Polygon` feature without `Length/Parts` and `Length/Rings` streams |
@@ -231,6 +236,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/string_lengths_exceed_data.mlt` | 234 | 6 strings of 265 bytes in all in 169 bytes of string data |
 | `0x01/string_stream_count_unsupported.mlt` | 59 | A string column of 1 stream besides `Present`: lengths without string data |
 | `0x01/string_stream_type_wrong.mlt` | 234 | A plain string column with a `Length/Dictionary` stream |
+| `0x01/tessellated_points_without_outlines.mlt` | 51 | 2 `Point` features with triangle streams and no outlines |
 | `0x01/tessellated_polygon_without_outlines.mlt` | 40 | A tessellated `Polygon` without `Length/Parts` or `Length/Rings` streams |
 | `0x01/tessellation_index_count_not_3x_triangles.mlt` | 50 | 2 triangles with 3 triangle indices |
 | `0x01/tessellation_index_past_feature_vertices.mlt` | 50 | A triangle through vertex 9 of a polygon of 3 vertices |
@@ -238,6 +244,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/tessellation_triangles_without_index.mlt` | 43 | A `Length/Triangles` stream without an `Offset/Index` stream |
 | `0x01/triangle_count_overflow.mlt` | 54 | 4,294,967,295 triangles with 3 triangle indices |
 | `0x01/triangle_index_buffer_longer_than_triangles.mlt` | 53 | 1 triangle with 6 triangle indices |
+| `0x01/triangle_lengths_sum_wraps.mlt` | 67 | Triangle counts 4,294,967,295 and 1, whose `u32` sum wraps |
 | `0x01/two_geometry_columns.mlt` | 37 | A layer of 2 `Geometry` columns |
 | `0x01/two_id_columns.mlt` | 36 | A layer of 3 columns, 2 of them `Id` columns |
 | `0x01/types_stream_holds_mesh.mlt` | 36 | A feature of geometry type 6, the v2 `Mesh` type |
@@ -334,10 +341,12 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/m_values_on_points_layout.mlt` | 68 | M-values on the `Points` layout |
 | `0x02/m_values_on_tess_polygons_layout.mlt` | 68 | M-values on the `TessPolygons` layout |
 | `0x02/mesh_corner_outside_feature_run.mlt` | 102 | A triangle of feature 0 on vertex 5, outside its vertices 0 to 3 |
+| `0x02/mesh_geo_lengths_fewer_than_features.mlt` | 69 | 1 geo length for 2 meshes |
 | `0x02/mesh_geo_lengths_sum_mismatch.mlt` | 43 | Mesh vertex counts that sum to 4 for 3 vertices |
 | `0x02/mesh_geo_lengths_sum_overflow.mlt` | 106 | Mesh vertex counts 4,294,967,295 and 10 for 9 vertices |
 | `0x02/mesh_index_past_vertex_count.mlt` | 43 | A triangle on vertex 3 of a mesh of 3 vertices |
 | `0x02/mesh_tri_lengths_sum_mismatch.mlt` | 43 | A mesh of 2 triangles with a triangle tree of 1 |
+| `0x02/mesh_triangle_lengths_fewer_than_features.mlt` | 69 | 1 triangle length, of the right sum, for 2 meshes |
 | `0x02/mesh_triangles_without_vertices.mlt` | 102 | A mesh of 0 vertices and 2 triangles |
 | `0x02/mesh_vertices_without_z.mlt` | 42 | Mesh vertices as `(x, y)` pairs, without `z` |
 | `0x02/meshes_layout_with_other_uniform_type.mlt` | 43 | A uniform `Polygon` type on the `Meshes` layout |
@@ -421,6 +430,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/string_lengths_exceed_data.mlt` | 214 | 6 strings of 265 bytes in all in 169 bytes of string data |
 | `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
 | `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
+| `0x02/tree_cycles_end_inside_tree.mlt` | 73 | 13 triangle cycle entries for trees that take 14 |
 | `0x02/tree_symbol_above_3.mlt` | 74 | A triangle tree with symbol 4 |
 | `0x02/tree_symbols_end_inside_tree.mlt` | 74 | A symbol stream that ends while the last triangle tree expects a child |
 | `0x02/tri_index_past_layer_vertices.mlt` | 74 | A triangle cycle through vertex 12 in a layer of 12 vertices |
@@ -429,6 +439,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/triangles_only_layout_with_point_type.mlt` | 36 | A `TessPolygons` layout of only `Point` features |
 | `0x02/two_id_columns.mlt` | 27 | A layer of 2 `Id` columns |
 | `0x02/types_stream_holds_mesh.mlt` | 36 | A `Mesh` feature in a types stream |
+| `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 47 | A `MultiLineString` in a `MultiPointsDict` layout |
 | `0x02/types_stream_type_outside_layout.mlt` | 47 | A `Polygon` feature in a `LinesDict` layout |
 | `0x02/uniform_mesh_outside_meshes_layout.mlt` | 19 | A uniform `Mesh` type on the `Points` layout |
 | `0x02/uniform_type_disagrees_with_layout.mlt` | 19 | A uniform `Polygon` type on the `Points` layout |
