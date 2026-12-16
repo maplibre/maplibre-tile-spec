@@ -173,30 +173,29 @@ function collectPropertyNames(features: Feature[]): string[] {
 }
 
 function inferPropertyType(values: PropertyValue[]): PropertyType {
-    const kinds = new Set<string>();
+    let kind: string | undefined;
     let aboveInt64 = false;
     let allSafeIntegers = true;
     let allInt32 = true;
     for (const value of values) {
         if (value === null) continue;
-        // One map or list anywhere in the column makes the whole column nested. The nested encoding also
-        // takes plain scalars, so the features whose value is a scalar still fit.
-        if (typeof value === "object") return "map";
-        kinds.add(typeof value);
-        if (typeof value === "bigint" && value > INT64_MAX) aboveInt64 = true;
-        if (typeof value !== "number") continue;
+        const valueKind = typeof value;
+        // One map or list anywhere in the column makes the whole column nested, and so do scalars of more than one
+        // type. The nested encoding also takes plain scalars, so every feature's value still fits.
+        if (valueKind === "object") return "map";
+        kind ??= valueKind;
+        if (valueKind !== kind) return "map";
+        if (valueKind === "bigint" && (value as bigint) > INT64_MAX) aboveInt64 = true;
+        if (valueKind !== "number") continue;
         if (!Number.isSafeInteger(value)) allSafeIntegers = false;
-        else if (value < INT32_MIN || value > INT32_MAX) allInt32 = false;
+        else if ((value as number) < INT32_MIN || (value as number) > INT32_MAX) allInt32 = false;
     }
-    if (kinds.size === 0) return "string";
-    const kind = kinds.size === 1 ? [...kinds][0] : undefined;
+    if (kind === undefined || kind === "string") return "string";
     if (kind === "boolean") return "boolean";
-    if (kind === "string") return "string";
     // Values past the signed maximum only fit in the unsigned column.
     if (kind === "bigint") return aboveInt64 ? "uint64" : "int64";
-    if (kind === "number" && !allSafeIntegers) return "double";
-    if (kind === "number") return allInt32 ? "int32" : "int64";
-    return "map";
+    if (!allSafeIntegers) return "double";
+    return allInt32 ? "int32" : "int64";
 }
 
 function scalarTypeOf(type: Exclude<PropertyType, "map">): number {
@@ -224,7 +223,12 @@ function scalarTypeOf(type: Exclude<PropertyType, "map">): number {
  */
 function encodeIdColumn(features: Feature[]): { typeCode: number; data: Uint8Array } {
     const ids = features.map((feature) => feature.id);
-    const nullable = ids.some((id) => id === undefined);
+    let nullable = false;
+    let wide = false;
+    for (const id of ids) {
+        if (id === undefined) nullable = true;
+        else if (id > UINT32_MAX) wide = true;
+    }
 
     if (nullable) {
         return {
@@ -232,14 +236,15 @@ function encodeIdColumn(features: Feature[]): { typeCode: number; data: Uint8Arr
             data: encodeUint64NullableColumn(ids.map((id) => (id === undefined ? null : BigInt(id)))),
         };
     }
-    const wide = ids.some((id) => id !== undefined && id > UINT32_MAX);
     if (wide) {
         return {
             typeCode: ColumnTypeCode.ID | ColumnTypeCode.ID_LONG,
             data: encodeUint64Column(BigUint64Array.from(ids, (id) => BigInt(id ?? 0))),
         };
     }
-    return { typeCode: ColumnTypeCode.ID, data: encodeUint32Column(Uint32Array.from(ids, (id) => Number(id ?? 0))) };
+    const narrowIds = new Uint32Array(ids.length);
+    for (let i = 0; i < ids.length; i++) narrowIds[i] = Number(ids[i]);
+    return { typeCode: ColumnTypeCode.ID, data: encodeUint32Column(narrowIds) };
 }
 
 /** Writes one non-nested column. Nested columns go through {@link encodeMapPropertyColumn}. */
@@ -311,6 +316,12 @@ function encodeGeometryColumn(features: Feature[]): Uint8Array {
     for (let index = 0; index < features.length; index++) {
         const feature = features[index];
         const type = types[index];
+        // A point writes its position and nothing else, whichever length streams the column holds.
+        if (feature.geometry.type === "Point") {
+            const [x, y] = feature.geometry.coordinates;
+            vertices.push(Math.round(x), Math.round(y));
+            continue;
+        }
         // Every geometry is normalised to polygon -> ring -> position, so one walk covers them all.
         const polygons = toPolygons(feature.geometry);
         const polygonal = type === GEOMETRY_TYPE.POLYGON || type === GEOMETRY_TYPE.MULTIPOLYGON;
