@@ -152,34 +152,6 @@ export function encodePolygonGeometryVector(polygon: [number, number][][]): Geom
     );
 }
 
-export function encodePolygonGeometryVectorWithOffsets(polygon: [number, number][][]): GeometryVector {
-    const vertexBuffer = new Int32Array(polygon.flatMap((ring) => ring.flatMap((point) => [point[0], point[1]])));
-    const ringOffsets = new Uint32Array(polygon.length + 1);
-    ringOffsets[0] = 0;
-    let ringIndex = 1;
-    for (const ring of polygon) {
-        ringOffsets[ringIndex] = ringOffsets[ringIndex - 1] + ring.length;
-        ringIndex++;
-    }
-    const offsetBuffer = new Uint32Array(vertexBuffer.length / 2);
-    for (let i = 0; i < offsetBuffer.length; i++) {
-        offsetBuffer[i] = i;
-    }
-
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.POLYGON,
-        VertexBufferType.VEC_2,
-        {
-            geometryOffsets: undefined,
-            partOffsets: new Uint32Array([0, polygon.length]),
-            ringOffsets,
-        },
-        offsetBuffer,
-        vertexBuffer,
-    );
-}
-
 export function encodePolygonGeometryVectorWithMortonOffsets(polygon: [number, number][][]): GeometryVector {
     const vertexBuffer = new Int32Array(polygon.flatMap((ring) => ring.flatMap((point) => encode(point[0], point[1]))));
     const ringOffsets = new Uint32Array(polygon.length + 1);
@@ -229,33 +201,6 @@ export function encodeMultiLineStringGeometryVector(lines: [number, number][][])
             ringOffsets: undefined,
         },
         undefined,
-        vertexBuffer,
-    );
-}
-
-export function encodeMultiLineStringGeometryVectorWithOffsets(lines: [number, number][][]): GeometryVector {
-    const vertexBuffer = new Int32Array(lines.flatMap((line) => line.flatMap((point) => [point[0], point[1]])));
-    const partOffsets = new Uint32Array(lines.length + 1);
-    partOffsets[0] = 0;
-    let partIndex = 1;
-    for (const line of lines) {
-        partOffsets[partIndex] = partOffsets[partIndex - 1] + line.length;
-        partIndex++;
-    }
-    const offsetBuffer = new Uint32Array(vertexBuffer.length / 2);
-    for (let i = 0; i < offsetBuffer.length; i++) {
-        offsetBuffer[i] = i;
-    }
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.MULTILINESTRING,
-        VertexBufferType.VEC_2,
-        {
-            geometryOffsets: new Uint32Array([0, lines.length]),
-            partOffsets,
-            ringOffsets: undefined,
-        },
-        offsetBuffer,
         vertexBuffer,
     );
 }
@@ -317,43 +262,6 @@ export function encodeMultiPolygonGeometryVector(polygons: [number, number][][][
             ringOffsets,
         },
         undefined,
-        vertexBuffer,
-    );
-}
-
-export function encodeMultiPolygonGeometryVectorWithOffsets(polygons: [number, number][][][]): GeometryVector {
-    const vertexBuffer = new Int32Array(
-        polygons.flatMap((polygon) => polygon.flatMap((ring) => ring.flatMap((point) => [point[0], point[1]]))),
-    );
-    const ringOffsets = new Uint32Array(polygons.reduce((sum, polygon) => sum + polygon.length, 0) + 1);
-    const partOffsets = new Uint32Array(polygons.length + 1);
-    ringOffsets[0] = 0;
-    partOffsets[0] = 0;
-    let ringIndex = 1;
-    let partIndex = 1;
-    for (const polygon of polygons) {
-        for (const ring of polygon) {
-            ringOffsets[ringIndex] = ringOffsets[ringIndex - 1] + ring.length;
-            ringIndex++;
-        }
-        partOffsets[partIndex] = partOffsets[partIndex - 1] + polygon.length;
-        partIndex++;
-    }
-    const offsetBuffer = new Uint32Array(vertexBuffer.length / 2);
-    for (let i = 0; i < offsetBuffer.length; i++) {
-        offsetBuffer[i] = i;
-    }
-
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.MULTIPOLYGON,
-        VertexBufferType.VEC_2,
-        {
-            geometryOffsets: new Uint32Array([0, polygons.length]),
-            partOffsets,
-            ringOffsets,
-        },
-        offsetBuffer,
         vertexBuffer,
     );
 }

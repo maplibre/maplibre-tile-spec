@@ -195,23 +195,6 @@ export function encodeInt64SignedDelta(values: BigInt64Array): Uint8Array {
 }
 
 /**
- * Encodes BigInt64 values with RLE, zigzag, and varint
- * @param runs - Array of [runLength, value] pairs
- */
-export function encodeInt64SignedRle(runs: Array<[number, bigint]>): Uint8Array {
-    const runLengths: bigint[] = [];
-    const values: bigint[] = [];
-
-    for (const [runLength, value] of runs) {
-        runLengths.push(BigInt(runLength));
-        values.push(encodeZigZagInt64Value(value));
-    }
-
-    const rleValues = [...runLengths, ...values];
-    return encodeVarintInt64(new BigUint64Array(rleValues));
-}
-
-/**
  * Encodes BigInt64 values with delta+RLE, zigzag, and varint
  * @param runs - Array of [runLength, deltaValue] pairs representing RLE-encoded delta values
  */

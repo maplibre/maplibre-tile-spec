@@ -10,18 +10,15 @@ import {
     encodeLineStringGeometryVectorWithMortonEncoding,
     encodeMultiLineStringGeometryVector,
     encodeMultiLineStringGeometryVectorWithMortonOffsets,
-    encodeMultiLineStringGeometryVectorWithOffsets,
     encodeMultiPointGeometryVector,
     encodeMultiPolygonGeometryVector,
     encodeMultiPolygonGeometryVectorWithMortonOffsets,
-    encodeMultiPolygonGeometryVectorWithOffsets,
     encodePointGeometryVector,
     encodePointGeometryVectorWithMortonEncoding,
     encodePointGeometryVectorWithOffset,
     encodePointsGeometryVector,
     encodePolygonGeometryVector,
     encodePolygonGeometryVectorWithMortonOffsets,
-    encodePolygonGeometryVectorWithOffsets,
 } from "../../encoding/constGeometryVectorEncoder.ts";
 import { ConstGeometryVector } from "./constGeometryVector.ts";
 import { FlatGeometryVector } from "./flatGeometryVector.ts";
@@ -189,28 +186,6 @@ describe("LINESTRING - sequential vertex buffer, polygon context (uses ringOffse
     });
 });
 
-describe("LINESTRING - VEC_2 dictionary encoded", () => {
-    it("decodes a line string via vertexOffsets VEC_2", () => {
-        // offsets [0, 1] -> vertexBuffer[0,1] and [2,3]
-        const gv = {
-            numGeometries: 1,
-            vertexBuffer: new Int32Array([5, 10, 15, 20]),
-            vertexOffsets: new Uint32Array([0, 1]),
-            vertexBufferType: VertexBufferType.VEC_2,
-            topologyVector: {
-                geometryOffsets: undefined,
-                partOffsets: new Uint32Array([0, 2]),
-                ringOffsets: undefined,
-            },
-            geometryType: () => GEOMETRY_TYPE.LINESTRING,
-            containsPolygonGeometry: () => false,
-        } as any as GeometryVector;
-
-        const result = convertGeometryVector(gv);
-        expect(result[0]).toEqual([[new Point(5, 10), new Point(15, 20)]]);
-    });
-});
-
 describe("LINESTRING - Morton dictionary encoded", () => {
     it("decodes a line string via Morton encoding", () => {
         const gv = encodeLineStringGeometryVectorWithMortonEncoding([
@@ -265,57 +240,6 @@ describe("POLYGON - sequential vertex buffer, with hole", () => {
 
     it("keeps an empty hole empty", () => {
         const gv = encodePolygonGeometryVector([
-            [
-                [0, 0],
-                [10, 0],
-                [0, 10],
-            ],
-            [],
-        ]);
-        expect(convertGeometryVector(gv)[0][1]).toEqual([]);
-    });
-});
-
-describe("POLYGON - VEC_2 dictionary encoded, no holes", () => {
-    it("creates a closed polygon shell via VEC_2 vertex offsets", () => {
-        const gv = encodePolygonGeometryVectorWithOffsets([
-            [
-                [0, 0],
-                [5, 5],
-                [10, 0],
-            ],
-        ]);
-
-        const result = convertGeometryVector(gv);
-        const shell = result[0][0];
-        expect(shell).toHaveLength(4); // closed
-        expect(shell[0]).toEqual(shell[3]);
-    });
-});
-
-describe("POLYGON - VEC_2 dictionary encoded, with hole", () => {
-    it("creates a polygon with one hole via VEC_2 vertex offsets", () => {
-        const gv = encodePolygonGeometryVectorWithOffsets([
-            [
-                [0, 0],
-                [10, 0],
-                [0, 10],
-            ],
-            [
-                [2, 2],
-                [4, 2],
-                [2, 4],
-            ],
-        ]);
-
-        const result = convertGeometryVector(gv);
-        expect(result[0]).toHaveLength(2);
-        expect(result[0][0]).toHaveLength(4); // shell has 3 points + 1 (closing point)
-        expect(result[0][1]).toHaveLength(4); // hole has 3 points + 1 (closing point)
-    });
-
-    it("keeps an empty hole empty", () => {
-        const gv = encodePolygonGeometryVectorWithOffsets([
             [
                 [0, 0],
                 [10, 0],
@@ -401,25 +325,6 @@ describe("MULTILINESTRING - sequential vertex buffer, no polygon context", () =>
         expect(result[0][0]).toEqual([new Point(0, 0), new Point(1, 1)]);
         expect(result[0][1]).toEqual([new Point(2, 2), new Point(3, 3), new Point(4, 4)]);
         expect(result[0][2]).toEqual([new Point(5, 5), new Point(6, 6)]);
-    });
-});
-
-describe("MULTILINESTRING - VEC_2 dictionary encoded", () => {
-    it("decodes multi-line string via vertexOffsets VEC_2", () => {
-        const gv = encodeMultiLineStringGeometryVectorWithOffsets([
-            [
-                [0, 1],
-                [2, 3],
-            ],
-            [
-                [4, 5],
-                [6, 7],
-            ],
-        ]);
-        const result = convertGeometryVector(gv);
-        expect(result[0]).toHaveLength(2);
-        expect(result[0][0]).toEqual([new Point(0, 1), new Point(2, 3)]);
-        expect(result[0][1]).toEqual([new Point(4, 5), new Point(6, 7)]);
     });
 });
 
@@ -514,88 +419,6 @@ describe("MULTIPOLYGON - sequential vertex buffer, with holes", () => {
         expect(result[0][2]).toHaveLength(4);
         expect(result[0][3]).toHaveLength(4);
         expect(result[0][4]).toHaveLength(4);
-    });
-});
-
-describe("MULTIPOLYGON - VEC_2 dictionary encoded, no holes", () => {
-    it("decodes multi-polygon via vertexOffsets VEC_2", () => {
-        const gv = encodeMultiPolygonGeometryVectorWithOffsets([
-            [
-                [
-                    [0, 0],
-                    [2, 0],
-                    [0, 2],
-                ],
-            ],
-            [
-                [
-                    [5, 5],
-                    [7, 5],
-                    [5, 7],
-                ],
-            ],
-        ]);
-        const result = convertGeometryVector(gv);
-        expect(result[0]).toHaveLength(2);
-        expect(result[0][0]).toHaveLength(4); // closed
-    });
-});
-
-describe("MULTIPOLYGON - VEC_2 dictionary encoded, with holes", () => {
-    it("creates a multi-polygon with hole via VEC_2", () => {
-        const gv = encodeMultiPolygonGeometryVectorWithOffsets([
-            [
-                [
-                    [0, 0],
-                    [10, 0],
-                    [0, 10],
-                ],
-                [
-                    [1, 1],
-                    [3, 1],
-                    [1, 3],
-                ],
-            ],
-        ]);
-        const result = convertGeometryVector(gv);
-        expect(result[0]).toHaveLength(2);
-    });
-
-    it("uses the per-ring vertex count when rings differ in size", () => {
-        const gv = encodeMultiPolygonGeometryVectorWithOffsets([
-            [
-                [
-                    [0, 0],
-                    [10, 0],
-                    [10, 10],
-                    [0, 10],
-                ],
-                [
-                    [1, 1],
-                    [3, 1],
-                    [1, 3],
-                ],
-            ],
-            [
-                [
-                    [20, 20],
-                    [22, 20],
-                    [20, 22],
-                ],
-            ],
-        ]);
-
-        const result = convertGeometryVector(gv);
-        expect(result[0]).toHaveLength(3);
-        expect(result[0][0]).toEqual([
-            new Point(0, 0),
-            new Point(10, 0),
-            new Point(10, 10),
-            new Point(0, 10),
-            new Point(0, 0), // closed
-        ]);
-        expect(result[0][1]).toEqual([new Point(1, 1), new Point(3, 1), new Point(1, 3), new Point(1, 1)]);
-        expect(result[0][2]).toEqual([new Point(20, 20), new Point(22, 20), new Point(20, 22), new Point(20, 20)]);
     });
 });
 
