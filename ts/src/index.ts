@@ -1,5 +1,5 @@
 export { default as decodeTile } from "./mltDecoder.ts";
-export { encodeTile } from "./encoding/mltEncoder.ts";
+export { encodeTile, encodeVectorTile } from "./encoding/mltEncoder.ts";
 export { default as FeatureTable } from "./vector/featureTable.ts";
 export { GeometryVector } from "./vector/geometry/geometryVector.ts";
 export { GpuVector } from "./vector/geometry/gpuVector.ts";
@@ -18,6 +18,10 @@ export type {
     PropertyType,
     PropertyValue,
     StringEncoding,
+    VectorTileFeatureLike,
+    VectorTileLayerLike,
+    VectorTileLike,
+    VectorTilePoint,
 } from "./encoding/mltEncoder.ts";
 export type {
     DecodeTileColumnsOptions,

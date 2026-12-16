@@ -41,11 +41,14 @@ import { decodeVarintInt32 } from "./codecs/varint.ts";
  * @param tile The tile data to decode (will be decompressed if gzip-compressed)
  * @param geometryScaling Optional geometry scaling parameters
  * @param idWithinMaxSafeInteger If true, limits ID values to JavaScript safe integer range (53 bits)
+ * @param integersAsNumbers If true, features give 64-bit integer property values, nested ones included, as numbers
+ * rather than bigints. Values beyond the safe integer range lose precision.
  */
 export default function decodeTile(
     tile: Uint8Array,
     geometryScaling?: GeometryScaling,
     idWithinMaxSafeInteger = true,
+    integersAsNumbers = false,
 ): FeatureTable[] {
     const offset = new IntWrapper(0);
     const featureTables: FeatureTable[] = [];
@@ -155,6 +158,7 @@ export default function decodeTile(
             idVector,
             propertyVectors,
             extent,
+            integersAsNumbers,
         );
         featureTables.push(featureTable);
         offset.set(blockEnd);

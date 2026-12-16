@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { parse, join } from "node:path";
 import { VectorTile, type VectorTileFeature } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 
-import { type FeatureTable, type Feature, decodeTile } from "./index.ts";
+import { type FeatureTable, type Feature, decodeTile, encodeTile } from "./index.ts";
 import path from "node:path";
 import fs from "node:fs";
 
@@ -48,6 +48,36 @@ describe("MLT Decoder - v2 layers", () => {
     it("decodes a tile with only v2 layers to no layers", () => {
         const v2 = new Uint8Array(fs.readFileSync(V2_TILE));
         assert.deepEqual(decodeTile(v2), []);
+    });
+});
+
+describe("MLT Decoder - 64-bit integer properties", () => {
+    const tile = encodeTile([
+        {
+            name: "layer",
+            features: [
+                {
+                    geometry: { type: "Point", coordinates: [0, 0] },
+                    properties: { population: 2 ** 40, meta: { count: 3, area: 2 ** 40, ranks: [2 ** 40] } },
+                },
+            ],
+        },
+    ]);
+
+    it("gives them as bigints by default", () => {
+        const [table] = decodeTile(tile);
+        expect(table.getFeature(0).properties).toEqual({
+            population: 2n ** 40n,
+            meta: { count: 3n, area: 2n ** 40n, ranks: [2n ** 40n] },
+        });
+    });
+
+    it("gives them as numbers, nested ones included, when asked to", () => {
+        const [table] = decodeTile(tile, undefined, true, true);
+        expect(table.getFeature(0).properties).toEqual({
+            population: 2 ** 40,
+            meta: { count: 3, area: 2 ** 40, ranks: [2 ** 40] },
+        });
     });
 });
 
