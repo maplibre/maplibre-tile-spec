@@ -216,7 +216,6 @@ public final class StringDecoder {
               symbolLengthStream.stream().mapToInt(x -> x).toArray(),
               dictionaryStream,
               decompressedLength);
-      // Without `Offset/String`, the FSST layout holds one compressed value per present feature
       final var strings =
           (offsetStream == null)
               ? decodePlain(presentStream, dictionaryLengthStream, utf8Values, presentCount)
