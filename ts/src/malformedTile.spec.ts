@@ -54,6 +54,7 @@ const KNOWN_ACCEPTED = new Set([
     "rle_run_length_overflow.mlt",
     "rle_runs_header_mismatch.mlt",
     "rle_runs_sum_mismatch.mlt",
+    "rle_value_count_overflow.mlt",
     "shared_dict_child_row_count_mismatch.mlt",
     "shared_dict_child_stream_count_wrong.mlt",
     "shared_dict_code_past_end.mlt",

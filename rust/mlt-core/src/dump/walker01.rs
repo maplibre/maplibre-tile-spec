@@ -339,8 +339,9 @@ impl<'a> Walker<'a> {
         let is_bool = kind == ValueKind::Bool;
 
         // Authoritative parse - drives advancement and gives us `meta`/`byte_length`.
-        let (after_hdr, (meta, byte_length)) =
-            parse_stream_meta(input, kind, is_bool, &mut self.parser)?;
+        let (after_hdr, (meta, byte_length, decoded_bytes)) =
+            parse_stream_meta(input, kind, is_bool)?;
+        self.parser.reserve(decoded_bytes)?;
         if let StreamLabel::At(name, i) = label {
             self.out[si].label = format!("{name}[{i}] {:?}", meta.stream_type);
         }

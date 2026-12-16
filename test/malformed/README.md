@@ -218,6 +218,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/rle_run_length_overflow.mlt` | 56 | An RLE `i32` stream of `num_rle_values` 4 with one run of 4,294,967,295 |
 | `0x01/rle_runs_header_mismatch.mlt` | 42 | An RLE id stream of 2 runs with 2 run lengths and no values |
 | `0x01/rle_runs_sum_mismatch.mlt` | 42 | An RLE id stream of `num_rle_values` 4 with one run of 5 |
+| `0x01/rle_value_count_overflow.mlt` | 57 | An RLE `u32` stream of `num_rle_values` 2,147,483,647 with runs that sum to 4 |
 | `0x01/second_layer_size_past_end.mlt` | 32 | A second frame of `size` 2 with only its tag byte left |
 | `0x01/shared_dict_child_count_overflow.mlt` | 146 | A shared dictionary of 2,147,483,647 children and only 1 in the tile |
 | `0x01/shared_dict_child_not_string.mlt` | 104 | A shared dictionary child of type `OptI32` |
@@ -437,6 +438,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
 | `0x02/rle_run_length_overflow.mlt` | 33 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
 | `0x02/rle_runs_sum_mismatch.mlt` | 67 | An RLE stream of 2 values with one run of 1 |
+| `0x02/rle_value_count_overflow.mlt` | 34 | An RLE `u32` stream with an explicit count of 4,294,967,295 and 1 run of 1 value |
 | `0x02/shared_dict_child_count_past_layer_end.mlt` | 104 | A shared dictionary of 18,800,635 children and only 2 in the tile |
 | `0x02/shared_dict_child_names_duplicate.mlt` | 101 | A shared dictionary of 2 children named `de` |
 | `0x02/shared_dict_child_nested.mlt` | 101 | A shared dictionary child of type `Struct` |
