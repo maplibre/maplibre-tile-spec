@@ -336,6 +336,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/rle_runs_sum_mismatch" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 5");
         }
+        "0x01/rle_value_count_overflow" => {
+            assert_snapshot!(err, @"decodable stream size expected 2147483647, got 4");
+        }
         "0x01/second_layer_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
@@ -970,10 +973,13 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x29");
         }
         "0x02/rle_run_length_overflow" => {
-            assert_snapshot!(err, @"invalid RLE run length (cannot convert to usize): value=4294967295");
+            assert_snapshot!(err, @"decodable stream size expected 1, got 4294967295");
         }
         "0x02/rle_runs_sum_mismatch" => {
             assert_snapshot!(err, @"decodable stream size expected 2, got 1");
+        }
+        "0x02/rle_value_count_overflow" => {
+            assert_snapshot!(err, @"decodable stream size expected 4294967295, got 1");
         }
         "0x02/shared_dict_child_count_past_layer_end" => {
             assert_snapshot!(err, @"buffer underflow: needed 18800635 bytes, but only 69 remain");

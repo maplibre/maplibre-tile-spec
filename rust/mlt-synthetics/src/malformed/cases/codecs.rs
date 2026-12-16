@@ -500,5 +500,21 @@ pub fn cases() -> Vec<Case> {
             )
             .unwrap(),
         ),
+        Case::new(
+            "0x01/rle_value_count_overflow",
+            "0x01/props_u32_rle",
+            "An RLE `u32` stream of `num_rle_values` 2,147,483,647 with runs that sum to 4",
+        )
+        .set_varint("layer[0]/column[1]/data/num_rle_values", 0x7fff_ffff),
+        Case::new(
+            "0x02/rle_value_count_overflow",
+            "0x02/prop_u32_rle",
+            "An RLE `u32` stream with an explicit count of 4,294,967,295 and 1 run of 1 value",
+        )
+        .set_encoding("layer[0]/column[0]/data", 0xa0)
+        .set_bytes(
+            "layer[0]/column[0]/data/byte_length",
+            &[0xff, 0xff, 0xff, 0xff, 0x0f, 0x02],
+        ),
     ]
 }

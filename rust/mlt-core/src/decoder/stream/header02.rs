@@ -37,7 +37,7 @@ use integer_encoding::VarIntWriter as _;
 use num_enum::TryFromPrimitive;
 #[cfg(feature = "decoding")]
 use strum::IntoEnumIterator as _;
-#[cfg(feature = "simple-encoding")]
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use usize_cast::IntoUsize as _;
 
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
@@ -1130,16 +1130,41 @@ pub(crate) fn parse_stream<'a>(
             (input, num_values, byte_length)
         }
     };
+    let words = num_words(num_values)?;
+    let (input, encoding) = encoding.to_model(input, num_values)?;
+    let (input, data) = take(input, byte_length)?;
+    if let LogicalEncoding::Int(IntLogical::Rle(_) | IntLogical::DeltaRle(_)) = encoding.logical {
+        check_run_total(data, num_values)?;
+    }
     // Reserve decoded memory upper bound: a blob decodes to its own bytes, any other stream to a u64 per value.
     parser.reserve(if family == Family::Bytes {
         byte_length
     } else {
-        num_words(num_values)?.saturating_mul(8)
+        words.saturating_mul(8)
     })?;
-    let (input, encoding) = encoding.to_model(input, num_values)?;
-    let (input, data) = take(input, byte_length)?;
     let meta = StreamMeta::new(ctx.stream_type(), encoding, num_values);
     Ok((input, RawStream::new(meta, data)))
+}
+
+/// Reject `(run, value)` varint pairs whose runs do not add up to `count`, before `count` values are reserved.
+#[cfg(feature = "decoding")]
+fn check_run_total(mut data: &[u8], count: u32) -> MltResult<()> {
+    let mut total = 0_u64;
+    while !data.is_empty() {
+        let run;
+        (data, run) = parse_varint::<u64>(data)?;
+        total = total.checked_add(run).or_overflow()?;
+        if !data.is_empty() {
+            (data, _) = parse_varint::<u64>(data)?;
+        }
+    }
+    if total != u64::from(count) {
+        return Err(MltError::InvalidDecodingStreamSize(
+            usize::try_from(total)?,
+            count.into_usize(),
+        ));
+    }
+    Ok(())
 }
 
 /// Serialize a v2 stream header for `meta`, numbering its logical field in `family`.
@@ -1619,7 +1644,15 @@ mod tests {
         #[case] implicit_count: u32,
         #[case] ctx: StreamCtx02,
     ) {
-        let payload = [1_u8, 2, 3];
+        let payload = match meta.encoding.logical {
+            LogicalEncoding::Int(IntLogical::Rle(rle) | IntLogical::DeltaRle(rle)) => {
+                vec![u8::try_from(rle.num_rle_values()).unwrap(), 1]
+            }
+            LogicalEncoding::Int(_)
+            | LogicalEncoding::Bool(_)
+            | LogicalEncoding::Float(_)
+            | LogicalEncoding::Vertex(_) => vec![1_u8, 2, 3],
+        };
         let mut buf = Vec::new();
         let byte_length = u32::try_from(payload.len()).unwrap();
         let count = Count02::Implied(implicit_count);
@@ -1865,7 +1898,7 @@ mod tests {
         #[case] enc_byte: u8,
         #[case] as_int: LogicalEncoding,
     ) {
-        let buf = [enc_byte, 0, 0, 0];
+        let buf = [enc_byte, 2, 1, 1];
         let (_, parsed) = parse_stream(&buf, INT, Count02::Implied(1), &mut parser()).unwrap();
         assert_eq!(parsed.meta.encoding.logical, as_int);
 
