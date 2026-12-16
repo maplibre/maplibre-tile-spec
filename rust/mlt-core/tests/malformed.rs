@@ -8,6 +8,7 @@ test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected
 
 const REJECTED_WHEN_BUILT: &[&str] = &[
     "0x01/polygon_without_rings",
+    "0x02/polygon_without_rings",
     "0x02/types_stream_type_outside_layout",
 ];
 
@@ -601,6 +602,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/geometry_layout_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 geometry layout: code=15");
         }
+        "0x02/geometry_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 2 lengths, but the geometry reads 1 of them");
+        }
         "0x02/geometry_type_unassigned" => {
             assert_snapshot!(err, @"num_enum conversion error: No discriminant in enum `GeometryType` matches the value `7`");
         }
@@ -692,8 +696,14 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/morton_bits_above_16" => {
             assert_snapshot!(err, @"Morton stream uses 17 bits, but at most 16 bits are supported");
         }
+        "0x02/multiline_part_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
+        }
         "0x02/multipoint_point_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
+        }
+        "0x02/multipolygon_ring_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
         }
         "0x02/nested_leaf_below_list_without_count" => {
             assert_snapshot!(err, @"nested node items.id has no implied count, so its leading stream must write one: encoding byte 0x08");
@@ -736,6 +746,7 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/plain_layout_vertices_not_predicted" => {
             assert_snapshot!(err, @"the vertex stream of a Points layout must be Predicted");
         }
+        "0x02/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
         "0x02/predicted_bit_data_ends_in_codeword" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
         }
@@ -831,6 +842,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/raw_u32_byte_length_not_4n" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 3");
+        }
+        "0x02/ring_lengths_unread" => {
+            assert_snapshot!(err, @"a length stream holds 2 lengths, but the geometry reads 1 of them");
         }
         "0x02/ring_vertex_count_past_end" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: a run ends past the last vertex");

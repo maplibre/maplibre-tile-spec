@@ -309,6 +309,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/fsst_symbol_lengths_exceed_table.mlt` | 229 | FSST symbols of 47 bytes in all in a symbol table of 46 bytes |
 | `0x02/fsst_too_many_symbols.mlt` | 702 | An FSST symbol table of 256 symbols |
 | `0x02/geometry_layout_unassigned.mlt` | 19 | Geometry layout `0xF`, unassigned in v2 |
+| `0x02/geometry_lengths_unread.mlt` | 41 | 2 geometry lengths for 1 `MultiLineString` |
 | `0x02/geometry_type_unassigned.mlt` | 36 | A feature of geometry type 7, unassigned in v2 |
 | `0x02/implicit_length_on_delta.mlt` | 23 | A `Delta` stream of physical technique `00`, without a `byte_length` |
 | `0x02/int_encoding_unassigned.mlt` | 23 | An integer stream of logical code 6, unassigned for integers |
@@ -342,7 +343,9 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/meshes_layout_with_other_uniform_type.mlt` | 43 | A uniform `Polygon` type on the `Meshes` layout |
 | `0x02/meshes_layout_with_types_stream.mlt` | 43 | A types stream on the `Meshes` layout |
 | `0x02/morton_bits_above_16.mlt` | 39 | A Morton vertex dictionary of 17 bits per coordinate |
+| `0x02/multiline_part_lengths_unread.mlt` | 40 | 3 part lengths for 1 `MultiLineString` of 2 lines |
 | `0x02/multipoint_point_count_overflow.mlt` | 31 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
+| `0x02/multipolygon_ring_lengths_unread.mlt` | 44 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
 | `0x02/nested_leaf_below_list_without_count.mlt` | 63 | A leaf below a list without `num_values` |
 | `0x02/nested_list_length_overflow.mlt` | 68 | A list of 4,294,967,295 elements and only 3 in the tile |
 | `0x02/nested_list_lengths_disagree.mlt` | 64 | List lengths that sum to 4 for 3 elements |
@@ -358,6 +361,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/nested_struct_without_fields.mlt` | 29 | A struct column of 0 fields |
 | `0x02/nested_too_deep.mlt` | 88 | A leaf 9 levels deep, below 8 single-field structs |
 | `0x02/plain_layout_vertices_not_predicted.mlt` | 18 | A Morton vertex stream in a `Points` layout |
+| `0x02/polygon_without_rings.mlt` | 23 | A `Polygon` of 0 rings |
 | `0x02/predicted_bit_data_ends_in_codeword.mlt` | 28 | Rice codewords for 3 vertices, cut inside the last codeword |
 | `0x02/predicted_bit_data_trailing_byte.mlt` | 30 | A whole `00` byte after the last codeword, at the end of the payload |
 | `0x02/predicted_byte_len_not_minimal.mlt` | 78 | Bit data of `byte_len` 40: 39 bytes of codewords and a `00` byte |
@@ -390,6 +394,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/presence_rle_overrun.mlt` | 3620 | A Boolean RLE run of 130 bytes in 250 presence bytes for 2,000 features |
 | `0x02/raw_float_physical_varint.mlt` | 34 | A raw `f64` stream of physical technique `VarInt` |
 | `0x02/raw_u32_byte_length_not_4n.mlt` | 29 | A raw `u32` stream of 3 bytes |
+| `0x02/ring_lengths_unread.mlt` | 33 | 2 ring lengths for 1 `Polygon` of 1 ring |
 | `0x02/ring_vertex_count_past_end.mlt` | 38 | Rings of 3 and 4 vertices in a tile of 6 vertices |
 | `0x02/rle_odd_varint_count.mlt` | 68 | An RLE stream of 3 varints, an odd count for (run, value) pairs |
 | `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
