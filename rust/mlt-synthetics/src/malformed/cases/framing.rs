@@ -139,6 +139,12 @@ pub fn cases() -> Vec<Case> {
         )
         .set_byte("layer[0]/column_schema[1]/type", 0x20),
         Case::new(
+            "0x01/column_type_31",
+            "0x01/prop_i32",
+            "A column of type code 31, unassigned in v1 and a map column in other decoders",
+        )
+        .set_byte("layer[0]/column_schema[1]/type", 0x1f),
+        Case::new(
             "0x01/column_name_invalid_utf8",
             "0x01/prop_i32",
             "A column name with a `0xFF` byte",
@@ -468,5 +474,29 @@ pub fn cases() -> Vec<Case> {
         .set_encoding("layer[0]/column[0]/data", 0x88)
         .set_bytes("layer[0]/column[0]/data/byte_length", &[0x02, 0x02])
         .set_bytes("layer[0]/column[0]/data/data", &[0x2a, 0x2b]),
+        Case::new(
+            "0x01/float_stream_fastpfor",
+            "0x01/prop_f32",
+            "An `f32` stream of physical technique `FastPFOR`",
+        )
+        .set_encoding("layer[0]/column[1]/data", 0x01),
+        Case::new(
+            "0x01/bool_stream_delta_rle",
+            "0x01/prop_bool",
+            "A `bool` stream of logical technique `DeltaRle`",
+        )
+        .set_encoding("layer[0]/column[1]/data", 0x2c),
+        Case::new(
+            "0x01/geometry_stream_count_overflow",
+            "0x01/point",
+            "A geometry column of 4,294,967,295 streams",
+        )
+        .set_varint("layer[0]/column[0]/stream_count", 0xffff_ffff),
+        Case::new(
+            "0x02/column_count_overflow",
+            "0x02/point",
+            "A column count of 4,294,967,295 and no columns",
+        )
+        .set_varint("layer[0]/column_count", 0xffff_ffff),
     ]
 }

@@ -26,6 +26,7 @@ const NOT_SUPPORTED_YET = new Set([
     "byte_blob_explicit_count.mlt",
     "byte_blob_physical_not_01.mlt",
     "bytes_family_code_unassigned.mlt",
+    "column_count_overflow.mlt",
     "column_name_invalid_utf8.mlt",
     "column_name_length_past_end.mlt",
     "data_count_mismatch_present.mlt",

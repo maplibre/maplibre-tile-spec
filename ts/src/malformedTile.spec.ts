@@ -7,6 +7,7 @@ const MALFORMED_DIR = path.resolve(import.meta.dirname, "../../test/malformed/0x
 
 const KNOWN_ACCEPTED = new Set([
     "bool_bitmap_short.mlt",
+    "bool_stream_delta_rle.mlt",
     "bool_stream_varint.mlt",
     "boolean_rle_ends_early.mlt",
     "boolean_rle_overrun.mlt",
@@ -18,6 +19,7 @@ const KNOWN_ACCEPTED = new Set([
     "duplicate_property_name.mlt",
     "extent_zero.mlt",
     "float_stream_delta.mlt",
+    "float_stream_fastpfor.mlt",
     "float_stream_varint.mlt",
     "frame_size_varint_overlong.mlt",
     "frame_size_zero.mlt",
@@ -80,6 +82,7 @@ const KNOWN_ACCEPTED = new Set([
 
 const KNOWN_CRASHES = new Set([
     "column_count_overflow.mlt",
+    "geometry_stream_count_overflow.mlt",
     "multipolygon_polygon_count_overflow.mlt",
     "vertex_stream_odd_word_count.mlt",
 ]);
