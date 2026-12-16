@@ -489,7 +489,7 @@ fn parse_stream_internal<'a>(
 
 /// Parse and check one v1 stream, handing back the decoded bytes it needs reserved.
 #[cfg(feature = "decoding")]
-fn parse_stream_unreserved(
+pub(crate) fn parse_stream_unreserved(
     input: &[u8],
     hint: ValueKind,
     is_bool: bool,

@@ -71,7 +71,10 @@ pub enum RleMeta {
 
 impl RleMeta {
     /// The total expanded element count, common to both layouts.
-    #[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
+    #[cfg(any(
+        feature = "decoding",
+        all(feature = "simple-encoding", feature = "unstable-v2")
+    ))]
     #[must_use]
     pub(crate) fn num_rle_values(self) -> u32 {
         match self {

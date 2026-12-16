@@ -25,7 +25,7 @@ For valid tiles and their decoded JSON, use [`../synthetic/`](../synthetic/).
 3. Expect an error. Pin the exact error per file where your test framework allows it.
    A pinned error shows in review when a tile is rejected for a different reason than its defect.
 
-Several tiles give counts far larger than their bytes allow, for example a `LineString` of 30,000,000 vertices in a tile of 32 bytes.
+Several tiles give counts far larger than their bytes allow, for example a `LineString` of 2,000,000,000 vertices in a tile of 33 bytes.
 A decoder that allocates from such a count runs out of memory.
 Check each count against the bytes that remain before you allocate.
 
@@ -181,7 +181,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/layer_size_past_tile_end.mlt` | 23 | A layer `size` 1 byte past the end of the tile |
 | `0x01/layer_trailing_bytes.mlt` | 25 | A `00` byte after the last column, inside the layer `size` |
 | `0x01/length_prefix_sum_wraps.mlt` | 45 | `LineString` lengths 4,294,967,295 and 7, with a `u32` running sum that wraps to 6 |
-| `0x01/linestring_vertex_count_overflow.mlt` | 32 | A `LineString` of 30,000,000 vertices in a tile of 1 vertex |
+| `0x01/linestring_vertex_count_overflow.mlt` | 33 | A `LineString` of 2,000,000,000 vertices in a tile of 1 vertex |
 | `0x01/linestring_without_parts_stream.mlt` | 28 | A `LineString` feature without a `Length/Parts` stream |
 | `0x01/logical_combination_invalid.mlt` | 40 | An integer stream of logical `Morton` + `None` |
 | `0x01/long_id_count_overflow.mlt` | 38 | A `LongId` stream of 4,294,967,295 ids in 1 varint of 5 bytes |
@@ -202,7 +202,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/no_geometry_column.mlt` | 11 | A layer of 0 columns, without a geometry column |
 | `0x01/parts_stream_too_short.mlt` | 40 | 2 `LineString` features with 1 `Length/Parts` value |
 | `0x01/physical_code_11.mlt` | 24 | A vertex stream of physical technique `0b11`, unassigned in v1 |
-| `0x01/point_feature_count_overflow.mlt` | 33 | An RLE geometry-type run of 60,000,000 `Point` features in a tile of 1 vertex |
+| `0x01/point_feature_count_overflow.mlt` | 35 | An RLE geometry-type run of 2,000,000,000 `Point` features in a tile of 1 vertex |
 | `0x01/point_vertex_offset_unreferenced.mlt` | 67 | 16 `Point` features with 17 vertex offsets |
 | `0x01/point_vertex_unreferenced.mlt` | 26 | 1 `Point` feature with 2 vertices |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
