@@ -489,6 +489,21 @@ fn generate_strings(w: &mut SynthWriter) {
         DecodesAs::Tile(&base),
     );
 
+    // FSST strings without dictionary offsets: one compressed value per present feature
+    let tile = edited(
+        w,
+        "0x01/props_str_fsst",
+        &Edits::default()
+            .set_varint("layer[0]/column[1]/stream_count", 5)
+            .delete("layer[0]/column[1]/stream[4]"),
+    );
+    w.write_tile(
+        V1,
+        "props_str_fsst_no_offsets",
+        &tile,
+        DecodesAs::Fixture("0x01/props_str_fsst"),
+    );
+
     let tile = edited(
         w,
         "0x01/props_shared_dict",
