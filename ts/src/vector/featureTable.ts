@@ -13,6 +13,19 @@ export interface Feature {
     properties: { [key: string]: unknown };
 }
 
+/**
+ * Returns a value with every bigint in it turned into a number, however deeply it is nested in maps and lists.
+ * Values beyond the safe integer range lose precision.
+ */
+function toNumbers(value: unknown): unknown {
+    if (typeof value === "bigint") return Number(value);
+    if (Array.isArray(value)) return value.map(toNumbers);
+    if (value !== null && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toNumbers(entry)]));
+    }
+    return value;
+}
+
 export default class FeatureTable {
     private propertyVectorsMap?: Map<string, Vector>;
     private geometries?: CoordinatesArray[];
@@ -23,6 +36,8 @@ export default class FeatureTable {
         private readonly _idVector?: IdVector,
         private readonly _propertyVectors?: Vector[],
         private readonly _extent = 4096,
+        /** Whether features give 64-bit integer property values, nested ones included, as numbers rather than bigints. */
+        private readonly _integersAsNumbers = false,
     ) {
         if (_name.length === 0) {
             throw new Error("Missing layer name");
@@ -100,7 +115,7 @@ export default class FeatureTable {
             if (!propertyColumn) continue;
             const propertyValue = propertyColumn.getValue(index);
             if (propertyValue !== null) {
-                properties[propertyColumn.name] = propertyValue;
+                properties[propertyColumn.name] = this._integersAsNumbers ? toNumbers(propertyValue) : propertyValue;
             }
         }
         return properties;
