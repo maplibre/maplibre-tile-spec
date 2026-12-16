@@ -8,6 +8,7 @@ test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected
 
 const REJECTED_WHEN_BUILT: &[&str] = &[
     "0x01/polygon_without_rings",
+    "0x02/polygon_without_rings",
     "0x02/types_stream_type_outside_layout",
 ];
 
@@ -745,9 +746,7 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/plain_layout_vertices_not_predicted" => {
             assert_snapshot!(err, @"the vertex stream of a Points layout must be Predicted");
         }
-        "0x02/polygon_without_rings" => {
-            assert_snapshot!(err, @"a length stream holds 1 lengths, but the geometry reads 0 of them");
-        }
+        "0x02/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
         "0x02/predicted_bit_data_ends_in_codeword" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
         }

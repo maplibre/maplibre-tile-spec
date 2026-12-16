@@ -149,7 +149,12 @@ pub fn cases() -> Vec<Case> {
             "0x02/poly",
             "A `Polygon` of 0 rings",
         )
-        .set_byte("layer[0]/geometry/part_lengths/data", 0x00),
+        .set_byte("layer[0]/geometry/part_lengths/data", 0x00)
+        .set_encoding("layer[0]/geometry/ring_lengths", 0x88)
+        .insert_after("layer[0]/geometry/ring_lengths/encoding", &[0x00])
+        .delete("layer[0]/geometry/ring_lengths/data")
+        .set_varint("layer[0]/geometry/vertices/num_values", 0)
+        .truncate("layer[0]/geometry/vertices/data", 8),
         Case::new(
             "0x02/geometry_lengths_unread",
             "0x02/multiline",

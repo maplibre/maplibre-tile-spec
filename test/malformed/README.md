@@ -361,7 +361,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/nested_struct_without_fields.mlt` | 29 | A struct column of 0 fields |
 | `0x02/nested_too_deep.mlt` | 88 | A leaf 9 levels deep, below 8 single-field structs |
 | `0x02/plain_layout_vertices_not_predicted.mlt` | 18 | A Morton vertex stream in a `Points` layout |
-| `0x02/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
+| `0x02/polygon_without_rings.mlt` | 23 | A `Polygon` of 0 rings |
 | `0x02/predicted_bit_data_ends_in_codeword.mlt` | 28 | Rice codewords for 3 vertices, cut inside the last codeword |
 | `0x02/predicted_bit_data_trailing_byte.mlt` | 30 | A whole `00` byte after the last codeword, at the end of the payload |
 | `0x02/predicted_byte_len_not_minimal.mlt` | 78 | Bit data of `byte_len` 40: 39 bytes of codewords and a `00` byte |
