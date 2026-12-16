@@ -9,8 +9,7 @@ import {
 } from "../../../test/synthetic/synthetic-test-utils/index.ts";
 import FeatureTable from "../vector/featureTable.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
-import { createConstGeometryVector } from "../vector/geometry/constGeometryVector.ts";
-import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import { createFlatGeometryVector } from "../vector/geometry/flatGeometryVector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
 import { encodeLayer02 } from "./layerEncoder.ts";
@@ -18,7 +17,77 @@ import { decodePredictedHeader02 } from "./predictedDecoder.ts";
 import { decodeStream02, StreamFamily02 } from "./streamDecoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
-const SUPPORTED = new Set(["extent_nibble_15", "mix_2_pt_pt", "point", "points_run_aligned"]);
+const SUPPORTED = new Set([
+    "coordinates_outside_extent",
+    "empty_line_alone",
+    "empty_line_alone_run_aligned",
+    "empty_line_mid_line",
+    "empty_line_own_after",
+    "empty_line_own_around",
+    "empty_line_own_before",
+    "empty_mline_alone",
+    "empty_mline_alone_run_aligned",
+    "empty_mline_gap_alone",
+    "empty_mline_own_after",
+    "empty_mline_own_around",
+    "empty_mline_own_before",
+    "empty_mpoly_own_after",
+    "empty_mpoly_own_before",
+    "empty_mpt_alone",
+    "empty_mpt_alone_run_aligned",
+    "empty_mpt_own_after",
+    "empty_mpt_own_around",
+    "empty_mpt_own_before",
+    "empty_poly_alone",
+    "empty_poly_alone_run_aligned",
+    "empty_poly_gap_alone",
+    "empty_poly_mid_poly",
+    "empty_poly_own_after",
+    "empty_poly_own_around",
+    "empty_poly_own_before",
+    "extent_131072",
+    "extent_32768",
+    "extent_4096",
+    "extent_512",
+    "extent_buf_131072",
+    "extent_buf_32768",
+    "extent_buf_4096",
+    "extent_buf_512",
+    "extent_nibble_15",
+    "line",
+    "line_diagonal_predicted",
+    "line_jump_x_predicted",
+    "line_morton_curve_no_morton",
+    "line_wandering_predicted",
+    "line_zero_length",
+    "mix_2_line_line",
+    "mix_2_mline_mline",
+    "mix_2_mpt_mpt",
+    "mix_2_poly_poly",
+    "mix_2_poly_polyh",
+    "mix_2_polyh_polyh",
+    "mix_2_pt_pt",
+    "mix_3_poly_polyh_poly",
+    "multiline",
+    "multipoint",
+    "point",
+    "points_run_aligned",
+    "poly",
+    "poly_collinear",
+    "poly_collinear_fpf",
+    "poly_fpf",
+    "poly_hole",
+    "poly_hole_fpf",
+    "poly_hole_touching",
+    "poly_hole_touching_fpf",
+    "poly_morton_ring_no_morton",
+    "poly_self_intersect",
+    "poly_self_intersect_fpf",
+    "poly_shared_wall_predicted",
+    "vertex_delta_wraps",
+]);
+
+const ROUND_TRIPS = ["extent_nibble_15", "mix_2_pt_pt", "point", "points_run_aligned"];
 
 const UNSUPPORTED = [
     "0x01",
@@ -47,7 +116,7 @@ describe("MLT v2 decoder - synthetic tests", () => {
 });
 
 describe("MLT v2 encoder - synthetic round trips", () => {
-    it.each([...SUPPORTED])("writes the layers of %s back byte for byte", (name) => {
+    it.each(ROUND_TRIPS)("writes the layers of %s back byte for byte", (name) => {
         const bodies = v2LayerBodies(readSynthetic(`${name}.mlt`));
         expect(bodies.map(reencode)).toEqual(bodies);
     });
@@ -71,15 +140,6 @@ async function decodeV2(mltFilePath: string) {
 }
 
 function toFeatureTable({ header, geometry }: Layer02): FeatureTable {
-    if (header.uniformGeometryType !== GEOMETRY_TYPE.POINT) {
-        throw new Error("Only v2 layers of uniform Point features map to a FeatureTable so far");
-    }
-    const vector = createConstGeometryVector(
-        header.featureCount,
-        GEOMETRY_TYPE.POINT,
-        {},
-        undefined,
-        geometry.vertices,
-    );
+    const vector = createFlatGeometryVector(Uint32Array.from(geometry.types), geometry, undefined, geometry.vertices);
     return new FeatureTable(header.name, vector, undefined, [], header.extent);
 }

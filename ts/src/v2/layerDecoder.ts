@@ -1,7 +1,8 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { decodeGeometry02, GeoLayout02, type Geometry02 } from "./geometryDecoder.ts";
+import { decodeGeometry02, type Geometry02 } from "./geometryDecoder.ts";
+import { GeoLayout02 } from "./geometryLayout.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 
@@ -65,6 +66,9 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
     const geometry = decodeGeometry02(rest, offset, header);
     if (readVarint02(rest, offset, "column counts") !== 0) {
         throw new Error("v2 columns are not supported yet");
+    }
+    if (header.hasMValues) {
+        throw new Error("v2 m-values are not supported yet");
     }
     const trailing = rest.length - offset.get();
     if (trailing > 0) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { GeoLayout02 } from "./geometryDecoder.ts";
+import { GeoLayout02 } from "./geometryLayout.ts";
 import { encodeGeometry02 } from "./geometryEncoder.ts";
 import type { LayerHeader02 } from "./layerDecoder.ts";
 import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
