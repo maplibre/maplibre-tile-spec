@@ -69,6 +69,7 @@ const KNOWN_ACCEPTED = new Set([
     "tessellation_triangles_without_index.mlt",
     "triangle_count_overflow.mlt",
     "triangle_index_buffer_longer_than_triangles.mlt",
+    "triangle_lengths_sum_wraps.mlt",
     "two_geometry_columns.mlt",
     "two_id_columns.mlt",
     "unreferenced_vertices.mlt",
