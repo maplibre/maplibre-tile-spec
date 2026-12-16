@@ -1,4 +1,4 @@
-import type { Geometry, GeometryVector } from "./geometry/geometryVector.ts";
+import type { CoordinatesArray, Geometry, GeometryVector } from "./geometry/geometryVector.ts";
 import type Vector from "./vector.ts";
 import type { IdVector } from "./idVector.ts";
 import { Int32FlatVector } from "./flat/int32FlatVector.ts";
@@ -15,6 +15,7 @@ export interface Feature {
 
 export default class FeatureTable {
     private propertyVectorsMap?: Map<string, Vector>;
+    private geometries?: CoordinatesArray[];
 
     constructor(
         private readonly _name: string,
@@ -64,35 +65,45 @@ export default class FeatureTable {
      * Returns all features as an array
      */
     getFeatures(): Feature[] {
-        const features: Feature[] = [];
-        const geometries = this.geometryVector.getGeometries();
+        return Array.from({ length: this.numFeatures }, (_, index) => this.getFeature(index));
+    }
 
-        for (let i = 0; i < this.numFeatures; i++) {
-            let id: number | bigint | undefined;
-            if (this.idVector) {
-                const idValue = this.idVector.getValue(i);
-                if (idValue !== null) {
-                    id = this.containsMaxSafeIntegerValues(this.idVector) ? Number(idValue) : idValue;
-                }
-            }
-            const geometry = {
-                coordinates: geometries[i],
-                type: this.geometryVector.geometryType(i),
-            };
-
-            const properties: { [key: string]: unknown } = {};
-            for (const propertyColumn of this.propertyVectors) {
-                if (!propertyColumn) continue;
-                const columnName = propertyColumn.name;
-                const propertyValue = propertyColumn.getValue(i);
-                if (propertyValue !== null) {
-                    properties[columnName] = propertyValue;
-                }
-            }
-
-            features.push({ id, geometry, properties });
+    /**
+     * Returns the feature at `index`, building only its id and properties. The geometries of the layer are decoded
+     * together the first time any feature is asked for and kept, since they cost little next to the properties. Reading
+     * a few features of a large layer this way skips building an object for every other one.
+     *
+     * @throws RangeError when the layer has no feature at `index`
+     */
+    getFeature(index: number): Feature {
+        if (!Number.isInteger(index) || index < 0 || index >= this.numFeatures) {
+            throw new RangeError(`Feature index ${index} is out of range for ${this.numFeatures} features`);
         }
-        return features;
+        this.geometries ??= this.geometryVector.getGeometries();
+
+        return {
+            id: this.getId(index),
+            geometry: { coordinates: this.geometries[index], type: this.geometryVector.geometryType(index) },
+            properties: this.getProperties(index),
+        };
+    }
+
+    private getId(index: number): number | bigint | undefined {
+        const idValue = this.idVector?.getValue(index);
+        if (idValue === null || idValue === undefined) return undefined;
+        return this.containsMaxSafeIntegerValues(this.idVector) ? Number(idValue) : idValue;
+    }
+
+    private getProperties(index: number): Feature["properties"] {
+        const properties: Feature["properties"] = {};
+        for (const propertyColumn of this.propertyVectors) {
+            if (!propertyColumn) continue;
+            const propertyValue = propertyColumn.getValue(index);
+            if (propertyValue !== null) {
+                properties[propertyColumn.name] = propertyValue;
+            }
+        }
+        return properties;
     }
 
     private containsMaxSafeIntegerValues(idVector: IdVector) {
