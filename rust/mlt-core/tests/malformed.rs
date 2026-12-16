@@ -1033,6 +1033,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/shared_presence_rle_cut_by_layer_end" => {
             assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
         }
+        "0x02/shared_presence_rle_feature_count_overflow" => {
+            assert_snapshot!(err, @"2147483647 byte-RLE presence bits need more than the 278 bytes left");
+        }
         "0x02/shared_presence_rle_literal_cut_by_layer_end" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
