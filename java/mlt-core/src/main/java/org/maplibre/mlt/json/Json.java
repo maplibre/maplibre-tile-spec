@@ -6,6 +6,7 @@ import com.google.gson.Strictness;
 import com.google.gson.reflect.TypeToken;
 import java.lang.reflect.Type;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -230,10 +231,15 @@ public final class Json {
     return map;
   }
 
-  /** Recursively convert whole-number doubles to longs inside a coordinates structure. */
+  /**
+   * Recursively convert whole-number doubles to longs inside a coordinates structure. JTS writes an
+   * empty ring as {@code null}, which GeoJSON writes as an empty array.
+   */
   private static Object intifyCoordinates(Object obj) {
     if (obj instanceof Iterable<?> list) {
-      return StreamSupport.stream(list.spliterator(), false).map(Json::intifyCoordinates).toList();
+      return StreamSupport.stream(list.spliterator(), false)
+          .map(item -> item == null ? List.of() : intifyCoordinates(item))
+          .toList();
     }
 
     if (obj instanceof Double value
