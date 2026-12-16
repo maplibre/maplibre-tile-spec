@@ -58,7 +58,7 @@ exports[`malformed tiles > rejects id_count_mismatch_features.mlt 1`] = `[Error:
 
 exports[`malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: Missing layer name]`;
 
-exports[`malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
+exports[`malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'numGeometries')]`;
 
 exports[`malformed tiles > rejects layer_size_past_tile_end.mlt 1`] = `[Error: Block overruns tile: 24 > 23]`;
 
@@ -82,7 +82,7 @@ exports[`malformed tiles > rejects multipoint_without_geometries_stream.mlt 1`] 
 
 exports[`malformed tiles > rejects multipolygon_without_rings_stream.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 1]`;
 
-exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
+exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'numGeometries')]`;
 
 exports[`malformed tiles > rejects parts_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the part offsets decrease at entry 2]`;
 
