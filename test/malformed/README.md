@@ -154,7 +154,6 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/fsst_corpus_ends_on_escape.mlt` | 227 | An FSST corpus that ends on the escape byte `0xff` |
 | `0x01/fsst_dictionary_offsets_not_string.mlt` | 228 | An FSST dictionary with `Offset/Index` offsets |
 | `0x01/fsst_invalid_utf8.mlt` | 228 | An FSST string with a symbol of byte `0xff` |
-| `0x01/fsst_plain_lengths_varbinary.mlt` | 218 | Plain FSST strings with `Length/VarBinary` lengths |
 | `0x01/fsst_symbol_code_missing.mlt` | 228 | FSST symbol code 15 with a symbol table of 15 symbols |
 | `0x01/fsst_symbol_length_out_of_range.mlt` | 228 | An FSST symbol length of 9 bytes |
 | `0x01/fsst_symbol_lengths_exceed_table.mlt` | 228 | FSST symbols of 29 bytes in all in a symbol table of 27 bytes |
@@ -242,6 +241,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/string_dictionary_lengths_varbinary.mlt` | 88 | A dictionary string column with a `Length/VarBinary` stream |
 | `0x01/string_dictionary_without_offsets.mlt` | 80 | A dictionary string column without an `Offset/String` stream |
 | `0x01/string_fsst_without_dictionary.mlt` | 92 | An FSST string column with a symbol table and no corpus, lengths or offsets |
+| `0x01/string_fsst_without_offsets.mlt` | 218 | An FSST string column of 4 streams, without `Offset/String` |
 | `0x01/string_invalid_utf8.mlt` | 234 | A plain string with a `0xff` byte |
 | `0x01/string_lengths_exceed_data.mlt` | 234 | 6 strings of 265 bytes in all in 169 bytes of string data |
 | `0x01/string_lengths_fewer_than_present.mlt` | 52 | 1 string length for 2 present bits |

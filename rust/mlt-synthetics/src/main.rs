@@ -2879,8 +2879,8 @@ fn generate_props_str(w: &mut SynthWriter) {
         .write_per_version(w, "props_str", "props_str_plain");
     // FSST variants - same split.
     // v1 has no FSST layout without offsets, so these six distinct values take the 5-stream
-    // layout with identity offsets [0, 1, ..., 5]. Keep the offsets: Java, TypeScript and C++
-    // reject the 4-stream layout.
+    // layout with identity offsets [0, 1, ..., 5]. Keep the offsets: decoders reject the
+    // 4-stream layout (`0x01/string_fsst_without_offsets`).
     six_points()
         .add_prop_str_fsst(E::varint(), E::varint(), P::str("val", str_vals))
         .write_per_version(w, "props_str_fsst_np", "props_str_fsst_np");

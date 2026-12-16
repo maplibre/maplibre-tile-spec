@@ -447,6 +447,8 @@ pub enum MltError {
     SharedDictRequiresStreams(usize),
     #[error("unsupported string stream count (expected between 2 and 5): {0}")]
     UnsupportedStringStreamCount(usize),
+    #[error("v1 FSST string column of 4 streams has no `Offset/String` stream")]
+    FsstStringWithoutOffsets,
     #[error("Structs are not allowed to be optional")]
     TriedToEncodeOptionalStruct,
     #[error(
