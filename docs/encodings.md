@@ -15,10 +15,6 @@ This page defines what the bytes after the header mean.
     Encodings marked <span class="experimental"></span> exist only in [MLT v2](specification/v2.md).
     Streams are referred to by their [MLT v2](specification/v2.md#string-columns) names throughout.
 
-## Counts {#counts}
-
-The runs of an [RLE](#rle) or [Delta-RLE](#delta-rle) stream MUST sum to its count, and a decoder MUST check that before it allocates the values.
-
 ## Integer Words
 
 Most of MLT is integers.
