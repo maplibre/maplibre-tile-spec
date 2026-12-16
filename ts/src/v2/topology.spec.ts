@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { TopologyLevel02 } from "./geometryLayout.ts";
-import { decodeTopology02 } from "./topology.ts";
+import { decodeTopology02, encodeTopology02 } from "./topology.ts";
 
 const { Geometries, Parts, Rings } = TopologyLevel02;
 
@@ -24,11 +24,15 @@ const MIXED_TOPOLOGY = {
     ringOffsets: Uint32Array.of(0, 1, 4, 8, 11, 15, 19),
 };
 
-describe("decodeTopology02", () => {
-    it("rebuilds the offsets of a point, a line, a polygon with a hole and a multipolygon of two polygons", () => {
-        expect(decodeTopology02(POINT_LINE_POLYGON_MULTIPOLYGON, MIXED_LENGTHS, 19)).toEqual(MIXED_TOPOLOGY);
+describe("decodeTopology02 and encodeTopology02", () => {
+    it("round trip a point, a line, a polygon with a hole and a multipolygon of two polygons", () => {
+        const topology = decodeTopology02(POINT_LINE_POLYGON_MULTIPOLYGON, MIXED_LENGTHS, 19);
+        expect(topology).toEqual(MIXED_TOPOLOGY);
+        expect(encodeTopology02(POINT_LINE_POLYGON_MULTIPOLYGON, topology)).toEqual(MIXED_LENGTHS);
     });
+});
 
+describe("decodeTopology02", () => {
     it("rejects part lengths that Point features do not read", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.POINT);
         expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(3) }, 1)).toThrow(
@@ -76,6 +80,51 @@ describe("decodeTopology02", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.POINT);
         expect(() => decodeTopology02(types, {}, 0)).toThrow(
             "1 features without length streams need 1 vertices, but the layer holds 0",
+        );
+    });
+});
+
+describe("encodeTopology02", () => {
+    it("rejects part offsets with more entries than the LineString features reach", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING);
+        expect(() => encodeTopology02(types, { partOffsets: Uint32Array.of(0, 1, 2) })).toThrow(
+            "The part offsets hold 3 entries, but the features reach 1 items, so they need 2",
+        );
+    });
+
+    it("rejects part offsets that do not start at 0", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING);
+        expect(() => encodeTopology02(types, { partOffsets: Uint32Array.of(1, 3) })).toThrow(
+            "The part offsets start at 1, not 0",
+        );
+    });
+
+    it("rejects part offsets that decrease", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.LINESTRING);
+        expect(() => encodeTopology02(types, { partOffsets: Uint32Array.of(0, 3, 2) })).toThrow(
+            "The part offsets decrease from 3 to 2",
+        );
+    });
+
+    it("rejects a polygon of 0 rings", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.POLYGON);
+        const topology = { partOffsets: Uint32Array.of(0, 0), ringOffsets: Uint32Array.of(0) };
+        expect(() => encodeTopology02(types, topology)).toThrow(
+            "Feature 0 has a polygon of 0 rings, which has no exterior",
+        );
+    });
+
+    it("rejects a LineString without part offsets", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING);
+        expect(() => encodeTopology02(types, { geometryOffsets: Uint32Array.of(0, 1) })).toThrow(
+            "Feature 0, a LINESTRING, needs part lengths the layout does not store",
+        );
+    });
+
+    it("rejects a Point feature of two parts, which stores no part length", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.POINT);
+        expect(() => encodeTopology02(types, { partOffsets: Uint32Array.of(0, 2) })).toThrow(
+            "Feature 0, a POINT, stores no part length, so it holds 1 item there, not 2",
         );
     });
 });

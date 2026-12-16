@@ -4,6 +4,7 @@ import { GeoLayout02 } from "./geometryLayout.ts";
 import { encodeGeometry02 } from "./geometryEncoder.ts";
 import type { LayerHeader02 } from "./layerDecoder.ts";
 import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
+import { Physical02 } from "./streamDecoder.ts";
 
 const TWO_POINTS_HEADER: LayerHeader02 = {
     name: "layer1",
@@ -14,19 +15,25 @@ const TWO_POINTS_HEADER: LayerHeader02 = {
     geometryLayout: GeoLayout02.Points,
 };
 
-const PREVIOUS_GUESSES = {
-    startGuess: StartGuess02.Previous,
-    lineGuess: LineGuess02.Previous,
-    copies: false,
-    lineReferences: false,
-    runAligned: false,
+const VARINT_LENGTHS_PREVIOUS_GUESSES = {
+    predicted: {
+        startGuess: StartGuess02.Previous,
+        lineGuess: LineGuess02.Previous,
+        copies: false,
+        lineReferences: false,
+        runAligned: false,
+    },
+    lengths: Physical02.VarInt,
 };
 
 describe("encodeGeometry02", () => {
     it("rejects fewer pairs than features", () => {
-        const geometry = { types: Uint8Array.of(GEOMETRY_TYPE.POINT), vertices: Int32Array.of(13, 42) };
-        expect(() => encodeGeometry02(geometry, TWO_POINTS_HEADER, PREVIOUS_GUESSES)).toThrow(
-            "The Points layout needs one (x, y) pair per feature, but 2 words are given for 2 features",
+        const geometry = {
+            types: Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.POINT),
+            vertices: Int32Array.of(13, 42),
+        };
+        expect(() => encodeGeometry02(geometry, TWO_POINTS_HEADER, VARINT_LENGTHS_PREVIOUS_GUESSES)).toThrow(
+            "The Points layout addresses 2 vertices, which take 4 words, not 2",
         );
     });
 
@@ -35,8 +42,48 @@ describe("encodeGeometry02", () => {
             types: Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.POINT),
             vertices: Int32Array.of(13, 42, 11, 52, 71, 72),
         };
-        expect(() => encodeGeometry02(geometry, TWO_POINTS_HEADER, PREVIOUS_GUESSES)).toThrow(
-            "The Points layout needs one (x, y) pair per feature, but 6 words are given for 2 features",
+        expect(() => encodeGeometry02(geometry, TWO_POINTS_HEADER, VARINT_LENGTHS_PREVIOUS_GUESSES)).toThrow(
+            "The Points layout addresses 2 vertices, which take 4 words, not 6",
+        );
+    });
+
+    it("rejects a feature of another type than the uniform one", () => {
+        const geometry = {
+            types: Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.LINESTRING),
+            vertices: Int32Array.of(13, 42, 11, 52),
+        };
+        expect(() => encodeGeometry02(geometry, TWO_POINTS_HEADER, VARINT_LENGTHS_PREVIOUS_GUESSES)).toThrow(
+            "Every one of the 2 features must have the uniform geometry type",
+        );
+    });
+
+    it("rejects geometry without the part offsets the Lines layout stores", () => {
+        const header = {
+            ...TWO_POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE.LINESTRING,
+            featureCount: 1,
+            geometryLayout: GeoLayout02.Lines,
+        };
+        const geometry = { types: Uint8Array.of(GEOMETRY_TYPE.LINESTRING), vertices: Int32Array.of(13, 42, 11, 52) };
+        expect(() => encodeGeometry02(geometry, header, VARINT_LENGTHS_PREVIOUS_GUESSES)).toThrow(
+            "The offset levels given are not the ones the Lines layout stores",
+        );
+    });
+
+    it("rejects empty part offsets by their entry count, before counting vertices", () => {
+        const header = {
+            ...TWO_POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE.LINESTRING,
+            featureCount: 1,
+            geometryLayout: GeoLayout02.Lines,
+        };
+        const geometry = {
+            types: Uint8Array.of(GEOMETRY_TYPE.LINESTRING),
+            partOffsets: new Uint32Array(0),
+            vertices: Int32Array.of(13, 42, 11, 52),
+        };
+        expect(() => encodeGeometry02(geometry, header, VARINT_LENGTHS_PREVIOUS_GUESSES)).toThrow(
+            "The part offsets hold 0 entries, but the features reach 1 items, so they need 2",
         );
     });
 });

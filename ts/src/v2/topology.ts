@@ -11,7 +11,7 @@ const MAX_UINT32 = 0xffffffff;
 const { Geometries, Parts, Rings } = TopologyLevel02;
 
 /** Every topology level, in the order a layout writes its length streams. */
-const LEVELS = [Geometries, Parts, Rings] as const;
+export const LEVELS = [Geometries, Parts, Rings] as const;
 
 const LEVEL_NAMES = {
     [Geometries]: "geometry",
@@ -94,6 +94,56 @@ export function decodeTopology02(types: Uint8Array, lengths: Lengths02, vertexCo
  */
 export function maxTopologyItems02(lengths: Lengths02, vertexCount: number): number {
     return LEVELS.reduce((sum, level) => sum + (lengths[level]?.length ?? 0), vertexCount);
+}
+
+/**
+ * The length streams `topology` stores, the inverse of {@link decodeTopology02}.
+ * It rejects offsets {@link decodeTopology02} could not have produced, since their lengths would not decode back to them.
+ */
+export function encodeTopology02(types: Uint8Array, topology: TopologyVector): Lengths02 {
+    const given = topologyLevels02(topology);
+    const hasRings = given[Rings] !== undefined;
+    const levels: Uint32Array[] = [];
+    const encoded: Lengths02 = {};
+    let itemCount = types.length;
+    for (const level of LEVELS) {
+        const offsets = given[level];
+        if (offsets === undefined) {
+            continue;
+        }
+        const name = LEVEL_NAMES[level];
+        if (offsets.length !== itemCount + 1) {
+            throw new Error(
+                `The ${name} offsets hold ${offsets.length} entries, but the features reach ${itemCount} items, so they need ${itemCount + 1}`,
+            );
+        }
+        if (offsets[0] !== 0) {
+            throw new Error(`The ${name} offsets start at ${offsets[0]}, not 0`);
+        }
+        const stored: number[] = [];
+        forEachItem(types, levels, (feature, item) => {
+            const type = types[feature];
+            const length = offsets[item + 1] - offsets[item];
+            if (length < 0) {
+                throw new Error(`The ${name} offsets decrease from ${offsets[item]} to ${offsets[item + 1]}`);
+            }
+            if (storesLength(type, level, hasRings)) {
+                if (length === 0 && level === Parts && hasRings && isPolygon(type)) {
+                    throw new Error(`Feature ${feature} has a polygon of 0 rings, which has no exterior`);
+                }
+                stored.push(length);
+            } else if (length !== 1) {
+                throw new Error(
+                    `Feature ${feature}, a ${GEOMETRY_TYPE[type]}, stores no ${name} length, so it holds 1 item there, not ${length}`,
+                );
+            }
+        });
+        levels.push(offsets);
+        encoded[level] = Uint32Array.from(stored);
+        itemCount = offsets[itemCount];
+    }
+    checkReached(types, encoded);
+    return encoded;
 }
 
 /**
@@ -208,8 +258,17 @@ function itemRange(levels: readonly Uint32Array[], feature: number): [number, nu
     return [first, end];
 }
 
-function presentLevels({ geometryOffsets, partOffsets, ringOffsets }: TopologyVector): Uint32Array[] {
-    return [geometryOffsets, partOffsets, ringOffsets].filter((level) => level !== undefined);
+/** The offset levels of `topology`, indexed by {@link TopologyLevel02}. */
+export function topologyLevels02({
+    geometryOffsets,
+    partOffsets,
+    ringOffsets,
+}: TopologyVector): (Uint32Array | undefined)[] {
+    return [geometryOffsets, partOffsets, ringOffsets];
+}
+
+function presentLevels(topology: TopologyVector): Uint32Array[] {
+    return topologyLevels02(topology).filter((level) => level !== undefined);
 }
 
 function isLine(type: number): boolean {

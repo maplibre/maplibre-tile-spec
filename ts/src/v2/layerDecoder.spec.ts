@@ -8,6 +8,7 @@ import { decodeLayer02, decodeLayerHeader02, type LayerHeader02, SHARED_ENCODED_
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
 import { encodeGeometry02 } from "./geometryEncoder.ts";
 import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
+import { Physical02 } from "./streamDecoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 const POINTS_HEADER: LayerHeader02 = {
@@ -152,7 +153,7 @@ describe("decodeLayer02", () => {
         const columnCountOne = Uint8Array.of(1);
         const body = concatenateBuffers(
             encodeLayerHeader02(POINTS_HEADER),
-            encodeGeometry02(geometry, POINTS_HEADER, predicted),
+            encodeGeometry02(geometry, POINTS_HEADER, { predicted, lengths: Physical02.VarInt }),
             columnCountOne,
         );
         expect(() => decodeLayer02(body)).toThrow("v2 columns are not supported yet");
