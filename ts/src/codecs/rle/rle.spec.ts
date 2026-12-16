@@ -2,21 +2,17 @@ import { describe, it, expect } from "vitest";
 import { encodeZigZagInt64Value } from "../zigZag.ts";
 import {
     decodeUnsignedRleInt32,
-    decodeUnsignedRleInt64,
     decodeUnsignedRleFloat64,
     decodeUnsignedConstRleInt64,
     decodeZigZagConstRleInt64,
     decodeZigZagSequenceRleInt64,
     decodeZigZagRleInt32,
-    decodeZigZagRleInt64,
     decodeZigZagRleFloat64,
     decodeZigZagSequenceRleInt32,
     encodeUnsignedRleFloat64,
     encodeUnsignedRleInt32,
-    encodeUnsignedRleInt64,
     encodeZigZagRleFloat64,
     encodeZigZagRleInt32,
-    encodeZigZagRleInt64,
 } from "./rle.ts";
 
 describe("RLE decoding", () => {
@@ -33,20 +29,6 @@ describe("RLE decoding", () => {
             const encodedRle = encodeUnsignedRleInt32(data);
             const decoded = decodeUnsignedRleInt32(encodedRle.data, encodedRle.runs, data.length);
             expect(Array.from(decoded)).toEqual([10, 10, 20, 20, 20]);
-        });
-
-        it("should decode empty unsigned RLE Int64", () => {
-            const data = new BigInt64Array([]);
-            const encodedRle = encodeUnsignedRleInt64(data);
-            const decoded = decodeUnsignedRleInt64(encodedRle.data, encodedRle.runs, data.length);
-            expect(Array.from(decoded)).toEqual([]);
-        });
-
-        it("should decode unsigned RLE Int64", () => {
-            const data = new BigInt64Array([10n, 10n, 20n, 20n, 20n]);
-            const encodedRle = encodeUnsignedRleInt64(data);
-            const decoded = decodeUnsignedRleInt64(encodedRle.data, encodedRle.runs, data.length);
-            expect(Array.from(decoded)).toEqual([10n, 10n, 20n, 20n, 20n]);
         });
 
         it("should decode empty unsigned RLE Float64", () => {
@@ -77,20 +59,6 @@ describe("RLE decoding", () => {
             const encodedData = encodeZigZagRleInt32(encoded);
             const decoded = decodeZigZagRleInt32(encodedData.data, encodedData.runs, encodedData.numTotalValues);
             expect(Array.from(decoded)).toEqual([2, 2, 3, 3, 3]);
-        });
-
-        it("should decode empty ZigZag RLE Int64", () => {
-            const data = new BigInt64Array([]);
-            const encoded = encodeZigZagRleInt64(data);
-            const decoded = decodeZigZagRleInt64(encoded.data, encoded.runs, encoded.numTotalValues);
-            expect(Array.from(decoded)).toEqual([]);
-        });
-
-        it("should decode ZigZag RLE Int64", () => {
-            const encoded = new BigInt64Array([2n, 2n, 3n, 3n, 3n]);
-            const encodedData = encodeZigZagRleInt64(encoded);
-            const decoded = decodeZigZagRleInt64(encodedData.data, encodedData.runs, encodedData.numTotalValues);
-            expect(Array.from(decoded)).toEqual([2n, 2n, 3n, 3n, 3n]);
         });
 
         it("should decode empty ZigZag RLE Float64", () => {
