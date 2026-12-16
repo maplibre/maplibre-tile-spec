@@ -4,7 +4,7 @@ import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
 import { LengthType } from "../metadata/tile/lengthType.ts";
 import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
 import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
-import { createStream } from "../decoding/decodingTestUtils.ts";
+import { createStream } from "./streamEncoder.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "./encodingUtils.ts";
 import { encodeChildCount, encodeFieldName, encodeTypeCode, scalarTypeCode } from "./embeddedTilesetMetadataEncoder.ts";

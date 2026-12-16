@@ -2,10 +2,10 @@ import { describe, it, expect } from "vitest";
 import IntWrapper from "./intWrapper.ts";
 import { decodeString, decodeSharedDictionary } from "./stringDecoder.ts";
 import { encodePlainStrings, encodeDictionaryStrings } from "../encoding/stringEncoder.ts";
+import { concatenateBuffers } from "../encoding/encodingUtils.ts";
+import { createStream } from "../encoding/streamEncoder.ts";
 import {
-    concatenateBuffers,
     createColumnMetadataForStruct,
-    createStream,
     encodeFsstStrings,
     encodeSharedDictionary,
     encodeStructField,

@@ -9,7 +9,7 @@ import { encodeMapPropertyColumn, type MapEncodingOptions, type MapValue } from 
 import { MapControlValue } from "../metadata/tile/mapControlValue.ts";
 import { MapMask } from "../metadata/tile/mapMask.ts";
 import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
-import { createStream } from "./decodingTestUtils.ts";
+import { createStream } from "../encoding/streamEncoder.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeInt32NoneColumn, encodeUint32Column } from "../encoding/propertyEncoder.ts";

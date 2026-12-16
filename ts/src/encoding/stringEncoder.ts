@@ -3,13 +3,10 @@ import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
 import { LengthType } from "../metadata/tile/lengthType.ts";
 import { OffsetType } from "../metadata/tile/offsetType.ts";
 import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
-import { LogicalLevelTechnique } from "../metadata/tile/logicalLevelTechnique.ts";
-import IntWrapper from "../decoding/intWrapper.ts";
 import { encodeUtf8Strings, concatenateBuffers } from "./encodingUtils.ts";
 import { encodePresentStream } from "./propertyEncoder.ts";
-import type { StreamMetadata } from "../metadata/tile/streamMetadataDecoder.ts";
-import type { LogicalStreamType } from "../metadata/tile/logicalStreamType.ts";
-import { encodeVarintInt32Value, encodeVarintInt32 } from "../codecs/varint.ts";
+import { createStream } from "./streamEncoder.ts";
+import { encodeVarintInt32 } from "../codecs/varint.ts";
 
 /**
  * Encodes plain strings into a complete stream with PRESENT (if needed), LENGTH, and DATA streams.
@@ -103,87 +100,4 @@ export function encodeDictionaryStrings(strings: (string | null)[]): Uint8Array 
     );
 
     return concatenateBuffers(...streams);
-}
-
-function createStream(
-    physicalType: PhysicalStreamType,
-    data: Uint8Array,
-    options: {
-        logical?: LogicalStreamType;
-        technique?: PhysicalLevelTechnique;
-        count?: number;
-    } = {},
-): Uint8Array {
-    const count = options.count ?? 0;
-    return buildEncodedStream(
-        {
-            physicalStreamType: physicalType,
-            logicalStreamType: options.logical ?? {},
-            logicalLevelTechnique1: LogicalLevelTechnique.NONE,
-            logicalLevelTechnique2: LogicalLevelTechnique.NONE,
-            physicalLevelTechnique: options.technique ?? PhysicalLevelTechnique.NONE,
-            numValues: count,
-            byteLength: data.length,
-            decompressedCount: count,
-        },
-        data,
-    );
-}
-
-function buildEncodedStream(streamMetadata: StreamMetadata, encodedData: Uint8Array): Uint8Array {
-    const updatedMetadata = {
-        ...streamMetadata,
-        byteLength: encodedData.length,
-    };
-
-    const metadataBuffer = encodeStreamMetadata(updatedMetadata);
-    const result = new Uint8Array(metadataBuffer.length + encodedData.length);
-    result.set(metadataBuffer, 0);
-    result.set(encodedData, metadataBuffer.length);
-
-    return result;
-}
-
-function encodeStreamMetadata(metadata: StreamMetadata): Uint8Array {
-    const buffer = new Uint8Array(100);
-    let writeOffset = 0;
-
-    // Byte 1: Stream type
-    const physicalTypeIndex = Object.values(PhysicalStreamType).indexOf(metadata.physicalStreamType);
-    const lowerNibble = getLogicalSubtypeValue(metadata);
-    buffer[writeOffset++] = (physicalTypeIndex << 4) | lowerNibble;
-
-    // Byte 2: Encoding techniques
-    const llt1Index = Object.values(LogicalLevelTechnique).indexOf(metadata.logicalLevelTechnique1);
-    const llt2Index = Object.values(LogicalLevelTechnique).indexOf(metadata.logicalLevelTechnique2);
-    const pltIndex = Object.values(PhysicalLevelTechnique).indexOf(metadata.physicalLevelTechnique);
-    buffer[writeOffset++] = (llt1Index << 5) | (llt2Index << 2) | pltIndex;
-
-    // Variable-length fields
-    const offset = new IntWrapper(writeOffset);
-    encodeVarintInt32Value(metadata.numValues, buffer, offset);
-    encodeVarintInt32Value(metadata.byteLength, buffer, offset);
-
-    return buffer.slice(0, offset.get());
-}
-
-function getLogicalSubtypeValue(metadata: StreamMetadata): number {
-    const { physicalStreamType, logicalStreamType } = metadata;
-
-    switch (physicalStreamType) {
-        case PhysicalStreamType.DATA:
-            return logicalStreamType.dictionaryType !== undefined
-                ? Object.values(DictionaryType).indexOf(logicalStreamType.dictionaryType)
-                : 0;
-        case PhysicalStreamType.OFFSET:
-            return logicalStreamType.offsetType !== undefined
-                ? Object.values(OffsetType).indexOf(logicalStreamType.offsetType)
-                : 0;
-        case PhysicalStreamType.LENGTH:
-            return logicalStreamType.lengthType !== undefined
-                ? Object.values(LengthType).indexOf(logicalStreamType.lengthType)
-                : 0;
-        default:
-            return 0;
-    }
 }

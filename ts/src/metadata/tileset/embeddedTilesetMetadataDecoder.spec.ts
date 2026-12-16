@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeField, decodeEmbeddedTileSetMetadata } from "./embeddedTilesetMetadataDecoder.ts";
 import IntWrapper from "../../decoding/intWrapper.ts";
-import { concatenateBuffers } from "../../decoding/decodingTestUtils.ts";
+import { concatenateBuffers } from "../../encoding/encodingUtils.ts";
 import { ComplexType, LogicalScalarType, ScalarType } from "./tilesetMetadata.ts";
 import {
     encodeChildCount,
