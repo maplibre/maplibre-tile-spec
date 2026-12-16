@@ -338,7 +338,6 @@ public class GeometryDecoder {
 
   private static Coordinate[] getLineString(
       int[] vertexBuffer, int startIndex, int numVertices, boolean closeLineString) {
-    // An empty ring stays empty: it has no first vertex to close it with
     final var closed = closeLineString && numVertices > 0;
     var vertices = new Coordinate[closed ? numVertices + 1 : numVertices];
     for (var i = 0; i < numVertices * 2; i += 2) {
