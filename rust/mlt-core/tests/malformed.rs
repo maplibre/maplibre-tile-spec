@@ -27,6 +27,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/bool_bitmap_short" => {
             assert_snapshot!(err, @"decodable stream size expected 1, got 0");
         }
+        "0x01/bool_stream_delta_rle" => {
+            assert_snapshot!(err, @"logical encoding DeltaRle is not one a Bool stream has");
+        }
         "0x01/bool_stream_varint" => {
             assert_snapshot!(err, @"not implemented: unsupported bool stream encoding");
         }
@@ -50,6 +53,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/column_name_length_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 127 bytes)");
+        }
+        "0x01/column_type_31" => {
+            assert_snapshot!(err, @"error parsing column type: code=31");
         }
         "0x01/column_type_int8" => {
             assert_snapshot!(err, @"error parsing column type: code=13");
@@ -130,6 +136,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/float_stream_delta" => {
             assert_snapshot!(err, @"logical encoding Delta is not one a Float stream has");
         }
+        "0x01/float_stream_fastpfor" => {
+            assert_snapshot!(err, @"unsupported physical encoding: FastPFOR floats");
+        }
         "0x01/float_stream_varint" => {
             assert_snapshot!(err, @"unsupported physical encoding: varint floats");
         }
@@ -172,6 +181,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/geometry_lengths_unread" => {
             assert_snapshot!(err, @"a length stream holds 2 lengths, but the geometry reads 1 of them");
+        }
+        "0x01/geometry_stream_count_overflow" => {
+            assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 11 remain");
         }
         "0x01/geometry_stream_count_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
@@ -527,6 +539,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/bytes_family_code_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x24");
+        }
+        "0x02/column_count_overflow" => {
+            assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 0 remain");
         }
         "0x02/column_name_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");

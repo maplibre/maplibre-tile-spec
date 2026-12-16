@@ -109,6 +109,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | File | Bytes | Defect |
 |------|-------|--------|
 | `0x01/bool_bitmap_short.mlt` | 39 | A plain `bool` bitmap of 1 value in 0 bytes |
+| `0x01/bool_stream_delta_rle.mlt` | 41 | A `bool` stream of logical technique `DeltaRle` |
 | `0x01/bool_stream_varint.mlt` | 40 | A `bool` stream of physical technique `VarInt` |
 | `0x01/boolean_rle_ends_early.mlt` | 41 | A `bool` stream of 9 values with byte RLE that expands to 1 byte |
 | `0x01/boolean_rle_overrun.mlt` | 40 | A present stream of 1 bit with a byte-RLE run of 3 bytes |
@@ -117,6 +118,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/column_count_overflow.mlt` | 15 | A column count of 4,294,967,295 and no columns |
 | `0x01/column_name_invalid_utf8.mlt` | 40 | A column name with a `0xFF` byte |
 | `0x01/column_name_length_past_end.mlt` | 40 | A column name of 127 bytes in a 39-byte layer |
+| `0x01/column_type_31.mlt` | 40 | A column of type code 31, unassigned in v1 and a map column in other decoders |
 | `0x01/column_type_int8.mlt` | 40 | A column of type code 13, unassigned in v1 and nullable `Int8` in other decoders |
 | `0x01/column_type_out_of_range.mlt` | 40 | A column of type code 32, unassigned in v1 |
 | `0x01/column_type_unassigned.mlt` | 40 | A column of type code 5, unassigned in v1 |
@@ -144,6 +146,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/fastpfor_vbyte_unterminated.mlt` | 83 | A `FastPFOR` tail of 1 value in variable bytes without an end bit |
 | `0x01/fastpfor_zero_values_with_payload.mlt` | 75 | A `FastPFOR` stream of 0 values with a 4-byte payload |
 | `0x01/float_stream_delta.mlt` | 43 | An `f32` stream with `Delta` |
+| `0x01/float_stream_fastpfor.mlt` | 43 | An `f32` stream of physical technique `FastPFOR` |
 | `0x01/float_stream_varint.mlt` | 43 | An `f32` stream of physical technique `VarInt` with 4 raw float bytes |
 | `0x01/frame_size_varint_overlong.mlt` | 25 | A layer `size` of 23 written in 2 bytes, `97 00` |
 | `0x01/frame_size_varint_truncated.mlt` | 25 | A second frame `size` varint cut after `80` by the end of the tile |
@@ -159,6 +162,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/geometries_stream_too_short.mlt` | 82 | 2 `MultiPolygon` features with 1 `Length/Geometries` value |
 | `0x01/geometry_duplicate_stream.mlt` | 38 | A geometry column of 4 streams with the `Length/Parts` stream twice |
 | `0x01/geometry_lengths_unread.mlt` | 48 | 2 geometry lengths for 1 `MultiLineString` |
+| `0x01/geometry_stream_count_overflow.mlt` | 28 | A geometry column of 4,294,967,295 streams |
 | `0x01/geometry_stream_count_past_end.mlt` | 24 | A geometry column of 3 streams and only 2 in the tile |
 | `0x01/geometry_stream_data_none.mlt` | 33 | A geometry stream of type `Data(None)` |
 | `0x01/geometry_stream_string_offsets.mlt` | 33 | An `Offset/String` stream in a geometry column |
@@ -282,6 +286,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/byte_blob_physical_not_01.mlt` | 66 | A byte blob of physical technique `00`, without a `byte_length` |
 | `0x02/byte_length_past_end.mlt` | 19 | A vertex stream of 127 bytes with 5 bytes left in the layer |
 | `0x02/bytes_family_code_unassigned.mlt` | 67 | A byte blob of logical code 2, unassigned for byte blobs |
+| `0x02/column_count_overflow.mlt` | 23 | A column count of 4,294,967,295 and no columns |
 | `0x02/column_name_invalid_utf8.mlt` | 214 | A column name with a `0xFF` byte |
 | `0x02/column_name_length_past_end.mlt` | 215 | A column name of 16,383 bytes in a 213-byte layer |
 | `0x02/data_count_mismatch_present.mlt` | 40 | 3 values for 2 present bits in a shared-presence column |
