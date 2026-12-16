@@ -390,6 +390,32 @@ fn generate_geometry(w: &mut SynthWriter) {
         .geo(MultiLineString(vec![line1(), line2()]))
         .write(w, "multiline_meta_delta-rust");
 
+    // Part lengths with Delta and DeltaRle, which a decoder turns into offsets on a path of its own
+    geo_varint()
+        .no_rings(E::delta_varint())
+        .no_v2()
+        .geo(MultiLineString(vec![line1(), line2()]))
+        .write(w, "multiline_parts_delta-rust");
+    geo_varint()
+        .no_rings(E::delta_rle_varint())
+        .no_v2()
+        .geo(MultiLineString(vec![line1(), line2()]))
+        .write(w, "multiline_parts_delta_rle-rust");
+
+    // A vec2 vertex dictionary under lines and rings, not only points
+    geo_varint()
+        .vertex_buffer_type(VertexBufferType::Hilbert)
+        .vertex_offsets(E::varint())
+        .no_v2()
+        .geos([line1(), line2()])
+        .write(w, "line_hilbert_dictionary-rust");
+    geo_varint()
+        .vertex_buffer_type(VertexBufferType::Hilbert)
+        .vertex_offsets(E::varint())
+        .no_v2()
+        .geo(wkt!(POLYGON((0 0, 40 0, 40 40, 0 40, 0 0), (10 10, 10 20, 20 20, 10 10))))
+        .write(w, "poly_hilbert_dictionary-rust");
+
     // Split the Morton curve into two halves to form a MultiLineString with Morton encoding.
     let mline1 = LineString::new(mc[..half].to_vec());
     let mline2 = LineString::new(mc[half..].to_vec());
@@ -1504,6 +1530,7 @@ fn generate_properties(w: &mut SynthWriter) {
         .write(w, "props_mixed");
 
     generate_props_i32(w);
+    generate_props_i64_runs(w);
     generate_props_u32(w);
     generate_props_u64(w);
     generate_props_delta2(w);
@@ -2477,6 +2504,24 @@ fn generate_props_i32(w: &mut SynthWriter) {
         .no_v2()
         .add_prop(E::delta_rle_fastpfor(), opt_values())
         .write(w, "props_i32_delta_rle_fpf");
+}
+
+/// Signed 64-bit values in two runs: every other `i64` RLE synthetic is one run of one value.
+fn generate_props_i64_runs(w: &mut SynthWriter) {
+    let four_points = || geo_varint_with_rle().geos([P0, P1, P2, P3]).no_v2();
+    let values = [9_876_543_210, 9_876_543_210, -5_000_000_000, -5_000_000_000];
+    let encoders = [
+        (E::rle_varint(), "props_i64_runs_rle"),
+        (E::delta_rle_varint(), "props_i64_runs_delta_rle"),
+    ];
+    for (enc, name) in encoders {
+        four_points()
+            .add_prop(enc, P::i64("val", values.to_vec()))
+            .write(w, format!("{name}_np-rust"));
+        four_points()
+            .add_prop(enc, P::opt_i64("val", values.map(Some).to_vec()))
+            .write(w, format!("{name}-rust"));
+    }
 }
 
 fn generate_props_u32(w: &mut SynthWriter) {
