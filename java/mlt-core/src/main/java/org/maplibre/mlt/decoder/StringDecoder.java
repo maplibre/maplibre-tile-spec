@@ -217,8 +217,10 @@ public final class StringDecoder {
               dictionaryStream,
               decompressedLength);
       final var strings =
-          decodeDictionary(
-              presentStream, dictionaryLengthStream, utf8Values, offsetStream, presentCount);
+          (offsetStream == null)
+              ? decodePlain(presentStream, dictionaryLengthStream, utf8Values, presentCount)
+              : decodeDictionary(
+                  presentStream, dictionaryLengthStream, utf8Values, offsetStream, presentCount);
       return new StringDecodingResult(presentStream, strings);
     } else if (dictionaryStream != null && dictionaryLengthStream != null) {
       final var strings =
