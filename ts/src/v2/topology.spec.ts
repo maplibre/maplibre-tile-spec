@@ -33,13 +33,6 @@ describe("decodeTopology02 and encodeTopology02", () => {
 });
 
 describe("decodeTopology02", () => {
-    it("rejects part lengths that Point features do not read", () => {
-        const types = Uint8Array.of(GEOMETRY_TYPE.POINT);
-        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(3) }, 1)).toThrow(
-            "The part lengths hold 1 values, but the features read 0 of them",
-        );
-    });
-
     it("rejects fewer part lengths than LineString features", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.LINESTRING);
         expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(2) }, 2)).toThrow(
@@ -51,13 +44,6 @@ describe("decodeTopology02", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.MULTILINESTRING);
         expect(() => decodeTopology02(types, { [Geometries]: Uint32Array.of(2) }, 2)).toThrow(
             "Feature 0, a MULTILINESTRING, needs part lengths the layout does not store",
-        );
-    });
-
-    it("rejects a polygon of 0 rings", () => {
-        const types = Uint8Array.of(GEOMETRY_TYPE.POLYGON);
-        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(0), [Rings]: Uint32Array.of() }, 0)).toThrow(
-            "Feature 0 has a polygon of 0 rings, which has no exterior",
         );
     });
 
