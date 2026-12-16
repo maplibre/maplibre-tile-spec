@@ -415,6 +415,30 @@ fn generate_geometry(w: &mut SynthWriter) {
         .no_v2()
         .geo(wkt!(POLYGON((0 0, 40 0, 40 40, 0 40, 0 0), (10 10, 10 20, 20 20, 10 10))))
         .write(w, "poly_hilbert_dictionary-rust");
+    // An empty hole gets no closing vertex, whether the vertices are sequential or in a
+    // vec2 or Morton dictionary
+    let empty_hole = || {
+        Polygon::new(
+            wkt!(LINESTRING(0 0, 40 0, 40 40, 0 40, 0 0)),
+            vec![LineString::new(vec![])],
+        )
+    };
+    geo_varint()
+        .no_v2()
+        .geo(empty_hole())
+        .write(w, "poly_empty_hole-rust");
+    geo_varint()
+        .vertex_buffer_type(VertexBufferType::Hilbert)
+        .vertex_offsets(E::varint())
+        .no_v2()
+        .geo(empty_hole())
+        .write(w, "poly_empty_hole_hilbert_dictionary-rust");
+    geo_varint()
+        .vertex_buffer_type(VertexBufferType::Morton)
+        .vertex_offsets(E::delta_rle_varint())
+        .no_v2()
+        .geo(empty_hole())
+        .write(w, "poly_empty_hole_morton_dictionary-rust");
 
     // Split the Morton curve into two halves to form a MultiLineString with Morton encoding.
     let mline1 = LineString::new(mc[..half].to_vec());
