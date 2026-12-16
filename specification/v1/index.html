@@ -1299,7 +1299,8 @@ Any combination not listed below is invalid.</p>
 </tr>
 </tbody>
 </table>
-<p>RLE streams store all run lengths first, then all values, and carry <code>runs</code> and <code>num_rle_values</code> in the header.</p>
+<p>RLE streams store all run lengths first, then all values, and carry <code>runs</code> and <code>num_rle_values</code> in the header.
+The run lengths MUST sum to <code>num_rle_values</code>, and a decoder MUST check that before it allocates the values.</p>
 <p>The algorithms themselves are specified in <a href="../../encodings/">encoding definitions</a>.</p>
 <h2 id="property-columns">Property Columns<a class="headerlink" href="#property-columns" title="Link to this section">&para;</a></h2>
 <h3 id="id-column">ID Column<a class="headerlink" href="#id-column" title="Link to this section">&para;</a></h3>

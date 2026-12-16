@@ -166,7 +166,7 @@ The physical field (bits 1-0) says how the resulting integers are laid out in by
 | `01` | SIMD-FastPFOR, 256-value big-endian blocks |
 | `10` | VarInt |
 
-RLE streams store all run lengths first, then all values, and carry `runs` and `num_rle_values` in the header.
+RLE streams store all run lengths first, then all values, and carry `runs` and `num_rle_values` in the header. The run lengths MUST sum to `num_rle_values`, and a decoder MUST check that before it allocates the values.
 
 The algorithms themselves are specified in [encoding definitions](<https://maplibre.org/maplibre-tile-spec/encodings/index.md>).
 

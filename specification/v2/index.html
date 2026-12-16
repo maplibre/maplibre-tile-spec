@@ -4967,7 +4967,8 @@ Bit 7 MUST be <code>1</code> on the streams a <a href="#counts">nested node</a> 
 <p>A vertex stream counts vertices: one per <code>(x, y)</code> pair, <a href="#z-coordinates"><code>(x, y, z)</code></a> triple or Morton code.</p>
 <p>For an RLE stream the value count is the decoded element count.
 The number of <code>(run, value)</code> pairs is not stored.
-A decoder reads pairs until <code>byte_length</code> is exhausted.</p>
+A decoder reads pairs until <code>byte_length</code> is exhausted.
+The run lengths MUST sum to the value count, and a decoder MUST check that before it allocates the values.</p>
 <h4 id="byte-length">Byte Length<a class="headerlink" href="#byte-length" title="Link to this section">&para;</a></h4>
 <p><code>byte_length</code> is present unless the stream is a <a href="#bool-streams"><code>Bool</code> stream</a> or logical <code>None</code> over <a href="#physical-field">physical</a> <code>00</code>.
 A <code>Bool</code> stream's payload delimits itself, so it never writes one.
