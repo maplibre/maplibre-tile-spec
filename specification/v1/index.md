@@ -194,14 +194,15 @@ A string column declares how many streams follow, and the number of streams dete
 | ---: | --- | --- |
 | 2 | Plain | `Length/VarBinary`, `Data/None` |
 | 3 | Dictionary | `Length/Dictionary`, `Offset/String`, `Data/Single` |
-| 4 | FSST | `Length/Symbol`, `Data/FSST`, `Length/Dictionary`, `Data/Single` |
 | 5 | FSST dictionary | `Length/Symbol`, `Data/FSST`, `Length/Dictionary`, `Data/Single`, `Offset/String` |
 
 A nullable column's `Present` stream precedes these and is counted in `stream_count`.
 
-In the plain layout, the `Length` stream holds the byte length of each present value and the `Data` stream holds their UTF-8 bytes back to back. In a dictionary layout, the `Offset/String` stream holds one dictionary index per present value, and the `Length` and `Data` streams describe the distinct values. FSST layouts compress the value bytes with a symbol table; see [FSST](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#fsst>).
+In the plain layout, the `Length` stream holds the byte length of each present value and the `Data` stream holds their UTF-8 bytes back to back. In a dictionary layout, the `Offset/String` stream holds one dictionary index per present value, and the `Length` and `Data` streams describe the distinct values. The FSST dictionary layout compresses the dictionary's bytes with a symbol table; see [FSST](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#fsst>).
 
-The offset stream comes last in the 5-stream layout and before the data stream in the 3-stream layout. An encoder MAY also use the 5-stream layout for an undeduplicated FSST corpus, writing the identity `[0, 1, 2, ...]` as its offsets.
+The offset stream comes last in the 5-stream layout and before the data stream in the 3-stream layout. v1 has no FSST layout without offsets. To FSST-compress a column without deduplicating it, an encoder writes the 5-stream layout with the identity offsets `[0, 1, 2, ...]`. A string column of 4 streams is malformed, and a decoder MUST reject it.
+
+[View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x01%2Fprops_str_fsst.mlt&at=column%5B1%5D>) - six distinct values in the 5-stream layout, with identity offsets.
 
 `city` over four features, null on feature 3:
 
