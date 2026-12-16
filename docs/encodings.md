@@ -15,6 +15,18 @@ This page defines what the bytes after the header mean.
     Encodings marked <span class="experimental"></span> exist only in [MLT v2](specification/v2.md).
     Streams are referred to by their [MLT v2](specification/v2.md#string-columns) names throughout.
 
+## Counts {#counts}
+
+A decoder MUST reject a stream whose count its payload cannot hold, before it allocates anything for the values.
+
+| Encoding | Holds at most |
+|---|---|
+| [VarInt](#varint) | 1 value per byte |
+| [Bit packing](#bit-packing), [bitmap](#bitmap) | 8 values per byte |
+| [Predicted vertices](#predicted-vertices) without copies | 8 vertices per byte |
+| [FastPFOR](#fastpfor) | 1024 values per 32-bit word |
+| [Boolean RLE](#boolean-rle) | 520 values per byte |
+
 ## Integer Words
 
 Most of MLT is integers.

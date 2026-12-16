@@ -93,9 +93,11 @@ const KNOWN_ACCEPTED = new Set([
 ]);
 
 const KNOWN_CRASHES = new Set([
+    "boolean_rle_bit_count_overflow.mlt",
     "column_count_overflow.mlt",
     "geometry_stream_count_overflow.mlt",
     "multipolygon_polygon_count_overflow.mlt",
+    "varint_stream_value_count_overflow.mlt",
     "vertex_stream_odd_word_count.mlt",
 ]);
 

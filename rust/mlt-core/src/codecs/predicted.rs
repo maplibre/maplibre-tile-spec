@@ -124,7 +124,7 @@ const CLASSES: usize = 6;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const QUAD: u32 = 4;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-const COPIES: u8 = 0x08;
+pub(crate) const COPIES: u8 = 0x08;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const LINE_REFERENCES: u8 = 0x10;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]

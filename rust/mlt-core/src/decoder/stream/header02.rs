@@ -1133,6 +1133,7 @@ pub(crate) fn parse_stream<'a>(
     let words = num_words(num_values)?;
     let (input, encoding) = encoding.to_model(input, num_values)?;
     let (input, data) = take(input, byte_length)?;
+    encoding.check_count(num_values, data)?;
     if let LogicalEncoding::Int(IntLogical::Rle(_) | IntLogical::DeltaRle(_)) = encoding.logical {
         check_run_total(data, num_values)?;
     }
@@ -1651,7 +1652,7 @@ mod tests {
             LogicalEncoding::Int(_)
             | LogicalEncoding::Bool(_)
             | LogicalEncoding::Float(_)
-            | LogicalEncoding::Vertex(_) => vec![1_u8, 2, 3],
+            | LogicalEncoding::Vertex(_) => vec![1_u8; 32],
         };
         let mut buf = Vec::new();
         let byte_length = u32::try_from(payload.len()).unwrap();
@@ -1748,7 +1749,8 @@ mod tests {
     #[case::morton_codes(vertex(VertexLogical::MortonDelta(Morton::new(0, 0).unwrap()), PE::VarInt, 5), 5)]
     fn a_vertex_stream_count_on_the_wire(#[case] meta: StreamMeta, #[case] count: u8) {
         let mut buf = Vec::new();
-        write_stream_meta(&meta, &mut buf, 0, Count02::Explicit, Family::Vertex).unwrap();
+        write_stream_meta(&meta, &mut buf, 16, Count02::Explicit, Family::Vertex).unwrap();
+        buf.extend_from_slice(&[1; 16]);
         assert_eq!(buf[1], count);
 
         let (_, parsed) = parse_stream(&buf, VERTEX, Count02::Explicit, &mut parser()).unwrap();
@@ -1997,12 +1999,12 @@ mod tests {
 
     #[test]
     fn a_stream_written_against_no_implied_count_carries_its_own() {
-        let payload = [1_u8, 2, 3];
+        let payload = [1_u8, 2, 3, 4, 5];
         let meta = int(IntLogical::None, PE::VarInt, 5);
         let mut buf = Vec::new();
-        write_stream_meta(&meta, &mut buf, 3, Count02::Explicit, INT_FAMILY).unwrap();
+        write_stream_meta(&meta, &mut buf, 5, Count02::Explicit, INT_FAMILY).unwrap();
         buf.extend_from_slice(&payload);
-        assert_eq!(buf, [0b1000_1000, 5, 3, 1, 2, 3]);
+        assert_eq!(buf, [0b1000_1000, 5, 5, 1, 2, 3, 4, 5]);
 
         let (rest, parsed) = parse_stream(&buf, INT, Count02::Explicit, &mut parser()).unwrap();
         assert_eq!(rest, b"");

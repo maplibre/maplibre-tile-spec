@@ -44,6 +44,8 @@ exports[`malformed tiles > rejects fastpfor_unused_packed_words.mlt 1`] = `[Erro
 
 exports[`malformed tiles > rejects fastpfor_value_count_mismatch.mlt 1`] = `[Error: FastPFOR VByte: the tail holds 0 values, expected 1 (vbyteStart=21, vbyteEnd=21)]`;
 
+exports[`malformed tiles > rejects fastpfor_value_count_overflow.mlt 1`] = `[Error: FastPFOR decode: 21 words cannot hold 4294967295 values (at most 1024 per word)]`;
+
 exports[`malformed tiles > rejects fastpfor_vbyte_unterminated.mlt 1`] = `[Error: FastPFOR VByte: unterminated value (expected MSB=1 terminator within 5 bytes; shift=35, partial=-1, decoded=0/1, inPos=2, inEnd=3)]`;
 
 exports[`malformed tiles > rejects fastpfor_zero_values_with_payload.mlt 1`] = `[Error: FastPFOR: expected no values, but encodedByteLength=4 at offset=71]`;
@@ -75,6 +77,8 @@ exports[`malformed tiles > rejects length_prefix_sum_wraps.mlt 1`] = `[Error: In
 exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[Error: Invalid geometry: 60000000 vertex coordinates needed from index 0, but there are only 2]`;
 
 exports[`malformed tiles > rejects linestring_without_parts_stream.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
+
+exports[`malformed tiles > rejects long_id_count_overflow.mlt 1`] = `[Error: Unexpected end of buffer while decoding varints (expected 4294967295 values, buffer length 38)]`;
 
 exports[`malformed tiles > rejects long_id_varint_too_long.mlt 1`] = `[Error: Varint too long]`;
 
