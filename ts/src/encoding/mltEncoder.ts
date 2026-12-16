@@ -69,7 +69,8 @@ export interface Layer {
  *
  * `map` is the nested column, which holds maps, lists and scalars of any shape. It is inferred for
  * any column holding a map or a list, and can be pinned to keep a column nested even when the
- * values it happens to hold are all scalars.
+ * values it happens to hold are all scalars. It is also inferred for a column whose scalars are of more than one
+ * type, such as strings in some features and numbers in others.
  */
 export type PropertyType = "boolean" | "int32" | "int64" | "uint64" | "float" | "double" | "string" | "map";
 
@@ -135,7 +136,7 @@ function encodeLayer(layer: Layer, options: EncodeOptions): Uint8Array {
     const { stringEncodings } = options;
     for (const name of propertyNames) {
         const values = layer.features.map((feature) => feature.properties?.[name] ?? null);
-        const type = options.propertyTypes?.[name] ?? inferPropertyType(name, values);
+        const type = options.propertyTypes?.[name] ?? inferPropertyType(values);
 
         if (type === "map") {
             const { data, numStreams } = encodeMapPropertyColumn([values], options.mapOptions);
@@ -171,7 +172,7 @@ function collectPropertyNames(features: Feature[]): string[] {
     return [...names];
 }
 
-function inferPropertyType(name: string, values: PropertyValue[]): PropertyType {
+function inferPropertyType(values: PropertyValue[]): PropertyType {
     const kinds = new Set<string>();
     let aboveInt64 = false;
     let allSafeIntegers = true;
@@ -195,7 +196,7 @@ function inferPropertyType(name: string, values: PropertyValue[]): PropertyType 
     if (kind === "bigint") return aboveInt64 ? "uint64" : "int64";
     if (kind === "number" && !allSafeIntegers) return "double";
     if (kind === "number") return allInt32 ? "int32" : "int64";
-    throw new Error(`Property "${name}" mixes value types, so no single column type fits it`);
+    return "map";
 }
 
 function scalarTypeOf(type: Exclude<PropertyType, "map">): number {

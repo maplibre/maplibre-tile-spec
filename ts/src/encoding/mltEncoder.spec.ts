@@ -309,18 +309,13 @@ describe("encodeTile - ids and properties", () => {
         expect(decoded.every((feature) => feature.properties.note === undefined)).toBe(true);
     });
 
-    it("rejects a property column that mixes value types", () => {
-        expect(() =>
-            encodeTile([
-                {
-                    name: "layer",
-                    features: [
-                        { geometry: point, properties: { mixed: "a" } },
-                        { geometry: point, properties: { mixed: 1 } },
-                    ],
-                },
-            ]),
-        ).toThrow(/mixes value types/);
+    it("keeps every value of a property column that mixes value types", () => {
+        const decoded = roundTrip([
+            { geometry: point, properties: { mixed: "a" } },
+            { geometry: point, properties: { mixed: 1 } },
+            { geometry: point, properties: { mixed: true } },
+        ]);
+        expect(decoded.map((feature) => feature.properties.mixed)).toEqual(["a", 1, true]);
     });
 });
 
