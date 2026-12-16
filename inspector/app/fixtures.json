@@ -13935,6 +13935,40 @@
     }
   },
   {
+    "name": "line_hilbert_dictionary.mlt",
+    "directory": "0x01-rust",
+    "bytes": 52,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "line-string"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
     "name": "mix_2_line_mpoly_tes.mlt",
     "directory": "0x01-rust",
     "bytes": 96,
@@ -15681,6 +15715,76 @@
     }
   },
   {
+    "name": "multiline_parts_delta.mlt",
+    "directory": "0x01-rust",
+    "bytes": 45,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "delta"
+      ]
+    }
+  },
+  {
+    "name": "multiline_parts_delta_rle.mlt",
+    "directory": "0x01-rust",
+    "bytes": 49,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[parts]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "delta-rle"
+      ]
+    }
+  },
+  {
     "name": "multipoint_morton_dictionary.mlt",
     "directory": "0x01-rust",
     "bytes": 55,
@@ -15746,6 +15850,146 @@
       "logical": [
         "delta-rle",
         "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "poly_empty_hole.mlt",
+    "directory": "0x01-rust",
+    "bytes": 41,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "poly_empty_hole_hilbert_dictionary.mlt",
+    "directory": "0x01-rust",
+    "bytes": 49,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "poly_empty_hole_morton_dictionary.mlt",
+    "directory": "0x01-rust",
+    "bytes": 56,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[morton]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "delta-rle",
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "poly_hilbert_dictionary.mlt",
+    "directory": "0x01-rust",
+    "bytes": 58,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "polygon"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[parts]",
+        "length[rings]",
+        "length[var-binary]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
       ]
     }
   },
@@ -19036,6 +19280,154 @@
       ],
       "dataType": [
         "i32!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "props_i64_runs_delta_rle.mlt",
+    "directory": "0x01-rust",
+    "bytes": 66,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "i64?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]",
+        "present"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "delta-rle",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "props_i64_runs_delta_rle_np.mlt",
+    "directory": "0x01-rust",
+    "bytes": 60,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "i64!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "delta-rle",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "props_i64_runs_rle.mlt",
+    "directory": "0x01-rust",
+    "bytes": 62,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "i64?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]",
+        "present"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "props_i64_runs_rle_np.mlt",
+    "directory": "0x01-rust",
+    "bytes": 56,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "i64!"
       ],
       "mValue": [],
       "strLayout": [],
