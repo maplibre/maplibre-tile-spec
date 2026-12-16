@@ -7,6 +7,7 @@ import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.
 import { createStream } from "./streamEncoder.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "./encodingUtils.ts";
+import { classifyRings } from "../vector/geometry/classifyRings.ts";
 import { encodeChildCount, encodeFieldName, encodeTypeCode, scalarTypeCode } from "./embeddedTilesetMetadataEncoder.ts";
 import { ColumnTypeCode } from "../metadata/tileset/typeMap.ts";
 import { encodeDictionaryStrings, encodePlainStrings } from "./stringEncoder.ts";
@@ -497,7 +498,8 @@ function toColumnGeometry(geometry: FeatureGeometry): ColumnGeometry {
 
 /**
  * Returns the geometry of a vector tile feature as the geometry column walks it. A vector tile stores the parts of a
- * multi-geometry as consecutive rings and gives the points of a point feature one ring each.
+ * multi-geometry as consecutive rings and gives the points of a point feature one ring each. The rings of a polygon
+ * feature are split into polygons by winding, as {@link classifyRings} does, and more than one makes a multi-polygon.
  */
 function vectorTileToColumnGeometry(type: number, rings: VectorTilePoint[][]): ColumnGeometry {
     switch (type) {
@@ -513,12 +515,22 @@ function vectorTileToColumnGeometry(type: number, rings: VectorTilePoint[][]): C
         }
         case 3: {
             const polygonRings = rings.filter((ring) => ring.length > 0);
-            if (polygonRings.length === 0) return { type: GEOMETRY_TYPE.MULTIPOLYGON, polygons: [] };
-            return { type: GEOMETRY_TYPE.POLYGON, polygons: [polygonRings.map(openRing)] };
+            const polygons = classifyRings(polygonRings, vertexRingArea).map((polygon) => polygon.map(openRing));
+            if (polygons.length === 1) return { type: GEOMETRY_TYPE.POLYGON, polygons };
+            return { type: GEOMETRY_TYPE.MULTIPOLYGON, polygons };
         }
         default:
             return { type: GEOMETRY_TYPE.MULTIPOINT, polygons: [] };
     }
+}
+
+/** Returns twice the signed area of a ring of points, whose sign gives its winding. */
+function vertexRingArea(ring: VectorTilePoint[]): number {
+    let sum = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        sum += (ring[j].x - ring[i].x) * (ring[i].y + ring[j].y);
+    }
+    return sum;
 }
 
 function vertexX(vertex: Vertex): number {

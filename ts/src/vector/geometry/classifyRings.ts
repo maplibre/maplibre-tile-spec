@@ -13,9 +13,9 @@
  * are treated as its holes. Grouping is a property of the topology vector (partOffsets), not of the
  * coordinates, so for such rings this is a convention rather than something the geometry implies.
  */
-export function classifyRings(rings: number[][][]): number[][][][] {
-    const polygons: number[][][][] = [];
-    let polygon: number[][][] | undefined;
+export function classifyRings<T>(rings: T[][], signedArea: (ring: T[]) => number): T[][][] {
+    const polygons: T[][][] = [];
+    let polygon: T[][] | undefined;
     let exteriorIsCcw: boolean | undefined;
 
     for (const ring of rings) {
@@ -35,7 +35,8 @@ export function classifyRings(rings: number[][][]): number[][][][] {
     return polygons;
 }
 
-function signedArea(ring: number[][]): number {
+/** Returns twice the signed area of a ring of coordinate pairs, whose sign gives its winding. */
+export function signedArea(ring: number[][]): number {
     let sum = 0;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
         sum += (ring[j][0] - ring[i][0]) * (ring[i][1] + ring[j][1]);

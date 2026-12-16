@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import decodeTile from "../mltDecoder.ts";
+import { getGeometry } from "../vector/featureTablesToGeoJson.ts";
 import {
     encodeTile,
     encodeVectorTile,
@@ -456,6 +457,34 @@ describe("encodeVectorTile", () => {
                 }
             }
         }
+    });
+
+    it("splits the rings of a polygon feature into polygons by winding", () => {
+        const square = (x: number, y: number, size: number) => [
+            { x, y },
+            { x: x + size, y },
+            { x: x + size, y: y + size },
+            { x, y: y + size },
+            { x, y },
+        ];
+        const features = [
+            { type: 3, id: 1, properties: {}, loadGeometry: () => [square(0, 0, 100), square(20, 20, 10).reverse()] },
+            { type: 3, id: 2, properties: {}, loadGeometry: () => [square(0, 0, 100), square(200, 200, 100)] },
+        ];
+        const tile: VectorTileLike = {
+            layers: {
+                shapes: { name: "shapes", extent: 4096, length: features.length, feature: (index) => features[index] },
+            },
+        };
+
+        const [table] = decodeTile(encodeVectorTile(tile));
+
+        const withHole = getGeometry(table.getFeature(0).geometry);
+        const separate = getGeometry(table.getFeature(1).geometry);
+        expect(withHole.type).toBe("Polygon");
+        expect((withHole as GeoJSON.Polygon).coordinates).toHaveLength(2);
+        expect(separate.type).toBe("MultiPolygon");
+        expect((separate as GeoJSON.MultiPolygon).coordinates).toHaveLength(2);
     });
 
     it("keeps the index of a feature with no positions or of unknown type", () => {
