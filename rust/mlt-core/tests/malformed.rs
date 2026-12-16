@@ -39,6 +39,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/byte_rle_literal_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
+        "0x01/byte_rle_repeat_value_missing" => {
+            assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+        }
         "0x01/column_count_overflow" => {
             assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 0 remain");
         }
@@ -294,6 +297,12 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"the geometry offsets end at vertex 8, but the layer holds 6 vertices");
         }
         "0x01/rings_stream_too_short" => assert_snapshot!(err, @"geometry[2]: index out of bounds"),
+        "0x01/rle_raw_run_lengths_overflow" => {
+            assert_snapshot!(err, @"invalid RLE run length (cannot convert to usize): value=2");
+        }
+        "0x01/rle_raw_runs_sum_mismatch" => {
+            assert_snapshot!(err, @"decodable stream size expected 3, got 4");
+        }
         "0x01/rle_run_length_overflow" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 4294967295");
         }

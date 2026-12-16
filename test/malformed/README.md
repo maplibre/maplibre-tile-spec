@@ -114,6 +114,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/boolean_rle_overrun.mlt` | 40 | A present stream of 1 bit with a byte-RLE run of 3 bytes |
 | `0x01/byte_length_past_end.mlt` | 24 | A vertex stream of 127 bytes with 2 bytes left in the layer |
 | `0x01/byte_rle_literal_truncated.mlt` | 41 | A byte-RLE literal run of 2 bytes with 1 byte left |
+| `0x01/byte_rle_repeat_value_missing.mlt` | 40 | A byte-RLE repeat run without its value byte |
 | `0x01/column_count_overflow.mlt` | 15 | A column count of 4,294,967,295 and no columns |
 | `0x01/column_name_invalid_utf8.mlt` | 40 | A column name with a `0xFF` byte |
 | `0x01/column_name_length_past_end.mlt` | 40 | A column name of 127 bytes in a 39-byte layer |
@@ -205,6 +206,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/ring_lengths_without_part_lengths.mlt` | 42 | A `MultiPoint` of 4,294,967,295 points with `Length/Rings` and no `Length/Parts` |
 | `0x01/ring_vertex_count_past_end.mlt` | 47 | 2 rings of 4 vertices in a tile of 6 vertices |
 | `0x01/rings_stream_too_short.mlt` | 79 | Polygons of 6 rings in all with 2 `Length/Rings` values |
+| `0x01/rle_raw_run_lengths_overflow.mlt` | 66 | An RLE stream of raw words whose run lengths sum past `u32` |
+| `0x01/rle_raw_runs_sum_mismatch.mlt` | 58 | An RLE stream of raw words whose one run of 3 falls short of its 4 values |
 | `0x01/rle_run_length_overflow.mlt` | 56 | An RLE `i32` stream of `num_rle_values` 4 with one run of 4,294,967,295 |
 | `0x01/rle_runs_header_mismatch.mlt` | 42 | An RLE id stream of 2 runs with 2 run lengths and no values |
 | `0x01/rle_runs_sum_mismatch.mlt` | 42 | An RLE id stream of `num_rle_values` 4 with one run of 5 |
