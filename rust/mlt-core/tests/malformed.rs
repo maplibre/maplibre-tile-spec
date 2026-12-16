@@ -140,8 +140,14 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/fsst_corpus_ends_on_escape" => {
             assert_snapshot!(err, @"FSST-compressed data is malformed: corpus ends on an escape marker");
         }
+        "0x01/fsst_dictionary_offsets_not_string" => {
+            assert_snapshot!(err, @"unexpected stream type Offset(Index), expected StreamType::Offset(OffsetType::String) for offsets");
+        }
         "0x01/fsst_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 11");
+        }
+        "0x01/fsst_plain_lengths_varbinary" => {
+            assert_snapshot!(err, @"unexpected stream type Length(VarBinary), expected StreamType::Length(LengthType::Dictionary) for lengths");
         }
         "0x01/fsst_symbol_code_missing" => {
             assert_snapshot!(err, @"FSST-compressed data is malformed: corpus references a symbol the symbol table does not have");
@@ -312,6 +318,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/shared_dict_child_not_string" => {
             assert_snapshot!(err, @"a shared dictionary child of type OptI32 is not a string column");
         }
+        "0x01/shared_dict_child_row_count_mismatch" => {
+            assert_snapshot!(err, @"column name:en holds 2 values, but the layer has 1 features");
+        }
         "0x01/shared_dict_child_stream_count_wrong" => {
             assert_snapshot!(err, @"struct child data streams expected exactly 1 value, got 2");
         }
@@ -323,6 +332,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/shared_dict_entry_past_corpus" => {
             assert_snapshot!(err, @"string 0 ends at byte 31, past the 30-byte corpus");
+        }
+        "0x01/shared_dict_five_streams_before_corpus" => {
+            assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 6");
         }
         "0x01/shared_dict_fsst_without_symbol_lengths" => {
             assert_snapshot!(err, @"shared dictionary requires at least 2 streams, got 3");
@@ -345,6 +357,12 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/string_dict_code_past_end" => {
             assert_snapshot!(err, @"dictionary index 2 out of bounds (len=1)");
         }
+        "0x01/string_dict_codes_fewer_than_present" => {
+            assert_snapshot!(err, @"presence stream has 6 bits set but 4 values provided");
+        }
+        "0x01/string_dict_codes_more_than_present" => {
+            assert_snapshot!(err, @"presence stream has 3 bits set but 4 values provided");
+        }
         "0x01/string_dict_entry_past_corpus" => {
             assert_snapshot!(err, @"string 0 ends at byte 31, past the 30-byte corpus");
         }
@@ -365,6 +383,21 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/string_lengths_exceed_data" => {
             assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
+        }
+        "0x01/string_lengths_fewer_than_present" => {
+            assert_snapshot!(err, @"presence stream has 2 bits set but 1 values provided");
+        }
+        "0x01/string_lengths_more_than_present" => {
+            assert_snapshot!(err, @"presence stream has 1 bits set but 2 values provided");
+        }
+        "0x01/string_optional_without_streams" => {
+            assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 0");
+        }
+        "0x01/string_splits_char" => {
+            assert_snapshot!(err, @"string 0 ends at byte 2, inside a character");
+        }
+        "0x01/string_stream_count_above_5" => {
+            assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 6");
         }
         "0x01/string_stream_count_unsupported" => {
             assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 1");
@@ -888,6 +921,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/shared_presence_bitmap_past_layer_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
         }
+        "0x02/shared_presence_coding_explicit_count" => {
+            assert_snapshot!(err, @"unknown presence coding byte: 0x90");
+        }
         "0x02/shared_presence_encoding_byte_reserved" => {
             assert_snapshot!(err, @"unknown presence coding byte: 0x11");
         }
@@ -899,6 +935,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/shared_presence_rle_cut_by_layer_end" => {
             assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+        }
+        "0x02/shared_presence_rle_literal_cut_by_layer_end" => {
+            assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x02/shared_presence_rle_overrun" => {
             assert_snapshot!(err, @"presence runs overflow the 200 features they cover");
