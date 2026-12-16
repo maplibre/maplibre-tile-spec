@@ -101,42 +101,18 @@ function decodeFsstDictionaryVector(
     if (!symbolTableStream) {
         return undefined;
     }
-    if (!dictionaryLengthStream || !dictionaryStream || !symbolLengthStream) {
+    if (!offsetStream || !dictionaryLengthStream || !dictionaryStream || !symbolLengthStream) {
         throw new Error(`Incomplete FSST dictionary string column "${name}"`);
     }
     return new StringFsstDictionaryVector(
         name,
-        offsetStream ?? identityOffsets(dictionaryLengthStream.length - 1, nullabilityBuffer),
+        offsetStream,
         dictionaryLengthStream,
         dictionaryStream,
         symbolLengthStream,
         symbolTableStream,
         nullabilityBuffer,
     );
-}
-
-/**
- * The offsets of a string column without `Offset/String`, which holds one value per present feature in order,
- * spread over the features as a decoded offset stream is.
- */
-function identityOffsets(numValues: number, nullabilityBuffer: BitVector | undefined): Uint32Array {
-    if (!nullabilityBuffer) {
-        return Uint32Array.from({ length: numValues }, (_, i) => i);
-    }
-    const offsets = new Uint32Array(nullabilityBuffer.size());
-    let next = 0;
-    for (let i = 0; i < offsets.length; i++) {
-        if (nullabilityBuffer.get(i)) {
-            if (next >= numValues) {
-                throw new Error(`FSST string column has ${numValues} values but more present features`);
-            }
-            offsets[i] = next++;
-        }
-    }
-    if (next !== numValues) {
-        throw new Error(`FSST string column has ${numValues} values but ${next} present features`);
-    }
-    return offsets;
 }
 
 function decodeDictionaryVector(
