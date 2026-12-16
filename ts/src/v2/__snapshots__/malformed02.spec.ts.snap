@@ -4,7 +4,7 @@ exports[`v2 malformed tiles > rejects byte_length_past_end.mlt 1`] = `[Error: Th
 
 exports[`v2 malformed tiles > rejects feature_count_above_i32_max.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 2147483648 vertices]`;
 
-exports[`v2 malformed tiles > rejects feature_count_overflow.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 60000000 vertices]`;
+exports[`v2 malformed tiles > rejects feature_count_overflow.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 2000000000 vertices]`;
 
 exports[`v2 malformed tiles > rejects frame_size_past_end.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
 
