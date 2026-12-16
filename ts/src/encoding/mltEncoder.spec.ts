@@ -50,6 +50,23 @@ describe("encodeTile - geometry", () => {
         expect(decoded.coordinates).toEqual([[[1, 2]], [[3, 4]]]);
     });
 
+    it("rounds fractional coordinates to the nearest whole unit", () => {
+        const geometry: FeatureGeometry = {
+            type: "LineString",
+            coordinates: [
+                [0.6, -0.7],
+                [2.4, 3.5],
+            ],
+        };
+        const [decoded] = roundTrip([{ geometry }]);
+        expect(decoded.coordinates).toEqual([
+            [
+                [1, -1],
+                [2, 4],
+            ],
+        ]);
+    });
+
     it("round-trips a line string", () => {
         const geometry: FeatureGeometry = {
             type: "LineString",

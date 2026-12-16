@@ -28,7 +28,7 @@ import {
 } from "./propertyEncoder.ts";
 import { encodeVarintInt32, encodeVarintInt32Value, encodeZigZagVarintInt32 } from "../codecs/varint.ts";
 
-/** A coordinate pair in tile-local units. */
+/** A coordinate pair in tile-local units. A fractional coordinate is rounded to the nearest whole unit. */
 export type Position = [number, number];
 
 /**
@@ -336,7 +336,7 @@ function encodeGeometryColumn(features: Feature[]): Uint8Array {
             }
 
             for (const ring of rings) {
-                for (let i = 0; i < ring.length; i++) vertices.push(ring[i][0], ring[i][1]);
+                for (let i = 0; i < ring.length; i++) vertices.push(Math.round(ring[i][0]), Math.round(ring[i][1]));
             }
         }
     }
