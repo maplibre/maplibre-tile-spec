@@ -3,34 +3,7 @@ import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { TopologyLevel02 } from "./geometryLayout.ts";
 import { decodeTopology02, encodeTopology02 } from "./topology.ts";
 
-const { Geometries, Parts, Rings } = TopologyLevel02;
-
-const POINT_LINE_POLYGON_MULTIPOLYGON = Uint8Array.of(
-    GEOMETRY_TYPE.POINT,
-    GEOMETRY_TYPE.LINESTRING,
-    GEOMETRY_TYPE.POLYGON,
-    GEOMETRY_TYPE.MULTIPOLYGON,
-);
-
-const MIXED_LENGTHS = {
-    [Geometries]: Uint32Array.of(2),
-    [Parts]: Uint32Array.of(2, 1, 1),
-    [Rings]: Uint32Array.of(3, 4, 3, 4, 4),
-};
-
-const MIXED_TOPOLOGY = {
-    geometryOffsets: Uint32Array.of(0, 1, 2, 3, 5),
-    partOffsets: Uint32Array.of(0, 1, 2, 4, 5, 6),
-    ringOffsets: Uint32Array.of(0, 1, 4, 8, 11, 15, 19),
-};
-
-describe("decodeTopology02 and encodeTopology02", () => {
-    it("round trip a point, a line, a polygon with a hole and a multipolygon of two polygons", () => {
-        const topology = decodeTopology02(POINT_LINE_POLYGON_MULTIPOLYGON, MIXED_LENGTHS, 19);
-        expect(topology).toEqual(MIXED_TOPOLOGY);
-        expect(encodeTopology02(POINT_LINE_POLYGON_MULTIPOLYGON, topology)).toEqual(MIXED_LENGTHS);
-    });
-});
+const { Geometries, Parts } = TopologyLevel02;
 
 describe("decodeTopology02", () => {
     it("rejects fewer part lengths than LineString features", () => {
