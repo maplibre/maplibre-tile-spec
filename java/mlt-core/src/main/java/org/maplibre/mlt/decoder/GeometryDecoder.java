@@ -338,14 +338,15 @@ public class GeometryDecoder {
 
   private static Coordinate[] getLineString(
       int[] vertexBuffer, int startIndex, int numVertices, boolean closeLineString) {
-    var vertices = new Coordinate[closeLineString ? numVertices + 1 : numVertices];
+    final var closed = closeLineString && numVertices > 0;
+    var vertices = new Coordinate[closed ? numVertices + 1 : numVertices];
     for (var i = 0; i < numVertices * 2; i += 2) {
       var x = vertexBuffer[startIndex + i];
       var y = vertexBuffer[startIndex + i + 1];
       vertices[i / 2] = new Coordinate(x, y);
     }
 
-    if (closeLineString) {
+    if (closed) {
       vertices[vertices.length - 1] = vertices[0];
     }
     return vertices;
@@ -357,7 +358,8 @@ public class GeometryDecoder {
       int vertexOffset,
       int numVertices,
       boolean closeLineString) {
-    var vertices = new Coordinate[closeLineString ? numVertices + 1 : numVertices];
+    final var closed = closeLineString && numVertices > 0;
+    var vertices = new Coordinate[closed ? numVertices + 1 : numVertices];
     for (var i = 0; i < numVertices * 2; i += 2) {
       var offset = vertexOffsets[vertexOffset + i / 2] * 2;
       var x = vertexBuffer[offset];
@@ -365,7 +367,7 @@ public class GeometryDecoder {
       vertices[i / 2] = new Coordinate(x, y);
     }
 
-    if (closeLineString) {
+    if (closed) {
       vertices[vertices.length - 1] = vertices[0];
     }
     return vertices;
@@ -383,7 +385,8 @@ public class GeometryDecoder {
       int numVertices,
       boolean closeLineString,
       MortonSettings mortonSettings) {
-    var vertices = new Coordinate[closeLineString ? numVertices + 1 : numVertices];
+    final var closed = closeLineString && numVertices > 0;
+    var vertices = new Coordinate[closed ? numVertices + 1 : numVertices];
     for (var i = 0; i < numVertices; i++) {
       var offset = vertexOffsets[vertexOffset + i];
       var mortonEncodedVertex = vertexBuffer[offset];
@@ -393,7 +396,7 @@ public class GeometryDecoder {
               mortonEncodedVertex, mortonSettings.numBits, mortonSettings.coordinateShift);
       vertices[i] = new Coordinate(vertex[0], vertex[1]);
     }
-    if (closeLineString) {
+    if (closed) {
       vertices[vertices.length - 1] = vertices[0];
     }
 
