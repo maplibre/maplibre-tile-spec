@@ -4,7 +4,6 @@ import {
     decodeZigZagInt64Value,
     encodeZigZagFloat64Value,
     encodeZigZagInt32Value,
-    encodeZigZagInt64Value,
 } from "../zigZag.ts";
 
 export function decodeUnsignedRleInt32(

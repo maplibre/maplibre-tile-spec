@@ -545,7 +545,6 @@ describe("decodeInt64AsFloat64Stream", () => {
 });
 
 describe("decodeInt64Stream", () => {
-
     describe("DELTA without RLE", () => {
         it("should decode DELTA without RLE", () => {
             const metadata = createStreamMetadata(LogicalLevelTechnique.DELTA);
