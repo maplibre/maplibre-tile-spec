@@ -158,9 +158,6 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/fsst_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 11");
         }
-        "0x01/fsst_plain_lengths_varbinary" => {
-            assert_snapshot!(err, @"unexpected stream type Length(VarBinary), expected StreamType::Length(LengthType::Dictionary) for lengths");
-        }
         "0x01/fsst_symbol_code_missing" => {
             assert_snapshot!(err, @"FSST-compressed data is malformed: corpus references a symbol the symbol table does not have");
         }
@@ -407,6 +404,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/string_fsst_without_dictionary" => {
             assert_snapshot!(err, @"unexpected stream type Data(Fsst), expected StreamType::Data(DictionaryType::None) for data");
+        }
+        "0x01/string_fsst_without_offsets" => {
+            assert_snapshot!(err, @"v1 FSST string column of 4 streams has no `Offset/String` stream");
         }
         "0x01/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");

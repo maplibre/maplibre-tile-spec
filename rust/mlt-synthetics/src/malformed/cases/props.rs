@@ -396,13 +396,12 @@ pub fn cases() -> Vec<Case> {
         )
         .set_byte("layer[0]/column[1]/stream[4]/stream_type", 0x21),
         Case::new(
-            "0x01/fsst_plain_lengths_varbinary",
+            "0x01/string_fsst_without_offsets",
             "0x01/props_str_fsst",
-            "Plain FSST strings with `Length/VarBinary` lengths",
+            "An FSST string column of 4 streams, without `Offset/String`",
         )
         .set_varint("layer[0]/column[1]/stream_count", 5)
-        .delete("layer[0]/column[1]/stream[4]")
-        .set_byte("layer[0]/column[1]/stream[2]/stream_type", 0x30),
+        .delete("layer[0]/column[1]/stream[4]"),
         Case::new(
             "0x01/shared_dict_child_row_count_mismatch",
             "0x01/props_shared_dict",

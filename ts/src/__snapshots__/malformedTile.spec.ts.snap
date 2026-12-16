@@ -50,8 +50,6 @@ exports[`malformed tiles > rejects fastpfor_zero_values_with_payload.mlt 1`] = `
 
 exports[`malformed tiles > rejects frame_size_varint_truncated.mlt 1`] = `[Error: Block overruns tile: 29 > 25]`;
 
-exports[`malformed tiles > rejects fsst_plain_lengths_varbinary.mlt 1`] = `[Error: Incomplete FSST dictionary string column "val"]`;
-
 exports[`malformed tiles > rejects geometries_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
 
 exports[`malformed tiles > rejects geometry_stream_data_none.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
@@ -141,6 +139,8 @@ exports[`malformed tiles > rejects string_dictionary_lengths_varbinary.mlt 1`] =
 exports[`malformed tiles > rejects string_dictionary_without_offsets.mlt 1`] = `[Error: Incomplete dictionary string column "val"]`;
 
 exports[`malformed tiles > rejects string_fsst_without_dictionary.mlt 1`] = `[Error: Incomplete FSST dictionary string column "val"]`;
+
+exports[`malformed tiles > rejects string_fsst_without_offsets.mlt 1`] = `[Error: Incomplete FSST dictionary string column "val"]`;
 
 exports[`malformed tiles > rejects tessellated_points_without_outlines.mlt 1`] = `[Error: Cannot convert GpuVector to coordinates without topology information]`;
 
