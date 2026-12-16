@@ -1,6 +1,17 @@
 import { describe, it, expect } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { VectorTile } from "@mapbox/vector-tile";
+import { PbfReader } from "pbf";
 import decodeTile from "../mltDecoder.ts";
-import { encodeTile, type EncodeOptions, type Feature, type FeatureGeometry } from "./mltEncoder.ts";
+import {
+    encodeTile,
+    encodeVectorTile,
+    type EncodeOptions,
+    type Feature,
+    type FeatureGeometry,
+    type VectorTileLike,
+} from "./mltEncoder.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.ts";
 import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
@@ -422,5 +433,54 @@ describe("encodeTile - tiles and layers", () => {
     it("uses the default extent when none is given", () => {
         const tile = encodeTile([{ name: "layer", features: [{ geometry: { type: "Point", coordinates: [0, 0] } }] }]);
         expect(decodeTile(tile, undefined, false)[0].extent).toBe(4096);
+    });
+});
+
+describe("encodeVectorTile", () => {
+    it("keeps the id, geometry and properties of every feature of a decoded MVT tile", () => {
+        const fixtures = "../test/fixtures/simple";
+        for (const file of readdirSync(fixtures).filter((name) => name.endsWith(".mvt"))) {
+            const mvt = new VectorTile(new PbfReader(readFileSync(join(fixtures, file))));
+
+            const tables = decodeTile(encodeVectorTile(mvt), undefined, true, true);
+
+            for (const table of tables) {
+                const layer = mvt.layers[table.name];
+                expect(table.numFeatures, file).toBe(layer.length);
+                for (let index = 0; index < layer.length; index++) {
+                    const mvtFeature = layer.feature(index);
+                    const feature = table.getFeature(index);
+                    expect(feature.id, file).toBe(mvtFeature.id);
+                    expect(feature.geometry.coordinates, file).toEqual(mvtFeature.loadGeometry());
+                    expect(feature.properties, file).toEqual({ ...mvtFeature.properties });
+                }
+            }
+        }
+    });
+
+    it("keeps the index of a feature with no positions or of unknown type", () => {
+        const features = [
+            { type: 1, id: 1, properties: {}, loadGeometry: () => [[{ x: 1, y: 2 }]] },
+            { type: 2, id: 2, properties: {}, loadGeometry: () => [] },
+            { type: 3, id: 3, properties: {}, loadGeometry: () => [[]] },
+            { type: 0, id: 4, properties: {}, loadGeometry: () => [] },
+            { type: 1, id: 5, properties: {}, loadGeometry: () => [[{ x: 3.6, y: -0.6 }]] },
+        ];
+        const tile: VectorTileLike = {
+            layers: {
+                shapes: { name: "shapes", extent: 4096, length: features.length, feature: (index) => features[index] },
+            },
+        };
+
+        const [table] = decodeTile(encodeVectorTile(tile));
+
+        expect(table.getFeatures().map((feature) => [feature.id, feature.geometry.coordinates.flat().length])).toEqual([
+            [1, 1],
+            [2, 0],
+            [3, 0],
+            [4, 0],
+            [5, 1],
+        ]);
+        expect(table.getFeature(4).geometry.coordinates[0][0]).toMatchObject({ x: 4, y: -1 });
     });
 });
