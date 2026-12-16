@@ -72,11 +72,15 @@ exports[`v2 malformed tiles > rejects ring_vertex_count_past_end.mlt 1`] = `[Err
 
 exports[`v2 malformed tiles > rejects shared_presence_bitmap_past_layer_end.mlt 1`] = `[Error: A bitmap of 9 bits needs 2 bytes, but only 1 are left]`;
 
+exports[`v2 malformed tiles > rejects shared_presence_coding_explicit_count.mlt 1`] = `[Error: Shared presence field 0 has encoding byte 0x90, not 0x00 (Bitmap) or 0x10 (Boolean RLE)]`;
+
 exports[`v2 malformed tiles > rejects shared_presence_encoding_byte_reserved.mlt 1`] = `[Error: Shared presence field 0 has encoding byte 0x11, not 0x00 (Bitmap) or 0x10 (Boolean RLE)]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_flag_without_fields.mlt 1`] = `[Error: Layer layout byte 0x80 flags shared presence encodings but declares no shared presence field]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_rle_cut_by_layer_end.mlt 1`] = `[Error: Boolean RLE of 200 bits ends before the value of a repeated run]`;
+
+exports[`v2 malformed tiles > rejects shared_presence_rle_literal_cut_by_layer_end.mlt 1`] = `[Error: Boolean RLE of 200 bits ends inside a literal run of 2 bytes]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_rle_overrun.mlt 1`] = `[Error: Boolean RLE has a run past the 25 bytes of its 200 bits]`;
 

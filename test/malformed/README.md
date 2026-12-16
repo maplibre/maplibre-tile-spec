@@ -149,7 +149,9 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/frame_size_varint_truncated.mlt` | 25 | A second frame `size` varint cut after `80` by the end of the tile |
 | `0x01/frame_size_zero.mlt` | 26 | A second frame of `size` 0, followed by a tag byte |
 | `0x01/fsst_corpus_ends_on_escape.mlt` | 227 | An FSST corpus that ends on the escape byte `0xff` |
+| `0x01/fsst_dictionary_offsets_not_string.mlt` | 228 | An FSST dictionary with `Offset/Index` offsets |
 | `0x01/fsst_invalid_utf8.mlt` | 228 | An FSST string with a symbol of byte `0xff` |
+| `0x01/fsst_plain_lengths_varbinary.mlt` | 218 | Plain FSST strings with `Length/VarBinary` lengths |
 | `0x01/fsst_symbol_code_missing.mlt` | 228 | FSST symbol code 15 with a symbol table of 15 symbols |
 | `0x01/fsst_symbol_length_out_of_range.mlt` | 228 | An FSST symbol length of 9 bytes |
 | `0x01/fsst_symbol_lengths_exceed_table.mlt` | 228 | FSST symbols of 29 bytes in all in a symbol table of 27 bytes |
@@ -216,10 +218,12 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/second_layer_size_past_end.mlt` | 32 | A second frame of `size` 2 with only its tag byte left |
 | `0x01/shared_dict_child_count_overflow.mlt` | 146 | A shared dictionary of 2,147,483,647 children and only 1 in the tile |
 | `0x01/shared_dict_child_not_string.mlt` | 104 | A shared dictionary child of type `OptI32` |
+| `0x01/shared_dict_child_row_count_mismatch.mlt` | 104 | A shared-dictionary child of 2 rows in a 1-feature layer |
 | `0x01/shared_dict_child_stream_count_wrong.mlt` | 104 | A nullable shared dictionary child of 3 streams and only 2 in the tile |
 | `0x01/shared_dict_child_type_unassigned.mlt` | 104 | A shared dictionary child of type code 5, unassigned in v1 |
 | `0x01/shared_dict_code_past_end.mlt` | 104 | Shared dictionary code 1 into a dictionary of 1 entry |
 | `0x01/shared_dict_entry_past_corpus.mlt` | 104 | A shared dictionary entry of 31 bytes in a corpus of 30 bytes |
+| `0x01/shared_dict_five_streams_before_corpus.mlt` | 124 | 5 dictionary streams before the corpus stream |
 | `0x01/shared_dict_fsst_without_symbol_lengths.mlt` | 96 | An FSST shared dictionary without a `Length/Symbol` stream |
 | `0x01/shared_dict_nesting_too_deep.mlt` | 3101 | Shared dictionary children nested 1,000 levels deep |
 | `0x01/shared_dict_stream_count_wrong.mlt` | 104 | A shared dictionary of 8 streams and only 6 in the tile |
@@ -227,6 +231,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/stream_category_unassigned.mlt` | 24 | A stream of category 4, unassigned in v1 |
 | `0x01/stream_subtype_unassigned.mlt` | 24 | A `Data` stream of subtype 7, unassigned in v1 |
 | `0x01/string_dict_code_past_end.mlt` | 88 | Dictionary code 2 into a dictionary of 1 entry |
+| `0x01/string_dict_codes_fewer_than_present.mlt` | 133 | 4 dictionary codes for 6 present bits |
+| `0x01/string_dict_codes_more_than_present.mlt` | 133 | 4 dictionary codes for 3 present bits |
 | `0x01/string_dict_entry_past_corpus.mlt` | 88 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
 | `0x01/string_dictionary_data_none.mlt` | 88 | A dictionary string column with a `Data/None` stream |
 | `0x01/string_dictionary_lengths_varbinary.mlt` | 88 | A dictionary string column with a `Length/VarBinary` stream |
@@ -234,6 +240,11 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/string_fsst_without_dictionary.mlt` | 92 | An FSST string column with a symbol table and no corpus, lengths or offsets |
 | `0x01/string_invalid_utf8.mlt` | 234 | A plain string with a `0xff` byte |
 | `0x01/string_lengths_exceed_data.mlt` | 234 | 6 strings of 265 bytes in all in 169 bytes of string data |
+| `0x01/string_lengths_fewer_than_present.mlt` | 52 | 1 string length for 2 present bits |
+| `0x01/string_lengths_more_than_present.mlt` | 53 | 2 string lengths for 1 present bit |
+| `0x01/string_optional_without_streams.mlt` | 228 | A nullable string column of 0 streams |
+| `0x01/string_splits_char.mlt` | 65 | A string that ends inside a 2-byte character |
+| `0x01/string_stream_count_above_5.mlt` | 228 | A nullable string column of 7 streams |
 | `0x01/string_stream_count_unsupported.mlt` | 59 | A string column of 1 stream besides `Present`: lengths without string data |
 | `0x01/string_stream_type_wrong.mlt` | 234 | A plain string column with a `Length/Dictionary` stream |
 | `0x01/tessellated_points_without_outlines.mlt` | 51 | 2 `Point` features with triangle streams and no outlines |
@@ -418,10 +429,12 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/shared_dict_entry_past_corpus.mlt` | 71 | A shared dictionary entry of 7 bytes in a corpus of 6 bytes |
 | `0x02/shared_dict_kind_reserved.mlt` | 101 | A shared dictionary column with high nibble 2, reserved in v2 |
 | `0x02/shared_presence_bitmap_past_layer_end.mlt` | 13 | A shared presence bitmap of 9 features with 1 byte left in the layer |
+| `0x02/shared_presence_coding_explicit_count.mlt` | 293 | A shared presence coding byte with the explicit-count bit set |
 | `0x02/shared_presence_encoding_byte_reserved.mlt` | 293 | A shared presence coding byte of `0x11` |
 | `0x02/shared_presence_flag_without_fields.mlt` | 19 | The shared presence flag with 0 shared fields |
 | `0x02/shared_presence_ref_past_count.mlt` | 38 | A column on shared presence field 1, with only field 0 in the layer |
 | `0x02/shared_presence_rle_cut_by_layer_end.mlt` | 15 | A shared Boolean RLE run cut by the layer end before its value byte |
+| `0x02/shared_presence_rle_literal_cut_by_layer_end.mlt` | 18 | A shared Boolean RLE literal of 2 bytes cut by the layer end after 1 |
 | `0x02/shared_presence_rle_overrun.mlt` | 293 | A shared Boolean RLE run of 130 bytes in 25 presence bytes for 200 features |
 | `0x02/string_dict_code_past_end.mlt` | 84 | Dictionary code 3 into a dictionary of 3 entries |
 | `0x02/string_dict_entry_invalid_utf8.mlt` | 67 | A dictionary string with a `0xff` byte |

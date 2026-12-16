@@ -346,5 +346,94 @@ pub fn cases() -> Vec<Case> {
             "A shared dictionary entry of 7 bytes in a corpus of 6 bytes",
         )
         .set_bytes("layer[0]/column[1]/dict_lengths/data", &[0x07]),
+        Case::new(
+            "0x01/string_splits_char",
+            "0x01/prop_str_unicode",
+            "A string that ends inside a 2-byte character",
+        )
+        .set_bytes("layer[0]/column[1]/stream[0]/data", &[0x02]),
+        Case::new(
+            "0x01/string_lengths_fewer_than_present",
+            "0x01/prop_str_val_null",
+            "1 string length for 2 present bits",
+        )
+        .set_bytes("layer[0]/column[1]/present/data", &[0xff, 0x03]),
+        Case::new(
+            "0x01/string_lengths_more_than_present",
+            "0x01/prop_str_val_null",
+            "2 string lengths for 1 present bit",
+        )
+        .set_varint("layer[0]/column[1]/stream[0]/num_values", 2)
+        .set_bytes("layer[0]/column[1]/stream[0]/data", &[1, 1]),
+        Case::new(
+            "0x01/string_dict_codes_fewer_than_present",
+            "0x01-rust/props_offset_str_nulls",
+            "4 dictionary codes for 6 present bits",
+        )
+        .set_bytes("layer[0]/column[1]/present/data", &[0xff, 0x3f]),
+        Case::new(
+            "0x01/string_dict_codes_more_than_present",
+            "0x01-rust/props_offset_str_nulls",
+            "4 dictionary codes for 3 present bits",
+        )
+        .set_bytes("layer[0]/column[1]/present/data", &[0xff, 0x16]),
+        Case::new(
+            "0x01/string_optional_without_streams",
+            "0x01/props_str_fsst",
+            "A nullable string column of 0 streams",
+        )
+        .set_varint("layer[0]/column[1]/stream_count", 0),
+        Case::new(
+            "0x01/string_stream_count_above_5",
+            "0x01/props_str_fsst",
+            "A nullable string column of 7 streams",
+        )
+        .set_varint("layer[0]/column[1]/stream_count", 7),
+        Case::new(
+            "0x01/fsst_dictionary_offsets_not_string",
+            "0x01/props_str_fsst",
+            "An FSST dictionary with `Offset/Index` offsets",
+        )
+        .set_byte("layer[0]/column[1]/stream[4]/stream_type", 0x21),
+        Case::new(
+            "0x01/fsst_plain_lengths_varbinary",
+            "0x01/props_str_fsst",
+            "Plain FSST strings with `Length/VarBinary` lengths",
+        )
+        .set_varint("layer[0]/column[1]/stream_count", 5)
+        .delete("layer[0]/column[1]/stream[4]")
+        .set_byte("layer[0]/column[1]/stream[2]/stream_type", 0x30),
+        Case::new(
+            "0x01/shared_dict_child_row_count_mismatch",
+            "0x01/props_shared_dict",
+            "A shared-dictionary child of 2 rows in a 1-feature layer",
+        )
+        .set_varint("layer[0]/column[1]/child[1]/present/num_values", 2),
+        Case::new(
+            "0x01/shared_dict_five_streams_before_corpus",
+            "0x01/props_shared_dict",
+            "5 dictionary streams before the corpus stream",
+        )
+        .duplicate("layer[0]/column[1]/dict_stream[0]")
+        .duplicate("layer[0]/column[1]/dict_stream[0]")
+        .duplicate("layer[0]/column[1]/dict_stream[0]")
+        .duplicate("layer[0]/column[1]/dict_stream[0]"),
+        Case::new(
+            "0x02/shared_presence_coding_explicit_count",
+            "0x02/presence_shared_rle",
+            "A shared presence coding byte with the explicit-count bit set",
+        )
+        .set_byte("layer[0]/shared_presence/coding", 0x90),
+        Case::new(
+            "0x02/shared_presence_rle_literal_cut_by_layer_end",
+            "0x02/presence_shared_rle",
+            "A shared Boolean RLE literal of 2 bytes cut by the layer end after 1",
+        )
+        .set_bytes_at("layer[0]/shared_presence/present[0]", 2, &[0xfe])
+        .truncate("layer[0]/shared_presence/present[0]", 6)
+        .delete("layer[0]/geometry")
+        .delete("layer[0]/column_count")
+        .delete("layer[0]/column[0]")
+        .delete("layer[0]/column[1]"),
     ]
 }
