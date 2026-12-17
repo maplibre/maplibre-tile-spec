@@ -195,113 +195,58 @@ export class GeometryReader {
 
     /** Returns the next `numVertices` vertices, closing them if they form a ring. */
     private readVertices(numVertices: number, isRing: boolean): Point[] {
-        if (this.sequential) {
-            const vertices = getLineStringOrRing(this.vertexBuffer, this.vertexBufferOffset, numVertices, isRing);
-            this.vertexBufferOffset += numVertices * 2;
-            return vertices;
+        const vertices = this.readOpenVertices(numVertices);
+        if (isRing && numVertices > 0) {
+            vertices.push(vertices[0]);
         }
-        const vertices = decodeDictionaryEncodedVertices(
-            this.vertexBufferType,
-            this.vertexBuffer,
-            this.vertexOffsets,
-            this.vertexOffsetsOffset,
-            numVertices,
-            isRing,
-            this.mortonSettings,
-        );
-        this.vertexOffsetsOffset += numVertices;
         return vertices;
     }
-}
 
-function decodeDictionaryEncodedVertices(
-    vertexBufferType: VertexBufferType,
-    vertexBuffer: Int32Array | Uint32Array,
-    vertexOffsets: Uint32Array,
-    vertexOffset: number,
-    numVertices: number,
-    isRing: boolean,
-    mortonSettings: MortonSettings,
-): Point[] {
-    checkRange(vertexOffset, numVertices, vertexOffsets.length, "vertex offsets");
-    if (vertexBufferType === VertexBufferType.MORTON) {
-        return decodeMortonDictionaryEncodedVertices(
-            vertexBuffer,
-            vertexOffsets,
-            vertexOffset,
-            numVertices,
-            isRing,
-            mortonSettings,
-        );
-    } else {
-        return decodeVec2DictionaryEncodedVertices(vertexBuffer, vertexOffsets, vertexOffset, numVertices, isRing);
-    }
-}
-
-function getLineStringOrRing(
-    vertexBuffer: Int32Array | Uint32Array,
-    startIndex: number,
-    numVertices: number,
-    isRing: boolean,
-): Point[] {
-    checkRange(startIndex, numVertices * 2, vertexBuffer.length, "vertex coordinates");
-    const closed = isRing && numVertices > 0;
-    const vertices: Point[] = new Array(closed ? numVertices + 1 : numVertices);
-    for (let i = 0; i < numVertices * 2; i += 2) {
-        const x = vertexBuffer[startIndex + i];
-        const y = vertexBuffer[startIndex + i + 1];
-        vertices[i / 2] = new Point(x, y);
+    private readOpenVertices(numVertices: number): Point[] {
+        if (this.sequential) {
+            return this.readSequentialVertices(numVertices);
+        }
+        checkRange(this.vertexOffsetsOffset, numVertices, this.vertexOffsets.length, "vertex offsets");
+        return this.vertexBufferType === VertexBufferType.MORTON
+            ? this.readMortonDictionaryVertices(numVertices)
+            : this.readVec2DictionaryVertices(numVertices);
     }
 
-    if (closed) {
-        vertices[vertices.length - 1] = vertices[0];
-    }
-    return vertices;
-}
-
-function decodeVec2DictionaryEncodedVertices(
-    vertexBuffer: Int32Array | Uint32Array,
-    vertexOffsets: Uint32Array,
-    vertexOffset: number,
-    numVertices: number,
-    isRing: boolean,
-): Point[] {
-    const closed = isRing && numVertices > 0;
-    const vertices: Point[] = new Array(closed ? numVertices + 1 : numVertices);
-    for (let i = 0; i < numVertices * 2; i += 2) {
-        const offset = vertexOffsets[vertexOffset + i / 2] * 2;
-        checkRange(offset, 2, vertexBuffer.length, "vertex coordinates");
-        const x = vertexBuffer[offset];
-        const y = vertexBuffer[offset + 1];
-        vertices[i / 2] = new Point(x, y);
+    /** Returns the next `numVertices` vertices of a vertex buffer that holds every vertex in order. */
+    private readSequentialVertices(numVertices: number): Point[] {
+        checkRange(this.vertexBufferOffset, numVertices * 2, this.vertexBuffer.length, "vertex coordinates");
+        const vertices: Point[] = new Array(numVertices);
+        for (let i = 0; i < numVertices; i++) {
+            vertices[i] = new Point(
+                this.vertexBuffer[this.vertexBufferOffset],
+                this.vertexBuffer[this.vertexBufferOffset + 1],
+            );
+            this.vertexBufferOffset += 2;
+        }
+        return vertices;
     }
 
-    if (closed) {
-        vertices[vertices.length - 1] = vertices[0];
-    }
-    return vertices;
-}
-
-function decodeMortonDictionaryEncodedVertices(
-    vertexBuffer: Int32Array | Uint32Array,
-    vertexOffsets: Uint32Array,
-    vertexOffset: number,
-    numVertices: number,
-    isRing: boolean,
-    mortonSettings: MortonSettings,
-): Point[] {
-    const closed = isRing && numVertices > 0;
-    const vertices: Point[] = new Array(closed ? numVertices + 1 : numVertices);
-    for (let i = 0; i < numVertices; i++) {
-        const offset = vertexOffsets[vertexOffset + i];
-        checkRange(offset, 1, vertexBuffer.length, "Morton vertices");
-        const mortonEncodedVertex = vertexBuffer[offset];
-        const vertex = decodeZOrderCurve(mortonEncodedVertex, mortonSettings.numBits, mortonSettings.coordinateShift);
-        vertices[i] = new Point(vertex.x, vertex.y);
-    }
-    if (closed) {
-        vertices[vertices.length - 1] = vertices[0];
+    /** Returns the vertices the next `numVertices` vertex offsets point at, in a buffer of x and y pairs. */
+    private readVec2DictionaryVertices(numVertices: number): Point[] {
+        const vertices: Point[] = new Array(numVertices);
+        for (let i = 0; i < numVertices; i++) {
+            const offset = this.vertexOffsets[this.vertexOffsetsOffset++] * 2;
+            checkRange(offset, 2, this.vertexBuffer.length, "vertex coordinates");
+            vertices[i] = new Point(this.vertexBuffer[offset], this.vertexBuffer[offset + 1]);
+        }
+        return vertices;
     }
 
-    return vertices;
+    /** Returns the vertices the next `numVertices` vertex offsets point at, in a buffer of Morton codes. */
+    private readMortonDictionaryVertices(numVertices: number): Point[] {
+        const { numBits, coordinateShift } = this.mortonSettings;
+        const vertices: Point[] = new Array(numVertices);
+        for (let i = 0; i < numVertices; i++) {
+            const offset = this.vertexOffsets[this.vertexOffsetsOffset++];
+            checkRange(offset, 1, this.vertexBuffer.length, "Morton vertices");
+            const vertex = decodeZOrderCurve(this.vertexBuffer[offset], numBits, coordinateShift);
+            vertices[i] = new Point(vertex.x, vertex.y);
+        }
+        return vertices;
+    }
 }
