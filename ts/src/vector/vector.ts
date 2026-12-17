@@ -10,6 +10,7 @@ export default abstract class Vector<T extends ArrayBufferView = ArrayBufferView
         sizeOrNullabilityBuffer: number | BitVector,
     ) {
         if (typeof sizeOrNullabilityBuffer === "number") {
+            this.nullabilityBuffer = null;
             this._size = sizeOrNullabilityBuffer;
         } else {
             this.nullabilityBuffer = sizeOrNullabilityBuffer;
@@ -25,12 +26,21 @@ export default abstract class Vector<T extends ArrayBufferView = ArrayBufferView
         return this.nullabilityBuffer?.get(index) || !this.nullabilityBuffer;
     }
 
+    /** Which rows have a value, one bit per row. Null when every row has one. */
+    get nullability(): BitVector | null {
+        return this.nullabilityBuffer;
+    }
+
     get name(): string {
         return this._name;
     }
 
     get size(): number {
         return this._size;
+    }
+
+    get rawData(): T {
+        return this.dataBuffer;
     }
 
     protected abstract getValueFromBuffer(index: number): K;

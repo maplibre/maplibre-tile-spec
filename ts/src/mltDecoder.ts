@@ -24,7 +24,7 @@ import { decodePropertyColumn } from "./decoding/propertyDecoder.ts";
 import { Int32ConstVector } from "./vector/constant/int32ConstVector.ts";
 import { Int64ConstVector } from "./vector/constant/int64ConstVector.ts";
 import type GeometryScaling from "./decoding/geometryScaling.ts";
-import { decodeBooleanRle } from "./decoding/decodingUtils.ts";
+import { decodeBooleanRle, decodeString } from "./decoding/decodingUtils.ts";
 import { DoubleFlatVector } from "./vector/flat/doubleFlatVector.ts";
 import { decodeEmbeddedTileSetMetadata } from "./metadata/tileset/embeddedTilesetMetadataDecoder.ts";
 import { hasStreamCount, isGeometryColumn, isLogicalIdColumn } from "./metadata/tileset/typeMap.ts";
@@ -33,6 +33,55 @@ import type { GeometryVector } from "./vector/geometry/geometryVector.ts";
 import type Vector from "./vector/vector.ts";
 import type { GpuVector } from "./vector/geometry/gpuVector.ts";
 import { decodeVarintInt32 } from "./codecs/varint.ts";
+
+type BlockPrefix = {
+    prefixStart: number;
+    blockEnd: number;
+    tag: number;
+};
+
+function readVarint(tile: Uint8Array, offset: IntWrapper): number {
+    return decodeVarintInt32(tile, offset, 1)[0] >>> 0;
+}
+
+/** Reads a block's length varint and tag, and checks that the block ends inside the tile. */
+function readBlockPrefix(tile: Uint8Array, offset: IntWrapper): BlockPrefix {
+    const prefixStart = offset.get();
+    const blockLength = readVarint(tile, offset);
+    const blockEnd = offset.get() + blockLength;
+    if (blockEnd > tile.length) {
+        throw new Error(`Block overruns tile: ${blockEnd} > ${tile.length}`);
+    }
+    const tag = readVarint(tile, offset);
+    return { prefixStart, blockEnd, tag };
+}
+
+/** One layer block of a tile, located by {@link scanLayerBlocks} but not decoded. */
+export interface LayerBlock {
+    /** The layer name, the first field of the block's embedded metadata. */
+    name: string;
+    /** The block including its length varint, so `decodeTile` reads it as a tile with one layer. */
+    bytes: Uint8Array;
+}
+
+/** Locates the layer blocks of a tile and reads their names, without decoding any column. */
+export function scanLayerBlocks(tile: Uint8Array): LayerBlock[] {
+    const layerBlocks: LayerBlock[] = [];
+    const offset = new IntWrapper(0);
+
+    while (offset.get() < tile.length) {
+        const { prefixStart, blockEnd, tag } = readBlockPrefix(tile, offset);
+        if (tag === 1) {
+            const nameByteLength = readVarint(tile, offset);
+            const nameStart = offset.get();
+            const name = decodeString(tile, nameStart, nameStart + nameByteLength);
+            layerBlocks.push({ name, bytes: tile.subarray(prefixStart, blockEnd) });
+        }
+        offset.set(blockEnd);
+    }
+
+    return layerBlocks;
+}
 
 /**
  * Decodes a tile with embedded metadata (Tag 0x01 format).
@@ -54,14 +103,7 @@ export default function decodeTile(
     const featureTables: FeatureTable[] = [];
 
     while (offset.get() < tile.length) {
-        const blockLength = decodeVarintInt32(tile, offset, 1)[0] >>> 0;
-        const blockStart = offset.get();
-        const blockEnd = blockStart + blockLength;
-        if (blockEnd > tile.length) {
-            throw new Error(`Block overruns tile: ${blockEnd} > ${tile.length}`);
-        }
-
-        const tag = decodeVarintInt32(tile, offset, 1)[0] >>> 0;
+        const { blockEnd, tag } = readBlockPrefix(tile, offset);
         if (tag !== 1) {
             // Skip other block types, including v2 layers (tag 0x02), which this decoder cannot read yet
             offset.set(blockEnd);
