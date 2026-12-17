@@ -36,6 +36,7 @@ export class GeometryVector implements GeometryCollection {
             vertexOffsets: _vertexOffsets,
             vertexBuffer: _vertexBuffer,
             mortonSettings: _mortonSettings,
+            geometryTypeVector: _geometryTypeVector,
         });
     }
 
@@ -86,13 +87,11 @@ export class GeometryVector implements GeometryCollection {
     }
 
     getGeometries(): CoordinatesArray[] {
-        this.reader.seek(0);
-        return Array.from({ length: this.numGeometries }, (_, i) => this.reader.read(this.geometryType(i)));
+        return this.reader.readAll();
     }
 
     getGeometry(index: number): CoordinatesArray {
-        this.reader.seek(index);
-        return this.reader.read(this.geometryType(index));
+        return this.reader.readAt(index);
     }
 
     get mortonSettings(): MortonSettings | undefined {

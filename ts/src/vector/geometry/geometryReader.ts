@@ -3,6 +3,7 @@ import type { TopologyVector } from "./topologyVector.ts";
 import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import { GEOMETRY_TYPE } from "./geometryType.ts";
 import { VertexBufferType } from "./vertexBufferType.ts";
+import type { GeometryTypeVector } from "./geometryTypeVector.ts";
 import Point from "@mapbox/point-geometry";
 
 /*
@@ -50,6 +51,7 @@ export interface GeometryStreams {
     readonly vertexOffsets?: Uint32Array;
     readonly vertexBuffer: Int32Array | Uint32Array;
     readonly mortonSettings?: MortonSettings;
+    readonly geometryTypeVector: GeometryTypeVector;
 }
 
 /**
@@ -68,7 +70,10 @@ export class GeometryReader {
     private readonly mortonSettings?: MortonSettings;
     /** Whether the vertices follow each other in the vertex buffer rather than being looked up through the offsets. */
     private readonly sequential: boolean;
+    private readonly geometryTypeVector: GeometryTypeVector;
 
+    /** The index of the geometry the reader is at. */
+    private index = 0;
     private geometryOffset = 1;
     private partOffset = 1;
     private ringOffset = 1;
@@ -85,21 +90,38 @@ export class GeometryReader {
         this.vertexBufferType = streams.vertexBufferType;
         this.mortonSettings = streams.mortonSettings;
         this.sequential = !this.vertexOffsets || this.vertexOffsets.length === 0;
+        this.geometryTypeVector = streams.geometryTypeVector;
     }
 
     /**
-     * Moves the reader to the geometry at `index`.
+     * Returns the geometry at `index` without building the others.
      *
-     * @throws RangeError when `index` is not a non-negative integer, and Error when the column has no geometry there
+     * @throws RangeError when the column has no geometry at `index`
      */
-    seek(index: number): void {
-        if (!Number.isInteger(index) || index < 0) {
-            throw new RangeError(`Invalid geometry index ${index}`);
+    readAt(index: number): CoordinatesArray {
+        this.seek(index);
+        return this.read();
+    }
+
+    /** Returns every geometry of the column. */
+    readAll(): CoordinatesArray[] {
+        const numGeometries = this.geometryTypeVector.numGeometries;
+        if (numGeometries === 0) return [];
+        this.seek(0);
+        return Array.from({ length: numGeometries }, () => this.read());
+    }
+
+    /** Moves the reader to the geometry at `index`. */
+    private seek(index: number): void {
+        const numGeometries = this.geometryTypeVector.numGeometries;
+        if (!Number.isInteger(index) || index < 0 || index >= numGeometries) {
+            throw new RangeError(`Geometry index ${index} is out of range for ${numGeometries} geometries`);
         }
         const partIndex = this.geometryOffsets ? offsetAt(this.geometryOffsets, index, "geometry") : index;
         const ringIndex = this.partOffsets ? offsetAt(this.partOffsets, partIndex, "part") : partIndex;
         const vertexIndex = this.ringOffsets ? offsetAt(this.ringOffsets, ringIndex, "ring") : ringIndex;
 
+        this.index = index;
         this.geometryOffset = index + 1;
         this.partOffset = partIndex + 1;
         this.ringOffset = ringIndex + 1;
@@ -107,8 +129,9 @@ export class GeometryReader {
         this.vertexOffsetsOffset = this.sequential ? 0 : vertexIndex;
     }
 
-    /** Returns the geometry of the given type at the position of the reader, and moves past it. */
-    read(geometryType: number): CoordinatesArray {
+    /** Returns the geometry at the position of the reader, and moves past it. */
+    private read(): CoordinatesArray {
+        const geometryType = this.geometryTypeVector.geometryType(this.index++);
         switch (geometryType) {
             case GEOMETRY_TYPE.POINT: {
                 const point = this.readVertices(1, false);
@@ -136,8 +159,8 @@ export class GeometryReader {
             }
             case GEOMETRY_TYPE.MULTILINESTRING: {
                 const numLines = offsetSpan(this.geometryOffsets, this.geometryOffset++, "geometry");
-                const lines: CoordinatesArray = new Array(numLines);
-                for (let i = 0; i < numLines; i++) lines[i] = this.readLine();
+                const lines: CoordinatesArray = [];
+                for (let i = 0; i < numLines; i++) lines.push(this.readLine());
                 return lines;
             }
             case GEOMETRY_TYPE.MULTIPOLYGON: {
@@ -167,9 +190,9 @@ export class GeometryReader {
         if (numRings === 0) {
             throw new Error("Invalid geometry: a polygon has no rings");
         }
-        const rings: CoordinatesArray = new Array(numRings);
+        const rings: CoordinatesArray = [];
         for (let i = 0; i < numRings; i++) {
-            rings[i] = this.readVertices(offsetSpan(this.ringOffsets, this.ringOffset++, "ring"), true);
+            rings.push(this.readVertices(offsetSpan(this.ringOffsets, this.ringOffset++, "ring"), true));
         }
         return rings;
     }

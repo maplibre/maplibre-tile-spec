@@ -58,17 +58,7 @@ export function encodePointGeometryVectorWithMortonEncoding(x: number, y: number
 }
 
 export function encodePointsGeometryVector(points: number[]): GeometryVector {
-    return createConstGeometryVector(
-        points.length / 2,
-        GEOMETRY_TYPE.POINT,
-        {
-            geometryOffsets: new Uint32Array([0]),
-            partOffsets: new Uint32Array([0]),
-            ringOffsets: new Uint32Array([0]),
-        },
-        undefined,
-        new Int32Array(points),
-    );
+    return createConstGeometryVector(points.length / 2, GEOMETRY_TYPE.POINT, {}, undefined, new Int32Array(points));
 }
 
 export function encodeMultiPointGeometryVector(points: number[][]): GeometryVector {

@@ -9,7 +9,7 @@ export interface GeometryCollection {
     /**
      * Returns the geometry at `index` without building the others.
      *
-     * @throws when the column has no geometry at `index`
+     * @throws RangeError when the column has no geometry at `index`
      */
     getGeometry(index: number): CoordinatesArray;
 }

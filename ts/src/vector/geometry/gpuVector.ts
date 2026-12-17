@@ -21,6 +21,7 @@ export class GpuVector implements GeometryCollection {
                 topologyVector: _topologyVector,
                 vertexBufferType: VertexBufferType.VEC_2,
                 vertexBuffer: _vertexBuffer,
+                geometryTypeVector: _geometryTypeVector,
             });
         }
     }
@@ -54,15 +55,11 @@ export class GpuVector implements GeometryCollection {
     }
 
     getGeometries(): CoordinatesArray[] {
-        const reader = this.getReader();
-        reader.seek(0);
-        return Array.from({ length: this.numGeometries }, (_, i) => reader.read(this.geometryType(i)));
+        return this.getReader().readAll();
     }
 
     getGeometry(index: number): CoordinatesArray {
-        const reader = this.getReader();
-        reader.seek(index);
-        return reader.read(this.geometryType(index));
+        return this.getReader().readAt(index);
     }
 
     private getReader(): GeometryReader {

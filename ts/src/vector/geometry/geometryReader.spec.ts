@@ -41,6 +41,7 @@ describe("POINT - sequential vertex buffer (no vertexOffsets)", () => {
 
         expect(result[0]).toEqual([[new Point(1, 2)]]);
         expect(result[1]).toEqual([[new Point(3, 4)]]);
+        expect(gv.getGeometry(1)).toEqual([[new Point(3, 4)]]);
     });
 });
 
@@ -544,11 +545,11 @@ describe("Error handling", () => {
 
 describe("Edge cases", () => {
     it("throws for an index the column has no geometry at", () => {
-        const gv = createConstGeometryVector(2, GEOMETRY_TYPE.POINT, {}, undefined, new Int32Array([1, 2, 3, 4]));
+        const gv = createConstGeometryVector(1, GEOMETRY_TYPE.POINT, {}, undefined, new Int32Array([1, 2, 3, 4]));
 
-        expect(gv.getGeometry(1)).toEqual([[new Point(3, 4)]]);
+        expect(gv.getGeometry(0)).toEqual([[new Point(1, 2)]]);
+        expect(() => gv.getGeometry(1)).toThrow(RangeError);
         expect(() => gv.getGeometry(-1)).toThrow(RangeError);
-        expect(() => gv.getGeometry(2)).toThrow();
     });
 
     it("returns an empty array when numGeometries is 0", () => {
