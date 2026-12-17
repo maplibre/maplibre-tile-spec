@@ -1,4 +1,4 @@
-import type { CoordinatesArray, Geometry, GeometryVector } from "./geometry/geometryVector.ts";
+import type { Geometry, GeometryVector } from "./geometry/geometryVector.ts";
 import type Vector from "./vector.ts";
 import type { IdVector } from "./idVector.ts";
 import { Int32FlatVector } from "./flat/int32FlatVector.ts";
@@ -80,7 +80,11 @@ export default class FeatureTable {
      */
     getFeatures(): Feature[] {
         const geometries = this.geometryVector.getGeometries();
-        return geometries.map((coordinates, index) => this.toFeature(index, coordinates));
+        return geometries.map((coordinates, index) => ({
+            id: this.getId(index),
+            geometry: { coordinates, type: this.geometryVector.geometryType(index) },
+            properties: this.getProperties(index),
+        }));
     }
 
     /**
@@ -93,13 +97,12 @@ export default class FeatureTable {
         if (!Number.isInteger(index) || index < 0 || index >= this.numFeatures) {
             throw new RangeError(`Feature index ${index} is out of range for ${this.numFeatures} features`);
         }
-        return this.toFeature(index, this.geometryVector.getGeometry(index));
-    }
-
-    private toFeature(index: number, coordinates: CoordinatesArray): Feature {
         return {
             id: this.getId(index),
-            geometry: { coordinates, type: this.geometryVector.geometryType(index) },
+            geometry: {
+                coordinates: this.geometryVector.getGeometry(index),
+                type: this.geometryVector.geometryType(index),
+            },
             properties: this.getProperties(index),
         };
     }
