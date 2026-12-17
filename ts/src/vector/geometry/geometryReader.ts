@@ -1,4 +1,4 @@
-import type { GeometryVector, MortonSettings, CoordinatesArray } from "./geometryVector.ts";
+import type { MortonSettings, CoordinatesArray } from "./geometryVector.ts";
 import type { TopologyVector } from "./topologyVector.ts";
 import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import { GEOMETRY_TYPE } from "./geometryType.ts";
@@ -89,28 +89,43 @@ export class GeometryReader {
         this.sequential = !this.vertexOffsets || this.vertexOffsets.length === 0;
     }
 
-    /** Creates a reader at the geometry at `index`. */
-    static at(streams: GeometryStreams, index: number): GeometryReader {
-        const reader = new GeometryReader(streams);
+    /** Moves the reader to the first geometry of the column. */
+    rewind(): void {
+        this.geometryOffset = 1;
+        this.partOffset = 1;
+        this.ringOffset = 1;
+        this.vertexBufferOffset = 0;
+        this.vertexOffsetsOffset = 0;
+    }
+
+    /**
+     * Moves the reader to the geometry at `index`.
+     *
+     * @throws RangeError when `index` is not a non-negative integer, and Error when the column has no geometry there
+     */
+    seek(index: number): void {
+        if (!Number.isInteger(index) || index < 0) {
+            throw new RangeError(`Invalid geometry index ${index}`);
+        }
+        this.rewind();
         let start = index;
-        if (reader.geometryOffsets) {
-            reader.geometryOffset = start + 1;
-            start = offsetAt(reader.geometryOffsets, start, "geometry");
+        if (this.geometryOffsets) {
+            this.geometryOffset = start + 1;
+            start = offsetAt(this.geometryOffsets, start, "geometry");
         }
-        if (reader.partOffsets) {
-            reader.partOffset = start + 1;
-            start = offsetAt(reader.partOffsets, start, "part");
+        if (this.partOffsets) {
+            this.partOffset = start + 1;
+            start = offsetAt(this.partOffsets, start, "part");
         }
-        if (reader.ringOffsets) {
-            reader.ringOffset = start + 1;
-            start = offsetAt(reader.ringOffsets, start, "ring");
+        if (this.ringOffsets) {
+            this.ringOffset = start + 1;
+            start = offsetAt(this.ringOffsets, start, "ring");
         }
-        if (reader.sequential) {
-            reader.vertexBufferOffset = start * 2;
+        if (this.sequential) {
+            this.vertexBufferOffset = start * 2;
         } else {
-            reader.vertexOffsetsOffset = start;
+            this.vertexOffsetsOffset = start;
         }
-        return reader;
     }
 
     /** Returns the geometry of the given type at the position of the reader, and moves past it. */
@@ -199,15 +214,6 @@ export class GeometryReader {
         this.vertexOffsetsOffset += numVertices;
         return vertices;
     }
-}
-
-export function convertGeometryVector(geometryVector: GeometryVector): CoordinatesArray[] {
-    const reader = new GeometryReader(geometryVector);
-    const geometries: CoordinatesArray[] = new Array(geometryVector.numGeometries);
-    for (let i = 0; i < geometryVector.numGeometries; i++) {
-        geometries[i] = reader.read(geometryVector.geometryType(i));
-    }
-    return geometries;
 }
 
 function decodeDictionaryEncodedVertices(

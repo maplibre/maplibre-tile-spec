@@ -1,4 +1,4 @@
-import { convertGeometryVector, GeometryReader } from "./geometryReader.ts";
+import { GeometryReader } from "./geometryReader.ts";
 import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import type Point from "@mapbox/point-geometry";
 import type { GEOMETRY_TYPE } from "./geometryType.ts";
@@ -12,26 +12,29 @@ export type Geometry = {
     type: GEOMETRY_TYPE;
 };
 
-/** Throws unless a column of `numGeometries` geometries has one at `index`. */
-export function checkGeometryIndex(index: number, numGeometries: number): void {
-    if (!Number.isInteger(index) || index < 0 || index >= numGeometries) {
-        throw new RangeError(`Geometry index ${index} is out of range for ${numGeometries} geometries`);
-    }
-}
-
 export interface MortonSettings {
     numBits: number;
     coordinateShift: number;
 }
 
 export abstract class GeometryVector {
+    private readonly reader: GeometryReader;
+
     protected constructor(
         private readonly _vertexBufferType: VertexBufferType,
         private readonly _topologyVector: TopologyVector,
         private readonly _vertexOffsets: Uint32Array | undefined,
         private readonly _vertexBuffer: Int32Array | Uint32Array,
         private readonly _mortonSettings?: MortonSettings,
-    ) {}
+    ) {
+        this.reader = new GeometryReader({
+            topologyVector: _topologyVector,
+            vertexBufferType: _vertexBufferType,
+            vertexOffsets: _vertexOffsets,
+            vertexBuffer: _vertexBuffer,
+            mortonSettings: _mortonSettings,
+        });
+    }
 
     get vertexBufferType(): VertexBufferType {
         return this._vertexBufferType;
@@ -80,13 +83,18 @@ export abstract class GeometryVector {
     }
 
     getGeometries(): CoordinatesArray[] {
-        return convertGeometryVector(this);
+        this.reader.rewind();
+        return Array.from({ length: this.numGeometries }, (_, i) => this.reader.read(this.geometryType(i)));
     }
 
-    /** Returns the geometry at `index` without building the others. */
+    /**
+     * Returns the geometry at `index` without building the others.
+     *
+     * @throws when the column has no geometry at `index`
+     */
     getGeometry(index: number): CoordinatesArray {
-        checkGeometryIndex(index, this.numGeometries);
-        return GeometryReader.at(this, index).read(this.geometryType(index));
+        this.reader.seek(index);
+        return this.reader.read(this.geometryType(index));
     }
 
     get mortonSettings(): MortonSettings | undefined {
