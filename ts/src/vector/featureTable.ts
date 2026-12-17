@@ -1,4 +1,4 @@
-import type { CoordinatesArray, Geometry, GeometryVector } from "./geometry/geometryVector.ts";
+import type { Geometry, GeometryVector } from "./geometry/geometryVector.ts";
 import type Vector from "./vector.ts";
 import type { IdVector } from "./idVector.ts";
 import { Int32FlatVector } from "./flat/int32FlatVector.ts";
@@ -28,7 +28,6 @@ function toNumbers(value: unknown): unknown {
 
 export default class FeatureTable {
     private propertyVectorsMap?: Map<string, Vector>;
-    private geometries?: CoordinatesArray[];
 
     constructor(
         private readonly _name: string,
@@ -80,13 +79,17 @@ export default class FeatureTable {
      * Returns all features as an array
      */
     getFeatures(): Feature[] {
-        return Array.from({ length: this.numFeatures }, (_, index) => this.getFeature(index));
+        const geometries = this.geometryVector.getGeometries();
+        return geometries.map((coordinates, index) => ({
+            id: this.getId(index),
+            geometry: { coordinates, type: this.geometryVector.geometryType(index) },
+            properties: this.getProperties(index),
+        }));
     }
 
     /**
-     * Returns the feature at `index`, building only its id and properties. The geometries of the layer are decoded
-     * together the first time any feature is asked for and kept, since they cost little next to the properties. Reading
-     * a few features of a large layer this way skips building an object for every other one.
+     * Returns the feature at `index`, building only its id, geometry and properties. Reading a few features of a large
+     * layer this way skips building an object for every other one.
      *
      * @throws RangeError when the layer has no feature at `index`
      */
@@ -94,11 +97,12 @@ export default class FeatureTable {
         if (!Number.isInteger(index) || index < 0 || index >= this.numFeatures) {
             throw new RangeError(`Feature index ${index} is out of range for ${this.numFeatures} features`);
         }
-        this.geometries ??= this.geometryVector.getGeometries();
-
         return {
             id: this.getId(index),
-            geometry: { coordinates: this.geometries[index], type: this.geometryVector.geometryType(index) },
+            geometry: {
+                coordinates: this.geometryVector.getGeometry(index),
+                type: this.geometryVector.geometryType(index),
+            },
             properties: this.getProperties(index),
         };
     }

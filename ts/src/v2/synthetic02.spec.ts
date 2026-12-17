@@ -9,7 +9,7 @@ import {
 } from "../../../test/synthetic/synthetic-test-utils/index.ts";
 import FeatureTable from "../vector/featureTable.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
-import { createFlatGeometryVector } from "../vector/geometry/flatGeometryVector.ts";
+import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";

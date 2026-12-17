@@ -7,6 +7,7 @@ export { GEOMETRY_TYPE } from "./vector/geometry/geometryType.ts";
 export type { default as GeometryScaling } from "./decoding/geometryScaling.ts";
 export type { TileSetMetadata } from "./metadata/tileset/tilesetMetadata.ts";
 export type { Geometry } from "./vector/geometry/geometryVector.ts";
+export type { GeometryCollection } from "./vector/geometry/geometryCollection.ts";
 export type { Feature } from "./vector/featureTable.ts";
 export type { MapEncodingOptions } from "./encoding/mapPropertyEncoder.ts";
 export type {
