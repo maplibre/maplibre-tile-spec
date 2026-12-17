@@ -2,7 +2,8 @@ import { GeometryReader } from "./geometryReader.ts";
 import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import type Point from "@mapbox/point-geometry";
 import type { GEOMETRY_TYPE } from "./geometryType.ts";
-import type { VertexBufferType } from "./vertexBufferType.ts";
+import { VertexBufferType } from "./vertexBufferType.ts";
+import { ConstGeometryTypes, FlatGeometryTypes, type GeometryTypes } from "./geometryTypes.ts";
 import type { TopologyVector } from "../../vector/geometry/topologyVector.ts";
 
 export type CoordinatesArray = Array<Array<Point>>;
@@ -17,10 +18,11 @@ export interface MortonSettings {
     coordinateShift: number;
 }
 
-export abstract class GeometryVector {
+export class GeometryVector {
     private readonly reader: GeometryReader;
 
-    protected constructor(
+    constructor(
+        private readonly _geometryTypes: GeometryTypes,
         private readonly _vertexBufferType: VertexBufferType,
         private readonly _topologyVector: TopologyVector,
         private readonly _vertexOffsets: Uint32Array | undefined,
@@ -101,11 +103,85 @@ export abstract class GeometryVector {
         return this._mortonSettings;
     }
 
-    abstract containsPolygonGeometry(): boolean;
+    containsPolygonGeometry(): boolean {
+        return this._geometryTypes.containsPolygonGeometry();
+    }
 
-    abstract geometryType(index: number): number;
+    geometryType(index: number): number {
+        return this._geometryTypes.geometryType(index);
+    }
 
-    abstract get numGeometries(): number;
+    get numGeometries(): number {
+        return this._geometryTypes.numGeometries;
+    }
 
-    abstract containsSingleGeometryType(): boolean;
+    containsSingleGeometryType(): boolean {
+        return this._geometryTypes.containsSingleGeometryType();
+    }
+}
+
+export function createConstGeometryVector(
+    numGeometries: number,
+    geometryType: number,
+    topologyVector: TopologyVector,
+    vertexOffsets: Uint32Array | undefined,
+    vertexBuffer: Int32Array | Uint32Array,
+): GeometryVector {
+    return new GeometryVector(
+        new ConstGeometryTypes(geometryType, numGeometries),
+        VertexBufferType.VEC_2,
+        topologyVector,
+        vertexOffsets,
+        vertexBuffer,
+    );
+}
+
+export function createMortonEncodedConstGeometryVector(
+    numGeometries: number,
+    geometryType: number,
+    topologyVector: TopologyVector,
+    vertexOffsets: Uint32Array | undefined,
+    vertexBuffer: Int32Array | Uint32Array,
+    mortonInfo: MortonSettings,
+): GeometryVector {
+    return new GeometryVector(
+        new ConstGeometryTypes(geometryType, numGeometries),
+        VertexBufferType.MORTON,
+        topologyVector,
+        vertexOffsets,
+        vertexBuffer,
+        mortonInfo,
+    );
+}
+
+export function createFlatGeometryVector(
+    geometryTypes: Uint32Array,
+    topologyVector: TopologyVector,
+    vertexOffsets: Uint32Array | undefined,
+    vertexBuffer: Int32Array | Uint32Array,
+): GeometryVector {
+    return new GeometryVector(
+        new FlatGeometryTypes(geometryTypes),
+        VertexBufferType.VEC_2,
+        topologyVector,
+        vertexOffsets,
+        vertexBuffer,
+    );
+}
+
+export function createFlatGeometryVectorMortonEncoded(
+    geometryTypes: Uint32Array,
+    topologyVector: TopologyVector,
+    vertexOffsets: Uint32Array | undefined,
+    vertexBuffer: Int32Array | Uint32Array,
+    mortonInfo: MortonSettings,
+): GeometryVector {
+    return new GeometryVector(
+        new FlatGeometryTypes(geometryTypes),
+        VertexBufferType.MORTON,
+        topologyVector,
+        vertexOffsets,
+        vertexBuffer,
+        mortonInfo,
+    );
 }

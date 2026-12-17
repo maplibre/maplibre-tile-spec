@@ -1,8 +1,8 @@
-import { ConstGeometryVector } from "../vector/geometry/constGeometryVector.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { VertexBufferType } from "../vector/geometry/vertexBufferType.ts";
 import { encodeZOrderCurve } from "../codecs/zOrderCurve.ts";
-import type { GeometryVector, MortonSettings } from "../vector/geometry/geometryVector.ts";
+import { GeometryVector, type MortonSettings } from "../vector/geometry/geometryVector.ts";
+import { ConstGeometryTypes } from "../vector/geometry/geometryTypes.ts";
 
 export const DEFAULT_MORTON_SETTINGS: MortonSettings = { numBits: 16, coordinateShift: 0 };
 
@@ -11,9 +11,8 @@ export function encode(x: number, y: number): number {
 }
 
 export function encodePointGeometryVector(x: number, y: number): GeometryVector {
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.POINT,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.POINT, 1),
         VertexBufferType.VEC_2,
         {
             geometryOffsets: new Uint32Array([0]),
@@ -26,9 +25,8 @@ export function encodePointGeometryVector(x: number, y: number): GeometryVector 
 }
 
 export function encodePointGeometryVectorWithOffset(x: number, y: number): GeometryVector {
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.POINT,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.POINT, 1),
         VertexBufferType.VEC_2,
         {
             geometryOffsets: new Uint32Array([0]),
@@ -42,9 +40,8 @@ export function encodePointGeometryVectorWithOffset(x: number, y: number): Geome
 
 export function encodePointGeometryVectorWithMortonEncoding(x: number, y: number): GeometryVector {
     const mortonEncoded = encode(x, y);
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.POINT,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.POINT, 1),
         VertexBufferType.MORTON,
         {
             geometryOffsets: new Uint32Array([0]),
@@ -58,9 +55,8 @@ export function encodePointGeometryVectorWithMortonEncoding(x: number, y: number
 }
 
 export function encodePointsGeometryVector(points: number[]): GeometryVector {
-    return new ConstGeometryVector(
-        points.length / 2,
-        GEOMETRY_TYPE.POINT,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.POINT, points.length / 2),
         VertexBufferType.VEC_2,
         {
             geometryOffsets: new Uint32Array([0]),
@@ -74,9 +70,8 @@ export function encodePointsGeometryVector(points: number[]): GeometryVector {
 
 export function encodeMultiPointGeometryVector(points: number[][]): GeometryVector {
     const vertexBuffer = new Int32Array(points.flatMap((point) => [point[0], point[1]]));
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.MULTIPOINT,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.MULTIPOINT, 1),
         VertexBufferType.VEC_2,
         {
             geometryOffsets: new Uint32Array([0, points.length]),
@@ -90,9 +85,8 @@ export function encodeMultiPointGeometryVector(points: number[][]): GeometryVect
 
 export function encodeLineStringGeometryVector(lines: [number, number][]): GeometryVector {
     const vertexBuffer = new Int32Array(lines.flatMap((line) => [line[0], line[1]]));
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.LINESTRING,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.LINESTRING, 1),
         VertexBufferType.VEC_2,
         {
             geometryOffsets: undefined,
@@ -113,9 +107,8 @@ export function encodeLineStringGeometryVectorWithMortonEncoding(line: [number, 
         offsetBuffer[i] = i;
     }
 
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.LINESTRING,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.LINESTRING, 1),
         VertexBufferType.MORTON,
         {
             geometryOffsets: undefined,
@@ -138,9 +131,8 @@ export function encodePolygonGeometryVector(polygon: [number, number][][]): Geom
         ringIndex++;
     }
 
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.POLYGON,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.POLYGON, 1),
         VertexBufferType.VEC_2,
         {
             geometryOffsets: undefined,
@@ -166,9 +158,8 @@ export function encodePolygonGeometryVectorWithMortonOffsets(polygon: [number, n
         offsetBuffer[i] = i;
     }
 
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.POLYGON,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.POLYGON, 1),
         VertexBufferType.MORTON,
         {
             geometryOffsets: undefined,
@@ -191,9 +182,8 @@ export function encodeMultiLineStringGeometryVector(lines: [number, number][][])
         partIndex++;
     }
 
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.MULTILINESTRING,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.MULTILINESTRING, 1),
         VertexBufferType.VEC_2,
         {
             geometryOffsets: new Uint32Array([0, lines.length]),
@@ -218,9 +208,8 @@ export function encodeMultiLineStringGeometryVectorWithMortonOffsets(lines: [num
     for (let i = 0; i < offsetBuffer.length; i++) {
         offsetBuffer[i] = i;
     }
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.MULTILINESTRING,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.MULTILINESTRING, 1),
         VertexBufferType.MORTON,
         {
             geometryOffsets: new Uint32Array([0, lines.length]),
@@ -252,9 +241,8 @@ export function encodeMultiPolygonGeometryVector(polygons: [number, number][][][
         partIndex++;
     }
 
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.MULTIPOLYGON,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.MULTIPOLYGON, 1),
         VertexBufferType.VEC_2,
         {
             geometryOffsets: new Uint32Array([0, polygons.length]),
@@ -289,9 +277,8 @@ export function encodeMultiPolygonGeometryVectorWithMortonOffsets(polygons: [num
         offsetBuffer[i] = i;
     }
 
-    return new ConstGeometryVector(
-        1,
-        GEOMETRY_TYPE.MULTIPOLYGON,
+    return new GeometryVector(
+        new ConstGeometryTypes(GEOMETRY_TYPE.MULTIPOLYGON, 1),
         VertexBufferType.MORTON,
         {
             geometryOffsets: new Uint32Array([0, polygons.length]),

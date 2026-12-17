@@ -11,19 +11,16 @@ import { VectorType } from "../vector/vectorType.ts";
 import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
 import { LengthType } from "../metadata/tile/lengthType.ts";
 import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
+import { OffsetType } from "../metadata/tile/offsetType.ts";
 import {
     createConstGeometryVector,
-    createMortonEncodedConstGeometryVector,
-} from "../vector/geometry/constGeometryVector.ts";
-import {
     createFlatGeometryVector,
     createFlatGeometryVectorMortonEncoded,
-} from "../vector/geometry/flatGeometryVector.ts";
-import { OffsetType } from "../metadata/tile/offsetType.ts";
-import { createConstGpuVector } from "../vector/geometry/constGpuVector.ts";
-import { createFlatGpuVector } from "../vector/geometry/flatGpuVector.ts";
-import type { GeometryVector, MortonSettings } from "../vector/geometry/geometryVector.ts";
-import type { GpuVector } from "../vector/geometry/gpuVector.ts";
+    createMortonEncodedConstGeometryVector,
+    type GeometryVector,
+    type MortonSettings,
+} from "../vector/geometry/geometryVector.ts";
+import { createConstGpuVector, createFlatGpuVector, type GpuVector } from "../vector/geometry/gpuVector.ts";
 import type GeometryScaling from "./geometryScaling.ts";
 
 // TODO: get rid of numFeatures parameter
