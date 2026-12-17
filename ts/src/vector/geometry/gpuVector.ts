@@ -1,8 +1,10 @@
 import { createFlatGeometryVector } from "./flatGeometryVector.ts";
-import type { CoordinatesArray } from "./geometryVector.ts";
+import type { CoordinatesArray, GeometryVector } from "./geometryVector.ts";
 import type { TopologyVector } from "./topologyVector.ts";
 
 export abstract class GpuVector implements Iterable<CoordinatesArray> {
+    private flatGeometryVector?: GeometryVector;
+
     protected constructor(
         private readonly _triangleOffsets: Uint32Array,
         private readonly _indexBuffer: Uint32Array,
@@ -33,14 +35,32 @@ export abstract class GpuVector implements Iterable<CoordinatesArray> {
     }
 
     getGeometries(): CoordinatesArray[] {
+        return this.toFlatGeometryVector().getGeometries();
+    }
+
+    /** Returns the geometry at `index` without building the others, as {@link GeometryVector.getGeometry} does. */
+    getGeometry(index: number): CoordinatesArray {
+        return this.toFlatGeometryVector().getGeometry(index);
+    }
+
+    /** Returns the vertices and topology of this column as a geometry column, built on first use and kept. */
+    private toFlatGeometryVector(): GeometryVector {
         if (!this._topologyVector) {
             throw new Error("Cannot convert GpuVector to coordinates without topology information");
         }
-        const types = new Uint32Array(this.numGeometries);
-        for (let i = 0; i < this.numGeometries; i++) {
-            types[i] = this.geometryType(i);
+        if (!this.flatGeometryVector) {
+            const types = new Uint32Array(this.numGeometries);
+            for (let i = 0; i < this.numGeometries; i++) {
+                types[i] = this.geometryType(i);
+            }
+            this.flatGeometryVector = createFlatGeometryVector(
+                types,
+                this._topologyVector,
+                undefined,
+                this._vertexBuffer,
+            );
         }
-        return createFlatGeometryVector(types, this._topologyVector, undefined, this._vertexBuffer).getGeometries();
+        return this.flatGeometryVector;
     }
 
     [Symbol.iterator](): Iterator<CoordinatesArray> {

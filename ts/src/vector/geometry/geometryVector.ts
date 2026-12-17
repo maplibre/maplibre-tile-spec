@@ -1,4 +1,4 @@
-import { convertGeometryVector } from "./geometryVectorConverter.ts";
+import { convertGeometryVector, GeometryReader } from "./geometryVectorConverter.ts";
 import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import type Point from "@mapbox/point-geometry";
 import type { GEOMETRY_TYPE } from "./geometryType.ts";
@@ -18,6 +18,8 @@ export interface MortonSettings {
 }
 
 export abstract class GeometryVector {
+    private reader?: GeometryReader;
+
     protected constructor(
         private readonly _vertexBufferType: VertexBufferType,
         private readonly _topologyVector: TopologyVector,
@@ -74,6 +76,15 @@ export abstract class GeometryVector {
 
     getGeometries(): CoordinatesArray[] {
         return convertGeometryVector(this);
+    }
+
+    /**
+     * Returns the geometry at `index` without building the others. The first call walks the column once to note where
+     * its geometries start, so reading a few geometries of a large column costs far less than {@link getGeometries}.
+     */
+    getGeometry(index: number): CoordinatesArray {
+        this.reader ??= new GeometryReader(this);
+        return this.reader.read(index);
     }
 
     get mortonSettings(): MortonSettings | undefined {
