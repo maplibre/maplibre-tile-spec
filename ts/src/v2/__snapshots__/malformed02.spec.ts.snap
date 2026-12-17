@@ -92,7 +92,7 @@ exports[`v2 malformed tiles > rejects shared_presence_rle_overrun.mlt 1`] = `[Er
 
 exports[`v2 malformed tiles > rejects uniform_mesh_outside_meshes_layout.mlt 1`] = `[Error: Uniform geometry type nibble 7 and geometry layout Points disagree: a uniform Mesh goes with the Meshes layout and nothing else]`;
 
-exports[`v2 malformed tiles > rejects uniform_type_disagrees_with_layout.mlt 1`] = `[Error: Feature 0, a POLYGON, needs part lengths the layout does not store]`;
+exports[`v2 malformed tiles > rejects uniform_type_disagrees_with_layout.mlt 1`] = `[Error: Uniform geometry type POLYGON needs length streams the Points layout does not store]`;
 
 exports[`v2 malformed tiles > rejects vertex_count_overflow.mlt 1`] = `[Error: A Predicted payload of 14 bytes cannot hold 4294967295 vertices]`;
 

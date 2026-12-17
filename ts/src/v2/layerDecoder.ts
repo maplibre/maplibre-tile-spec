@@ -2,9 +2,9 @@ import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { decodeGeometry02, type Geometry02 } from "./geometryDecoder.ts";
-import { GeoLayout02 } from "./geometryLayout.ts";
+import { GeoLayout02, LAYOUT_LEVELS, TopologyLevel02 } from "./geometryLayout.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
-import type { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 
 /** Geometry type `6`, which v1 lacks and only the {@link GeoLayout02.Meshes} layout holds. */
 export const GEOMETRY_TYPE_MESH = 6;
@@ -159,6 +159,14 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
         );
     }
 
+    if (
+        uniformGeometryType !== null &&
+        uniformGeometryType !== GEOMETRY_TYPE_MESH &&
+        geometryLayout !== GeoLayout02.TessPolygons
+    ) {
+        rejectUniformTypeOutsideLayout(uniformGeometryType, geometryLayout);
+    }
+
     const sharedPresence: BitVector[] = [];
     for (let i = 0; i < sharedPresenceCount; i++) {
         const coding = sharedPresenceEncoded ? readSharedCoding(i) : PresenceCoding.Bitmap;
@@ -179,6 +187,36 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
         sharedPresence,
         rest: body.subarray(pos),
     };
+}
+
+/**
+ * Rejects a uniform type that reaches a length stream the layout does not store.
+ * {@link GeoLayout02.TessPolygons} and meshes hold no topology of their own, so they are not checked.
+ */
+function rejectUniformTypeOutsideLayout(type: GEOMETRY_TYPE, layout: GeoLayout02): void {
+    const stored: readonly TopologyLevel02[] = LAYOUT_LEVELS[layout];
+    if (levelsReached(type).some((level) => !stored.includes(level))) {
+        throw new Error(
+            `Uniform geometry type ${GEOMETRY_TYPE[type]} needs length streams the ${GeoLayout02[layout]} layout does not store`,
+        );
+    }
+}
+
+/**
+ * The topology levels a feature of `type` needs.
+ * A multi needs only its geometry lengths, since an empty one reaches no level below them.
+ */
+function levelsReached(type: GEOMETRY_TYPE): TopologyLevel02[] {
+    switch (type) {
+        case GEOMETRY_TYPE.POINT:
+            return [];
+        case GEOMETRY_TYPE.LINESTRING:
+            return [TopologyLevel02.Parts];
+        case GEOMETRY_TYPE.POLYGON:
+            return [TopologyLevel02.Parts, TopologyLevel02.Rings];
+        default:
+            return [TopologyLevel02.Geometries];
+    }
 }
 
 /** Whether a layout stores the per-feature vertex counts an m-value section needs. */
