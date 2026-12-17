@@ -55,7 +55,7 @@ export class GpuVector implements GeometryCollection {
 
     getGeometries(): CoordinatesArray[] {
         const reader = this.getReader();
-        reader.rewind();
+        reader.seek(0);
         return Array.from({ length: this.numGeometries }, (_, i) => reader.read(this.geometryType(i)));
     }
 

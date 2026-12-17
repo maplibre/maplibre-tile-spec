@@ -86,7 +86,7 @@ export class GeometryVector implements GeometryCollection {
     }
 
     getGeometries(): CoordinatesArray[] {
-        this.reader.rewind();
+        this.reader.seek(0);
         return Array.from({ length: this.numGeometries }, (_, i) => this.reader.read(this.geometryType(i)));
     }
 

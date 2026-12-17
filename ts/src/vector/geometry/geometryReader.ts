@@ -87,15 +87,6 @@ export class GeometryReader {
         this.sequential = !this.vertexOffsets || this.vertexOffsets.length === 0;
     }
 
-    /** Moves the reader to the first geometry of the column. */
-    rewind(): void {
-        this.geometryOffset = 1;
-        this.partOffset = 1;
-        this.ringOffset = 1;
-        this.vertexBufferOffset = 0;
-        this.vertexOffsetsOffset = 0;
-    }
-
     /**
      * Moves the reader to the geometry at `index`.
      *
@@ -105,25 +96,15 @@ export class GeometryReader {
         if (!Number.isInteger(index) || index < 0) {
             throw new RangeError(`Invalid geometry index ${index}`);
         }
-        this.rewind();
-        let start = index;
-        if (this.geometryOffsets) {
-            this.geometryOffset = start + 1;
-            start = offsetAt(this.geometryOffsets, start, "geometry");
-        }
-        if (this.partOffsets) {
-            this.partOffset = start + 1;
-            start = offsetAt(this.partOffsets, start, "part");
-        }
-        if (this.ringOffsets) {
-            this.ringOffset = start + 1;
-            start = offsetAt(this.ringOffsets, start, "ring");
-        }
-        if (this.sequential) {
-            this.vertexBufferOffset = start * 2;
-        } else {
-            this.vertexOffsetsOffset = start;
-        }
+        const partIndex = this.geometryOffsets ? offsetAt(this.geometryOffsets, index, "geometry") : index;
+        const ringIndex = this.partOffsets ? offsetAt(this.partOffsets, partIndex, "part") : partIndex;
+        const vertexIndex = this.ringOffsets ? offsetAt(this.ringOffsets, ringIndex, "ring") : ringIndex;
+
+        this.geometryOffset = index + 1;
+        this.partOffset = partIndex + 1;
+        this.ringOffset = ringIndex + 1;
+        this.vertexBufferOffset = this.sequential ? vertexIndex * 2 : 0;
+        this.vertexOffsetsOffset = this.sequential ? 0 : vertexIndex;
     }
 
     /** Returns the geometry of the given type at the position of the reader, and moves past it. */
