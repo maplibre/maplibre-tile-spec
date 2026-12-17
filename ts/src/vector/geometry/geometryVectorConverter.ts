@@ -1,4 +1,5 @@
 import type { GeometryVector, MortonSettings, CoordinatesArray } from "./geometryVector.ts";
+import type { TopologyVector } from "./topologyVector.ts";
 import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import { GEOMETRY_TYPE } from "./geometryType.ts";
 import { VertexBufferType } from "./vertexBufferType.ts";
@@ -12,6 +13,14 @@ import Point from "@mapbox/point-geometry";
  */
 
 const NO_VERTICES = new Int32Array(0);
+
+/** Returns `offsets[index]`, throwing if the offsets have no such entry. */
+function offsetAt(offsets: Uint32Array, index: number, name: string): number {
+    if (index >= offsets.length) {
+        throw new Error(`Invalid geometry: the ${name} offsets have no entry ${index}`);
+    }
+    return offsets[index];
+}
 
 /** The number of elements between `offsets[index - 1]` and `offsets[index]`. */
 function offsetSpan(offsets: Uint32Array | undefined, index: number, name: string): number {
@@ -34,318 +43,171 @@ function checkRange(start: number, count: number, available: number, name: strin
     }
 }
 
-/** The streams of a geometry column, read once so that each geometry does not look them up again. */
-interface GeometryColumn {
-    readonly vector: GeometryVector;
-    readonly geometryOffsets: Uint32Array | undefined;
-    readonly partOffsets: Uint32Array | undefined;
-    readonly ringOffsets: Uint32Array | undefined;
-    readonly vertexOffsets: Uint32Array | undefined;
+/** The streams of a geometry column that reading its geometries needs. */
+export interface GeometryStreams {
+    readonly topologyVector: TopologyVector;
+    readonly vertexBufferType: VertexBufferType;
+    readonly vertexOffsets?: Uint32Array;
     readonly vertexBuffer: Int32Array | Uint32Array;
-    /** Whether the vertices follow each other in the vertex buffer rather than being looked up through the offsets. */
-    readonly sequential: boolean;
-    /** Whether the column holds polygons, which makes line strings count their vertices in the ring offsets. */
-    readonly containsPolygon: boolean;
+    readonly mortonSettings?: MortonSettings;
 }
 
 /**
- * Where the next geometry of a column starts in each of its streams. Each geometry advances only the streams its type
- * uses, so the start of a geometry is known only by walking the ones before it.
+ * Reads the geometries of a column from a position in its streams, and moves past each one it reads.
+ *
+ * Each level of the topology has an entry for every element of the level above, one for each that the type does not
+ * split further, so the position of a geometry follows from the offsets of the levels above it.
  */
-interface GeometryCursor {
-    geometryOffset: number;
-    partOffset: number;
-    ringOffset: number;
-    vertexBufferOffset: number;
-    vertexOffsetsOffset: number;
-}
+export class GeometryReader {
+    private readonly geometryOffsets?: Uint32Array;
+    private readonly partOffsets?: Uint32Array;
+    private readonly ringOffsets?: Uint32Array;
+    private readonly vertexOffsets?: Uint32Array;
+    private readonly vertexBuffer: Int32Array | Uint32Array;
+    private readonly vertexBufferType: VertexBufferType;
+    private readonly mortonSettings?: MortonSettings;
+    /** Whether the vertices follow each other in the vertex buffer rather than being looked up through the offsets. */
+    private readonly sequential: boolean;
 
-function toGeometryColumn(vector: GeometryVector): GeometryColumn {
-    const { geometryOffsets, partOffsets, ringOffsets } = vector.topologyVector;
-    const vertexOffsets = vector.vertexOffsets;
-    return {
-        vector,
-        geometryOffsets,
-        partOffsets,
-        ringOffsets,
-        vertexOffsets,
-        vertexBuffer: vector.vertexBuffer ?? NO_VERTICES,
-        sequential: !vertexOffsets || vertexOffsets.length === 0,
-        containsPolygon: vector.containsPolygonGeometry(),
-    };
-}
+    private geometryOffset = 1;
+    private partOffset = 1;
+    private ringOffset = 1;
+    private vertexBufferOffset = 0;
+    private vertexOffsetsOffset = 0;
 
-function startCursor(): GeometryCursor {
-    return {
-        geometryOffset: 1,
-        partOffset: 1,
-        ringOffset: 1,
-        vertexBufferOffset: 0,
-        vertexOffsetsOffset: 0,
-    };
+    /** Creates a reader at the first geometry of the column. */
+    constructor(streams: GeometryStreams) {
+        ({
+            geometryOffsets: this.geometryOffsets,
+            partOffsets: this.partOffsets,
+            ringOffsets: this.ringOffsets,
+        } = streams.topologyVector);
+        this.vertexOffsets = streams.vertexOffsets;
+        this.vertexBuffer = streams.vertexBuffer ?? NO_VERTICES;
+        this.vertexBufferType = streams.vertexBufferType;
+        this.mortonSettings = streams.mortonSettings;
+        this.sequential = !this.vertexOffsets || this.vertexOffsets.length === 0;
+    }
+
+    /** Creates a reader at the geometry at `index`. */
+    static at(streams: GeometryStreams, index: number): GeometryReader {
+        const reader = new GeometryReader(streams);
+        let start = index;
+        if (reader.geometryOffsets) {
+            reader.geometryOffset = start + 1;
+            start = offsetAt(reader.geometryOffsets, start, "geometry");
+        }
+        if (reader.partOffsets) {
+            reader.partOffset = start + 1;
+            start = offsetAt(reader.partOffsets, start, "part");
+        }
+        if (reader.ringOffsets) {
+            reader.ringOffset = start + 1;
+            start = offsetAt(reader.ringOffsets, start, "ring");
+        }
+        if (reader.sequential) {
+            reader.vertexBufferOffset = start * 2;
+        } else {
+            reader.vertexOffsetsOffset = start;
+        }
+        return reader;
+    }
+
+    /** Returns the geometry of the given type at the position of the reader, and moves past it. */
+    read(geometryType: number): CoordinatesArray {
+        switch (geometryType) {
+            case GEOMETRY_TYPE.POINT: {
+                const point = this.readVertices(1, false);
+                if (this.geometryOffsets) this.geometryOffset++;
+                if (this.partOffsets) this.partOffset++;
+                if (this.ringOffsets) this.ringOffset++;
+                return [point];
+            }
+            case GEOMETRY_TYPE.MULTIPOINT: {
+                const numPoints = offsetSpan(this.geometryOffsets, this.geometryOffset++, "geometry");
+                const points = this.readVertices(numPoints, false);
+                this.partOffset += numPoints;
+                this.ringOffset += numPoints;
+                return points.map((point) => [point]);
+            }
+            case GEOMETRY_TYPE.LINESTRING: {
+                const line = this.readLine();
+                if (this.geometryOffsets) this.geometryOffset++;
+                return [line];
+            }
+            case GEOMETRY_TYPE.POLYGON: {
+                const rings = this.readPolygon();
+                if (this.geometryOffsets) this.geometryOffset++;
+                return rings;
+            }
+            case GEOMETRY_TYPE.MULTILINESTRING: {
+                const numLines = offsetSpan(this.geometryOffsets, this.geometryOffset++, "geometry");
+                const lines: CoordinatesArray = new Array(numLines);
+                for (let i = 0; i < numLines; i++) lines[i] = this.readLine();
+                return lines;
+            }
+            case GEOMETRY_TYPE.MULTIPOLYGON: {
+                const numPolygons = offsetSpan(this.geometryOffsets, this.geometryOffset++, "geometry");
+                const rings: CoordinatesArray = [];
+                for (let i = 0; i < numPolygons; i++) {
+                    for (const ring of this.readPolygon()) rings.push(ring);
+                }
+                return rings;
+            }
+            default:
+                throw new Error(`The specified geometry type (${geometryType}) is currently not supported.`);
+        }
+    }
+
+    /** A line string counts its vertices in the ring offsets when the column has them, and in the part offsets if not. */
+    private readLine(): Point[] {
+        const numVertices = this.ringOffsets
+            ? offsetSpan(this.ringOffsets, this.ringOffset++, "ring")
+            : offsetSpan(this.partOffsets, this.partOffset, "part");
+        this.partOffset++;
+        return this.readVertices(numVertices, false);
+    }
+
+    private readPolygon(): CoordinatesArray {
+        const numRings = offsetSpan(this.partOffsets, this.partOffset++, "part");
+        if (numRings === 0) {
+            throw new Error("Invalid geometry: a polygon has no rings");
+        }
+        const rings: CoordinatesArray = new Array(numRings);
+        for (let i = 0; i < numRings; i++) {
+            rings[i] = this.readVertices(offsetSpan(this.ringOffsets, this.ringOffset++, "ring"), true);
+        }
+        return rings;
+    }
+
+    /** Returns the next `numVertices` vertices, closing them if they form a ring. */
+    private readVertices(numVertices: number, isRing: boolean): Point[] {
+        if (this.sequential) {
+            const vertices = getLineStringOrRing(this.vertexBuffer, this.vertexBufferOffset, numVertices, isRing);
+            this.vertexBufferOffset += numVertices * 2;
+            return vertices;
+        }
+        const vertices = decodeDictionaryEncodedVertices(
+            this.vertexBufferType,
+            this.vertexBuffer,
+            this.vertexOffsets,
+            this.vertexOffsetsOffset,
+            numVertices,
+            isRing,
+            this.mortonSettings,
+        );
+        this.vertexOffsetsOffset += numVertices;
+        return vertices;
+    }
 }
 
 export function convertGeometryVector(geometryVector: GeometryVector): CoordinatesArray[] {
-    const column = toGeometryColumn(geometryVector);
-    const cursor = startCursor();
+    const reader = new GeometryReader(geometryVector);
     const geometries: CoordinatesArray[] = new Array(geometryVector.numGeometries);
     for (let i = 0; i < geometryVector.numGeometries; i++) {
-        geometries[i] = readGeometry(column, geometryVector.geometryType(i), cursor);
+        geometries[i] = reader.read(geometryVector.geometryType(i));
     }
     return geometries;
-}
-
-/** The number of geometries between two positions {@link GeometryReader} keeps. */
-const CHECKPOINT_INTERVAL = 32;
-
-/** The number of {@link GeometryCursor} fields a checkpoint stores. */
-const CURSOR_FIELDS = 5;
-
-/**
- * Reads single geometries of a column without building the others. It walks the column once, without allocating, to
- * note where every 32nd geometry starts, and reads a geometry by walking on from the position before it, or from the
- * end of the geometry it read last when that is closer, so reading geometries in order walks the column only once. A
- * column of nothing but points needs no walk, since every point takes one entry of each stream.
- */
-export class GeometryReader {
-    private readonly column: GeometryColumn;
-    private readonly onlyPoints: boolean;
-    private readonly checkpoints?: Uint32Array;
-    /** The index of the geometry read last, and the cursor at the end of it. */
-    private lastIndex = -1;
-    private lastCursor?: GeometryCursor;
-
-    constructor(vector: GeometryVector) {
-        this.column = toGeometryColumn(vector);
-        const numGeometries = vector.numGeometries;
-        this.onlyPoints = containsOnlyPoints(vector);
-        if (this.onlyPoints) return;
-
-        this.checkpoints = new Uint32Array(Math.ceil(numGeometries / CHECKPOINT_INTERVAL) * CURSOR_FIELDS);
-        const cursor = startCursor();
-        for (let i = 0; i < numGeometries; i++) {
-            if (i % CHECKPOINT_INTERVAL === 0) this.saveCheckpoint(i / CHECKPOINT_INTERVAL, cursor);
-            skipGeometry(this.column, vector.geometryType(i), cursor);
-        }
-    }
-
-    /** Returns the geometry at `index`, which the caller has checked lies within the column. */
-    read(index: number): CoordinatesArray {
-        if (this.onlyPoints) {
-            return readGeometry(this.column, GEOMETRY_TYPE.POINT, this.pointCursor(index));
-        }
-        const checkpointStart = Math.floor(index / CHECKPOINT_INTERVAL) * CHECKPOINT_INTERVAL;
-        const continues = this.lastCursor !== undefined && index > this.lastIndex && this.lastIndex >= checkpointStart;
-        const cursor = continues ? this.lastCursor : this.loadCheckpoint(checkpointStart / CHECKPOINT_INTERVAL);
-        const vector = this.column.vector;
-        for (let i = continues ? this.lastIndex + 1 : checkpointStart; i < index; i++) {
-            skipGeometry(this.column, vector.geometryType(i), cursor);
-        }
-        const geometry = readGeometry(this.column, vector.geometryType(index), cursor);
-        this.lastIndex = index;
-        this.lastCursor = cursor;
-        return geometry;
-    }
-
-    /** Returns where the point at `index` starts in a column of nothing but points. */
-    private pointCursor(index: number): GeometryCursor {
-        const { geometryOffsets, partOffsets, ringOffsets, sequential } = this.column;
-        return {
-            geometryOffset: geometryOffsets ? index + 1 : 1,
-            partOffset: partOffsets ? index + 1 : 1,
-            ringOffset: ringOffsets ? index + 1 : 1,
-            vertexBufferOffset: sequential ? index * 2 : 0,
-            vertexOffsetsOffset: sequential ? 0 : index,
-        };
-    }
-
-    private saveCheckpoint(checkpoint: number, cursor: GeometryCursor): void {
-        const at = checkpoint * CURSOR_FIELDS;
-        this.checkpoints[at] = cursor.geometryOffset;
-        this.checkpoints[at + 1] = cursor.partOffset;
-        this.checkpoints[at + 2] = cursor.ringOffset;
-        this.checkpoints[at + 3] = cursor.vertexBufferOffset;
-        this.checkpoints[at + 4] = cursor.vertexOffsetsOffset;
-    }
-
-    private loadCheckpoint(checkpoint: number): GeometryCursor {
-        const at = checkpoint * CURSOR_FIELDS;
-        return {
-            geometryOffset: this.checkpoints[at],
-            partOffset: this.checkpoints[at + 1],
-            ringOffset: this.checkpoints[at + 2],
-            vertexBufferOffset: this.checkpoints[at + 3],
-            vertexOffsetsOffset: this.checkpoints[at + 4],
-        };
-    }
-}
-
-function containsOnlyPoints(vector: GeometryVector): boolean {
-    if (vector.containsSingleGeometryType()) {
-        return vector.numGeometries > 0 && vector.geometryType(0) === GEOMETRY_TYPE.POINT;
-    }
-    for (let i = 0; i < vector.numGeometries; i++) {
-        if (vector.geometryType(i) !== GEOMETRY_TYPE.POINT) return false;
-    }
-    return vector.numGeometries > 0;
-}
-
-/** Returns the geometry of the given type that starts at `cursor`, and moves the cursor past it. */
-function readGeometry(column: GeometryColumn, geometryType: number, cursor: GeometryCursor): CoordinatesArray {
-    switch (geometryType) {
-        case GEOMETRY_TYPE.POINT: {
-            const point = readVertices(column, cursor, 1, false);
-            advancePointOffsets(column, cursor);
-            return [point];
-        }
-        case GEOMETRY_TYPE.MULTIPOINT: {
-            const numPoints = offsetSpan(column.geometryOffsets, cursor.geometryOffset++, "geometry");
-            const points = readVertices(column, cursor, numPoints, false);
-            cursor.partOffset += numPoints;
-            cursor.ringOffset += numPoints;
-            return points.map((point) => [point]);
-        }
-        case GEOMETRY_TYPE.LINESTRING: {
-            const line = readLine(column, cursor);
-            if (column.geometryOffsets) cursor.geometryOffset++;
-            return [line];
-        }
-        case GEOMETRY_TYPE.POLYGON: {
-            const rings = readPolygon(column, cursor);
-            if (column.geometryOffsets) cursor.geometryOffset++;
-            return rings;
-        }
-        case GEOMETRY_TYPE.MULTILINESTRING: {
-            const numLines = offsetSpan(column.geometryOffsets, cursor.geometryOffset++, "geometry");
-            const lines: CoordinatesArray = new Array(numLines);
-            for (let i = 0; i < numLines; i++) lines[i] = readLine(column, cursor);
-            return lines;
-        }
-        case GEOMETRY_TYPE.MULTIPOLYGON: {
-            const numPolygons = offsetSpan(column.geometryOffsets, cursor.geometryOffset++, "geometry");
-            const rings: CoordinatesArray = [];
-            for (let i = 0; i < numPolygons; i++) {
-                for (const ring of readPolygon(column, cursor)) rings.push(ring);
-            }
-            return rings;
-        }
-        default:
-            throw new Error(`The specified geometry type (${geometryType}) is currently not supported.`);
-    }
-}
-
-/** Moves `cursor` past the geometry of the given type that starts there, as {@link readGeometry} does. */
-function skipGeometry(column: GeometryColumn, geometryType: number, cursor: GeometryCursor): void {
-    switch (geometryType) {
-        case GEOMETRY_TYPE.POINT:
-            skipVertices(column, cursor, 1);
-            advancePointOffsets(column, cursor);
-            return;
-        case GEOMETRY_TYPE.MULTIPOINT: {
-            const numPoints = offsetSpan(column.geometryOffsets, cursor.geometryOffset++, "geometry");
-            skipVertices(column, cursor, numPoints);
-            cursor.partOffset += numPoints;
-            cursor.ringOffset += numPoints;
-            return;
-        }
-        case GEOMETRY_TYPE.LINESTRING:
-            skipLine(column, cursor);
-            if (column.geometryOffsets) cursor.geometryOffset++;
-            return;
-        case GEOMETRY_TYPE.POLYGON:
-            skipPolygon(column, cursor);
-            if (column.geometryOffsets) cursor.geometryOffset++;
-            return;
-        case GEOMETRY_TYPE.MULTILINESTRING: {
-            const numLines = offsetSpan(column.geometryOffsets, cursor.geometryOffset++, "geometry");
-            for (let i = 0; i < numLines; i++) skipLine(column, cursor);
-            return;
-        }
-        case GEOMETRY_TYPE.MULTIPOLYGON: {
-            const numPolygons = offsetSpan(column.geometryOffsets, cursor.geometryOffset++, "geometry");
-            for (let i = 0; i < numPolygons; i++) skipPolygon(column, cursor);
-            return;
-        }
-        default:
-            throw new Error(`The specified geometry type (${geometryType}) is currently not supported.`);
-    }
-}
-
-/** A point takes one entry of each offset stream the column has. */
-function advancePointOffsets(column: GeometryColumn, cursor: GeometryCursor): void {
-    if (column.geometryOffsets) cursor.geometryOffset++;
-    if (column.partOffsets) cursor.partOffset++;
-    if (column.ringOffsets) cursor.ringOffset++;
-}
-
-/** Returns the number of vertices of the line string at `cursor`, and moves the cursor past its offsets. */
-function lineLength(column: GeometryColumn, cursor: GeometryCursor): number {
-    const numVertices = column.containsPolygon
-        ? offsetSpan(column.ringOffsets, cursor.ringOffset++, "ring")
-        : offsetSpan(column.partOffsets, cursor.partOffset, "part");
-    cursor.partOffset++;
-    return numVertices;
-}
-
-function readLine(column: GeometryColumn, cursor: GeometryCursor): Point[] {
-    return readVertices(column, cursor, lineLength(column, cursor), false);
-}
-
-function skipLine(column: GeometryColumn, cursor: GeometryCursor): void {
-    skipVertices(column, cursor, lineLength(column, cursor));
-}
-
-/** Returns the number of rings of the polygon at `cursor`, and moves the cursor past its part offset. */
-function ringCount(column: GeometryColumn, cursor: GeometryCursor): number {
-    const numRings = offsetSpan(column.partOffsets, cursor.partOffset++, "part");
-    if (numRings === 0) {
-        throw new Error("Invalid geometry: a polygon has no rings");
-    }
-    return numRings;
-}
-
-function readPolygon(column: GeometryColumn, cursor: GeometryCursor): CoordinatesArray {
-    const numRings = ringCount(column, cursor);
-    const rings: CoordinatesArray = new Array(numRings);
-    for (let i = 0; i < numRings; i++) {
-        rings[i] = readVertices(column, cursor, offsetSpan(column.ringOffsets, cursor.ringOffset++, "ring"), true);
-    }
-    return rings;
-}
-
-function skipPolygon(column: GeometryColumn, cursor: GeometryCursor): void {
-    const numRings = ringCount(column, cursor);
-    for (let i = 0; i < numRings; i++) {
-        skipVertices(column, cursor, offsetSpan(column.ringOffsets, cursor.ringOffset++, "ring"));
-    }
-}
-
-/** Returns the `numVertices` vertices at `cursor`, closing them if they form a ring, and moves the cursor past them. */
-function readVertices(column: GeometryColumn, cursor: GeometryCursor, numVertices: number, isRing: boolean): Point[] {
-    if (column.sequential) {
-        const vertices = getLineStringOrRing(column.vertexBuffer, cursor.vertexBufferOffset, numVertices, isRing);
-        cursor.vertexBufferOffset += numVertices * 2;
-        return vertices;
-    }
-    const vertices = decodeDictionaryEncodedVertices(
-        column.vector.vertexBufferType,
-        column.vertexBuffer,
-        column.vertexOffsets,
-        cursor.vertexOffsetsOffset,
-        numVertices,
-        isRing,
-        column.vector.mortonSettings,
-    );
-    cursor.vertexOffsetsOffset += numVertices;
-    return vertices;
-}
-
-function skipVertices(column: GeometryColumn, cursor: GeometryCursor, numVertices: number): void {
-    if (column.sequential) {
-        cursor.vertexBufferOffset += numVertices * 2;
-    } else {
-        cursor.vertexOffsetsOffset += numVertices;
-    }
 }
 
 function decodeDictionaryEncodedVertices(

@@ -1,10 +1,9 @@
-import { createFlatGeometryVector } from "./flatGeometryVector.ts";
-import type { CoordinatesArray, GeometryVector } from "./geometryVector.ts";
+import { checkGeometryIndex, type CoordinatesArray } from "./geometryVector.ts";
+import { GeometryReader, type GeometryStreams } from "./geometryVectorConverter.ts";
 import type { TopologyVector } from "./topologyVector.ts";
+import { VertexBufferType } from "./vertexBufferType.ts";
 
-export abstract class GpuVector implements Iterable<CoordinatesArray> {
-    private flatGeometryVector?: GeometryVector;
-
+export abstract class GpuVector {
     protected constructor(
         private readonly _triangleOffsets: Uint32Array,
         private readonly _indexBuffer: Uint32Array,
@@ -35,46 +34,25 @@ export abstract class GpuVector implements Iterable<CoordinatesArray> {
     }
 
     getGeometries(): CoordinatesArray[] {
-        return this.toFlatGeometryVector().getGeometries();
+        const reader = new GeometryReader(this.toGeometryStreams());
+        return Array.from({ length: this.numGeometries }, (_, i) => reader.read(this.geometryType(i)));
     }
 
-    /** Returns the geometry at `index` without building the others, as {@link GeometryVector.getGeometry} does. */
+    /** Returns the geometry at `index` without building the others. */
     getGeometry(index: number): CoordinatesArray {
-        return this.toFlatGeometryVector().getGeometry(index);
+        checkGeometryIndex(index, this.numGeometries);
+        return GeometryReader.at(this.toGeometryStreams(), index).read(this.geometryType(index));
     }
 
-    /** Returns the vertices and topology of this column as a geometry column, built on first use and kept. */
-    private toFlatGeometryVector(): GeometryVector {
+    /** Returns the vertices and topology of this column, which hold its geometries as they would for a geometry column. */
+    private toGeometryStreams(): GeometryStreams {
         if (!this._topologyVector) {
             throw new Error("Cannot convert GpuVector to coordinates without topology information");
         }
-        if (!this.flatGeometryVector) {
-            const types = new Uint32Array(this.numGeometries);
-            for (let i = 0; i < this.numGeometries; i++) {
-                types[i] = this.geometryType(i);
-            }
-            this.flatGeometryVector = createFlatGeometryVector(
-                types,
-                this._topologyVector,
-                undefined,
-                this._vertexBuffer,
-            );
-        }
-        return this.flatGeometryVector;
-    }
-
-    [Symbol.iterator](): Iterator<CoordinatesArray> {
-        /*for(let i = 1; i < this.triangleOffsets.length; i++) {
-           const numTriangles = this.triangleOffsets[i] - this.triangleOffsets[i-1];
-           const startIndex = this.triangleOffsets[i-1] * 3;
-           const endIndex = this.triangleOffsets[i] * 3;
-       }
-
-        while (index < this.numGeometries) {
-            yield geometries[index++];
-        }*/
-
-        //throw new Error("Iterator on a GpuVector is not implemented yet.");
-        return null;
+        return {
+            topologyVector: this._topologyVector,
+            vertexBufferType: VertexBufferType.VEC_2,
+            vertexBuffer: this._vertexBuffer,
+        };
     }
 }

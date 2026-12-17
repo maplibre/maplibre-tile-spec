@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import FeatureTable from "./featureTable.ts";
 import type Vector from "./vector.ts";
@@ -115,6 +117,17 @@ describe("FeatureTable", () => {
         const features = decodeLayer(70, geometryOfEachType).getFeatures();
 
         for (const index of [69, 0, 1, 2, 40, 41, 45, 33, 5]) {
+            expect(table.getFeature(index)).toEqual(features[index]);
+        }
+    });
+
+    it("reads the geometry of a feature of a pre-tessellated layer", () => {
+        const tile = readFileSync(path.resolve(__dirname, "../../../test/expected/0x01/amazon/5_5_11.mlt"));
+        const land = () => decodeTile(new Uint8Array(tile)).find((table) => table.name === "Land");
+        const table = land();
+        const features = land().getFeatures();
+
+        for (const index of [features.length - 1, 0, 1]) {
             expect(table.getFeature(index)).toEqual(features[index]);
         }
     });

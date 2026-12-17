@@ -12,14 +12,19 @@ export type Geometry = {
     type: GEOMETRY_TYPE;
 };
 
+/** Throws unless a column of `numGeometries` geometries has one at `index`. */
+export function checkGeometryIndex(index: number, numGeometries: number): void {
+    if (!Number.isInteger(index) || index < 0 || index >= numGeometries) {
+        throw new RangeError(`Geometry index ${index} is out of range for ${numGeometries} geometries`);
+    }
+}
+
 export interface MortonSettings {
     numBits: number;
     coordinateShift: number;
 }
 
 export abstract class GeometryVector {
-    private reader?: GeometryReader;
-
     protected constructor(
         private readonly _vertexBufferType: VertexBufferType,
         private readonly _topologyVector: TopologyVector,
@@ -78,13 +83,10 @@ export abstract class GeometryVector {
         return convertGeometryVector(this);
     }
 
-    /**
-     * Returns the geometry at `index` without building the others. The first call walks the column once to note where
-     * its geometries start, so reading a few geometries of a large column costs far less than {@link getGeometries}.
-     */
+    /** Returns the geometry at `index` without building the others. */
     getGeometry(index: number): CoordinatesArray {
-        this.reader ??= new GeometryReader(this);
-        return this.reader.read(index);
+        checkGeometryIndex(index, this.numGeometries);
+        return GeometryReader.at(this, index).read(this.geometryType(index));
     }
 
     get mortonSettings(): MortonSettings | undefined {
