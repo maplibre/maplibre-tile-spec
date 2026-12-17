@@ -1,5 +1,5 @@
 import { checkGeometryIndex, type CoordinatesArray } from "./geometryVector.ts";
-import { GeometryReader, type GeometryStreams } from "./geometryVectorConverter.ts";
+import { GeometryReader, type GeometryStreams } from "./geometryReader.ts";
 import type { TopologyVector } from "./topologyVector.ts";
 import { VertexBufferType } from "./vertexBufferType.ts";
 

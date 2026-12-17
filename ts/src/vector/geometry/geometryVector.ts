@@ -1,4 +1,4 @@
-import { convertGeometryVector, GeometryReader } from "./geometryVectorConverter.ts";
+import { convertGeometryVector, GeometryReader } from "./geometryReader.ts";
 import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import type Point from "@mapbox/point-geometry";
 import type { GEOMETRY_TYPE } from "./geometryType.ts";

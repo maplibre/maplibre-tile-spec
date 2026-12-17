@@ -1,6 +1,6 @@
 import Point from "@mapbox/point-geometry";
 import { describe, it, expect } from "vitest";
-import { convertGeometryVector } from "./geometryVectorConverter.ts";
+import { convertGeometryVector } from "./geometryReader.ts";
 import { GEOMETRY_TYPE } from "./geometryType.ts";
 import { VertexBufferType } from "./vertexBufferType.ts";
 import { encodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
