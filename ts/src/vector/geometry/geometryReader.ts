@@ -77,11 +77,9 @@ export class GeometryReader {
 
     /** Creates a reader at the first geometry of the column. */
     constructor(streams: GeometryStreams) {
-        ({
-            geometryOffsets: this.geometryOffsets,
-            partOffsets: this.partOffsets,
-            ringOffsets: this.ringOffsets,
-        } = streams.topologyVector);
+        this.geometryOffsets = streams.topologyVector.geometryOffsets;
+        this.partOffsets = streams.topologyVector.partOffsets;
+        this.ringOffsets = streams.topologyVector.ringOffsets;
         this.vertexOffsets = streams.vertexOffsets;
         this.vertexBuffer = streams.vertexBuffer ?? NO_VERTICES;
         this.vertexBufferType = streams.vertexBufferType;
