@@ -23,6 +23,7 @@ export type {
     VectorTileLike,
     VectorTilePoint,
 } from "./encoding/mltEncoder.ts";
+export { decodeTileColumns, layerColumns } from "./columns/decodeTileColumns.ts";
 export type {
     DecodeTileColumnsOptions,
     MltColumn,
