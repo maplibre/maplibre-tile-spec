@@ -1,9 +1,13 @@
 import Point from "@mapbox/point-geometry";
 import { describe, it, expect } from "vitest";
 import { GEOMETRY_TYPE } from "./geometryType.ts";
-import { VertexBufferType } from "./vertexBufferType.ts";
 import { encodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
-import { GeometryVector, type MortonSettings } from "./geometryVector.ts";
+import {
+    createConstGeometryVector,
+    createFlatGeometryVector,
+    createMortonEncodedConstGeometryVector,
+    type MortonSettings,
+} from "./geometryVector.ts";
 import {
     encodeLineStringGeometryVector,
     encodeLineStringGeometryVectorWithMortonEncoding,
@@ -19,7 +23,6 @@ import {
     encodePolygonGeometryVector,
     encodePolygonGeometryVectorWithMortonOffsets,
 } from "../../encoding/constGeometryVectorEncoder.ts";
-import { ConstGeometryTypes, FlatGeometryTypes } from "./geometryTypes.ts";
 
 describe("POINT - sequential vertex buffer (no vertexOffsets)", () => {
     it("creates a single point from the vertex buffer", () => {
@@ -70,9 +73,9 @@ describe("POINT - Morton dictionary encoded", () => {
         const settings: MortonSettings = { numBits: 16, coordinateShift: 100 };
         const code = encodeZOrderCurve(x, y, settings.numBits, settings.coordinateShift);
 
-        const gv = new GeometryVector(
-            new ConstGeometryTypes(GEOMETRY_TYPE.POINT, 1),
-            VertexBufferType.MORTON,
+        const gv = createMortonEncodedConstGeometryVector(
+            1,
+            GEOMETRY_TYPE.POINT,
             {
                 geometryOffsets: undefined,
                 partOffsets: undefined,
@@ -104,9 +107,9 @@ describe("MULTIPOINT - sequential vertex buffer", () => {
 describe("MULTIPOINT - VEC_2 dictionary encoded", () => {
     it("reads multi-point via vertexOffsets", () => {
         // offsets [0, 2] -> vertexBuffer[0,1] and vertexBuffer[4,5]
-        const gv = new GeometryVector(
-            new ConstGeometryTypes(GEOMETRY_TYPE.MULTIPOINT, 1),
-            VertexBufferType.VEC_2,
+        const gv = createConstGeometryVector(
+            1,
+            GEOMETRY_TYPE.MULTIPOINT,
             {
                 geometryOffsets: new Uint32Array([0, 2]),
                 partOffsets: undefined,
@@ -125,9 +128,9 @@ describe("MULTIPOINT - VEC_2 dictionary encoded", () => {
 describe("MULTIPOINT - Morton dictionary encoded", () => {
     it("decodes points across geometries via their Morton dictionary offsets", () => {
         const settings: MortonSettings = { numBits: 4, coordinateShift: 0 };
-        const gv = new GeometryVector(
-            new ConstGeometryTypes(GEOMETRY_TYPE.MULTIPOINT, 2),
-            VertexBufferType.MORTON,
+        const gv = createMortonEncodedConstGeometryVector(
+            2,
+            GEOMETRY_TYPE.MULTIPOINT,
             {
                 geometryOffsets: new Uint32Array([0, 2, 4]),
                 partOffsets: undefined,
@@ -162,9 +165,8 @@ describe("LINESTRING - sequential vertex buffer, no polygon context", () => {
 
 describe("LINESTRING - sequential vertex buffer, with ring offsets", () => {
     it("counts the vertices of a line string in the ring offsets when the column has them", () => {
-        const gv = new GeometryVector(
-            new FlatGeometryTypes(new Uint32Array([GEOMETRY_TYPE.LINESTRING])),
-            VertexBufferType.VEC_2,
+        const gv = createFlatGeometryVector(
+            new Uint32Array([GEOMETRY_TYPE.LINESTRING]),
             {
                 partOffsets: new Uint32Array([0, 1]),
                 ringOffsets: new Uint32Array([0, 2]),
@@ -492,17 +494,14 @@ describe("Vector with multiple geometries of different types", () => {
             ],
         ]);
 
-        const gv = new GeometryVector(
-            new FlatGeometryTypes(
-                new Uint32Array([
-                    GEOMETRY_TYPE.POINT,
-                    GEOMETRY_TYPE.MULTIPOINT,
-                    GEOMETRY_TYPE.LINESTRING,
-                    GEOMETRY_TYPE.POLYGON,
-                    GEOMETRY_TYPE.MULTILINESTRING,
-                ]),
-            ),
-            VertexBufferType.VEC_2,
+        const gv = createFlatGeometryVector(
+            new Uint32Array([
+                GEOMETRY_TYPE.POINT,
+                GEOMETRY_TYPE.MULTIPOINT,
+                GEOMETRY_TYPE.LINESTRING,
+                GEOMETRY_TYPE.POLYGON,
+                GEOMETRY_TYPE.MULTILINESTRING,
+            ]),
             {
                 geometryOffsets: new Uint32Array([0, 1, 3, 5, 8, 9]),
                 partOffsets: new Uint32Array([0, 1, 2, 3, 4, 5, 6]),
@@ -537,13 +536,7 @@ describe("Vector with multiple geometries of different types", () => {
 
 describe("Error handling", () => {
     it("throws on unsupported geometry type", () => {
-        const gv = new GeometryVector(
-            new FlatGeometryTypes(new Uint32Array([999])),
-            VertexBufferType.VEC_2,
-            {},
-            undefined,
-            new Int32Array([1, 2]),
-        );
+        const gv = createFlatGeometryVector(new Uint32Array([999]), {}, undefined, new Int32Array([1, 2]));
 
         expect(() => gv.getGeometries()).toThrow("The specified geometry type (999) is currently not supported.");
     });
@@ -551,13 +544,7 @@ describe("Error handling", () => {
 
 describe("Edge cases", () => {
     it("throws for an index the column has no geometry at", () => {
-        const gv = new GeometryVector(
-            new ConstGeometryTypes(GEOMETRY_TYPE.POINT, 2),
-            VertexBufferType.VEC_2,
-            {},
-            undefined,
-            new Int32Array([1, 2, 3, 4]),
-        );
+        const gv = createConstGeometryVector(2, GEOMETRY_TYPE.POINT, {}, undefined, new Int32Array([1, 2, 3, 4]));
 
         expect(gv.getGeometry(1)).toEqual([[new Point(3, 4)]]);
         expect(() => gv.getGeometry(-1)).toThrow(RangeError);
@@ -565,20 +552,14 @@ describe("Edge cases", () => {
     });
 
     it("returns an empty array when numGeometries is 0", () => {
-        const gv = new GeometryVector(
-            new FlatGeometryTypes(new Uint32Array([])),
-            VertexBufferType.VEC_2,
-            {},
-            undefined,
-            new Int32Array([]),
-        );
+        const gv = createFlatGeometryVector(new Uint32Array([]), {}, undefined, new Int32Array([]));
         expect(gv.getGeometries()).toHaveLength(0);
     });
 
     it("treats vertexOffsets with length 0 as absent (sequential buffer path)", () => {
-        const gv = new GeometryVector(
-            new ConstGeometryTypes(GEOMETRY_TYPE.POINT, 1),
-            VertexBufferType.VEC_2,
+        const gv = createConstGeometryVector(
+            1,
+            GEOMETRY_TYPE.POINT,
             {
                 geometryOffsets: undefined,
                 partOffsets: undefined,
