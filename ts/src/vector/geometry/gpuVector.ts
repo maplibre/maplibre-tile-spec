@@ -1,10 +1,11 @@
 import type { CoordinatesArray } from "./geometryVector.ts";
+import type { GeometryCollection } from "./geometryCollection.ts";
 import { GeometryReader } from "./geometryReader.ts";
 import type { TopologyVector } from "./topologyVector.ts";
 import { VertexBufferType } from "./vertexBufferType.ts";
 import { ConstGeometryTypes, FlatGeometryTypes, type GeometryTypes } from "./geometryTypes.ts";
 
-export class GpuVector {
+export class GpuVector implements GeometryCollection {
     /** Reads the geometries from the vertices and topology, which a column without topology cannot. */
     private readonly reader?: GeometryReader;
 
@@ -58,11 +59,6 @@ export class GpuVector {
         return Array.from({ length: this.numGeometries }, (_, i) => reader.read(this.geometryType(i)));
     }
 
-    /**
-     * Returns the geometry at `index` without building the others.
-     *
-     * @throws when the column has no geometry at `index`
-     */
     getGeometry(index: number): CoordinatesArray {
         const reader = this.getReader();
         reader.seek(index);

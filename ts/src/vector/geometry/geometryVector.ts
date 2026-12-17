@@ -1,4 +1,5 @@
 import { GeometryReader } from "./geometryReader.ts";
+import type { GeometryCollection } from "./geometryCollection.ts";
 import { decodeZOrderCurve } from "../../codecs/zOrderCurve.ts";
 import type Point from "@mapbox/point-geometry";
 import type { GEOMETRY_TYPE } from "./geometryType.ts";
@@ -18,7 +19,7 @@ export interface MortonSettings {
     coordinateShift: number;
 }
 
-export class GeometryVector {
+export class GeometryVector implements GeometryCollection {
     private readonly reader: GeometryReader;
 
     constructor(
@@ -89,11 +90,6 @@ export class GeometryVector {
         return Array.from({ length: this.numGeometries }, (_, i) => this.reader.read(this.geometryType(i)));
     }
 
-    /**
-     * Returns the geometry at `index` without building the others.
-     *
-     * @throws when the column has no geometry at `index`
-     */
     getGeometry(index: number): CoordinatesArray {
         this.reader.seek(index);
         return this.reader.read(this.geometryType(index));
