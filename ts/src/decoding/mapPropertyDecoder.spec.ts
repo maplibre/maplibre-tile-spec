@@ -263,12 +263,6 @@ describe("map property column - shared child columns", () => {
 });
 
 describe("map property column - encoder validation", () => {
-    it("rejects a null nested inside a value", () => {
-        expect(() => encodeMapPropertyColumn([[{ a: null as unknown as MapValue }]])).toThrow(
-            /Nested null values cannot be encoded/,
-        );
-    });
-
     it("rejects child columns of differing lengths", () => {
         expect(() => encodeMapPropertyColumn([[{ a: "b" }], []])).toThrow(/same number of features/);
     });

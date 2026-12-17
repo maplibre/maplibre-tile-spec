@@ -412,10 +412,9 @@ describe("encodeTile - nested properties", () => {
         expect(decoded.map((feature) => feature.properties.mixed)).toEqual(["a", 1]);
     });
 
-    it("rejects a null nested inside a value, which the format cannot express", () => {
-        expect(() =>
-            encodeTile([{ name: "layer", features: [{ geometry: point, properties: { nested: { a: null } } }] }]),
-        ).toThrow(/Nested null values cannot be encoded/);
+    it("leaves out a null nested inside a map or a list, which the format cannot express", () => {
+        const decoded = roundTrip([{ geometry: point, properties: { nested: { a: null, b: [12, null, 7] } } }]);
+        expect(decoded[0].properties.nested).toEqual({ b: [12, 7] });
     });
 });
 
