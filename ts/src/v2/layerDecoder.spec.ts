@@ -175,7 +175,11 @@ describe("decodeLayer02", () => {
         const columnCountOne = Uint8Array.of(1);
         const body = concatenateBuffers(
             encodeLayerHeader02(POINTS_HEADER),
-            encodeGeometry02(geometry, POINTS_HEADER, { predicted, lengths: Physical02.VarInt }),
+            encodeGeometry02(geometry, POINTS_HEADER, {
+                predicted,
+                types: Physical02.VarInt,
+                lengths: Physical02.VarInt,
+            }),
             columnCountOne,
         );
         expect(() => decodeLayer02(body)).toThrow("v2 columns are not supported yet");
