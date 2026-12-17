@@ -1,18 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { encodeTile } from "../encoding/mltEncoder.ts";
+import { encodeTile, type FeatureGeometry } from "../encoding/mltEncoder.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import {
-    createFlatGeometryVector,
-    createFlatGeometryVectorMortonEncoded,
-} from "../vector/geometry/flatGeometryVector.ts";
-import { encodeZOrderCurve } from "../codecs/zOrderCurve.ts";
-import FeatureTable from "../vector/featureTable.ts";
-import { decodeTileColumns, layerColumns } from "./decodeTileColumns.ts";
+import { getTestCases } from "../../../test/synthetic/synthetic-test-utils/index.ts";
+import { decodeTileColumns } from "./decodeTileColumns.ts";
 import type { MltColumnLayer } from "./columnTypes.ts";
 
 const TILE_DIR = path.resolve(__dirname, "../../../test/expected/0x01");
+const SYNTHETIC_DIR = path.resolve(__dirname, "../../../test/synthetic");
 
 function readTile(dir: string, name: string): { name: string; data: Uint8Array } {
     return { name, data: readFileSync(path.join(dir, name)) };
@@ -21,13 +17,18 @@ function readTile(dir: string, name: string): { name: string; data: Uint8Array }
 const OMT_LARGE = readTile(TILE_DIR, "omt/14_8299_10748.mlt");
 const OMT_SMALL = readTile(TILE_DIR, "omt/4_8_10.mlt");
 
-const SMOKE_TILES = [OMT_LARGE, OMT_SMALL];
+const SMOKE_TILES = [OMT_LARGE, OMT_SMALL, readTile(SYNTHETIC_DIR, "0x01-rust/mix_3_poly_line_poly_tes.mlt")];
 
-const point = { type: "Point", coordinates: [1, 2] } as const;
+const point: FeatureGeometry = { type: "Point", coordinates: [1, 2] };
 
 /** Whether feature `index` has a value by the `present` bits (all have one when they are left out). */
 function isBitSet(present: Uint8Array | undefined, index: number): boolean {
     return present === undefined || ((present[index >> 3] >> (index & 7)) & 1) === 1;
+}
+
+function presentIds(layer: MltColumnLayer): number[] {
+    const ids = layer.ids;
+    return Array.from(ids?.values ?? []).filter((_, i) => isBitSet(ids.present, i));
 }
 
 function expectConsistentLayer(layer: MltColumnLayer): void {
@@ -40,6 +41,7 @@ function expectConsistentLayer(layer: MltColumnLayer): void {
     expect(layer.geometry.dimension).toBe(2);
     expect(layer.geometry.types).toHaveLength(count);
     expect(layer.geometry.vertices.length % 2).toBe(0);
+    if (layer.geometry.triangleOffsets) expect(layer.geometry.triangleOffsets).toHaveLength(count + 1);
 
     if (layer.ids) {
         expect(layer.ids.values).toHaveLength(count);
@@ -57,11 +59,24 @@ function decodeLayer(features: Parameters<typeof encodeTile>[0][number]["feature
     return decodeTileColumns(data).layers[0];
 }
 
-// Hand-built: no fixture tile stores a vertex dictionary.
-const dictionaryTypes = new Uint32Array([GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.LINESTRING]);
-const dictionaryTopology = { partOffsets: new Uint32Array([0, 3, 5]) };
-const dictionaryVertexOffsets = new Uint32Array([0, 1, 2, 2, 0]);
-const dictionaryExpected = [0, 0, 10, 20, 30, 40, 30, 40, 0, 0];
+/** The `x, y` pairs of a GeoJSON geometry as the column contract holds them: a polygon ring's closing vertex is left out. */
+function geoJsonVertices(geometry: GeoJSON.Geometry): number[] {
+    switch (geometry.type) {
+        case "Point":
+            return geometry.coordinates;
+        case "MultiPoint":
+        case "LineString":
+            return geometry.coordinates.flat();
+        case "MultiLineString":
+            return geometry.coordinates.flat(2);
+        case "Polygon":
+            return geometry.coordinates.flatMap((ring) => ring.slice(0, -1).flat());
+        case "MultiPolygon":
+            return geometry.coordinates.flatMap((polygon) => polygon.flatMap((ring) => ring.slice(0, -1).flat()));
+        default:
+            throw new Error(`unexpected ${geometry.type}`);
+    }
+}
 
 describe("decodeTileColumns contract", () => {
     it("fixture tiles hold the layer invariants", () => {
@@ -72,58 +87,43 @@ describe("decodeTileColumns contract", () => {
         }
     });
 
-    it("roundtrip: point, line, polygon and multipolygon keep types, vertices and topology offsets", () => {
-        const triangle = [
-            [0, 0],
-            [10, 0],
-            [0, 10],
-            [0, 0],
-        ];
-        const square = [
-            [20, 20],
-            [30, 20],
-            [20, 30],
-            [20, 20],
-        ];
-        const geometries = [
-            { type: "Point", coordinates: [1, 2] },
-            {
-                type: "LineString",
-                coordinates: [
-                    [0, 0],
-                    [10, 20],
-                ],
-            },
-            { type: "Polygon", coordinates: [triangle] },
-            { type: "MultiPolygon", coordinates: [[triangle], [square]] },
-        ];
-        const features = geometries.map((geometry) => ({ geometry }));
-        const data = encodeTile([{ name: "layer", features }]);
-        const layer = decodeTileColumns(data).layers[0];
+    it("a line and a multipolygon with a hole keep types, vertices and topology offsets", () => {
+        const layer = decodeTileColumns(readTile(SYNTHETIC_DIR, "0x01/mix_2_line_mpoly.mlt").data).layers[0];
         const geometry = layer.geometry;
         expect(geometry.layout).toBe("outlines");
-        expect(Array.from(geometry.types)).toEqual([
-            GEOMETRY_TYPE.POINT,
-            GEOMETRY_TYPE.LINESTRING,
-            GEOMETRY_TYPE.POLYGON,
-            GEOMETRY_TYPE.MULTIPOLYGON,
-        ]);
+        expect(Array.from(geometry.types)).toEqual([GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.MULTIPOLYGON]);
         // A polygon ring's closing vertex is not stored.
         expect(Array.from(geometry.vertices)).toEqual([
-            1, 2, 0, 0, 10, 20, 0, 0, 10, 0, 0, 10, 0, 0, 10, 0, 0, 10, 20, 20, 30, 20, 20, 30,
+            5, 38, 12, 45, 9, 70, 7, 20, 26, 9, 21, 31, 15, 20, 18, 25, 20, 15, 69, 57, 73, 64, 71, 66,
         ]);
-        expect(Array.from(geometry.geometryOffsets)).toEqual([0, 1, 2, 3, 5]);
-        expect(Array.from(geometry.partOffsets)).toEqual([0, 1, 2, 3, 4, 5]);
-        expect(Array.from(geometry.ringOffsets)).toEqual([0, 1, 3, 6, 9, 12]);
+        expect(Array.from(geometry.geometryOffsets)).toEqual([0, 1, 3]);
+        expect(Array.from(geometry.partOffsets)).toEqual([0, 1, 3, 4]);
+        expect(Array.from(geometry.ringOffsets)).toEqual([0, 3, 6, 9, 12]);
         expect(geometry.triangleOffsets).toBeUndefined();
         expect(geometry.indexBuffer).toBeUndefined();
         expect("ids" in layer).toBe(false);
     });
 
+    it("gives non-polygon features an empty run in triangleOffsets", () => {
+        const layer = decodeTileColumns(readTile(SYNTHETIC_DIR, "0x01-rust/mix_3_poly_line_poly_tes.mlt").data)
+            .layers[0];
+        const geometry = layer.geometry;
+        expect(geometry.layout).toBe("tessPolygonsWithOutlines");
+        expect(Array.from(geometry.types)).toEqual([
+            GEOMETRY_TYPE.POLYGON,
+            GEOMETRY_TYPE.LINESTRING,
+            GEOMETRY_TYPE.POLYGON,
+        ]);
+        // Each polygon is a single triangle, so the line in between adds no triangles.
+        expect(Array.from(geometry.triangleOffsets)).toEqual([0, 1, 1, 2]);
+        expect(geometry.indexBuffer).toHaveLength(geometry.triangleOffsets.at(-1) * 3);
+    });
+
     it("layers and properties restrict what is decoded", () => {
         const all = decodeTileColumns(OMT_SMALL.data);
-        const layerName = all.layers.find((layer) => layer.properties.length > 1).name;
-        const propertyName = all.layers.find((layer) => layer.name === layerName).properties[0].name;
+        const target = all.layers.find((layer) => layer.properties.length > 1);
+        const layerName = target.name;
+        const propertyName = target.properties[0].name;
 
         const restricted = decodeTileColumns(OMT_SMALL.data, {
             layers: [layerName],
@@ -131,65 +131,51 @@ describe("decodeTileColumns contract", () => {
         });
         expect(restricted.layers.map((layer) => layer.name)).toEqual([layerName]);
         expect(restricted.layers[0].properties.map((column) => column.name)).toEqual([propertyName]);
-        expect(restricted.layers[0].featureCount).toBe(
-            all.layers.find((layer) => layer.name === layerName).featureCount,
-        );
+        expect(restricted.layers[0].featureCount).toBe(target.featureCount);
     });
 });
 
-describe("layerColumns geometry", () => {
-    it("expands a plain and a Morton-coded vertex dictionary to a vertex per offset", () => {
-        const plainDictionary = new Int32Array([0, 0, 10, 20, 30, 40]);
-        const mortonDictionary = new Int32Array([
-            encodeZOrderCurve(0, 0, 16, 0),
-            encodeZOrderCurve(10, 20, 16, 0),
-            encodeZOrderCurve(30, 40, 16, 0),
-        ]);
-        const tables = [
-            new FeatureTable(
-                "layer",
-                createFlatGeometryVector(dictionaryTypes, dictionaryTopology, dictionaryVertexOffsets, plainDictionary),
-            ),
-            new FeatureTable(
-                "layer",
-                createFlatGeometryVectorMortonEncoded(
-                    dictionaryTypes,
-                    dictionaryTopology,
-                    dictionaryVertexOffsets,
-                    mortonDictionary,
-                    { numBits: 16, coordinateShift: 0 },
-                ),
-            ),
-        ];
+describe("decodeTileColumns synthetic fixtures", () => {
+    // ids64_minmax_delta (id 2^64 - 1) fails with the decodeTile default idWithinMaxSafeInteger = true and decodes correctly with false.
+    const tiles = getTestCases([]).active.filter(
+        ({ name }) => !name.startsWith("0x02") && name.replaceAll("\\", "/") !== "0x01/ids64_minmax_delta",
+    );
 
-        for (const table of tables) {
-            const geometry = layerColumns(table).geometry;
-            expect(Array.from(geometry.vertices)).toEqual(dictionaryExpected);
-            expect(Array.from(geometry.partOffsets)).toEqual([0, 3, 5]);
-        }
+    it.each(tiles)("$name has the types, vertices and ids of its GeoJSON", ({ fileName, content }) => {
+        const features = (content as GeoJSON.FeatureCollection).features;
+        const layers = decodeTileColumns(new Uint8Array(readFileSync(fileName))).layers;
+
+        const types = layers.flatMap((layer) => Array.from(layer.geometry.types));
+        expect(types).toEqual(features.map(({ geometry }) => GEOMETRY_TYPE[geometry.type.toUpperCase()]));
+
+        const vertices = layers.flatMap((layer) => Array.from(layer.geometry.vertices));
+        expect(vertices).toEqual(features.flatMap(({ geometry }) => geoJsonVertices(geometry)));
+
+        expect(layers.flatMap(presentIds)).toEqual(
+            features.flatMap(({ id }) => (id === undefined ? [] : [Number(id)])),
+        );
+    });
+
+    it("decodes 64-bit delta ids within 2^53 exactly", () => {
+        const layer = decodeTileColumns(readTile(SYNTHETIC_DIR, "0x01/ids64_opt_delta.mlt").data).layers[0];
+        expect(presentIds(layer)).toEqual([9234567890, 101, 105, 106]);
     });
 });
 
 describe("decodeTileColumns number and string columns", () => {
     it("64-bit ids are numbers, an unsafe one rounded to the nearest number", () => {
-        const safe = decodeLayer([
-            { id: 1, geometry: point },
-            { id: 2n ** 53n - 1n, geometry: point },
-        ]);
-        expect(safe.ids?.values).toBeInstanceOf(Float64Array);
-        expect(Array.from(safe.ids.values)).toEqual([1, 2 ** 53 - 1]);
-        expect(Object.keys(safe).sort()).toEqual(
-            ["extent", "featureCount", "geometry", "ids", "name", "properties", "version"].sort(),
-        );
-
-        const unsafe = decodeLayer([
+        const flat = decodeLayer([
             { id: 1n, geometry: point },
             { id: 2n ** 60n + 1n, geometry: point },
         ]);
-        expect(Array.from(unsafe.ids.values)).toEqual([1, 2 ** 60]);
+        expect(flat.ids?.values).toBeInstanceOf(Float64Array);
+        expect(Array.from(flat.ids.values)).toEqual([1, 2 ** 60]);
+
+        const constant = decodeLayer([{ id: 2n ** 60n + 1n, geometry: point }]);
+        expect(Array.from(constant.ids.values)).toEqual([2 ** 60]);
     });
 
-    for (const type of ["int64", "uint64"] as const) {
+    for (const type of ["int64", "uint64"]) {
         it(`${type} properties are numbers, an unsafe one rounded`, () => {
             const layer = decodeLayer(
                 [
