@@ -1,7 +1,7 @@
 import { GEOMETRY_TYPE } from "./geometryType.ts";
 
 /** The geometry type of each geometry of a column. */
-export interface GeometryTypes {
+export interface GeometryTypeVector {
     readonly numGeometries: number;
     geometryType(index: number): number;
     containsSingleGeometryType(): boolean;
@@ -13,7 +13,7 @@ function isPolygonType(geometryType: number): boolean {
 }
 
 /** The types of a column whose geometries all have the same type. */
-export class ConstGeometryTypes implements GeometryTypes {
+export class ConstGeometryTypeVector implements GeometryTypeVector {
     constructor(
         private readonly _geometryType: number,
         readonly numGeometries: number,
@@ -33,7 +33,7 @@ export class ConstGeometryTypes implements GeometryTypes {
 }
 
 /** The types of a column that stores the type of each geometry. */
-export class FlatGeometryTypes implements GeometryTypes {
+export class FlatGeometryTypeVector implements GeometryTypeVector {
     constructor(private readonly _geometryTypes: Uint32Array) {}
 
     get numGeometries(): number {

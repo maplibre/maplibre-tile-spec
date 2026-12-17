@@ -3,14 +3,14 @@ import type { GeometryCollection } from "./geometryCollection.ts";
 import { GeometryReader } from "./geometryReader.ts";
 import type { TopologyVector } from "./topologyVector.ts";
 import { VertexBufferType } from "./vertexBufferType.ts";
-import { ConstGeometryTypes, FlatGeometryTypes, type GeometryTypes } from "./geometryTypes.ts";
+import { ConstGeometryTypeVector, FlatGeometryTypeVector, type GeometryTypeVector } from "./geometryTypeVector.ts";
 
 export class GpuVector implements GeometryCollection {
     /** Reads the geometries from the vertices and topology, which a column without topology cannot. */
     private readonly reader?: GeometryReader;
 
     constructor(
-        private readonly _geometryTypes: GeometryTypes,
+        private readonly _geometryTypeVector: GeometryTypeVector,
         private readonly _triangleOffsets: Uint32Array,
         private readonly _indexBuffer: Uint32Array,
         private readonly _vertexBuffer: Int32Array | Uint32Array,
@@ -26,15 +26,15 @@ export class GpuVector implements GeometryCollection {
     }
 
     geometryType(index: number): number {
-        return this._geometryTypes.geometryType(index);
+        return this._geometryTypeVector.geometryType(index);
     }
 
     get numGeometries(): number {
-        return this._geometryTypes.numGeometries;
+        return this._geometryTypeVector.numGeometries;
     }
 
     containsSingleGeometryType(): boolean {
-        return this._geometryTypes.containsSingleGeometryType();
+        return this._geometryTypeVector.containsSingleGeometryType();
     }
 
     get triangleOffsets(): Uint32Array {
@@ -82,7 +82,7 @@ export function createConstGpuVector(
     topologyVector?: TopologyVector,
 ): GpuVector {
     return new GpuVector(
-        new ConstGeometryTypes(geometryType, numGeometries),
+        new ConstGeometryTypeVector(geometryType, numGeometries),
         triangleOffsets,
         indexBuffer,
         vertexBuffer,
@@ -98,7 +98,7 @@ export function createFlatGpuVector(
     topologyVector?: TopologyVector,
 ): GpuVector {
     return new GpuVector(
-        new FlatGeometryTypes(geometryTypes),
+        new FlatGeometryTypeVector(geometryTypes),
         triangleOffsets,
         indexBuffer,
         vertexBuffer,
