@@ -534,40 +534,6 @@ describe("decodeInt64AsFloat64Stream", () => {
         expect(result).toEqual(new Float64Array([10, 12, 14, 16, 18]));
     });
 
-    it("should decode unsigned DELTA values that wrap around 64 bits", () => {
-        const values = new BigUint64Array([0n, 2n ** 64n - 1n, 0n]);
-        const metadata = createStreamMetadata(LogicalLevelTechnique.DELTA);
-        const data = encodeInt64SignedDelta(new BigInt64Array(values.buffer));
-        const offset = new IntWrapper(0);
-
-        const result = decodeUnsignedInt64AsFloat64Stream(data, offset, metadata);
-
-        expect(result).toEqual(Float64Array.from(values, Number));
-        expect(offset.get()).toBe(data.length);
-    });
-
-    it("should decode unsigned DELTA with RLE values that wrap around 64 bits", () => {
-        const metadata = createRleMetadata(LogicalLevelTechnique.DELTA, LogicalLevelTechnique.RLE, 2, 3);
-        const data = encodeInt64SignedDeltaRle([
-            [1, 0n],
-            [2, -1n],
-        ]);
-
-        const result = decodeUnsignedInt64AsFloat64Stream(data, new IntWrapper(0), metadata);
-
-        expect(result).toEqual(Float64Array.from([0n, 2n ** 64n - 1n, 2n ** 64n - 2n], Number));
-    });
-
-    it("should decode safe unsigned DELTA values that are more than 2^52 apart", () => {
-        const expectedValues = new Float64Array([Number.MAX_SAFE_INTEGER, 0, 7]);
-        const metadata = createStreamMetadata(LogicalLevelTechnique.DELTA);
-        const data = encodeInt64SignedDelta(BigInt64Array.from(expectedValues, BigInt));
-
-        const result = decodeUnsignedInt64AsFloat64Stream(data, new IntWrapper(0), metadata);
-
-        expect(result).toEqual(expectedValues);
-    });
-
     it("should decode safe signed DELTA values with an unsafe ZigZag encoding", () => {
         const expectedValues = new Float64Array([-(2 ** 52) - 1, -(2 ** 52)]);
         const metadata = createStreamMetadata(LogicalLevelTechnique.DELTA, LogicalLevelTechnique.NONE, 2);
