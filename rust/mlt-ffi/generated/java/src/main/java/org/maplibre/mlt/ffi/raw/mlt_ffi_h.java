@@ -1736,6 +1736,65 @@ public class mlt_ffi_h {
      */
     public static final OfInt char32_t = mlt_ffi_h.C_INT;
 
+    private static class diplomat_is_utf8_str {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            mlt_ffi_h.C_BOOL,
+            mlt_ffi_h.C_POINTER,
+            mlt_ffi_h.C_LONG
+        );
+
+        public static final MemorySegment ADDR = mlt_ffi_h.findOrThrow("diplomat_is_utf8_str");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * bool diplomat_is_utf8_str(const char *buf, size_t len)
+     * }
+     */
+    public static FunctionDescriptor diplomat_is_utf8_str$descriptor() {
+        return diplomat_is_utf8_str.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * bool diplomat_is_utf8_str(const char *buf, size_t len)
+     * }
+     */
+    public static MethodHandle diplomat_is_utf8_str$handle() {
+        return diplomat_is_utf8_str.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * bool diplomat_is_utf8_str(const char *buf, size_t len)
+     * }
+     */
+    public static MemorySegment diplomat_is_utf8_str$address() {
+        return diplomat_is_utf8_str.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * bool diplomat_is_utf8_str(const char *buf, size_t len)
+     * }
+     */
+    public static boolean diplomat_is_utf8_str(MemorySegment buf, long len) {
+        var mh$ = diplomat_is_utf8_str.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("diplomat_is_utf8_str", buf, len);
+            }
+            return (boolean)mh$.invokeExact(buf, len);
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
     private static class diplomat_is_str {
         public static final FunctionDescriptor DESC = FunctionDescriptor.of(
             mlt_ffi_h.C_BOOL,
@@ -1790,6 +1849,65 @@ public class mlt_ffi_h {
                 traceDowncall("diplomat_is_str", buf, len);
             }
             return (boolean)mh$.invokeExact(buf, len);
+        } catch (Throwable ex$) {
+           throw new AssertionError("should not reach here", ex$);
+        }
+    }
+
+    private static class diplomat_array_write_create {
+        public static final FunctionDescriptor DESC = FunctionDescriptor.of(
+            DiplomatWrite.layout(),
+            mlt_ffi_h.C_POINTER,
+            mlt_ffi_h.C_LONG
+        );
+
+        public static final MemorySegment ADDR = mlt_ffi_h.findOrThrow("diplomat_array_write_create");
+
+        public static final MethodHandle HANDLE = Linker.nativeLinker().downcallHandle(ADDR, DESC);
+    }
+
+    /**
+     * Function descriptor for:
+     * {@snippet lang=c :
+     * DiplomatWrite diplomat_array_write_create(char *buf, size_t buf_size)
+     * }
+     */
+    public static FunctionDescriptor diplomat_array_write_create$descriptor() {
+        return diplomat_array_write_create.DESC;
+    }
+
+    /**
+     * Downcall method handle for:
+     * {@snippet lang=c :
+     * DiplomatWrite diplomat_array_write_create(char *buf, size_t buf_size)
+     * }
+     */
+    public static MethodHandle diplomat_array_write_create$handle() {
+        return diplomat_array_write_create.HANDLE;
+    }
+
+    /**
+     * Address for:
+     * {@snippet lang=c :
+     * DiplomatWrite diplomat_array_write_create(char *buf, size_t buf_size)
+     * }
+     */
+    public static MemorySegment diplomat_array_write_create$address() {
+        return diplomat_array_write_create.ADDR;
+    }
+
+    /**
+     * {@snippet lang=c :
+     * DiplomatWrite diplomat_array_write_create(char *buf, size_t buf_size)
+     * }
+     */
+    public static MemorySegment diplomat_array_write_create(SegmentAllocator allocator, MemorySegment buf, long buf_size) {
+        var mh$ = diplomat_array_write_create.HANDLE;
+        try {
+            if (TRACE_DOWNCALLS) {
+                traceDowncall("diplomat_array_write_create", allocator, buf, buf_size);
+            }
+            return (MemorySegment)mh$.invokeExact(allocator, buf, buf_size);
         } catch (Throwable ex$) {
            throw new AssertionError("should not reach here", ex$);
         }

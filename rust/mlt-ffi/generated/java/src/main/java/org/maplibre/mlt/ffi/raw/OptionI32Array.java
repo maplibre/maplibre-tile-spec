@@ -31,7 +31,7 @@ public class OptionI32Array {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             DiplomatI32Array.layout().withName("ok")
-        ).withName("$anon$80:1"),
+        ).withName("$anon$83:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok"),
         MemoryLayout.paddingLayout(7)
     ).withName("OptionI32Array");
@@ -43,7 +43,7 @@ public class OptionI32Array {
         return $LAYOUT;
     }
 
-    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$80:1"), groupElement("ok"));
+    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$83:1"), groupElement("ok"));
 
     /**
      * Layout for field:

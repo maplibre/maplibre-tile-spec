@@ -31,7 +31,7 @@ public class OptionI8 {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             mlt_ffi_h.C_CHAR.withName("ok")
-        ).withName("$anon$76:1"),
+        ).withName("$anon$79:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok")
     ).withName("OptionI8");
 
@@ -42,7 +42,7 @@ public class OptionI8 {
         return $LAYOUT;
     }
 
-    private static final OfByte ok$LAYOUT = (OfByte)$LAYOUT.select(groupElement("$anon$76:1"), groupElement("ok"));
+    private static final OfByte ok$LAYOUT = (OfByte)$LAYOUT.select(groupElement("$anon$79:1"), groupElement("ok"));
 
     /**
      * Layout for field:
