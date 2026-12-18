@@ -227,7 +227,7 @@ A tessellated layer stores the triangles its polygons were cut into, next to the
 
 Three streams carry the triangles of the example below:
 
-Triangle lengths are in feature order. A `MultiPolygon` has one count for all its polygons together. A feature that is not a polygon has no count.
+Triangle lengths are in feature order. A `MultiPolygon` has one count for all its polygons together. A feature that is not a polygon has no count, so a layer with any other number of triangle lengths than polygon features MUST be rejected.
 
 Symbols and cycles decode to a list of triangles, three vertex indices each, see [triangle trees](<#triangle-trees>). The triangles of each feature follow those of the one before it.
 

@@ -15820,6 +15820,74 @@
     }
   },
   {
+    "name": "multipoint_then_empty_multiline.mlt",
+    "directory": "0x01-rust",
+    "bytes": 35,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-line-string",
+        "multi-point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
+    "name": "multipoint_then_empty_multipolygon.mlt",
+    "directory": "0x01-rust",
+    "bytes": 35,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "multi-point",
+        "multi-polygon"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "length[geometries]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta"
+      ]
+    }
+  },
+  {
     "name": "point_morton_dictionary.mlt",
     "directory": "0x01-rust",
     "bytes": 65,
@@ -49535,6 +49603,43 @@
       "physical": [
         "varint"
       ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "props_str_plain_raw_lengths.mlt",
+    "directory": "0x02",
+    "bytes": 232,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str?"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "plain"
+      ],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]

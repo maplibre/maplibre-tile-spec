@@ -1718,7 +1718,7 @@ Decoders MAY rely on this and need not check it.</p>
 </svg></p>
 <p>Triangle lengths are in feature order.
 A <code>MultiPolygon</code> has one count for all its polygons together.
-A feature that is not a polygon has no count.</p>
+A feature that is not a polygon has no count, so a layer with any other number of triangle lengths than polygon features MUST be rejected.</p>
 <p>Symbols and cycles decode to a list of triangles, three vertex indices each, see <a href="#triangle-trees">triangle trees</a>.
 The triangles of each feature follow those of the one before it.</p>
 <p>Each index is a position in the vertex stream.
