@@ -947,6 +947,43 @@
     }
   },
   {
+    "name": "ids64_53bit_delta.mlt",
+    "directory": "0x01",
+    "bytes": 63,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id64!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "delta",
+        "rle"
+      ]
+    }
+  },
+  {
     "name": "ids64_delta.mlt",
     "directory": "0x01",
     "bytes": 46,
@@ -1200,6 +1237,43 @@
       ],
       "logical": [
         "componentwise-delta",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "ids64_wrap_delta_rle.mlt",
+    "directory": "0x01",
+    "bytes": 44,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id64!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "componentwise-delta",
+        "delta-rle",
         "rle"
       ]
     }
@@ -27468,6 +27542,43 @@
     }
   },
   {
+    "name": "ids64_53bit_delta.mlt",
+    "directory": "0x02",
+    "bytes": 51,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id64!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "delta",
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "ids64_bp.mlt",
     "directory": "0x02",
     "bytes": 43,
@@ -27902,6 +28013,43 @@
       "logical": [
         "predicted",
         "rle"
+      ]
+    }
+  },
+  {
+    "name": "ids64_wrap_delta_rle.mlt",
+    "directory": "0x02",
+    "bytes": 30,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id64!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "delta-rle",
+        "predicted"
       ]
     }
   },
