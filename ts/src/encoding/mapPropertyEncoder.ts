@@ -12,8 +12,12 @@ import {
     encodeUint64Column,
 } from "./propertyEncoder.ts";
 
-/** A value that can appear inside a nested property column. `null` means the property is absent. */
-export type MapValue = string | number | bigint | boolean | MapValue[] | { [key: string]: MapValue };
+/**
+ * A value that can appear inside a nested property column. A `null` inside a map or list is accepted
+ * but not written, because the format has no token for it: a map leaves the key out and a list
+ * leaves the element out.
+ */
+export type MapValue = string | number | bigint | boolean | (MapValue | null)[] | { [key: string]: MapValue | null };
 
 const INT32_MIN = -(2 ** 31);
 const INT32_MAX = 2 ** 31 - 1;
@@ -66,8 +70,8 @@ interface WrittenStreams {
  *
  * Takes one array of per-feature values per child column - a single column for a standalone map,
  * several when the dictionaries are shared between sibling columns. A `null` entry marks the
- * property as absent for that feature, which is the only form of null the format can express;
- * nulls nested inside a map or list are rejected.
+ * property as absent for that feature. A null nested inside a map or list is left out, since the
+ * format has no token for it.
  *
  * Values are collected into one dictionary per type in first-seen order, and the structure is
  * flattened into a token stream of dictionary indices interleaved with control values. Booleans are
@@ -123,9 +127,8 @@ function collectDictionaries(childColumns: (MapValue | null)[][], options: MapEn
         else signedIntegers.push(value);
     };
 
-    const collect = (value: MapValue): void => {
-        rejectNestedNull(value);
-        if (typeof value === "boolean") return;
+    const collect = (value: MapValue | null): void => {
+        if (value === null || typeof value === "boolean") return;
         if (Array.isArray(value)) {
             for (const entry of value) collect(entry);
             return;
@@ -197,19 +200,18 @@ function encodeFeatureValue(value: MapValue, flattenedValues: number[], indexByK
 }
 
 function encodeMapEntries(
-    value: { [key: string]: MapValue },
+    value: { [key: string]: MapValue | null },
     flattenedValues: number[],
     indexByKey: Map<string, number>,
 ): void {
     for (const [key, entry] of Object.entries(value)) {
+        if (entry === null) continue;
         flattenedValues.push(encodeScalarByIndex(key, indexByKey));
         encodeValue(entry, flattenedValues, indexByKey);
     }
 }
 
 function encodeValue(value: MapValue, flattenedValues: number[], indexByKey: Map<string, number>): void {
-    rejectNestedNull(value);
-
     if (typeof value === "boolean") {
         flattenedValues.push(value ? MapControlValue.TRUE : MapControlValue.FALSE);
         return;
@@ -218,7 +220,9 @@ function encodeValue(value: MapValue, flattenedValues: number[], indexByKey: Map
     if (Array.isArray(value)) {
         const startIndex = flattenedValues.length;
         flattenedValues.push(MapControlValue.START_LIST, 0);
-        for (const entry of value) encodeValue(entry, flattenedValues, indexByKey);
+        for (const entry of value) {
+            if (entry !== null) encodeValue(entry, flattenedValues, indexByKey);
+        }
         encodeNestedPayloadLength(flattenedValues, startIndex);
         return;
     }
@@ -360,16 +364,6 @@ function encodePresenceStream(presenceBits: boolean[], parts: Uint8Array[]): Wri
 
     parts.push(encodePresentStream(presenceBits));
     return { mask: MapMask.PRESENCE, count: 1 };
-}
-
-/**
- * The format has no token for null: a null is only meaningful as a whole feature value, where it is
- * carried by the presence stream. Reject it anywhere else rather than encoding something lossy.
- */
-function rejectNestedNull(value: MapValue): void {
-    if (value === null || value === undefined) {
-        throw new Error("Nested null values cannot be encoded; null is only valid as a whole feature value");
-    }
 }
 
 /** Distinguishes values that would otherwise collide, e.g. the string "1" from the integer 1. */
