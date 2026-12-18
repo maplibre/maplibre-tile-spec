@@ -1,5 +1,5 @@
 import { GEOMETRY_TYPE } from "./geometry/geometryType.ts";
-import { classifyRings } from "./geometry/classifyRings.ts";
+import { classifyRings, signedArea } from "./geometry/classifyRings.ts";
 import type { Geometry } from "./geometry/geometryVector.ts";
 import type FeatureTable from "./featureTable.ts";
 
@@ -52,7 +52,7 @@ export function getGeometry(geometry: Geometry): GeoJSON.Geometry {
         case GEOMETRY_TYPE.MULTILINESTRING:
             return { type: "MultiLineString", coordinates: coords };
         case GEOMETRY_TYPE.MULTIPOLYGON:
-            return { type: "MultiPolygon", coordinates: classifyRings(coords) };
+            return { type: "MultiPolygon", coordinates: classifyRings(coords, signedArea) };
         default:
             throw new Error(`Unsupported geometry type: ${geometry.type}`);
     }

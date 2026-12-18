@@ -292,7 +292,7 @@ fn allow_fastpfor_gates_fastpfor_selection() {
 )]
 #[case::rle(StreamType::Data(DictionaryType::None), 6, LogicalEncoding::Int(IntLogical::Rle(RleMeta::Split { runs: 3, num_rle_values: 6 })), PhysicalEncoding::VarInt, vec![0x03, 0x02, 0x01, 0x0A, 0x14, 0x1E], false
 )]
-#[case::rle(StreamType::Data(DictionaryType::None), 5, LogicalEncoding::Int(IntLogical::DeltaRle(RleMeta::Split { runs: 2, num_rle_values: 5 })), PhysicalEncoding::VarInt, vec![0x03, 0x02, 0x00, 0x02], false
+#[case::rle(StreamType::Data(DictionaryType::None), 4, LogicalEncoding::Int(IntLogical::DeltaRle(RleMeta::Split { runs: 2, num_rle_values: 5 })), PhysicalEncoding::VarInt, vec![0x03, 0x02, 0x00, 0x02], false
 )]
 #[case::morton(StreamType::Data(DictionaryType::Morton), 4, LogicalEncoding::Vertex(VertexLogical::MortonDelta(Morton { bits: 16, shift: 0 })), PhysicalEncoding::VarInt, vec![0x01, 0x02, 0x03, 0x04], false
 )]

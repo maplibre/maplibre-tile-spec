@@ -7,9 +7,9 @@ use usize_cast::IntoUsize as _;
 
 use crate::LazyParsed::Raw;
 use crate::MltError::{
-    BufferUnderflow, DuplicateColumnName, GeometryWithoutStreams, InvalidSharedDictStreamCount,
-    MissingGeometry, MissingLayerName, MultipleGeometryColumns, MultipleIdColumns,
-    SharedDictChildNotString, SharedDictRequiresStreams, TrailingLayerData,
+    BufferUnderflow, DuplicateColumnName, FsstStringWithoutOffsets, GeometryWithoutStreams,
+    InvalidSharedDictStreamCount, MissingGeometry, MissingLayerName, MultipleGeometryColumns,
+    MultipleIdColumns, SharedDictChildNotString, SharedDictRequiresStreams, TrailingLayerData,
     UnexpectedStructChildCount, UnsupportedStringStreamCount,
 };
 use crate::codecs::varint::parse_varint;
@@ -266,9 +266,8 @@ fn parse_str_column<'a>(
             let plain = RawPlainData::new(lengths, data)?;
             RawStringsEncoding::dictionary(plain, offsets, DictLayout::Plain)?
         }
-        [Some(s1), Some(s2), Some(s3), Some(s4), None] => {
-            RawStringsEncoding::fsst_plain(RawFsstData::new(s1, s2, s3, s4)?)
-        }
+        // v1 has no FSST layout without `Offset/String`
+        [Some(_), Some(_), Some(_), Some(_), None] => Err(FsstStringWithoutOffsets)?,
         [Some(s1), Some(s2), Some(s3), Some(s4), Some(s5)] => RawStringsEncoding::fsst_dictionary(
             RawFsstData::new(s1, s2, s3, s4)?,
             s5,

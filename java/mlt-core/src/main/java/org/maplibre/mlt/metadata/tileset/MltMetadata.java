@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.SequencedCollection;
 import org.jetbrains.annotations.NotNull;
-import org.maplibre.mlt.converter.encodings.MltTypeMap;
 
 public final class MltMetadata {
   private MltMetadata() {}
@@ -22,10 +21,6 @@ public final class MltMetadata {
 
   public static FieldType structFieldType(@Nullable SequencedCollection<Field> children) {
     return new FieldType(new ComplexField(ComplexType.STRUCT, children), false);
-  }
-
-  public static FieldType mapFieldType() {
-    return new FieldType(new ComplexField(ComplexType.MAP), true);
   }
 
   public static FieldType geometryFieldType() {
@@ -62,7 +57,6 @@ public final class MltMetadata {
   public enum ComplexType {
     GEOMETRY,
     STRUCT,
-    MAP, // nested property map
     UNRECOGNIZED
   }
 
@@ -96,14 +90,6 @@ public final class MltMetadata {
 
     public List<Double> bounds = new ArrayList<>();
     public List<Double> center = new ArrayList<>();
-
-    public int getSupportedVersion() {
-      return featureTables.stream()
-              .flatMap(t -> t.columns().stream())
-              .anyMatch(c -> c.is(ComplexType.MAP))
-          ? MltTypeMap.Tag0x02.TAG
-          : MltTypeMap.Tag0x01.TAG;
-    }
   }
 
   public static final record FeatureTable(
@@ -213,7 +199,7 @@ public final class MltMetadata {
           : Optional.empty();
     }
 
-    /// Get the child fields of this field, if applicable (e.g., for STRUCT or MAP types)
+    /// Get the child fields of this field, if applicable (e.g., for STRUCT types)
     /// @return an Optional containing a SequencedCollection of child fields, or an empty Optional
     public Optional<SequencedCollection<Field>> getChildren() {
       return (complexType != null) ? Optional.of(complexType.children) : Optional.empty();
@@ -339,7 +325,7 @@ public final class MltMetadata {
       return field.type.getLogicalComplexType();
     }
 
-    /// Get the child fields of this column, if applicable (e.g., for STRUCT or MAP types)
+    /// Get the child fields of this column, if applicable (e.g., for STRUCT types)
     /// @return an Optional containing a SequencedCollection of child fields, or an empty Optional
     public Optional<SequencedCollection<Field>> getChildren() {
       return field.type.getChildren();

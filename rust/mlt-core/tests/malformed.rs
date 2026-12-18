@@ -8,7 +8,10 @@ test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected
 
 const REJECTED_WHEN_BUILT: &[&str] = &[
     "0x01/polygon_without_rings",
+    "0x02/nested_leaf_presence_overcount",
+    "0x02/nested_map_presence_overcount",
     "0x02/polygon_without_rings",
+    "0x02/types_stream_multiline_in_multipoints_dict",
     "0x02/types_stream_type_outside_layout",
 ];
 
@@ -21,11 +24,15 @@ fn is_rejected([path]: [&Path; 1]) {
         decode_tile(&data).unwrap_err()
     };
     match name.as_str() {
-        "0x01/bool_bitmap_short" => {
-            assert_snapshot!(err, @"decodable stream size expected 1, got 0");
+        "0x01/bool_bitmap_short" => assert_snapshot!(err, @"a 0-byte stream cannot hold 1 values"),
+        "0x01/bool_stream_delta_rle" => {
+            assert_snapshot!(err, @"logical encoding DeltaRle is not one a Bool stream has");
         }
         "0x01/bool_stream_varint" => {
             assert_snapshot!(err, @"not implemented: unsupported bool stream encoding");
+        }
+        "0x01/boolean_rle_bit_count_overflow" => {
+            assert_snapshot!(err, @"a 2-byte stream cannot hold 4294967295 values");
         }
         "0x01/boolean_rle_ends_early" => {
             assert_snapshot!(err, @"decodable stream size expected 2, got 1");
@@ -47,6 +54,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/column_name_length_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 127 bytes)");
+        }
+        "0x01/column_type_31" => {
+            assert_snapshot!(err, @"error parsing column type: code=31");
         }
         "0x01/column_type_int8" => {
             assert_snapshot!(err, @"error parsing column type: code=13");
@@ -104,7 +114,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
         }
         "0x01/fastpfor_more_values_than_1024_per_word" => {
-            assert_snapshot!(err, @"FastPFor error: Expected element count 1280 exceeds maximum 1024");
+            assert_snapshot!(err, @"a 4-byte stream cannot hold 1280 values");
         }
         "0x01/fastpfor_payload_not_word_aligned" => {
             assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 83");
@@ -118,6 +128,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/fastpfor_value_count_mismatch" => {
             assert_snapshot!(err, @"FastPFor error: Decoded 256 elements, expected 257");
         }
+        "0x01/fastpfor_value_count_overflow" => {
+            assert_snapshot!(err, @"a 84-byte stream cannot hold 4294967295 values");
+        }
         "0x01/fastpfor_vbyte_unterminated" => {
             assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
         }
@@ -126,6 +139,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/float_stream_delta" => {
             assert_snapshot!(err, @"logical encoding Delta is not one a Float stream has");
+        }
+        "0x01/float_stream_fastpfor" => {
+            assert_snapshot!(err, @"unsupported physical encoding: FastPFOR floats");
         }
         "0x01/float_stream_varint" => {
             assert_snapshot!(err, @"unsupported physical encoding: varint floats");
@@ -139,6 +155,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/frame_size_zero" => assert_snapshot!(err, @"layer has zero size"),
         "0x01/fsst_corpus_ends_on_escape" => {
             assert_snapshot!(err, @"FSST-compressed data is malformed: corpus ends on an escape marker");
+        }
+        "0x01/fsst_dictionary_offsets_not_string" => {
+            assert_snapshot!(err, @"unexpected stream type Offset(Index), expected StreamType::Offset(OffsetType::String) for offsets");
         }
         "0x01/fsst_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 11");
@@ -164,8 +183,20 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/geometry_lengths_unread" => {
             assert_snapshot!(err, @"a length stream holds 2 lengths, but the geometry reads 1 of them");
         }
+        "0x01/geometry_stream_count_overflow" => {
+            assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 11 remain");
+        }
         "0x01/geometry_stream_count_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
+        }
+        "0x01/geometry_stream_data_none" => {
+            assert_snapshot!(err, @"unexpected stream type Data(None)");
+        }
+        "0x01/geometry_stream_string_offsets" => {
+            assert_snapshot!(err, @"unexpected stream type Offset(String)");
+        }
+        "0x01/geometry_stream_varbinary_lengths" => {
+            assert_snapshot!(err, @"unexpected stream type Length(VarBinary)");
         }
         "0x01/geometry_type_unassigned" => {
             assert_snapshot!(err, @"num_enum conversion error: No discriminant in enum `GeometryType` matches the value `9`");
@@ -211,6 +242,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/logical_combination_invalid" => {
             assert_snapshot!(err, @"invalid combination of logical encodings: Morton + None");
         }
+        "0x01/long_id_count_overflow" => {
+            assert_snapshot!(err, @"a 5-byte stream cannot hold 4294967295 values");
+        }
         "0x01/long_id_varint_too_long" => {
             assert_snapshot!(err, @"varint does not fit in 64 bits");
         }
@@ -234,6 +268,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/multiline_part_lengths_unread" => {
             assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");
+        }
+        "0x01/multiline_parts_stream_too_short" => {
+            assert_snapshot!(err, @"geometry[2]: index out of bounds");
         }
         "0x01/multipoint_point_count_overflow" => {
             assert_snapshot!(err, @"the geometry offsets end at vertex 4294967295, but the layer holds 3 vertices");
@@ -265,6 +302,9 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"1 features without offsets or triangles need 1 vertices, but the layer holds 2");
         }
         "0x01/polygon_ring_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
+        "0x01/polygon_rings_stream_too_short" => {
+            assert_snapshot!(err, @"geometry[2]: index out of bounds");
+        }
         "0x01/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
         "0x01/polygon_without_rings_stream" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires ring_offsets");
@@ -303,6 +343,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/rle_runs_sum_mismatch" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 5");
         }
+        "0x01/rle_value_count_overflow" => {
+            assert_snapshot!(err, @"decodable stream size expected 2147483647, got 4");
+        }
         "0x01/second_layer_size_past_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
@@ -311,6 +354,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/shared_dict_child_not_string" => {
             assert_snapshot!(err, @"a shared dictionary child of type OptI32 is not a string column");
+        }
+        "0x01/shared_dict_child_row_count_mismatch" => {
+            assert_snapshot!(err, @"column name:en holds 2 values, but the layer has 1 features");
         }
         "0x01/shared_dict_child_stream_count_wrong" => {
             assert_snapshot!(err, @"struct child data streams expected exactly 1 value, got 2");
@@ -323,6 +369,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/shared_dict_entry_past_corpus" => {
             assert_snapshot!(err, @"string 0 ends at byte 31, past the 30-byte corpus");
+        }
+        "0x01/shared_dict_five_streams_before_corpus" => {
+            assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 6");
         }
         "0x01/shared_dict_fsst_without_symbol_lengths" => {
             assert_snapshot!(err, @"shared dictionary requires at least 2 streams, got 3");
@@ -345,6 +394,12 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/string_dict_code_past_end" => {
             assert_snapshot!(err, @"dictionary index 2 out of bounds (len=1)");
         }
+        "0x01/string_dict_codes_fewer_than_present" => {
+            assert_snapshot!(err, @"presence stream has 6 bits set but 4 values provided");
+        }
+        "0x01/string_dict_codes_more_than_present" => {
+            assert_snapshot!(err, @"presence stream has 3 bits set but 4 values provided");
+        }
         "0x01/string_dict_entry_past_corpus" => {
             assert_snapshot!(err, @"string 0 ends at byte 31, past the 30-byte corpus");
         }
@@ -360,17 +415,38 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/string_fsst_without_dictionary" => {
             assert_snapshot!(err, @"unexpected stream type Data(Fsst), expected StreamType::Data(DictionaryType::None) for data");
         }
+        "0x01/string_fsst_without_offsets" => {
+            assert_snapshot!(err, @"v1 FSST string column of 4 streams has no `Offset/String` stream");
+        }
         "0x01/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
         }
         "0x01/string_lengths_exceed_data" => {
             assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
         }
+        "0x01/string_lengths_fewer_than_present" => {
+            assert_snapshot!(err, @"presence stream has 2 bits set but 1 values provided");
+        }
+        "0x01/string_lengths_more_than_present" => {
+            assert_snapshot!(err, @"presence stream has 1 bits set but 2 values provided");
+        }
+        "0x01/string_optional_without_streams" => {
+            assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 0");
+        }
+        "0x01/string_splits_char" => {
+            assert_snapshot!(err, @"string 0 ends at byte 2, inside a character");
+        }
+        "0x01/string_stream_count_above_5" => {
+            assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 6");
+        }
         "0x01/string_stream_count_unsupported" => {
             assert_snapshot!(err, @"unsupported string stream count (expected between 2 and 5): 1");
         }
         "0x01/string_stream_type_wrong" => {
             assert_snapshot!(err, @"unexpected stream type Length(Dictionary), expected StreamType::Length(LengthType::VarBinary) for lengths");
+        }
+        "0x01/tessellated_points_without_outlines" => {
+            assert_snapshot!(err, @"not implemented: v1 triangles without outline topology");
         }
         "0x01/tessellated_polygon_without_outlines" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires part_offsets");
@@ -392,6 +468,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/triangle_index_buffer_longer_than_triangles" => {
             assert_snapshot!(err, @"1 triangles need 3 indices, but the index stream holds 6");
+        }
+        "0x01/triangle_lengths_sum_wraps" => {
+            assert_snapshot!(err, @"Integer overflow");
         }
         "0x01/two_geometry_columns" => {
             assert_snapshot!(err, @"multiple geometry columns found (only one allowed)");
@@ -415,7 +494,10 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x01/varint_stream_value_count_exceeds_bytes" => {
-            assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+            assert_snapshot!(err, @"a 1-byte stream cannot hold 2 values");
+        }
+        "0x01/varint_stream_value_count_overflow" => {
+            assert_snapshot!(err, @"a 1-byte stream cannot hold 4294967295 values");
         }
         "0x01/vertex_encoding_unassigned" => {
             assert_snapshot!(err, @"error parsing logical technique: code=160");
@@ -471,6 +553,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/bytes_family_code_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x24");
         }
+        "0x02/column_count_overflow" => {
+            assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 0 remain");
+        }
         "0x02/column_name_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
         }
@@ -524,7 +609,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
         }
         "0x02/fastpfor_more_values_than_1024_per_word" => {
-            assert_snapshot!(err, @"FastPFor error: Expected element count 1152 exceeds maximum 1024");
+            assert_snapshot!(err, @"a 4-byte stream cannot hold 1152 values");
         }
         "0x02/fastpfor_payload_not_word_aligned" => {
             assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 9");
@@ -542,7 +627,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"feature count 2147483648 is above the 2^31 - 1 features a layer can hold");
         }
         "0x02/feature_count_overflow" => {
-            assert_snapshot!(err, @"memory limit exceeded: limit=67108864, used=0, requested=960000000");
+            assert_snapshot!(err, @"a 4-byte stream cannot hold 2000000000 values");
         }
         "0x02/float_alp_without_physical" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x10");
@@ -642,6 +727,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/m_value_count_mismatch_geometry" => {
             assert_snapshot!(err, @"m-value column val holds 7 values, but needs 8: one per vertex, or per triangle when triangle-scoped");
         }
+        "0x02/m_value_count_overflow" => {
+            assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 28 remain");
+        }
         "0x02/m_value_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name prop: the m-value column repeats the property column");
         }
@@ -662,6 +750,9 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"error parsing column type: code=15");
         }
         "0x02/m_value_type_struct" => assert_snapshot!(err, @"error parsing column type: code=12"),
+        "0x02/m_value_varint_truncated" => {
+            assert_snapshot!(err, @"buffer underflow: needed 6 bytes, but only 5 remain");
+        }
         "0x02/m_values_on_points_layout" => {
             assert_snapshot!(err, @"v2 geometry layout Points gives no per-feature vertex count, so it cannot carry m-values");
         }
@@ -670,6 +761,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/mesh_corner_outside_feature_run" => {
             assert_snapshot!(err, @"a triangle of mesh feature 0 names vertex 5, outside the feature's run 0..4");
+        }
+        "0x02/mesh_geo_lengths_fewer_than_features" => {
+            assert_snapshot!(err, @"a Meshes layer of 2 features holds 1 geo lengths, not one per feature");
         }
         "0x02/mesh_geo_lengths_sum_mismatch" => {
             assert_snapshot!(err, @"the geo lengths of a Meshes layer sum to 4 vertices, but its vertex stream holds 3");
@@ -680,6 +774,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/mesh_tri_lengths_sum_mismatch" => {
             assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
+        }
+        "0x02/mesh_triangle_lengths_fewer_than_features" => {
+            assert_snapshot!(err, @"triangle trees are malformed: a Meshes layer needs one triangle length per feature");
         }
         "0x02/mesh_triangles_without_vertices" => {
             assert_snapshot!(err, @"a triangle of mesh feature 0 names vertex 0, outside the feature's run 0..0");
@@ -708,6 +805,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/nested_leaf_below_list_without_count" => {
             assert_snapshot!(err, @"nested node items.id has no implied count, so its leading stream must write one: encoding byte 0x08");
         }
+        "0x02/nested_leaf_presence_overcount" => {
+            assert_snapshot!(err, @"a nested leaf holds 8 values, so it has no value at index 8");
+        }
         "0x02/nested_list_length_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x02/nested_list_lengths_disagree" => {
             assert_snapshot!(err, @"a nested lengths stream sums to 4, but the node below it holds 3");
@@ -720,6 +820,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/nested_map_lengths_disagree" => {
             assert_snapshot!(err, @"a nested lengths stream sums to 5, but the node below it holds 4");
+        }
+        "0x02/nested_map_presence_overcount" => {
+            assert_snapshot!(err, @"a nested lengths stream holds 3 lengths, so it has no row 3");
         }
         "0x02/nested_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name obj: the property column repeats the nested column");
@@ -737,6 +840,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/nested_struct_duplicate_field_name" => {
             assert_snapshot!(err, @"duplicate field name in a struct node: name");
         }
+        "0x02/nested_struct_field_count_past_end" => {
+            assert_snapshot!(err, @"buffer underflow: needed 100 bytes, but only 31 remain");
+        }
         "0x02/nested_struct_without_fields" => {
             assert_snapshot!(err, @"a struct node holds no fields");
         }
@@ -750,6 +856,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_bit_data_ends_in_codeword" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
         }
+        "0x02/predicted_bit_data_missing" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
+        }
         "0x02/predicted_bit_data_trailing_byte" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: bytes after the last rice value");
         }
@@ -758,6 +867,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/predicted_byte_len_past_payload" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
+        }
+        "0x02/predicted_copy_backward_past_vertex_0" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: copy source out of range");
         }
         "0x02/predicted_copy_dist_past_start" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: copy source out of range");
@@ -781,7 +893,10 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
         }
         "0x02/predicted_empty_payload" => {
-            assert_snapshot!(err, @"predicted vertex stream is malformed: no header byte");
+            assert_snapshot!(err, @"a 0-byte stream cannot hold 1 values");
+        }
+        "0x02/predicted_escape_bits_cut_short" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
         }
         "0x02/predicted_escape_value_above_u32" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice value exceeds 32 bits");
@@ -807,6 +922,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_line_ref_padding_bit_set" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: bytes after the last reference bit");
         }
+        "0x02/predicted_ops_len_past_payload" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: copy ops are cut short");
+        }
         "0x02/predicted_padding_bit_set" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice padding bit is set");
         }
@@ -822,8 +940,17 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_shared_count_above_class" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: more shared vertices than vertices in a stream");
         }
+        "0x02/predicted_shared_count_below_copies" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: shared vertices disagree with the stream lengths");
+        }
         "0x02/predicted_shared_count_without_copy" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: shared vertices disagree with the stream lengths");
+        }
+        "0x02/predicted_shared_start_without_copy" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: shared vertices disagree with the stream lengths");
+        }
+        "0x02/predicted_z_escape_width_above_32" => {
+            assert_snapshot!(err, @"predicted vertex stream is malformed: rice escape wider than 32 bits");
         }
         "0x02/predicted_z_param_reserved_bits" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: reserved z parameter bit set");
@@ -856,10 +983,13 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x29");
         }
         "0x02/rle_run_length_overflow" => {
-            assert_snapshot!(err, @"invalid RLE run length (cannot convert to usize): value=4294967295");
+            assert_snapshot!(err, @"decodable stream size expected 1, got 4294967295");
         }
         "0x02/rle_runs_sum_mismatch" => {
             assert_snapshot!(err, @"decodable stream size expected 2, got 1");
+        }
+        "0x02/rle_value_count_overflow" => {
+            assert_snapshot!(err, @"decodable stream size expected 4294967295, got 1");
         }
         "0x02/shared_dict_child_count_past_layer_end" => {
             assert_snapshot!(err, @"buffer underflow: needed 18800635 bytes, but only 69 remain");
@@ -888,6 +1018,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/shared_presence_bitmap_past_layer_end" => {
             assert_snapshot!(err, @"unexpected end of input (unable to take 2 bytes)");
         }
+        "0x02/shared_presence_coding_explicit_count" => {
+            assert_snapshot!(err, @"unknown presence coding byte: 0x90");
+        }
         "0x02/shared_presence_encoding_byte_reserved" => {
             assert_snapshot!(err, @"unknown presence coding byte: 0x11");
         }
@@ -899,6 +1032,12 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/shared_presence_rle_cut_by_layer_end" => {
             assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+        }
+        "0x02/shared_presence_rle_feature_count_overflow" => {
+            assert_snapshot!(err, @"2147483647 byte-RLE presence bits need more than the 278 bytes left");
+        }
+        "0x02/shared_presence_rle_literal_cut_by_layer_end" => {
+            assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x02/shared_presence_rle_overrun" => {
             assert_snapshot!(err, @"presence runs overflow the 200 features they cover");
@@ -924,6 +1063,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/tree_cycles_count_mismatch" => {
             assert_snapshot!(err, @"triangle trees are malformed: cycles hold more entries than the trees take");
         }
+        "0x02/tree_cycles_end_inside_tree" => {
+            assert_snapshot!(err, @"triangle trees are malformed: cycles end inside a tree");
+        }
         "0x02/tree_symbol_above_3" => {
             assert_snapshot!(err, @"triangle trees are malformed: symbol above 3");
         }
@@ -948,6 +1090,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/types_stream_holds_mesh" => {
             assert_snapshot!(err, @"a types stream names geometry type Mesh for feature 1, which only a Meshes layer's header byte may name");
         }
+        "0x02/types_stream_multiline_in_multipoints_dict" => {
+            assert_snapshot!(err, @"geometry[0]: MultiLineString requires part_offsets");
+        }
         "0x02/types_stream_type_outside_layout" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires ring_offsets");
         }
@@ -965,6 +1110,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/varint_payload_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
+        }
+        "0x02/varint_stream_value_count_overflow" => {
+            assert_snapshot!(err, @"a 1-byte stream cannot hold 4294967295 values");
         }
         "0x02/vertex_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x02/vertex_extension_bit_1" => {

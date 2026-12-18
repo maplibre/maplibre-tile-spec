@@ -109,7 +109,9 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | File | Bytes | Defect |
 |------|-------|--------|
 | `0x01/bool_bitmap_short.mlt` | 39 | A plain `bool` bitmap of 1 value in 0 bytes |
+| `0x01/bool_stream_delta_rle.mlt` | 41 | A `bool` stream of logical technique `DeltaRle` |
 | `0x01/bool_stream_varint.mlt` | 40 | A `bool` stream of physical technique `VarInt` |
+| `0x01/boolean_rle_bit_count_overflow.mlt` | 50 | A byte-RLE present stream of 4,294,967,295 bits in 2 bytes of runs |
 | `0x01/boolean_rle_ends_early.mlt` | 41 | A `bool` stream of 9 values with byte RLE that expands to 1 byte |
 | `0x01/boolean_rle_overrun.mlt` | 40 | A present stream of 1 bit with a byte-RLE run of 3 bytes |
 | `0x01/byte_length_past_end.mlt` | 24 | A vertex stream of 127 bytes with 2 bytes left in the layer |
@@ -117,6 +119,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/column_count_overflow.mlt` | 15 | A column count of 4,294,967,295 and no columns |
 | `0x01/column_name_invalid_utf8.mlt` | 40 | A column name with a `0xFF` byte |
 | `0x01/column_name_length_past_end.mlt` | 40 | A column name of 127 bytes in a 39-byte layer |
+| `0x01/column_type_31.mlt` | 40 | A column of type code 31, unassigned in v1 and a map column in other decoders |
 | `0x01/column_type_int8.mlt` | 40 | A column of type code 13, unassigned in v1 and nullable `Int8` in other decoders |
 | `0x01/column_type_out_of_range.mlt` | 40 | A column of type code 32, unassigned in v1 |
 | `0x01/column_type_unassigned.mlt` | 40 | A column of type code 5, unassigned in v1 |
@@ -141,14 +144,17 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/fastpfor_payload_truncated.mlt` | 96 | A `FastPFOR` payload that ends inside a page of one 256-value block |
 | `0x01/fastpfor_unused_packed_words.mlt` | 177 | 5 unread words between a `FastPFOR` block and its page metadata |
 | `0x01/fastpfor_value_count_mismatch.mlt` | 157 | A `FastPFOR` stream of 257 values with a payload of 256 |
+| `0x01/fastpfor_value_count_overflow.mlt` | 160 | A `FastPFOR` stream of 4,294,967,295 values in 84 bytes that pack 256 |
 | `0x01/fastpfor_vbyte_unterminated.mlt` | 83 | A `FastPFOR` tail of 1 value in variable bytes without an end bit |
 | `0x01/fastpfor_zero_values_with_payload.mlt` | 75 | A `FastPFOR` stream of 0 values with a 4-byte payload |
 | `0x01/float_stream_delta.mlt` | 43 | An `f32` stream with `Delta` |
+| `0x01/float_stream_fastpfor.mlt` | 43 | An `f32` stream of physical technique `FastPFOR` |
 | `0x01/float_stream_varint.mlt` | 43 | An `f32` stream of physical technique `VarInt` with 4 raw float bytes |
 | `0x01/frame_size_varint_overlong.mlt` | 25 | A layer `size` of 23 written in 2 bytes, `97 00` |
 | `0x01/frame_size_varint_truncated.mlt` | 25 | A second frame `size` varint cut after `80` by the end of the tile |
 | `0x01/frame_size_zero.mlt` | 26 | A second frame of `size` 0, followed by a tag byte |
 | `0x01/fsst_corpus_ends_on_escape.mlt` | 227 | An FSST corpus that ends on the escape byte `0xff` |
+| `0x01/fsst_dictionary_offsets_not_string.mlt` | 228 | An FSST dictionary with `Offset/Index` offsets |
 | `0x01/fsst_invalid_utf8.mlt` | 228 | An FSST string with a symbol of byte `0xff` |
 | `0x01/fsst_symbol_code_missing.mlt` | 228 | FSST symbol code 15 with a symbol table of 15 symbols |
 | `0x01/fsst_symbol_length_out_of_range.mlt` | 228 | An FSST symbol length of 9 bytes |
@@ -157,7 +163,11 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/geometries_stream_too_short.mlt` | 82 | 2 `MultiPolygon` features with 1 `Length/Geometries` value |
 | `0x01/geometry_duplicate_stream.mlt` | 38 | A geometry column of 4 streams with the `Length/Parts` stream twice |
 | `0x01/geometry_lengths_unread.mlt` | 48 | 2 geometry lengths for 1 `MultiLineString` |
+| `0x01/geometry_stream_count_overflow.mlt` | 28 | A geometry column of 4,294,967,295 streams |
 | `0x01/geometry_stream_count_past_end.mlt` | 24 | A geometry column of 3 streams and only 2 in the tile |
+| `0x01/geometry_stream_data_none.mlt` | 33 | A geometry stream of type `Data(None)` |
+| `0x01/geometry_stream_string_offsets.mlt` | 33 | An `Offset/String` stream in a geometry column |
+| `0x01/geometry_stream_varbinary_lengths.mlt` | 33 | A `Length/VarBinary` stream in a geometry column |
 | `0x01/geometry_type_unassigned.mlt` | 24 | A feature of geometry type 9, unassigned in v1 |
 | `0x01/geometry_without_streams.mlt` | 13 | A geometry column of 0 streams, without geometry types or vertices |
 | `0x01/geometry_without_vertex_stream.mlt` | 18 | A `Point` feature without a `Data/Vertex` stream |
@@ -174,6 +184,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/linestring_vertex_count_overflow.mlt` | 32 | A `LineString` of 30,000,000 vertices in a tile of 1 vertex |
 | `0x01/linestring_without_parts_stream.mlt` | 28 | A `LineString` feature without a `Length/Parts` stream |
 | `0x01/logical_combination_invalid.mlt` | 40 | An integer stream of logical `Morton` + `None` |
+| `0x01/long_id_count_overflow.mlt` | 38 | A `LongId` stream of 4,294,967,295 ids in 1 varint of 5 bytes |
 | `0x01/long_id_varint_too_long.mlt` | 40 | An 11-byte `LongId` varint |
 | `0x01/long_id_varint_truncated.mlt` | 32 | A `LongId` stream of 1 varint in 3 bytes that all continue |
 | `0x01/morton_bits_above_16.mlt` | 65 | A Morton vertex dictionary of 17 bits per coordinate |
@@ -182,6 +193,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/morton_shift_overflow.mlt` | 59 | A Morton vertex dictionary of `shift` 2,147,483,648 |
 | `0x01/morton_stream_not_morton_delta.mlt` | 79 | A `Data/Morton` vertex dictionary of `ComponentwiseDelta` vertices |
 | `0x01/multiline_part_lengths_unread.mlt` | 49 | 3 part lengths for 1 `MultiLineString` of 2 lines |
+| `0x01/multiline_parts_stream_too_short.mlt` | 47 | A `MultiLineString` of 3 lines with 2 `Length/Parts` values |
 | `0x01/multipoint_point_count_overflow.mlt` | 37 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x01/multipoint_without_geometries_stream.mlt` | 28 | A `MultiPoint` feature without a `Length/Geometries` stream |
 | `0x01/multipolygon_polygon_count_overflow.mlt` | 87 | A `MultiPolygon` of 2,147,483,646 polygons in a tile of 4 polygons |
@@ -194,6 +206,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/point_vertex_offset_unreferenced.mlt` | 67 | 16 `Point` features with 17 vertex offsets |
 | `0x01/point_vertex_unreferenced.mlt` | 26 | 1 `Point` feature with 2 vertices |
 | `0x01/polygon_ring_count_overflow.mlt` | 42 | A `Polygon` of 4,000,000,000 rings in a tile of 1 ring of 3 vertices |
+| `0x01/polygon_rings_stream_too_short.mlt` | 47 | A `Polygon` of 3 rings with 2 `Length/Rings` values |
 | `0x01/polygon_without_rings.mlt` | 31 | A `Polygon` of 0 rings |
 | `0x01/polygon_without_rings_stream.mlt` | 39 | A `Polygon` feature with a `Length/Parts` stream and no `Length/Rings` stream |
 | `0x01/polygon_without_topology_streams.mlt` | 28 | A `Polygon` feature without `Length/Parts` and `Length/Rings` streams |
@@ -208,13 +221,16 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/rle_run_length_overflow.mlt` | 56 | An RLE `i32` stream of `num_rle_values` 4 with one run of 4,294,967,295 |
 | `0x01/rle_runs_header_mismatch.mlt` | 42 | An RLE id stream of 2 runs with 2 run lengths and no values |
 | `0x01/rle_runs_sum_mismatch.mlt` | 42 | An RLE id stream of `num_rle_values` 4 with one run of 5 |
+| `0x01/rle_value_count_overflow.mlt` | 57 | An RLE `u32` stream of `num_rle_values` 2,147,483,647 with runs that sum to 4 |
 | `0x01/second_layer_size_past_end.mlt` | 32 | A second frame of `size` 2 with only its tag byte left |
 | `0x01/shared_dict_child_count_overflow.mlt` | 146 | A shared dictionary of 2,147,483,647 children and only 1 in the tile |
 | `0x01/shared_dict_child_not_string.mlt` | 104 | A shared dictionary child of type `OptI32` |
+| `0x01/shared_dict_child_row_count_mismatch.mlt` | 104 | A shared-dictionary child of 2 rows in a 1-feature layer |
 | `0x01/shared_dict_child_stream_count_wrong.mlt` | 104 | A nullable shared dictionary child of 3 streams and only 2 in the tile |
 | `0x01/shared_dict_child_type_unassigned.mlt` | 104 | A shared dictionary child of type code 5, unassigned in v1 |
 | `0x01/shared_dict_code_past_end.mlt` | 104 | Shared dictionary code 1 into a dictionary of 1 entry |
 | `0x01/shared_dict_entry_past_corpus.mlt` | 104 | A shared dictionary entry of 31 bytes in a corpus of 30 bytes |
+| `0x01/shared_dict_five_streams_before_corpus.mlt` | 124 | 5 dictionary streams before the corpus stream |
 | `0x01/shared_dict_fsst_without_symbol_lengths.mlt` | 96 | An FSST shared dictionary without a `Length/Symbol` stream |
 | `0x01/shared_dict_nesting_too_deep.mlt` | 3101 | Shared dictionary children nested 1,000 levels deep |
 | `0x01/shared_dict_stream_count_wrong.mlt` | 104 | A shared dictionary of 8 streams and only 6 in the tile |
@@ -222,15 +238,24 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/stream_category_unassigned.mlt` | 24 | A stream of category 4, unassigned in v1 |
 | `0x01/stream_subtype_unassigned.mlt` | 24 | A `Data` stream of subtype 7, unassigned in v1 |
 | `0x01/string_dict_code_past_end.mlt` | 88 | Dictionary code 2 into a dictionary of 1 entry |
+| `0x01/string_dict_codes_fewer_than_present.mlt` | 133 | 4 dictionary codes for 6 present bits |
+| `0x01/string_dict_codes_more_than_present.mlt` | 133 | 4 dictionary codes for 3 present bits |
 | `0x01/string_dict_entry_past_corpus.mlt` | 88 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
 | `0x01/string_dictionary_data_none.mlt` | 88 | A dictionary string column with a `Data/None` stream |
 | `0x01/string_dictionary_lengths_varbinary.mlt` | 88 | A dictionary string column with a `Length/VarBinary` stream |
 | `0x01/string_dictionary_without_offsets.mlt` | 80 | A dictionary string column without an `Offset/String` stream |
 | `0x01/string_fsst_without_dictionary.mlt` | 92 | An FSST string column with a symbol table and no corpus, lengths or offsets |
+| `0x01/string_fsst_without_offsets.mlt` | 218 | An FSST string column of 4 streams, without `Offset/String` |
 | `0x01/string_invalid_utf8.mlt` | 234 | A plain string with a `0xff` byte |
 | `0x01/string_lengths_exceed_data.mlt` | 234 | 6 strings of 265 bytes in all in 169 bytes of string data |
+| `0x01/string_lengths_fewer_than_present.mlt` | 52 | 1 string length for 2 present bits |
+| `0x01/string_lengths_more_than_present.mlt` | 53 | 2 string lengths for 1 present bit |
+| `0x01/string_optional_without_streams.mlt` | 228 | A nullable string column of 0 streams |
+| `0x01/string_splits_char.mlt` | 65 | A string that ends inside a 2-byte character |
+| `0x01/string_stream_count_above_5.mlt` | 228 | A nullable string column of 7 streams |
 | `0x01/string_stream_count_unsupported.mlt` | 59 | A string column of 1 stream besides `Present`: lengths without string data |
 | `0x01/string_stream_type_wrong.mlt` | 234 | A plain string column with a `Length/Dictionary` stream |
+| `0x01/tessellated_points_without_outlines.mlt` | 51 | 2 `Point` features with triangle streams and no outlines |
 | `0x01/tessellated_polygon_without_outlines.mlt` | 40 | A tessellated `Polygon` without `Length/Parts` or `Length/Rings` streams |
 | `0x01/tessellation_index_count_not_3x_triangles.mlt` | 50 | 2 triangles with 3 triangle indices |
 | `0x01/tessellation_index_past_feature_vertices.mlt` | 50 | A triangle through vertex 9 of a polygon of 3 vertices |
@@ -238,6 +263,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/tessellation_triangles_without_index.mlt` | 43 | A `Length/Triangles` stream without an `Offset/Index` stream |
 | `0x01/triangle_count_overflow.mlt` | 54 | 4,294,967,295 triangles with 3 triangle indices |
 | `0x01/triangle_index_buffer_longer_than_triangles.mlt` | 53 | 1 triangle with 6 triangle indices |
+| `0x01/triangle_lengths_sum_wraps.mlt` | 67 | Triangle counts 4,294,967,295 and 1, whose `u32` sum wraps |
 | `0x01/two_geometry_columns.mlt` | 37 | A layer of 2 `Geometry` columns |
 | `0x01/two_id_columns.mlt` | 36 | A layer of 3 columns, 2 of them `Id` columns |
 | `0x01/types_stream_holds_mesh.mlt` | 36 | A feature of geometry type 6, the v2 `Mesh` type |
@@ -246,6 +272,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/varint_not_canonical.mlt` | 41 | A `VarInt` value of 42 written in 2 bytes, `AA 00` |
 | `0x01/varint_payload_truncated.mlt` | 40 | A 1-byte `VarInt` stream with its continuation bit set |
 | `0x01/varint_stream_value_count_exceeds_bytes.mlt` | 40 | A `VarInt` stream of 2 values in 1 byte |
+| `0x01/varint_stream_value_count_overflow.mlt` | 44 | A `VarInt` stream of 4,294,967,295 values in 1 byte |
 | `0x01/vertex_encoding_unassigned.mlt` | 24 | A vertex stream of logical technique code 5, unassigned in v1 |
 | `0x01/vertex_offset_past_dictionary.mlt` | 65 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
 | `0x01/vertex_offset_stream_longer_than_topology.mlt` | 55 | A `LineString` of 15 vertices with 16 vertex offsets |
@@ -264,6 +291,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/byte_blob_physical_not_01.mlt` | 66 | A byte blob of physical technique `00`, without a `byte_length` |
 | `0x02/byte_length_past_end.mlt` | 19 | A vertex stream of 127 bytes with 5 bytes left in the layer |
 | `0x02/bytes_family_code_unassigned.mlt` | 67 | A byte blob of logical code 2, unassigned for byte blobs |
+| `0x02/column_count_overflow.mlt` | 23 | A column count of 4,294,967,295 and no columns |
 | `0x02/column_name_invalid_utf8.mlt` | 214 | A column name with a `0xFF` byte |
 | `0x02/column_name_length_past_end.mlt` | 215 | A column name of 16,383 bytes in a 213-byte layer |
 | `0x02/data_count_mismatch_present.mlt` | 40 | 3 values for 2 present bits in a shared-presence column |
@@ -288,7 +316,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/fastpfor_value_count_mismatch.mlt` | 34 | A `FastPFOR` id stream of 4 values with a tail of 3 |
 | `0x02/fastpfor_zero_values_with_payload.mlt` | 31 | A `FastPFOR` stream of 0 values with a 4-byte payload |
 | `0x02/feature_count_above_i32_max.mlt` | 23 | A layer of 2,147,483,648 features and 1 vertex |
-| `0x02/feature_count_overflow.mlt` | 22 | A `Points` layer of 60,000,000 features and 1 vertex |
+| `0x02/feature_count_overflow.mlt` | 23 | A `Points` layer of 2,000,000,000 features and 1 vertex |
 | `0x02/float_alp_without_physical.mlt` | 34 | An `Alp` stream of physical technique `00` |
 | `0x02/float_family_code_unassigned.mlt` | 42 | A float stream of logical code 2, unassigned for floats |
 | `0x02/frame_size_past_end.mlt` | 18 | A layer `size` 1 byte past the end of the tile |
@@ -323,6 +351,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/layer_trailing_bytes.mlt` | 20 | A `00` byte after the last column, inside the layer `size` |
 | `0x02/linestring_vertex_count_overflow.mlt` | 33 | A `LineString` of 4,294,967,295 vertices in a tile of 3 vertices |
 | `0x02/m_value_count_mismatch_geometry.mlt` | 63 | 7 m-values for 8 vertices |
+| `0x02/m_value_count_overflow.mlt` | 77 | 4,294,967,295 m-value columns |
 | `0x02/m_value_name_repeats_property.mlt` | 65 | An m-value column named `prop`, like a property column |
 | `0x02/m_value_scope_reserved.mlt` | 85 | An m-value column of scope 2, reserved in v2 |
 | `0x02/m_value_section_empty.mlt` | 40 | The m-value header bit with 0 m-value columns |
@@ -331,13 +360,16 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/m_value_type_id.mlt` | 68 | An m-value column of type `Id` |
 | `0x02/m_value_type_shared_dict.mlt` | 68 | An m-value column of type `SharedDict` |
 | `0x02/m_value_type_struct.mlt` | 68 | An m-value column of type `Struct` |
+| `0x02/m_value_varint_truncated.mlt` | 68 | An m-value varint without an end byte |
 | `0x02/m_values_on_points_layout.mlt` | 68 | M-values on the `Points` layout |
 | `0x02/m_values_on_tess_polygons_layout.mlt` | 68 | M-values on the `TessPolygons` layout |
 | `0x02/mesh_corner_outside_feature_run.mlt` | 102 | A triangle of feature 0 on vertex 5, outside its vertices 0 to 3 |
+| `0x02/mesh_geo_lengths_fewer_than_features.mlt` | 69 | 1 geo length for 2 meshes |
 | `0x02/mesh_geo_lengths_sum_mismatch.mlt` | 43 | Mesh vertex counts that sum to 4 for 3 vertices |
 | `0x02/mesh_geo_lengths_sum_overflow.mlt` | 106 | Mesh vertex counts 4,294,967,295 and 10 for 9 vertices |
 | `0x02/mesh_index_past_vertex_count.mlt` | 43 | A triangle on vertex 3 of a mesh of 3 vertices |
 | `0x02/mesh_tri_lengths_sum_mismatch.mlt` | 43 | A mesh of 2 triangles with a triangle tree of 1 |
+| `0x02/mesh_triangle_lengths_fewer_than_features.mlt` | 69 | 1 triangle length, of the right sum, for 2 meshes |
 | `0x02/mesh_triangles_without_vertices.mlt` | 102 | A mesh of 0 vertices and 2 triangles |
 | `0x02/mesh_vertices_without_z.mlt` | 42 | Mesh vertices as `(x, y)` pairs, without `z` |
 | `0x02/meshes_layout_with_other_uniform_type.mlt` | 43 | A uniform `Polygon` type on the `Meshes` layout |
@@ -347,25 +379,30 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/multipoint_point_count_overflow.mlt` | 31 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x02/multipolygon_ring_lengths_unread.mlt` | 44 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
 | `0x02/nested_leaf_below_list_without_count.mlt` | 63 | A leaf below a list without `num_values` |
+| `0x02/nested_leaf_presence_overcount.mlt` | 380 | A leaf present in 9 list entries with 8 values |
 | `0x02/nested_list_length_overflow.mlt` | 68 | A list of 4,294,967,295 elements and only 3 in the tile |
 | `0x02/nested_list_lengths_disagree.mlt` | 64 | List lengths that sum to 4 for 3 elements |
 | `0x02/nested_list_lengths_without_count.mlt` | 63 | A list lengths stream without `num_values` |
 | `0x02/nested_map_keys_without_count.mlt` | 74 | A map key stream without `num_values` |
 | `0x02/nested_map_lengths_disagree.mlt` | 75 | Map lengths that sum to 5 for 4 entries |
+| `0x02/nested_map_presence_overcount.mlt` | 82 | A map node present in 4 list entries with map lengths for 3 |
 | `0x02/nested_name_repeats_property.mlt` | 67 | A `Bool` property column named `obj`, like a nested column |
 | `0x02/nested_node_presence_reserved.mlt` | 60 | A struct field of presence nibble 2, reserved in v2 |
 | `0x02/nested_node_type_id.mlt` | 60 | A struct field of type `Id` |
 | `0x02/nested_node_type_shared_dict.mlt` | 60 | A struct field of type `SharedDict` |
 | `0x02/nested_root_presence_overcount.mlt` | 82 | A list column present in 4 rows with list lengths for 3 |
 | `0x02/nested_struct_duplicate_field_name.mlt` | 60 | A struct of 2 fields named `name` |
+| `0x02/nested_struct_field_count_past_end.mlt` | 60 | A struct of 100 fields with 31 bytes left |
 | `0x02/nested_struct_without_fields.mlt` | 29 | A struct column of 0 fields |
 | `0x02/nested_too_deep.mlt` | 88 | A leaf 9 levels deep, below 8 single-field structs |
 | `0x02/plain_layout_vertices_not_predicted.mlt` | 18 | A Morton vertex stream in a `Points` layout |
 | `0x02/polygon_without_rings.mlt` | 23 | A `Polygon` of 0 rings |
 | `0x02/predicted_bit_data_ends_in_codeword.mlt` | 28 | Rice codewords for 3 vertices, cut inside the last codeword |
+| `0x02/predicted_bit_data_missing.mlt` | 21 | 3 point residuals with a rice parameter and no bit data |
 | `0x02/predicted_bit_data_trailing_byte.mlt` | 30 | A whole `00` byte after the last codeword, at the end of the payload |
 | `0x02/predicted_byte_len_not_minimal.mlt` | 78 | Bit data of `byte_len` 40: 39 bytes of codewords and a `00` byte |
 | `0x02/predicted_byte_len_past_payload.mlt` | 77 | Bit data of `byte_len` 127 in a payload of 54 bytes |
+| `0x02/predicted_copy_backward_past_vertex_0.mlt` | 77 | A backward copy of 6 vertices whose source steps before vertex 0 |
 | `0x02/predicted_copy_dist_past_start.mlt` | 77 | A copy op to vertex 12 of `dist` 13, from before vertex 0 |
 | `0x02/predicted_copy_dist_zero.mlt` | 77 | A copy op of `dist` 0, copying vertex 12 onto itself |
 | `0x02/predicted_copy_op_truncated.mlt` | 59 | 3 copy ops, the last cut after its second varint |
@@ -374,6 +411,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/predicted_copy_source_not_decoded.mlt` | 60 | A backward copy from vertex 0 to vertex 1, with a source that wraps to vertex 3 |
 | `0x02/predicted_count_varint_not_minimal.mlt` | 78 | A shared count of 3 written as `83 00` |
 | `0x02/predicted_empty_payload.mlt` | 15 | A predicted vertex stream of 0 bytes, without a header byte |
+| `0x02/predicted_escape_bits_cut_short.mlt` | 23 | A rice escape of width 32 with 26 bits left |
 | `0x02/predicted_escape_value_above_u32.mlt` | 28 | A rice escape with `k` 15 and `e` 4,294,967,295, a value past `2^32 - 1` |
 | `0x02/predicted_escape_width_above_32.mlt` | 28 | A rice escape of 33 bits |
 | `0x02/predicted_header_reserved_bits.mlt` | 29 | A predicted header with bit 6 set, reserved in v2 |
@@ -382,12 +420,16 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/predicted_line_ref_index_past_slots.mlt` | 75 | A line endpoint reference to slot 7 of 5 |
 | `0x02/predicted_line_ref_missing_bit.mlt` | 74 | 17 bits of line endpoint references in 16 bits |
 | `0x02/predicted_line_ref_padding_bit_set.mlt` | 75 | A padding bit set after the line endpoint references |
+| `0x02/predicted_ops_len_past_payload.mlt` | 77 | Copy ops of 127 bytes in a payload of 3 |
 | `0x02/predicted_padding_bit_set.mlt` | 19 | A padding bit set in the last byte of bit data |
 | `0x02/predicted_parameter_byte_missing.mlt` | 16 | A point class with a residual and no rice parameter byte |
 | `0x02/predicted_physical_nonzero.mlt` | 19 | A `Predicted` vertex stream of physical technique `01` |
 | `0x02/predicted_run_alignment_padding_set.mlt` | 25 | A padding bit set before the second point of run-aligned bit data |
 | `0x02/predicted_shared_count_above_class.mlt` | 77 | 127 shared `start` vertices of 5 |
+| `0x02/predicted_shared_count_below_copies.mlt` | 77 | 2 shared `start` vertices where 3 are shared |
 | `0x02/predicted_shared_count_without_copy.mlt` | 18 | 1 shared `point` vertex without a copy op |
+| `0x02/predicted_shared_start_without_copy.mlt` | 32 | 1 shared `start` vertex and no copy op to fill it |
+| `0x02/predicted_z_escape_width_above_32.mlt` | 24 | A z rice escape of width 33 after a fast (x, y) pair |
 | `0x02/predicted_z_param_reserved_bits.mlt` | 35 | A z parameter byte with bit 5 set, reserved in v2 |
 | `0x02/predicted_z_zero_flag_with_k.mlt` | 35 | A z parameter byte with the zero flag and `k_z` 1 |
 | `0x02/presence_nibble_reserved.mlt` | 38 | A column of presence code 3, unassigned in v2 |
@@ -400,6 +442,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
 | `0x02/rle_run_length_overflow.mlt` | 33 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
 | `0x02/rle_runs_sum_mismatch.mlt` | 67 | An RLE stream of 2 values with one run of 1 |
+| `0x02/rle_value_count_overflow.mlt` | 34 | An RLE `u32` stream with an explicit count of 4,294,967,295 and 1 run of 1 value |
 | `0x02/shared_dict_child_count_past_layer_end.mlt` | 104 | A shared dictionary of 18,800,635 children and only 2 in the tile |
 | `0x02/shared_dict_child_names_duplicate.mlt` | 101 | A shared dictionary of 2 children named `de` |
 | `0x02/shared_dict_child_nested.mlt` | 101 | A shared dictionary child of type `Struct` |
@@ -409,10 +452,13 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/shared_dict_entry_past_corpus.mlt` | 71 | A shared dictionary entry of 7 bytes in a corpus of 6 bytes |
 | `0x02/shared_dict_kind_reserved.mlt` | 101 | A shared dictionary column with high nibble 2, reserved in v2 |
 | `0x02/shared_presence_bitmap_past_layer_end.mlt` | 13 | A shared presence bitmap of 9 features with 1 byte left in the layer |
+| `0x02/shared_presence_coding_explicit_count.mlt` | 293 | A shared presence coding byte with the explicit-count bit set |
 | `0x02/shared_presence_encoding_byte_reserved.mlt` | 293 | A shared presence coding byte of `0x11` |
 | `0x02/shared_presence_flag_without_fields.mlt` | 19 | The shared presence flag with 0 shared fields |
 | `0x02/shared_presence_ref_past_count.mlt` | 38 | A column on shared presence field 1, with only field 0 in the layer |
 | `0x02/shared_presence_rle_cut_by_layer_end.mlt` | 15 | A shared Boolean RLE run cut by the layer end before its value byte |
+| `0x02/shared_presence_rle_feature_count_overflow.mlt` | 296 | A layer of 2,147,483,647 features with byte-RLE shared presence runs for 200 |
+| `0x02/shared_presence_rle_literal_cut_by_layer_end.mlt` | 18 | A shared Boolean RLE literal of 2 bytes cut by the layer end after 1 |
 | `0x02/shared_presence_rle_overrun.mlt` | 293 | A shared Boolean RLE run of 130 bytes in 25 presence bytes for 200 features |
 | `0x02/string_dict_code_past_end.mlt` | 84 | Dictionary code 3 into a dictionary of 3 entries |
 | `0x02/string_dict_entry_invalid_utf8.mlt` | 67 | A dictionary string with a `0xff` byte |
@@ -421,6 +467,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/string_lengths_exceed_data.mlt` | 214 | 6 strings of 265 bytes in all in 169 bytes of string data |
 | `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
 | `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
+| `0x02/tree_cycles_end_inside_tree.mlt` | 73 | 13 triangle cycle entries for trees that take 14 |
 | `0x02/tree_symbol_above_3.mlt` | 74 | A triangle tree with symbol 4 |
 | `0x02/tree_symbols_end_inside_tree.mlt` | 74 | A symbol stream that ends while the last triangle tree expects a child |
 | `0x02/tri_index_past_layer_vertices.mlt` | 74 | A triangle cycle through vertex 12 in a layer of 12 vertices |
@@ -429,12 +476,14 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/triangles_only_layout_with_point_type.mlt` | 36 | A `TessPolygons` layout of only `Point` features |
 | `0x02/two_id_columns.mlt` | 27 | A layer of 2 `Id` columns |
 | `0x02/types_stream_holds_mesh.mlt` | 36 | A `Mesh` feature in a types stream |
+| `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 47 | A `MultiLineString` in a `MultiPointsDict` layout |
 | `0x02/types_stream_type_outside_layout.mlt` | 47 | A `Polygon` feature in a `LinesDict` layout |
 | `0x02/uniform_mesh_outside_meshes_layout.mlt` | 19 | A uniform `Mesh` type on the `Points` layout |
 | `0x02/uniform_type_disagrees_with_layout.mlt` | 19 | A uniform `Polygon` type on the `Points` layout |
 | `0x02/value_count_above_32_bits.mlt` | 32 | A `u32` value count of 4,563,402,751 |
 | `0x02/varint_not_canonical.mlt` | 28 | A stream `byte_length` of 1 written in 2 bytes, `81 00` |
 | `0x02/varint_payload_truncated.mlt` | 23 | A 1-byte `VarInt` stream with its continuation bit set |
+| `0x02/varint_stream_value_count_overflow.mlt` | 32 | A `VarInt` stream with an explicit count of 4,294,967,295 values in 1 byte |
 | `0x02/vertex_count_overflow.mlt` | 42 | A vertex stream of 4,294,967,295 vertices in a tile of 6 vertices |
 | `0x02/vertex_extension_bit_1.mlt` | 19 | A vertex stream with extension bit 1, reserved in v2 |
 | `0x02/vertex_family_code_unassigned.mlt` | 19 | A vertex stream of logical code 2, unassigned for vertices |

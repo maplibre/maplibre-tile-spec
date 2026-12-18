@@ -1,7 +1,7 @@
 import type IntWrapper from "../decoding/intWrapper.ts";
 import type { TopologyVector } from "../vector/geometry/topologyVector.ts";
 import { GeoLayout02, isPlainLayout, LAYOUT_LEVELS } from "./geometryLayout.ts";
-import type { LayerHeader02 } from "./layerDecoder.ts";
+import { GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
 import { decodePredicted02, readPredictedHeader02 } from "./predictedDecoder.ts";
 import { decodeStream02, decodeU32Stream02, Logical02, StreamFamily02 } from "./streamDecoder.ts";
 import { decodeTopology02, type Lengths02, maxTopologyItems02, pointFeatures02, vertexRuns02 } from "./topology.ts";
@@ -16,13 +16,11 @@ export interface Geometry02 extends TopologyVector {
 
 /**
  * Reads the geometry section of a v2 layer at `offset` and moves `offset` past it.
- * Only layers with a uniform geometry type, a layout without vertex dictionary or tessellation, and `(x, y)` vertices are supported so far.
+ * Only layouts without vertex dictionary or tessellation, with `(x, y)` vertices, are supported so far.
  */
 export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: LayerHeader02): Geometry02 {
     const { featureCount, geometryLayout, uniformGeometryType } = header;
-    if (uniformGeometryType === null) {
-        throw new Error("A v2 types stream is not supported yet");
-    }
+    const typesStream = uniformGeometryType === null ? decodeTypes(data, offset, featureCount) : null;
     if (!isPlainLayout(geometryLayout)) {
         throw new Error(`The v2 ${GeoLayout02[geometryLayout]} geometry layout is not supported yet`);
     }
@@ -57,7 +55,7 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
     if (featureCount > maxItems) {
         throw new Error(`${featureCount} features are more than the ${maxItems} lengths and vertices stored`);
     }
-    const types = new Uint8Array(featureCount).fill(uniformGeometryType);
+    const types = typesStream ?? new Uint8Array(featureCount).fill(uniformGeometryType);
     const topology = decodeTopology02(types, lengths, vertexCount);
     const vertices = decodePredicted02(
         stream.payload,
@@ -66,4 +64,24 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
         vertexCount,
     );
     return { types, ...topology, vertices };
+}
+
+/** Reads the types stream a layer without a uniform geometry type leads its geometry section with. */
+function decodeTypes(data: Uint8Array, offset: IntWrapper, featureCount: number): Uint8Array {
+    const types = decodeU32Stream02(decodeStream02(data, offset, StreamFamily02.Int32, featureCount));
+    if (types.length !== featureCount) {
+        throw new Error(`The types stream has a count of ${types.length}, not the feature count ${featureCount}`);
+    }
+    for (let feature = 0; feature < featureCount; feature++) {
+        const type = types[feature];
+        if (type === GEOMETRY_TYPE_MESH) {
+            throw new Error(
+                `The types stream names geometry type Mesh for feature ${feature}, which only a Meshes layer's header byte may name`,
+            );
+        }
+        if (type > GEOMETRY_TYPE_MESH) {
+            throw new Error(`The types stream names geometry type ${type} for feature ${feature}, which is unassigned`);
+        }
+    }
+    return Uint8Array.from(types);
 }

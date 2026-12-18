@@ -1,6 +1,6 @@
 import { ColumnTypeCode } from "../metadata/tileset/typeMap.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { concatenateBuffers } from "../decoding/decodingTestUtils.ts";
+import { concatenateBuffers } from "./encodingUtils.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 
 /**

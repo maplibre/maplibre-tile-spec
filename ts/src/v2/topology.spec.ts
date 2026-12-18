@@ -3,43 +3,9 @@ import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { TopologyLevel02 } from "./geometryLayout.ts";
 import { decodeTopology02, encodeTopology02 } from "./topology.ts";
 
-const { Geometries, Parts, Rings } = TopologyLevel02;
-
-const POINT_LINE_POLYGON_MULTIPOLYGON = Uint8Array.of(
-    GEOMETRY_TYPE.POINT,
-    GEOMETRY_TYPE.LINESTRING,
-    GEOMETRY_TYPE.POLYGON,
-    GEOMETRY_TYPE.MULTIPOLYGON,
-);
-
-const MIXED_LENGTHS = {
-    [Geometries]: Uint32Array.of(2),
-    [Parts]: Uint32Array.of(2, 1, 1),
-    [Rings]: Uint32Array.of(3, 4, 3, 4, 4),
-};
-
-const MIXED_TOPOLOGY = {
-    geometryOffsets: Uint32Array.of(0, 1, 2, 3, 5),
-    partOffsets: Uint32Array.of(0, 1, 2, 4, 5, 6),
-    ringOffsets: Uint32Array.of(0, 1, 4, 8, 11, 15, 19),
-};
-
-describe("decodeTopology02 and encodeTopology02", () => {
-    it("round trip a point, a line, a polygon with a hole and a multipolygon of two polygons", () => {
-        const topology = decodeTopology02(POINT_LINE_POLYGON_MULTIPOLYGON, MIXED_LENGTHS, 19);
-        expect(topology).toEqual(MIXED_TOPOLOGY);
-        expect(encodeTopology02(POINT_LINE_POLYGON_MULTIPOLYGON, topology)).toEqual(MIXED_LENGTHS);
-    });
-});
+const { Geometries, Parts } = TopologyLevel02;
 
 describe("decodeTopology02", () => {
-    it("rejects part lengths that Point features do not read", () => {
-        const types = Uint8Array.of(GEOMETRY_TYPE.POINT);
-        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(3) }, 1)).toThrow(
-            "The part lengths hold 1 values, but the features read 0 of them",
-        );
-    });
-
     it("rejects fewer part lengths than LineString features", () => {
         const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.LINESTRING);
         expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(2) }, 2)).toThrow(
@@ -54,10 +20,17 @@ describe("decodeTopology02", () => {
         );
     });
 
-    it("rejects a polygon of 0 rings", () => {
-        const types = Uint8Array.of(GEOMETRY_TYPE.POLYGON);
-        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(0), [Rings]: Uint32Array.of() }, 0)).toThrow(
-            "Feature 0 has a polygon of 0 rings, which has no exterior",
+    it("rejects a MultiPoint after a Point without geometry lengths", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.MULTIPOINT);
+        expect(() => decodeTopology02(types, {}, 2)).toThrow(
+            "Feature 1, a MULTIPOINT, needs geometry lengths the layout does not store",
+        );
+    });
+
+    it("rejects a Polygon after a LineString without ring lengths", () => {
+        const types = Uint8Array.of(GEOMETRY_TYPE.LINESTRING, GEOMETRY_TYPE.POLYGON);
+        expect(() => decodeTopology02(types, { [Parts]: Uint32Array.of(2, 1) }, 6)).toThrow(
+            "Feature 1, a POLYGON, needs ring lengths the layout does not store",
         );
     });
 

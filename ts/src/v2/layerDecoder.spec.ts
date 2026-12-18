@@ -47,6 +47,28 @@ describe("v2 layer header", () => {
         );
     });
 
+    it("rejects a uniform MultiPoint on the Lines layout, which stores no geometry lengths", () => {
+        const body = encodeLayerHeader02({
+            ...POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE.MULTIPOINT,
+            geometryLayout: GeoLayout02.Lines,
+        });
+        expect(() => decodeLayerHeader02(body)).toThrow(
+            "Uniform geometry type MULTIPOINT needs length streams the Lines layout does not store",
+        );
+    });
+
+    it("rejects a uniform Polygon on the MultiLines layout, which stores no ring lengths", () => {
+        const body = encodeLayerHeader02({
+            ...POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE.POLYGON,
+            geometryLayout: GeoLayout02.MultiLines,
+        });
+        expect(() => decodeLayerHeader02(body)).toThrow(
+            "Uniform geometry type POLYGON needs length streams the MultiLines layout does not store",
+        );
+    });
+
     describe("matches the name, extent and feature count of every synthetic", () => {
         const fixtures = readdirSync(V2_SYNTHETICS).filter((file) => file.endsWith(".mlt"));
         it.each(fixtures)("%s", (file) => {
@@ -153,7 +175,11 @@ describe("decodeLayer02", () => {
         const columnCountOne = Uint8Array.of(1);
         const body = concatenateBuffers(
             encodeLayerHeader02(POINTS_HEADER),
-            encodeGeometry02(geometry, POINTS_HEADER, { predicted, lengths: Physical02.VarInt }),
+            encodeGeometry02(geometry, POINTS_HEADER, {
+                predicted,
+                types: Physical02.VarInt,
+                lengths: Physical02.VarInt,
+            }),
             columnCountOne,
         );
         expect(() => decodeLayer02(body)).toThrow("v2 columns are not supported yet");

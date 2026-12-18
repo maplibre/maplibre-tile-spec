@@ -7,6 +7,7 @@ import java.util.BitSet;
 import java.util.List;
 import me.lemire.integercompression.IntWrapper;
 import org.jetbrains.annotations.NotNull;
+import org.maplibre.mlt.data.unsigned.U64;
 import org.maplibre.mlt.metadata.stream.StreamMetadataDecoder;
 import org.maplibre.mlt.metadata.tileset.MltMetadata;
 
@@ -26,8 +27,6 @@ public class PropertyDecoder {
       if (numStreams > 1) {
         return StringDecoder.decodeSharedDictionary(data, offset, column).getRight();
       }
-    } else if (column.is(MltMetadata.ComplexType.MAP)) {
-      return MapPropertyDecoder.decodeMapPropertyColumn(data, offset, column, numStreams);
     }
 
     throw new IllegalArgumentException("Present stream currently not supported for Structs.");
@@ -116,9 +115,7 @@ public class PropertyDecoder {
         final var values =
             signed
                 ? dataStream
-                : dataStream.stream()
-                    .map(i -> i == null ? null : MapPropertyDecoder.toU64(i))
-                    .toList();
+                : dataStream.stream().map(i -> i == null ? null : new U64(i)).toList();
 
         yield unpack(values, presentStream, presentStreamSize);
       }

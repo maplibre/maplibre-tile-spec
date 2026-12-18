@@ -493,5 +493,89 @@ pub fn cases() -> Vec<Case> {
             "A shared dictionary of 18,800,635 children and only 2 in the tile",
         )
         .set_varint("layer[0]/column[0]/child_count", 18_800_635),
+        Case::new(
+            "0x02/nested_map_presence_overcount",
+            "0x02/nested_list_map",
+            "A map node present in 4 list entries with map lengths for 3",
+        )
+        .set_byte("layer[0]/column[0]/element/present/data", 0x0f),
+        Case::new(
+            "0x02/nested_leaf_presence_overcount",
+            "0x02/nested_list_struct_interiors",
+            "A leaf present in 9 list entries with 8 values",
+        )
+        .set_bytes(
+            "layer[0]/column[0]/element/field[0]/present/data",
+            &[0x55, 0xd5],
+        ),
+        Case::new(
+            "0x02/nested_struct_field_count_past_end",
+            "0x02/nested_struct",
+            "A struct of 100 fields with 31 bytes left",
+        )
+        .set_varint("layer[0]/column[0]/field_count", 100),
+        Case::new(
+            "0x02/m_value_count_overflow",
+            "0x02/mvalues_i32",
+            "4,294,967,295 m-value columns",
+        )
+        .set_varint("layer[0]/column_counts", 0xaaaa_aaaa_aaaa_aaaa),
+        Case::new(
+            "0x02/m_value_varint_truncated",
+            "0x02/mvalues_i32",
+            "An m-value varint without an end byte",
+        )
+        .set_bytes_at("layer[0]/m_value[0]/data/data", 19, &[0x8f]),
+        Case::new(
+            "0x02/predicted_bit_data_missing",
+            "0x02/multipoint",
+            "3 point residuals with a rice parameter and no bit data",
+        )
+        .set_hex(VERTICES, "00 65"),
+        Case::new(
+            "0x02/predicted_escape_bits_cut_short",
+            "0x02/point",
+            "A rice escape of width 32 with 26 bits left",
+        )
+        .set_hex(VERTICES, "00 00 0000 20 000000"),
+        Case::new(
+            "0x02/predicted_shared_count_below_copies",
+            "0x02/line_copy_junction_predicted",
+            "2 shared `start` vertices where 3 are shared",
+        )
+        .set_hex(
+            VERTICES,
+            &format!("1c 020105 03 888866 27 {COPY_JUNCTION_BITS} 0c1205 811148"),
+        ),
+        Case::new(
+            "0x02/predicted_shared_start_without_copy",
+            "0x02/line",
+            "1 shared `start` vertex and no copy op to fill it",
+        )
+        .set_hex(VERTICES, "08 010000 4663 06 b4a838917304"),
+        Case::new(
+            "0x02/predicted_z_escape_width_above_32",
+            "0x02/z_point",
+            "A z rice escape of width 33 after a fast (x, y) pair",
+        )
+        .set_hex(VERTICES, "00 0000 0300840000"),
+        Case::new(
+            "0x02/predicted_ops_len_past_payload",
+            "0x02/line_copy_junction_predicted",
+            "Copy ops of 127 bytes in a payload of 3",
+        )
+        .set_hex(
+            VERTICES,
+            &format!("1c 030105 7f 888866 27 {COPY_JUNCTION_BITS} 0c1205 811148"),
+        ),
+        Case::new(
+            "0x02/predicted_copy_backward_past_vertex_0",
+            "0x02/line_copy_junction_predicted",
+            "A backward copy of 6 vertices whose source steps before vertex 0",
+        )
+        .set_hex(
+            VERTICES,
+            &format!("1c 030105 03 888866 27 {COPY_JUNCTION_BITS} 0c1305 811148"),
+        ),
     ]
 }
