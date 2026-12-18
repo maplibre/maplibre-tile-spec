@@ -122,8 +122,8 @@ describe("decodeTileColumns contract", () => {
     });
 
     it("a multipolygon's triangle indices count from the layer's first vertex", () => {
-        const geometry = decodeTileColumns(readTile(SYNTHETIC_DIR, "0x01-rust/mix_2_poly_mpoly_tes.mlt").data)
-            .layers[0].geometry;
+        const geometry = decodeTileColumns(readTile(SYNTHETIC_DIR, "0x01-rust/mix_2_poly_mpoly_tes.mlt").data).layers[0]
+            .geometry;
         expect(geometry.layout).toBe("tessPolygonsWithOutlines");
         expect(Array.from(geometry.types)).toEqual([GEOMETRY_TYPE.POLYGON, GEOMETRY_TYPE.MULTIPOLYGON]);
         expect(Array.from(geometry.triangleOffsets)).toEqual([0, 1, 8]);
