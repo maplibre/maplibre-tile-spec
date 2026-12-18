@@ -251,6 +251,8 @@ abstract class FeatureBase<V> {
         return lines;
       }
       case POLYGON: {
+        // An empty MultiPolygon has no rings, and its layer may store no part or ring offsets.
+        if (g0 === g1) return [];
         // Flat ring list matching MVT convention - use loadPolygons() for grouped output.
         const [parts, rings] = polygonLevels(geometry);
         return closedRings(rings, parts[g0], parts[g1], vertex);
@@ -271,6 +273,8 @@ abstract class FeatureBase<V> {
     const { geometry } = this._layer.layer;
     const vertex = this.vertex();
     const [g0, g1] = this.geometries();
+    // An empty MultiPolygon has no polygons, and its layer may store no part or ring offsets.
+    if (g0 === g1) return [];
     const [parts, rings] = polygonLevels(geometry);
     const polygons = new Array(g1 - g0) as V[][][];
     for (let polygon = g0; polygon < g1; polygon++) {
