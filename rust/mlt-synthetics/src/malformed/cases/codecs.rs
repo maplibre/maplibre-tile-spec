@@ -556,5 +556,37 @@ pub fn cases() -> Vec<Case> {
             "A layer of 2,147,483,647 features with byte-RLE shared presence runs for 200",
         )
         .set_varint("layer[0]/feature_count", 0x7fff_ffff),
+        Case::new(
+            "0x01/rle_raw_runs_sum_mismatch",
+            "0x01/props_u32_rle",
+            "An RLE stream of raw words whose one run of 3 falls short of its 4 values",
+        )
+        .set_encoding("layer[0]/column[1]/data", 0x60)
+        .set_varint("layer[0]/column[1]/data/num_values", 2)
+        .set_bytes(
+            "layer[0]/column[1]/data/data",
+            &[0x03, 0x00, 0x00, 0x00, 0x28, 0x23, 0x00, 0x00],
+        ),
+        Case::new(
+            "0x01/rle_raw_run_lengths_overflow",
+            "0x01/props_u32_rle",
+            "An RLE stream of raw words whose run lengths sum past `u32`",
+        )
+        .set_encoding("layer[0]/column[1]/data", 0x60)
+        .set_varint("layer[0]/column[1]/data/runs", 2)
+        .set_varint("layer[0]/column[1]/data/num_values", 4)
+        .set_bytes(
+            "layer[0]/column[1]/data/data",
+            &[
+                0xff, 0xff, 0xff, 0xff, 0x01, 0x00, 0x00, 0x00, 0x28, 0x23, 0x00, 0x00, 0x28, 0x23,
+                0x00, 0x00,
+            ],
+        ),
+        Case::new(
+            "0x01/byte_rle_repeat_value_missing",
+            "0x01/prop_bool",
+            "A byte-RLE repeat run without its value byte",
+        )
+        .set_bytes("layer[0]/column[1]/data/data", &[0x00]),
     ]
 }
