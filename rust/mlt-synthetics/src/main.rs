@@ -991,6 +991,23 @@ fn generate_ids(w: &mut SynthWriter) {
         .ids(min_max(), E::varint_with(L::Delta))
         .write(w, "ids64_minmax_delta");
 
+    // Deltas 0, -1, -1, -1: the step from 0 to u64::MAX wraps around 64 bits.
+    four_p0()
+        .ids(
+            Id::u64(vec![0, u64::MAX, u64::MAX - 1, u64::MAX - 2]),
+            E::varint_with(L::DeltaRle),
+        )
+        .write(w, "ids64_wrap_delta_rle");
+
+    // A delta of 2^53 - 1 zigzags to 54 bits, more than a double holds exactly.
+    let max_f64_int = (1 << 53) - 1;
+    four_p0()
+        .ids(
+            Id::u64(vec![0, max_f64_int, 0, max_f64_int]),
+            E::varint_with(L::Delta),
+        )
+        .write(w, "ids64_53bit_delta");
+
     // FastPFOR physical encoding for u32 IDs (Rust-only: Java encoder does not support this)
     four_p0().ids(dup_id(), E::fastpfor()).write(w, "ids_fpf");
     four_p0()

@@ -25,6 +25,11 @@ describe("MLT Decoder - Synthetic tests", () => {
             writeActualOutput(fileName, actual);
             expect(actual).toEqual(content);
         });
+
+        // Ids as numbers is decodeTile's default, and decodes 64-bit ids on a separate path.
+        it(`${name} (ids as numbers)`, async () => {
+            expect(await decodeMLT(fileName, true)).toEqual(content);
+        });
     }
 
     for (const { name, content, fileName } of testCases.skipped) {
@@ -32,8 +37,8 @@ describe("MLT Decoder - Synthetic tests", () => {
     }
 });
 
-async function decodeMLT(mltFilePath: string) {
+async function decodeMLT(mltFilePath: string, idWithinMaxSafeInteger = false) {
     const mltBuffer = await readFile(mltFilePath);
-    const featureTables = decodeTile(mltBuffer, undefined, false);
+    const featureTables = decodeTile(mltBuffer, undefined, idWithinMaxSafeInteger);
     return featureTablesToFeatureCollection(featureTables) as unknown as Record<string, unknown>;
 }

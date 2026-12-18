@@ -534,6 +534,16 @@ describe("decodeInt64AsFloat64Stream", () => {
         expect(result).toEqual(new Float64Array([10, 12, 14, 16, 18]));
     });
 
+    it("should decode safe signed DELTA values with an unsafe ZigZag encoding", () => {
+        const expectedValues = new Float64Array([-(2 ** 52) - 1, -(2 ** 52)]);
+        const metadata = createStreamMetadata(LogicalLevelTechnique.DELTA, LogicalLevelTechnique.NONE, 2);
+        const data = encodeInt64SignedDelta(BigInt64Array.from(expectedValues, BigInt));
+
+        const result = decodeSignedInt64AsFloat64Stream(data, new IntWrapper(0), metadata);
+
+        expect(result).toEqual(expectedValues);
+    });
+
     it("should throw for unsupported technique", () => {
         const metadata = createStreamMetadata(LogicalLevelTechnique.MORTON);
         const values = new Uint8Array(new Float64Array([1, 2, 3]).buffer);
