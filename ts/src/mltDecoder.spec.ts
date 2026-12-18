@@ -51,6 +51,19 @@ describe("MLT Decoder - v2 layers", () => {
     });
 });
 
+describe("MLT Decoder - 64-bit ids as numbers", () => {
+    function decodeIds(synthetic: string) {
+        const tile = fs.readFileSync(path.resolve(__dirname, `../../test/synthetic/0x01/${synthetic}.mlt`));
+        return decodeTile(new Uint8Array(tile)).flatMap((table) => table.getFeatures().map((feature) => feature.id));
+    }
+
+    it("gives the same ids whether or not they are delta encoded", () => {
+        const ids = [0, 2 ** 64, 0, 2 ** 64];
+        expect(decodeIds("ids64_minmax")).toEqual(ids);
+        expect(decodeIds("ids64_minmax_delta")).toEqual(ids);
+    });
+});
+
 describe("MLT Decoder - 64-bit integer properties", () => {
     const tile = encodeTile([
         {
