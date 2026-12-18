@@ -511,6 +511,10 @@ pub enum MltError {
     UnexpectedOffsetCombination(usize, GeometryType),
     #[error("geometry: ring lengths without part lengths")]
     RingLengthsWithoutPartLengths,
+    #[error(
+        "{lengths} triangle lengths for {features} polygon or mesh features, which hold one each"
+    )]
+    TriangleLengthCount { lengths: usize, features: usize },
     #[error("geometry[{0}]: {1} requires outlines, which a triangles-only layer does not store")]
     NonPolygonWithoutOutlines(usize, GeometryType),
     #[error("triangle counts and a triangle index come as a pair")]

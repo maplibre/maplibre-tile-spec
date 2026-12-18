@@ -210,25 +210,16 @@ impl GeometryValues {
         self.index_buffer.as_deref()
     }
 
-    /// Cumulative triangle counts, starting at `0`: one run per polygon feature of a
-    /// [`GeometryLayout::Tessellated`] layer, or per feature of a Meshes layer.
+    /// Cumulative triangle counts, starting at `0`, one run per feature: feature `f` has
+    /// triangles `triangle_offsets[f]..triangle_offsets[f + 1]` of [`Self::index_buffer`].
+    /// A feature that is neither a polygon nor a mesh has an empty run.
     /// `None` for a [`GeometryLayout::Plain`] layer.
     #[must_use]
     pub fn triangle_offsets(&self) -> Option<&[u32]> {
         self.triangle_offsets.as_deref()
     }
 
-    /// The index and vertex range of every polygon feature, which a v1 triangle index counts from.
-    #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-    fn polygon_vertex_ranges(&self) -> impl Iterator<Item = MltResult<(usize, Range<usize>)>> {
-        self.vector_types
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| t.is_polygon())
-            .map(|(index, _)| Ok((index, self.vertex_range(index)?)))
-    }
-
-    /// Replace each polygon feature's triangle indices with `shift(feature, index, feature_vertices)`.
+    /// Replace each feature's triangle indices with `shift(feature, index, feature_vertices)`.
     #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     fn rebase_indices(
         &mut self,
@@ -238,14 +229,15 @@ impl GeometryValues {
             return Ok(());
         };
         let offsets = self.triangle_offsets.as_deref().unwrap_or(&[0]);
-        let features = self
-            .polygon_vertex_ranges()
-            .collect::<MltResult<Vec<_>>>()?;
-        if offsets.len() != features.len() + 1 {
+        if offsets.len() != self.vector_types.len() + 1 {
             return Err(GeometryIndexOutOfBounds(offsets.len().saturating_sub(1)));
         }
-        for (run, (feature, vertices)) in offsets.windows(2).zip(features) {
-            let [from, to] = [run[0], run[1]].map(|t| t.into_usize().saturating_mul(3));
+        for (feature, &[from, to]) in offsets.array_windows().enumerate() {
+            if from == to {
+                continue;
+            }
+            let vertices = self.vertex_range(feature)?;
+            let [from, to] = [from, to].map(|t| t.into_usize().saturating_mul(3));
             #[expect(
                 clippy::unnecessary_lazy_evaluations,
                 reason = "an eager error is dropped on every success"

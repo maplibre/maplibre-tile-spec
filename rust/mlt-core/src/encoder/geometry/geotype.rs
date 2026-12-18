@@ -201,6 +201,16 @@ impl GeometryValues {
         }
     }
 
+    /// Give a feature that is not a polygon the empty triangle run each feature of a
+    /// [`GeometryLayout::Tessellated`] layer has.
+    fn skip_tessellation(&mut self) {
+        if self.layout == GeometryLayout::Tessellated
+            && let Some(offsets) = self.triangle_offsets.as_mut()
+        {
+            offsets.push(*offsets.last().expect("offsets start at 0"));
+        }
+    }
+
     /// Add a geometry to this decoded geometry collection.
     /// This is the reverse of `to_geojson` - it converts a `&Geometry<i32>`
     /// into the internal MLT representation with offset arrays.
@@ -234,6 +244,7 @@ impl GeometryValues {
 
     pub(crate) fn push_point(&mut self, coord: Coord<i32>) {
         self.vector_types.push(GeometryType::Point);
+        self.skip_tessellation();
         self.vertices
             .get_or_insert_with(Vec::new)
             .extend([coord.x, coord.y]);
@@ -241,6 +252,7 @@ impl GeometryValues {
 
     pub(crate) fn push_linestring(&mut self, line: &[Coord<i32>]) {
         self.vector_types.push(GeometryType::LineString);
+        self.skip_tessellation();
 
         let verts = self.vertices.get_or_insert_with(Vec::new);
         // If ring_offsets exists (i.e., there's a Polygon in the layer),
@@ -290,6 +302,7 @@ impl GeometryValues {
 
     pub(crate) fn push_multi_point(&mut self, points: impl Iterator<Item = Coord<i32>>) {
         self.vector_types.push(GeometryType::MultiPoint);
+        self.skip_tessellation();
 
         let verts = self.vertices.get_or_insert_with(Vec::new);
         let mut count = 0_u32;
@@ -306,6 +319,7 @@ impl GeometryValues {
         lines: impl ExactSizeIterator<Item = &'c [Coord<i32>]>,
     ) {
         self.vector_types.push(GeometryType::MultiLineString);
+        self.skip_tessellation();
         let count = u32::try_from(lines.len()).expect("linestring count overflow");
 
         // An empty multi contributes no part, so it must not bring a part level into

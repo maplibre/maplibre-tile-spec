@@ -486,6 +486,12 @@ fn squares_after_a_point_and_a_line() -> Vec<Geometry<i32>> {
 }
 
 #[test]
+fn a_feature_that_is_not_a_polygon_has_an_empty_triangle_run() {
+    let staged = push_geoms_tessellated(&squares_after_a_point_and_a_line());
+    assert_eq!(staged.triangle_offsets(), Some(&[0, 0, 0, 2, 6][..]));
+}
+
+#[test]
 fn triangle_indices_count_from_the_layer_first_vertex() {
     let staged = push_geoms_tessellated(&two_squares());
     assert_eq!(staged.triangle_offsets(), Some(&[0, 2, 4][..]));

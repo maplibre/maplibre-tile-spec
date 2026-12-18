@@ -94,7 +94,7 @@ fn layer_object(
     set(
         &object,
         "geometry",
-        &geometry_object(layer.geometry_values())?.into(),
+        &geometry_object(layer.geometry_values()).into(),
     );
     if let Some(ids) = layer.id() {
         let (values, present) = scalar(ids);
@@ -122,7 +122,7 @@ fn layer_object(
     Ok(object)
 }
 
-fn geometry_object(geometry: &GeometryValues) -> Result<Object, JsError> {
+fn geometry_object(geometry: &GeometryValues) -> Object {
     let object = Object::new();
     let types: Vec<u8> = geometry.vector_types().iter().map(|&t| t as u8).collect();
     set(&object, "types", &Uint8Array::from(&types[..]));
@@ -147,15 +147,13 @@ fn geometry_object(geometry: &GeometryValues) -> Result<Object, JsError> {
         ("partOffsets", geometry.part_offsets()),
         ("ringOffsets", geometry.ring_offsets()),
         ("indexBuffer", geometry.index_buffer()),
+        ("triangleOffsets", geometry.triangle_offsets()),
     ] {
         if let Some(offsets) = offsets {
             set(&object, key, &Uint32Array::from(offsets));
         }
     }
-    if let Some(offsets) = feature_triangle_offsets(geometry)? {
-        set(&object, "triangleOffsets", &offsets);
-    }
-    Ok(object)
+    object
 }
 
 /// The `layout` a layer's geometry reports, which `js/columns.ts` lists.
@@ -167,32 +165,6 @@ fn layout_name(geometry: &GeometryValues) -> &'static str {
         #[cfg(feature = "unstable-v2")]
         GeometryLayout::Meshes => "meshes",
     }
-}
-
-/// Where each feature's triangles start in `indexBuffer`, one entry per feature and one more.
-/// A tessellated layer gives the features that are not polygons an empty run.
-fn feature_triangle_offsets(geometry: &GeometryValues) -> Result<Option<Uint32Array>, JsError> {
-    let Some(offsets) = geometry.triangle_offsets() else {
-        return Ok(None);
-    };
-    if geometry.layout() != GeometryLayout::Tessellated {
-        return Ok(Some(Uint32Array::from(offsets)));
-    }
-    let types = geometry.vector_types();
-    let mut per_feature = Vec::with_capacity(types.len() + 1);
-    let mut polygons = offsets.iter().copied();
-    let mut end = polygons.next();
-    per_feature.push(end.unwrap_or_default());
-    for geometry_type in types {
-        if geometry_type.is_polygon() {
-            end = polygons.next();
-        }
-        per_feature.push(end.unwrap_or_default());
-    }
-    if end.is_none() || polygons.next().is_some() {
-        return Err(JsError::new("triangle runs do not match polygon features"));
-    }
-    Ok(Some(Uint32Array::from(&per_feature[..])))
 }
 
 /// `{ name, type, offsets, values, present? }`, or for strings

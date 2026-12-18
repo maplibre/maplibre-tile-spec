@@ -478,6 +478,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/triangle_index_buffer_longer_than_triangles" => {
             assert_snapshot!(err, @"1 triangles need 3 indices, but the index stream holds 6");
         }
+        "0x01/triangle_lengths_fewer_than_polygons" => {
+            assert_snapshot!(err, @"1 triangle lengths for 2 polygon or mesh features, which hold one each");
+        }
         "0x01/triangle_lengths_sum_wraps" => {
             assert_snapshot!(err, @"Integer overflow");
         }
@@ -785,7 +788,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
         }
         "0x02/mesh_triangle_lengths_fewer_than_features" => {
-            assert_snapshot!(err, @"triangle trees are malformed: a Meshes layer needs one triangle length per feature");
+            assert_snapshot!(err, @"1 triangle lengths for 2 polygon or mesh features, which hold one each");
         }
         "0x02/mesh_triangles_without_vertices" => {
             assert_snapshot!(err, @"a triangle of mesh feature 0 names vertex 0, outside the feature's run 0..0");
@@ -1066,6 +1069,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/string_lengths_exceed_data" => {
             assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
         }
+        "0x02/tess_outlines_tri_lengths_count_wrong" => {
+            assert_snapshot!(err, @"2 triangle lengths for 1 polygon or mesh features, which hold one each");
+        }
         "0x02/tess_polygons_non_polygon_feature" => {
             assert_snapshot!(err, @"geometry[0]: LineString requires outlines, which a triangles-only layer does not store");
         }
@@ -1088,7 +1094,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
         }
         "0x02/triangle_counts_fewer_than_features" => {
-            assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
+            assert_snapshot!(err, @"0 triangle lengths for 1 polygon or mesh features, which hold one each");
         }
         "0x02/triangles_only_layout_with_point_type" => {
             assert_snapshot!(err, @"geometry[0]: Point requires outlines, which a triangles-only layer does not store");
