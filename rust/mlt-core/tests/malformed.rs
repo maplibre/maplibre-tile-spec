@@ -208,7 +208,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"geometry requires at least 1 stream, got 0");
         }
         "0x01/geometry_without_vertex_stream" => {
-            assert_snapshot!(err, @"1 features without offsets or triangles need 1 vertices, but the layer holds 0");
+            assert_snapshot!(err, @"the geometry offsets end at vertex 1, but the layer holds 0 vertices");
         }
         "0x01/id_count_mismatch_features" => {
             assert_snapshot!(err, @"column id holds 2 values, but the layer has 1 features");
@@ -237,7 +237,7 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/length_prefix_sum_wraps" => assert_snapshot!(err, @"Integer overflow"),
         "0x01/linestring_vertex_count_overflow" => {
-            assert_snapshot!(err, @"the geometry offsets end at vertex 30000000, but the layer holds 1 vertices");
+            assert_snapshot!(err, @"the geometry offsets end at vertex 2000000000, but the layer holds 1 vertices");
         }
         "0x01/linestring_without_parts_stream" => {
             assert_snapshot!(err, @"geometry[0]: LineString requires part_offsets");
@@ -296,7 +296,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"error parsing physical encoding: code=3");
         }
         "0x01/point_feature_count_overflow" => {
-            assert_snapshot!(err, @"memory limit exceeded: limit=67108864, used=0, requested=480000000");
+            assert_snapshot!(err, @"the geometry offsets end at vertex 2000000000, but the layer holds 1 vertices");
         }
         "0x01/point_vertex_offset_unreferenced" => {
             assert_snapshot!(err, @"16 features without offsets or triangles need 16 vertices, but the layer holds 17");
