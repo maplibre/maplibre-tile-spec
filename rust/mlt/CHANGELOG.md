@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.10.2...rust-mlt-v0.11.0) - 2026-12-18
+
+### Fixed
+
+- *(rust)* [**breaking**] a tessellated layer holds one triangle length per polygon feature ([#2282](https://github.com/maplibre/maplibre-tile-spec/pull/2282))
+
 ## [0.10.2](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.10.1...rust-mlt-v0.10.2) - 2026-12-13
 
 ### Other

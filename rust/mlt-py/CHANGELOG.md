@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3](https://github.com/maplibre/maplibre-tile-spec/compare/python-mlt-v0.5.2...python-mlt-v0.5.3) - 2026-12-18
+
+### Other
+
+- update Cargo.lock dependencies
+
 ## [0.5.2](https://github.com/maplibre/maplibre-tile-spec/compare/python-mlt-v0.5.1...python-mlt-v0.5.2) - 2026-12-13
 
 ### Other

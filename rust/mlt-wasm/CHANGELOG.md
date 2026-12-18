@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.5.2...rust-mlt-wasm-v0.6.0) - 2026-12-18
+
+### Fixed
+
+- *(rust)* [**breaking**] a tessellated layer holds one triangle length per polygon feature ([#2282](https://github.com/maplibre/maplibre-tile-spec/pull/2282))
+
+### Other
+
+- add synthetic tiles for an empty multi-geometry and raw string lengths ([#2327](https://github.com/maplibre/maplibre-tile-spec/pull/2327))
+
 ## [0.5.2](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.5.1...rust-mlt-wasm-v0.5.2) - 2026-12-13
 
 ### Fixed
