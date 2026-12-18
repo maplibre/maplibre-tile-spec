@@ -104,9 +104,6 @@ class JsonTest {
 
   @Test
   void floatAndDoublePropertiesToTokens() {
-    final var nested = new LinkedHashMap<String, Object>();
-    nested.put("inner", Double.NEGATIVE_INFINITY);
-
     final var properties = new LinkedHashMap<String, Object>();
     properties.put("f32nan", Float.NaN);
     properties.put("f32inf", Float.POSITIVE_INFINITY);
@@ -146,14 +143,10 @@ class JsonTest {
   void unsignedPropertValues() {
     final var maxU64 = new BigInteger("18446744073709551615");
 
-    final var nested = new LinkedHashMap<String, Object>();
-    nested.put("u32", U32.of(0xFFFFFFFFL));
-    nested.put("list", List.of(U8.of(1), U64.of(maxU64)));
-
     final var properties = new LinkedHashMap<String, Object>();
     properties.put("u8", U8.of(255));
+    properties.put("u32", U32.of(0xFFFFFFFFL));
     properties.put("u64", U64.of(maxU64));
-    properties.put("nested", nested);
 
     final var props =
         JsonParser.parseString(
@@ -174,11 +167,8 @@ class JsonTest {
             .getAsJsonObject("properties");
 
     assertEquals(255, props.get("u8").getAsInt());
+    assertEquals(0xFFFFFFFFL, props.get("u32").getAsLong());
     assertEquals(maxU64, props.get("u64").getAsBigInteger());
-    assertEquals(0xFFFFFFFFL, props.getAsJsonObject("nested").get("u32").getAsLong());
-    assertEquals(1, props.getAsJsonObject("nested").getAsJsonArray("list").get(0).getAsInt());
-    assertEquals(
-        maxU64, props.getAsJsonObject("nested").getAsJsonArray("list").get(1).getAsBigInteger());
   }
 
   @Test

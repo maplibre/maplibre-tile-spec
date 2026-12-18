@@ -82,16 +82,7 @@ public class PropertyEncoder {
                 physicalLevelTechnique,
                 integerEncodingOption,
                 fastPforCodec);
-      } else if (columnMetadata.is(MltMetadata.ComplexType.MAP)) {
-        encodedColumn =
-            MapPropertyEncoder.encodeMapPropertyColumn(
-                features,
-                useFSST,
-                columnMetadata,
-                physicalLevelTechnique,
-                integerEncodingOption,
-                fastPforCodec);
-      } else if (MltTypeMap.Tag0x02.isStruct(columnMetadata)) {
+      } else if (MltTypeMap.Tag0x01.isStruct(columnMetadata)) {
         if (columnMappingsIterator == null && columnMappings != null) {
           columnMappingsIterator = columnMappings.iterator();
         }
@@ -196,7 +187,7 @@ public class PropertyEncoder {
       @NotNull ConversionConfig.IntegerEncodingOption integerEncodingOption,
       @Nullable IntegerCODEC fastPforCodec)
       throws IOException {
-    if (MltTypeMap.Tag0x02.hasStreamCount(columnMetadata)
+    if (MltTypeMap.Tag0x01.hasStreamCount(columnMetadata)
         && features.stream().noneMatch(f -> f.findProperty(columnMetadata.getName()).isPresent())) {
       // Indicate a missing property column in the tile with a zero for the number of streams
       // TODO: Can we skip the column entirely in this case?

@@ -10,7 +10,7 @@ import lombok.experimental.SuperBuilder;
 import org.jetbrains.annotations.NotNull;
 import org.maplibre.mlt.metadata.tileset.MltMetadata;
 
-/** An MLT Feature, which may have nested properties that are not supported in MVT. */
+/** An MLT Feature, which holds its properties as typed {@link Property} values. */
 @SuperBuilder(toBuilder = true)
 @EqualsAndHashCode(callSuper = true)
 public class MLTFeature extends Feature {
@@ -36,11 +36,6 @@ public class MLTFeature extends Feature {
   }
 
   static MltMetadata.FieldType getType(Object value) {
-    if (value instanceof Map<?, ?> || value instanceof Iterable<?>) {
-      // Child types are not populated.  The type of a nested column
-      // is not a schema for all possible property values.
-      return MltMetadata.complexFieldType(MltMetadata.ComplexType.MAP, true);
-    }
     final var isNullable = true;
     return MltMetadata.scalarFieldType(MVTFeature.getType(value), isNullable);
   }

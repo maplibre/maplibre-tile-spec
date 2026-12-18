@@ -501,6 +501,28 @@ pub fn cases() -> Vec<Case> {
             .unwrap(),
         ),
         Case::new(
+            "0x01/long_id_count_overflow",
+            "0x01/id64",
+            "A `LongId` stream of 4,294,967,295 ids in 1 varint of 5 bytes",
+        )
+        .set_varint("layer[0]/column[0]/id/num_values", 0xffff_ffff),
+        Case::new(
+            "0x01/varint_stream_value_count_overflow",
+            "0x01/prop_u32",
+            "A `VarInt` stream of 4,294,967,295 values in 1 byte",
+        )
+        .set_varint("layer[0]/column[1]/data/num_values", 0xffff_ffff),
+        Case::new(
+            "0x02/varint_stream_value_count_overflow",
+            "0x02/prop_u32_np",
+            "A `VarInt` stream with an explicit count of 4,294,967,295 values in 1 byte",
+        )
+        .set_encoding("layer[0]/column[0]/data", 0x88)
+        .set_bytes(
+            "layer[0]/column[0]/data/byte_length",
+            &[0xff, 0xff, 0xff, 0xff, 0x0f, 0x01],
+        ),
+        Case::new(
             "0x01/rle_value_count_overflow",
             "0x01/props_u32_rle",
             "An RLE `u32` stream of `num_rle_values` 2,147,483,647 with runs that sum to 4",
@@ -516,5 +538,23 @@ pub fn cases() -> Vec<Case> {
             "layer[0]/column[0]/data/byte_length",
             &[0xff, 0xff, 0xff, 0xff, 0x0f, 0x02],
         ),
+        Case::new(
+            "0x01/boolean_rle_bit_count_overflow",
+            "0x01/prop_bool_null_true",
+            "A byte-RLE present stream of 4,294,967,295 bits in 2 bytes of runs",
+        )
+        .set_varint("layer[0]/column[1]/present/num_values", 0xffff_ffff),
+        Case::new(
+            "0x01/fastpfor_value_count_overflow",
+            FPF_V1_BASE,
+            "A `FastPFOR` stream of 4,294,967,295 values in 84 bytes that pack 256",
+        )
+        .set_varint(FPF_V1_COUNT, 0xffff_ffff),
+        Case::new(
+            "0x02/shared_presence_rle_feature_count_overflow",
+            "0x02/presence_shared_rle",
+            "A layer of 2,147,483,647 features with byte-RLE shared presence runs for 200",
+        )
+        .set_varint("layer[0]/feature_count", 0x7fff_ffff),
     ]
 }

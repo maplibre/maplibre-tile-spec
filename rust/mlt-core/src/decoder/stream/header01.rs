@@ -500,6 +500,7 @@ fn parse_stream_unreserved(
 
     let (input, (meta, byte_length, decoded_bytes)) = parse_stream_meta(input, hint, is_bool)?;
     let (input, data) = take(input, byte_length)?;
+    meta.encoding.check_count(meta.num_values, data)?;
 
     // For RLE with VarInt physical encoding, validate stream: run lengths must sum to num_rle_values.
     // v1 parsing only ever produces the Split layout.
@@ -656,7 +657,7 @@ mod tests {
         5
     ))]
     fn header_roundtrip(#[case] meta: StreamMeta) {
-        let payload = [1_u8, 2, 3];
+        let payload = [1_u8; 16];
         let mut buf = Vec::new();
         let byte_length = u32::try_from(payload.len()).unwrap();
         write_stream_meta(&meta, &mut buf, false, byte_length).unwrap();
