@@ -190,6 +190,10 @@ fn layer_triangles(layers: &[ParsedLayer<'_>]) -> anyhow::Result<Vec<Option<Tess
         for feature in 0..layer.feature_count() {
             let Some(feat) = features.next() else { break };
             let feat = feat?;
+            let Some(run) = runs.next() else {
+                out.push(None);
+                continue;
+            };
             let starts = if has_outlines {
                 let Some((_, starts)) = tessellation_vertices(feat.geometry()) else {
                     out.push(None);
@@ -198,10 +202,6 @@ fn layer_triangles(layers: &[ParsedLayer<'_>]) -> anyhow::Result<Vec<Option<Tess
                 Some((values.vertex_range(feature)?.start, starts))
             } else {
                 None
-            };
-            let Some(run) = runs.next() else {
-                out.push(None);
-                continue;
             };
             let run = run[0].into_usize() * 3..run[1].into_usize() * 3;
             let triangles = indices.get(run).unwrap_or(&[]).as_chunks::<3>().0;

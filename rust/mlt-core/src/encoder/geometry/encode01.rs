@@ -5,7 +5,7 @@ use super::streams::{
     encode_level1_without_ring_buffer_length_stream, encode_level2_length_stream,
     encode_morton_vertex_streams, encode_ring_lengths_for_mixed, encode_root_length_stream,
     encode_vec2_vertex_stream, normalize_geometry_offsets, normalize_part_offsets_for_rings,
-    seed_curve_caches, write_geo_u32_stream,
+    polygon_triangle_lengths, seed_curve_caches, write_geo_u32_stream,
 };
 #[cfg(feature = "unstable-v2")]
 use crate::MltError;
@@ -268,7 +268,7 @@ fn feature_relative_triangles(
     if index_buffer.is_empty() {
         return Ok((Vec::new(), Vec::new()));
     }
-    let triangles = triangle_offsets.windows(2).map(|w| w[1] - w[0]).collect();
+    let triangles = polygon_triangle_lengths(&vector_types, &triangle_offsets);
     let mut dec = Decoder::default();
     let offsets = decode_topology(&vector_types, seen, &mut dec)?;
     let mut dense = GeometryValues {

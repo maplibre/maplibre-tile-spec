@@ -46,6 +46,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x01/byte_rle_literal_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
+        "0x01/byte_rle_repeat_value_missing" => {
+            assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+        }
         "0x01/column_count_overflow" => {
             assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 0 remain");
         }
@@ -334,6 +337,12 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"the geometry offsets end at vertex 8, but the layer holds 6 vertices");
         }
         "0x01/rings_stream_too_short" => assert_snapshot!(err, @"geometry[2]: index out of bounds"),
+        "0x01/rle_raw_run_lengths_overflow" => {
+            assert_snapshot!(err, @"invalid RLE run length (cannot convert to usize): value=2");
+        }
+        "0x01/rle_raw_runs_sum_mismatch" => {
+            assert_snapshot!(err, @"decodable stream size expected 3, got 4");
+        }
         "0x01/rle_run_length_overflow" => {
             assert_snapshot!(err, @"decodable stream size expected 4, got 4294967295");
         }
@@ -468,6 +477,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/triangle_index_buffer_longer_than_triangles" => {
             assert_snapshot!(err, @"1 triangles need 3 indices, but the index stream holds 6");
+        }
+        "0x01/triangle_lengths_fewer_than_polygons" => {
+            assert_snapshot!(err, @"1 triangle lengths for 2 polygon or mesh features, which hold one each");
         }
         "0x01/triangle_lengths_sum_wraps" => {
             assert_snapshot!(err, @"Integer overflow");
@@ -776,7 +788,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
         }
         "0x02/mesh_triangle_lengths_fewer_than_features" => {
-            assert_snapshot!(err, @"triangle trees are malformed: a Meshes layer needs one triangle length per feature");
+            assert_snapshot!(err, @"1 triangle lengths for 2 polygon or mesh features, which hold one each");
         }
         "0x02/mesh_triangles_without_vertices" => {
             assert_snapshot!(err, @"a triangle of mesh feature 0 names vertex 0, outside the feature's run 0..0");
@@ -1057,6 +1069,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/string_lengths_exceed_data" => {
             assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
         }
+        "0x02/tess_outlines_tri_lengths_count_wrong" => {
+            assert_snapshot!(err, @"2 triangle lengths for 1 polygon or mesh features, which hold one each");
+        }
         "0x02/tess_polygons_non_polygon_feature" => {
             assert_snapshot!(err, @"geometry[0]: LineString requires outlines, which a triangles-only layer does not store");
         }
@@ -1079,7 +1094,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
         }
         "0x02/triangle_counts_fewer_than_features" => {
-            assert_snapshot!(err, @"triangle trees are malformed: triangle lengths do not sum to the symbol count");
+            assert_snapshot!(err, @"0 triangle lengths for 1 polygon or mesh features, which hold one each");
         }
         "0x02/triangles_only_layout_with_point_type" => {
             assert_snapshot!(err, @"geometry[0]: Point requires outlines, which a triangles-only layer does not store");

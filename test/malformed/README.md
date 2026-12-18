@@ -116,6 +116,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/boolean_rle_overrun.mlt` | 40 | A present stream of 1 bit with a byte-RLE run of 3 bytes |
 | `0x01/byte_length_past_end.mlt` | 24 | A vertex stream of 127 bytes with 2 bytes left in the layer |
 | `0x01/byte_rle_literal_truncated.mlt` | 41 | A byte-RLE literal run of 2 bytes with 1 byte left |
+| `0x01/byte_rle_repeat_value_missing.mlt` | 40 | A byte-RLE repeat run without its value byte |
 | `0x01/column_count_overflow.mlt` | 15 | A column count of 4,294,967,295 and no columns |
 | `0x01/column_name_invalid_utf8.mlt` | 40 | A column name with a `0xFF` byte |
 | `0x01/column_name_length_past_end.mlt` | 40 | A column name of 127 bytes in a 39-byte layer |
@@ -218,6 +219,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/ring_lengths_without_part_lengths.mlt` | 42 | A `MultiPoint` of 4,294,967,295 points with `Length/Rings` and no `Length/Parts` |
 | `0x01/ring_vertex_count_past_end.mlt` | 47 | 2 rings of 4 vertices in a tile of 6 vertices |
 | `0x01/rings_stream_too_short.mlt` | 79 | Polygons of 6 rings in all with 2 `Length/Rings` values |
+| `0x01/rle_raw_run_lengths_overflow.mlt` | 66 | An RLE stream of raw words whose run lengths sum past `u32` |
+| `0x01/rle_raw_runs_sum_mismatch.mlt` | 58 | An RLE stream of raw words whose one run of 3 falls short of its 4 values |
 | `0x01/rle_run_length_overflow.mlt` | 56 | An RLE `i32` stream of `num_rle_values` 4 with one run of 4,294,967,295 |
 | `0x01/rle_runs_header_mismatch.mlt` | 42 | An RLE id stream of 2 runs with 2 run lengths and no values |
 | `0x01/rle_runs_sum_mismatch.mlt` | 42 | An RLE id stream of `num_rle_values` 4 with one run of 5 |
@@ -263,6 +266,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/tessellation_triangles_without_index.mlt` | 43 | A `Length/Triangles` stream without an `Offset/Index` stream |
 | `0x01/triangle_count_overflow.mlt` | 54 | 4,294,967,295 triangles with 3 triangle indices |
 | `0x01/triangle_index_buffer_longer_than_triangles.mlt` | 53 | 1 triangle with 6 triangle indices |
+| `0x01/triangle_lengths_fewer_than_polygons.mlt` | 62 | 1 triangle count for 2 polygons |
 | `0x01/triangle_lengths_sum_wraps.mlt` | 67 | Triangle counts 4,294,967,295 and 1, whose `u32` sum wraps |
 | `0x01/two_geometry_columns.mlt` | 37 | A layer of 2 `Geometry` columns |
 | `0x01/two_id_columns.mlt` | 36 | A layer of 3 columns, 2 of them `Id` columns |
@@ -465,6 +469,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/string_dict_entry_past_corpus.mlt` | 67 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
 | `0x02/string_invalid_utf8.mlt` | 214 | A plain string with a `0xff` byte |
 | `0x02/string_lengths_exceed_data.mlt` | 214 | 6 strings of 265 bytes in all in 169 bytes of string data |
+| `0x02/tess_outlines_tri_lengths_count_wrong.mlt` | 61 | 2 triangle lengths for 1 `Polygon` and 1 `LineString` feature |
 | `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
 | `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
 | `0x02/tree_cycles_end_inside_tree.mlt` | 73 | 13 triangle cycle entries for trees that take 14 |

@@ -295,6 +295,23 @@ fn generate_geometry(w: &mut SynthWriter) {
     );
     w.write_tile(V1, "ring_winding_reversed", &tile, DecodesAs::Itself);
 
+    // A `MultiPoint` then an empty multi-geometry, which reaches no part or ring level
+    for (geom_type, name) in [
+        (0x04, "multipoint_then_empty_multiline"),
+        (0x05, "multipoint_then_empty_multipolygon"),
+    ] {
+        let tile = edited(
+            w,
+            "0x01/multipoint",
+            &Edits::default()
+                .set_varint("layer[0]/column[0]/meta/num_values", 2)
+                .set_bytes("layer[0]/column[0]/meta/data", &[0x03, geom_type])
+                .set_varint("layer[0]/column[0]/stream[0]/num_values", 2)
+                .set_bytes("layer[0]/column[0]/stream[0]/data", &[0x03, 0x00]),
+        );
+        w.write_tile(V1, name, &tile, DecodesAs::Itself);
+    }
+
     geo_varint()
         .meshes(
             -2,
@@ -487,6 +504,26 @@ fn generate_strings(w: &mut SynthWriter) {
         "front_coding_on_plain_values",
         &tile,
         DecodesAs::Tile(&base),
+    );
+
+    // String lengths as raw little-endian `u32` words, without a byte length
+    let lengths: Vec<u8> = [31_u32, 30, 29, 23, 25, 31]
+        .iter()
+        .flat_map(|len| len.to_le_bytes())
+        .collect();
+    let tile = edited(
+        w,
+        "0x02/props_str_plain",
+        &Edits::default()
+            .set_encoding("layer[0]/column[0]/lengths", 0x00)
+            .delete("layer[0]/column[0]/lengths/byte_length")
+            .set_bytes("layer[0]/column[0]/lengths/data", &lengths),
+    );
+    w.write_tile(
+        V2,
+        "props_str_plain_raw_lengths",
+        &tile,
+        DecodesAs::Fixture("0x02/props_str_plain"),
     );
 
     let tile = edited(

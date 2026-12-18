@@ -130,6 +130,20 @@ fn extend_offsets(lengths: &mut Vec<u32>, offsets: &[u32]) -> usize {
     offsets.len() - 1
 }
 
+/// The triangle length of each polygon feature, from one triangle run per feature.
+/// Any other feature has an empty run and no length.
+pub(super) fn polygon_triangle_lengths(
+    vector_types: &[GeometryType],
+    triangle_offsets: &[u32],
+) -> Vec<u32> {
+    vector_types
+        .iter()
+        .zip(triangle_offsets.array_windows())
+        .filter(|(t, _)| t.is_polygon())
+        .map(|(_, &[from, to])| to - from)
+        .collect()
+}
+
 /// Convert geometry offsets to length stream for encoding.
 /// This is the inverse of `decode_root_length_stream`.
 ///

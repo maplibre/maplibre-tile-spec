@@ -150,6 +150,7 @@ const NOT_SUPPORTED_YET = new Set([
     "string_dict_entry_past_corpus.mlt",
     "string_invalid_utf8.mlt",
     "string_lengths_exceed_data.mlt",
+    "tess_outlines_tri_lengths_count_wrong.mlt",
     "tess_polygons_non_polygon_feature.mlt",
     "tree_cycles_count_mismatch.mlt",
     "tree_cycles_end_inside_tree.mlt",

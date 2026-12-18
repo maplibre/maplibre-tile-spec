@@ -7,7 +7,8 @@ use super::streams::{
     encode_level1_without_ring_buffer_length_stream, encode_level2_length_stream,
     encode_morton_vertex_streams02, encode_predicted_vertex_stream02,
     encode_predicted_xyz_vertex_stream02, encode_ring_lengths_for_mixed, encode_root_length_stream,
-    normalize_geometry_offsets, normalize_part_offsets_for_rings, seed_curve_caches,
+    normalize_geometry_offsets, normalize_part_offsets_for_rings, polygon_triangle_lengths,
+    seed_curve_caches,
 };
 use crate::codecs::predicted::Run;
 use crate::codecs::tri::{self, TriTrees};
@@ -131,11 +132,7 @@ pub(crate) fn encode_geometry02(
     let part_offsets = part_offsets.unwrap_or_default();
     let ring_offsets = ring_offsets.unwrap_or_default();
     let vertices = vertices.unwrap_or_default();
-    let triangles = triangle_offsets
-        .unwrap_or_default()
-        .windows(2)
-        .map(|w| w[1] - w[0])
-        .collect();
+    let triangles = polygon_triangle_lengths(&vector_types, &triangle_offsets.unwrap_or_default());
     let index_buffer = index_buffer.unwrap_or_default();
 
     // Same part-offset normalization as the v1 writer.
