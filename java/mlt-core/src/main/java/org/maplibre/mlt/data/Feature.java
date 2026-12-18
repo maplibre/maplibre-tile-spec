@@ -48,8 +48,7 @@ public abstract class Feature implements FeatureInterface {
       @NotNull String name, @NotNull MltMetadata.ScalarType type) {
     return findProperty(name)
         .filter(p ->
-            !p.isNested()
-                && p.getType().scalarType() != null
+            p.getType().scalarType() != null
                 && p.getType().scalarType().physicalType().equals(type));
   }
 

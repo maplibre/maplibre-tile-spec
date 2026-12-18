@@ -5,6 +5,7 @@ import static org.maplibre.mlt.converter.ConversionConfig.IntegerEncodingOption.
 import static org.maplibre.mlt.converter.ConversionConfig.IntegerEncodingOption.PLAIN;
 import static org.maplibre.mlt.converter.ConversionConfig.IntegerEncodingOption.RLE;
 import static org.maplibre.mlt.tools.SyntheticMltUtil.DEFAULT_EXTENT;
+import static org.maplibre.mlt.tools.SyntheticMltUtil.SYNTHETICS_DIR;
 import static org.maplibre.mlt.tools.SyntheticMltUtil.array;
 import static org.maplibre.mlt.tools.SyntheticMltUtil.c;
 import static org.maplibre.mlt.tools.SyntheticMltUtil.c1;
@@ -35,7 +36,6 @@ import static org.maplibre.mlt.tools.SyntheticMltUtil.poly2;
 import static org.maplibre.mlt.tools.SyntheticMltUtil.prop;
 import static org.maplibre.mlt.tools.SyntheticMltUtil.props;
 import static org.maplibre.mlt.tools.SyntheticMltUtil.ring;
-import static org.maplibre.mlt.tools.SyntheticMltUtil.syntheticsDir;
 import static org.maplibre.mlt.tools.SyntheticMltUtil.write;
 
 import java.io.IOException;
@@ -48,7 +48,6 @@ import java.util.stream.Collectors;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.MultiPolygon;
 import org.locationtech.jts.geom.Polygon;
-import org.maplibre.mlt.converter.encodings.MltTypeMap;
 import org.maplibre.mlt.data.Feature;
 import org.maplibre.mlt.data.Layer;
 import org.maplibre.mlt.data.unsigned.U32;
@@ -60,10 +59,9 @@ public class SyntheticMltGenerator {
     // Each synthetic exists to exercise specific encodings in every decoder, so don't let the
     // encoder swap them for smaller ones. Set before any encoder class reads it.
     System.setProperty("mlt.exact.encodings", "true");
-    final var path = syntheticsDir(MltTypeMap.Tag0x01.TAG);
-    if (Files.exists(path)) {
+    if (Files.exists(SYNTHETICS_DIR)) {
       // The rust side owns the .hexdump files, so leaving those in place is fine.
-      try (var entries = Files.walk(path)) {
+      try (var entries = Files.walk(SYNTHETICS_DIR)) {
         final var leftover =
             entries
                 .filter(Files::isRegularFile)
@@ -77,7 +75,7 @@ public class SyntheticMltGenerator {
         }
       }
     }
-    Files.createDirectories(path);
+    Files.createDirectories(SYNTHETICS_DIR);
 
     generatePoints();
     generateLines();

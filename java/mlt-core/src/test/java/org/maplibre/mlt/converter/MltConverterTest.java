@@ -23,9 +23,9 @@ import org.maplibre.mlt.data.Layer;
 import org.maplibre.mlt.data.LayerSource;
 import org.maplibre.mlt.data.MLTFeature;
 import org.maplibre.mlt.data.MVTFeature;
-import org.maplibre.mlt.data.MapLibreTile;
 import org.maplibre.mlt.data.MapboxVectorTile;
 import org.maplibre.mlt.decoder.MltDecoder;
+import org.maplibre.mlt.json.Json;
 import org.maplibre.mlt.metadata.tileset.MltMetadata;
 
 class MltConverterTest {
@@ -116,36 +116,55 @@ class MltConverterTest {
     MltConverter.createTilesetMetadataJSON(metadata);
   }
 
+  /// v1 has no type for maps or lists, so the encoder must not write them under any tag
   @Test
-  void mergeMapColumnsIntoSingleSchema() {
+  void rejectsNestedPropertyValues() {
+    for (final Object nested : List.of(Map.of("k1", 1), List.of(1, 2))) {
+      final var tile =
+          new MapboxVectorTile(
+              List.of(
+                  new Layer(
+                      "layer",
+                      List.of(
+                          MVTFeature.builder()
+                              .index(0)
+                              .geometry(emptyGeometry)
+                              .properties(Map.of("meta", nested))
+                              .build()),
+                      4096)));
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> MltConverter.createTilesetMetadata(tile, new ColumnMappingConfig(), false));
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> MLTFeature.builder().rawProperties(Map.of("meta", nested)));
+    }
+  }
+
+  /// The decoder only reads v1, so it must skip a v2 frame rather than read it as v1
+  @Test
+  void decoderSkipsV2Frames() throws IOException {
     final var tile =
-        new MapLibreTile(
+        new MapboxVectorTile(
             List.of(
                 new Layer(
                     "layer",
                     List.of(
-                        MLTFeature.builder()
+                        MVTFeature.builder()
                             .index(0)
-                            .geometry(emptyGeometry)
-                            .rawProperties(
-                                Map.of("meta_a", Map.of("k1", 1), "meta_b", Map.of("k2", 2)))
+                            .geometry(factory.createPoint(new Coordinate(1, 2)))
                             .build()),
                     4096)));
+    final var v1 = encode(tile, ConversionConfig.builder().includeIds(false).build());
+    // Size 3 covers the 0x02 tag and two body bytes that are no valid v1 layer
+    final var v2Frame = new byte[] {3, 0x02, (byte) 0xFF, (byte) 0xFF};
+    final var both = new byte[v2Frame.length + v1.length];
+    System.arraycopy(v2Frame, 0, both, 0, v2Frame.length);
+    System.arraycopy(v1, 0, both, v2Frame.length, v1.length);
 
-    final var metadata = MltConverter.createTilesetMetadata(tile, new ColumnMappingConfig(), false);
-    final var mapColumns =
-        metadata.featureTables.stream()
-            .flatMap(table -> table.columns().stream())
-            .filter(column -> column.is(MltMetadata.ComplexType.MAP))
-            .toList();
-
-    assertEquals(1, mapColumns.size());
-    final var mapColumn = mapColumns.getFirst();
-    assertEquals("meta_", mapColumn.getName());
-
-    final var childNames =
-        mapColumn.getChildren().orElseThrow().stream().map(MltMetadata.Field::name).toList();
-    assertEquals(List.of("a", "b"), childNames);
+    final var decoded = MltDecoder.decodeMlTile(both);
+    assertEquals(1, decoded.getLayerStream().count());
+    assertEquals(Json.toJson(MltDecoder.decodeMlTile(v1), false), Json.toJson(decoded, false));
   }
 
   @ParameterizedTest

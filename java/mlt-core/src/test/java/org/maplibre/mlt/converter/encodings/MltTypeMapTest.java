@@ -65,25 +65,4 @@ public class MltTypeMapTest {
       assertEquals(i, encodedTypeCode.orElseGet(Assertions::fail));
     }
   }
-
-  @Test
-  public void roundTripsTag0x02Map() {
-    final var typeCodes = Set.of(31);
-    for (var typeCode : typeCodes) {
-      final var decoded = MltTypeMap.Tag0x02.decodeColumnType(typeCode);
-      final var complex = decoded.complexType();
-      Assertions.assertNotNull(complex);
-      final var encoded =
-          MltTypeMap.Tag0x02.encodeColumnType(
-                  null,
-                  null,
-                  complex.physicalType(),
-                  complex.logicalType(),
-                  decoded.isNullable(),
-                  !complex.children().isEmpty(),
-                  false)
-              .orElseGet(Assertions::fail);
-      assertEquals(typeCode, encoded);
-    }
-  }
 }
