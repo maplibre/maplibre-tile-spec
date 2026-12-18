@@ -330,6 +330,13 @@ pub fn cases() -> Vec<Case> {
         )
         .set_bytes("layer[0]/geometry/tri_lengths", &[0x88, 0x00, 0x00]),
         Case::new(
+            "0x02/tess_outlines_tri_lengths_count_wrong",
+            "0x02/mix_2_line_poly_tes",
+            "2 triangle lengths for 1 `Polygon` and 1 `LineString` feature",
+        )
+        .set_varint("layer[0]/geometry/tri_lengths/num_values", 2)
+        .set_bytes("layer[0]/geometry/tri_lengths/data", &[0x01, 0x00]),
+        Case::new(
             "0x01/unreferenced_vertices",
             "0x01/poly_hole",
             "2 rings of 2 vertices in a tile of 6 vertices",
@@ -533,5 +540,12 @@ pub fn cases() -> Vec<Case> {
         )
         .set_varint("layer[0]/geometry/tri_cycles/num_values", 13)
         .truncate("layer[0]/geometry/tri_cycles/data", 1),
+        Case::new(
+            "0x01/triangle_lengths_fewer_than_polygons",
+            "0x01/mix_2_poly_poly_tes",
+            "1 triangle count for 2 polygons",
+        )
+        .set_varint("layer[0]/column[0]/stream[2]/num_values", 1)
+        .set_bytes("layer[0]/column[0]/stream[2]/data", &[2]),
     ]
 }

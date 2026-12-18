@@ -263,6 +263,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/tessellation_triangles_without_index.mlt` | 43 | A `Length/Triangles` stream without an `Offset/Index` stream |
 | `0x01/triangle_count_overflow.mlt` | 54 | 4,294,967,295 triangles with 3 triangle indices |
 | `0x01/triangle_index_buffer_longer_than_triangles.mlt` | 53 | 1 triangle with 6 triangle indices |
+| `0x01/triangle_lengths_fewer_than_polygons.mlt` | 62 | 1 triangle count for 2 polygons |
 | `0x01/triangle_lengths_sum_wraps.mlt` | 67 | Triangle counts 4,294,967,295 and 1, whose `u32` sum wraps |
 | `0x01/two_geometry_columns.mlt` | 37 | A layer of 2 `Geometry` columns |
 | `0x01/two_id_columns.mlt` | 36 | A layer of 3 columns, 2 of them `Id` columns |
@@ -465,6 +466,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/string_dict_entry_past_corpus.mlt` | 67 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
 | `0x02/string_invalid_utf8.mlt` | 214 | A plain string with a `0xff` byte |
 | `0x02/string_lengths_exceed_data.mlt` | 214 | 6 strings of 265 bytes in all in 169 bytes of string data |
+| `0x02/tess_outlines_tri_lengths_count_wrong.mlt` | 61 | 2 triangle lengths for 1 `Polygon` and 1 `LineString` feature |
 | `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
 | `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
 | `0x02/tree_cycles_end_inside_tree.mlt` | 73 | 13 triangle cycle entries for trees that take 14 |
