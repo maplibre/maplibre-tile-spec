@@ -12,9 +12,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.regex.Pattern;
-import org.apache.commons.lang3.mutable.MutableInt;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -31,7 +29,6 @@ import org.maplibre.mlt.converter.ColumnMappingConfig;
 import org.maplibre.mlt.converter.ConversionConfig;
 import org.maplibre.mlt.converter.FeatureTableOptimizations;
 import org.maplibre.mlt.converter.MltConverter;
-import org.maplibre.mlt.converter.encodings.MltTypeMap;
 import org.maplibre.mlt.converter.geometry.PolygonWinding;
 import org.maplibre.mlt.data.Feature;
 import org.maplibre.mlt.data.Layer;
@@ -44,16 +41,8 @@ import org.maplibre.mlt.json.Json;
 /** Utility helpers for synthetic MLT generation. */
 class SyntheticMltUtil {
 
-  static final Path SYNTHETICS_DIR = Paths.get("../test/synthetic");
-
-  // Output directory holding the fixtures Java generates for the given wire tag.
-  // Java only generates tag 0x01 fixtures.
-  static Path syntheticsDir(int tag) {
-    if (tag != MltTypeMap.Tag0x01.TAG) {
-      throw new IllegalArgumentException("Java only generates tag 0x01 fixtures, got tag " + tag);
-    }
-    return SYNTHETICS_DIR.resolve(String.format("0x%02x", tag));
-  }
+  // Java only encodes v1, so it only generates the tag 0x01 fixtures.
+  static final Path SYNTHETICS_DIR = Paths.get("../test/synthetic/0x01");
 
   static final String DEFAULT_LAYER_NAME = "layer1";
 
@@ -338,8 +327,7 @@ class SyntheticMltUtil {
       final var metadata =
           MltConverter.createTilesetMetadata(
               tile, config.typeMismatchPolicy(), columnMappings, config.includeIds());
-      final var mltVersion = new MutableInt(0);
-      final var mlt = MltConverter.encode(tile, metadata, config, null, Optional.of(mltVersion));
+      final var mlt = MltConverter.encode(tile, metadata, config, null);
       // The encoder winds polygon rings as MVT does, so expect the input wound that way
       final var unEncodedJSON =
           Json.toGeoJson(
@@ -356,10 +344,9 @@ class SyntheticMltUtil {
                 + "\nDecoded:\n"
                 + decodedJSON);
       }
-      final var baseDir = syntheticsDir(mltVersion.get().intValue());
-      Files.write(baseDir.resolve(fileName + ".mlt"), mlt, StandardOpenOption.CREATE_NEW);
+      Files.write(SYNTHETICS_DIR.resolve(fileName + ".mlt"), mlt, StandardOpenOption.CREATE_NEW);
       Files.writeString(
-          baseDir.resolve(fileName + ".json"), decodedJSON, StandardOpenOption.CREATE_NEW);
+          SYNTHETICS_DIR.resolve(fileName + ".json"), decodedJSON, StandardOpenOption.CREATE_NEW);
       return new WriteResult(fileName, mlt, decodedMlt, decodedJSON);
     } catch (RuntimeException e) {
       throw e;
