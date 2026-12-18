@@ -146,15 +146,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "arc-swap"
-version = "1.9.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5"
-dependencies = [
- "rustversion",
-]
-
-[[package]]
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1885,7 +1876,15 @@ version = "0.33.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d5652e0290d1c98497b65ca4205d2b8ae06868145ee46e27359f5ace137a00bc"
 dependencies = [
- "arc-swap",
+ "hotpath-macros 0.33.3",
+]
+
+[[package]]
+name = "hotpath"
+version = "0.34.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "507173c0702681c9daff7043fc9f3f3530e22868e7718978b2f28af505e52f9c"
+dependencies = [
  "axum",
  "cfg-if",
  "clap",
@@ -1897,7 +1896,7 @@ dependencies = [
  "futures-util",
  "hdrhistogram",
  "hotpath-drain",
- "hotpath-macros",
+ "hotpath-macros 0.34.0",
  "hotpath-meta",
  "libc",
  "pin-project-lite",
@@ -1918,48 +1917,53 @@ dependencies = [
 
 [[package]]
 name = "hotpath-drain"
-version = "0.33.3"
+version = "0.34.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f94b164a67a6a2d28b03cb6c7d738f4bdb870987c27313aa3e48294b19f9db1c"
+checksum = "cbdb1460965e94183b345bda31f8c70ea1a468ccddb841c8b4a7ef503b822a8e"
 dependencies = [
  "hotpath-meta",
 ]
 
 [[package]]
 name = "hotpath-drain-meta"
-version = "0.33.3"
+version = "0.34.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e495ca459941f1219ab148a9835cd50ecfea37c20591a66d6e205deba8f729a"
+checksum = "13989b6ff37f247d7a6f7b01f9c1af52e413db1667383fa1736e5c57d2c250f8"
 
 [[package]]
 name = "hotpath-macros"
 version = "0.33.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fee0be156154847eeb16120b5e7ec0018203cff36253ff6593de649a9cef4d5f"
+
+[[package]]
+name = "hotpath-macros"
+version = "0.34.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d13f20e1d1444098f8ebe8e21344c88cd782e00f0976581b6cc395b0634e859f"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
 name = "hotpath-macros-meta"
-version = "0.33.3"
+version = "0.34.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37189e16ae39170edc36b4d7d53a21f0bb436015eb1093af7fa122ca29bf7df4"
+checksum = "87c0ce58b4e329a9ad90ae422c4d5f6eb468aea487aee17fd7976cc8cdaa1b72"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
 name = "hotpath-meta"
-version = "0.33.3"
+version = "0.34.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "822b05d78bafd1351baec7cd2e882e0d181d8ad4dd1928ce39e23b81293eb247"
+checksum = "72bbed1f4efc2d05020d5156b6e7b16102713671c7c3a41872997243404701c9"
 dependencies = [
- "arc-swap",
  "axum",
  "cfg-if",
  "crossbeam-channel",
@@ -2678,7 +2682,7 @@ dependencies = [
  "brotli",
  "bytes",
  "flate2",
- "hotpath",
+ "hotpath 0.33.3",
  "serde",
  "serde_json",
  "strum",
@@ -2712,7 +2716,7 @@ dependencies = [
  "flume",
  "fnv",
  "futures",
- "hotpath",
+ "hotpath 0.33.3",
  "itertools 0.15.0",
  "martin-tile-utils",
  "md5",
@@ -2865,7 +2869,7 @@ dependencies = [
  "glob",
  "globset",
  "hilbert_2d",
- "hotpath",
+ "hotpath 0.34.0",
  "indicatif",
  "insta",
  "martin-tile-utils",
@@ -2919,7 +2923,7 @@ dependencies = [
  "hegeltest",
  "hex",
  "hilbert_2d",
- "hotpath",
+ "hotpath 0.34.0",
  "insta",
  "integer-encoding",
  "num-traits",
