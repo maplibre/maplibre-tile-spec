@@ -165,6 +165,7 @@ const NOT_SUPPORTED_YET = new Set([
     "value_count_above_32_bits.mlt",
     "varint_not_canonical.mlt",
     "varint_payload_truncated.mlt",
+    "varint_stream_value_count_overflow.mlt",
     "vertex_offset_past_dictionary.mlt",
     "xyz_vertex_count_overflow.mlt",
     "z_with_morton.mlt",

@@ -527,6 +527,8 @@ pub enum MltError {
         "{features} features without offsets or triangles need {features} vertices, but the layer holds {count}"
     )]
     PointVertexCount { features: usize, count: usize },
+    #[error("a {bytes}-byte stream cannot hold {count} values")]
+    CountPastPayload { count: u32, bytes: usize },
     #[error("a length stream holds {len} lengths, but the geometry reads {used} of them")]
     LengthsNotConsumed { used: usize, len: usize },
     #[error("{triangles} triangles need {} indices, but the index stream holds {indices}", u64::from(*.triangles) * 3)]

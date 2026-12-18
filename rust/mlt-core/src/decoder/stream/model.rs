@@ -489,6 +489,66 @@ impl IntEncoding {
     pub(crate) fn none(kind: ValueKind) -> Self {
         Self::new(LogicalEncoding::none(kind), PhysicalEncoding::None)
     }
+
+    /// Rejects a count of values that `payload` cannot hold, before anything is allocated for them.
+    /// A v1 RLE stream counts its words here, and a v2 one its run total, which only its runs bound.
+    /// Vertex copies hold any count, so a predicted stream with copies is not bounded here.
+    #[cfg(feature = "decoding")]
+    pub(crate) fn check_count(self, count: u32, payload: &[u8]) -> MltResult<()> {
+        let bytes = u64::try_from(payload.len())?;
+        let max_words = match (self.logical, self.physical) {
+            #[cfg(feature = "unstable-v2")]
+            (
+                LogicalEncoding::Int(
+                    IntLogical::Rle(RleMeta::Interleaved { .. })
+                    | IntLogical::DeltaRle(RleMeta::Interleaved { .. }),
+                ),
+                _,
+            ) => return Ok(()),
+            (LogicalEncoding::Bool(BoolLogical::None), _) => bytes * 8,
+            // A byte-RLE run of two bytes expands to at most 130 bytes.
+            (
+                LogicalEncoding::Bool(BoolLogical::ByteRle(_) | BoolLogical::SelfDelimitedByteRle),
+                _,
+            ) => bytes * 65 * 8,
+            (LogicalEncoding::Vertex(VertexLogical::Predicted), _) => {
+                predicted_max_words(payload, bytes, 2)
+            }
+            #[cfg(feature = "unstable-v2")]
+            (LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_)), _) => {
+                predicted_max_words(payload, bytes, 3)
+            }
+            // A string blob counts its strings, and an empty string takes no byte.
+            (LogicalEncoding::Int(_), PhysicalEncoding::None) => return Ok(()),
+            (_, PhysicalEncoding::FastPFor(_)) => bytes / 4 * 1024,
+            #[cfg(feature = "unstable-v2")]
+            (_, PhysicalEncoding::BitPacked) => bytes * 8,
+            (_, PhysicalEncoding::None | PhysicalEncoding::VarInt) => bytes,
+        };
+        let words = u64::from(count) * u64::from(self.logical.words_per_value());
+        if words > max_words {
+            return Err(MltError::CountPastPayload {
+                count,
+                bytes: payload.len(),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// A predicted vertex without copies takes at least one bit, a codeword or a reference flag.
+#[cfg(feature = "decoding")]
+fn predicted_max_words(payload: &[u8], bytes: u64, components: u64) -> u64 {
+    #[cfg(feature = "unstable-v2")]
+    if payload
+        .first()
+        .is_some_and(|header| header & crate::codecs::predicted::COPIES != 0)
+    {
+        return u64::MAX;
+    }
+    #[cfg(not(feature = "unstable-v2"))]
+    let _ = payload;
+    bytes * 8 * components
 }
 
 /// Metadata about an encoded stream

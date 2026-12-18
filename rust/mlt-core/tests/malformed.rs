@@ -24,14 +24,15 @@ fn is_rejected([path]: [&Path; 1]) {
         decode_tile(&data).unwrap_err()
     };
     match name.as_str() {
-        "0x01/bool_bitmap_short" => {
-            assert_snapshot!(err, @"decodable stream size expected 1, got 0");
-        }
+        "0x01/bool_bitmap_short" => assert_snapshot!(err, @"a 0-byte stream cannot hold 1 values"),
         "0x01/bool_stream_delta_rle" => {
             assert_snapshot!(err, @"logical encoding DeltaRle is not one a Bool stream has");
         }
         "0x01/bool_stream_varint" => {
             assert_snapshot!(err, @"not implemented: unsupported bool stream encoding");
+        }
+        "0x01/boolean_rle_bit_count_overflow" => {
+            assert_snapshot!(err, @"a 2-byte stream cannot hold 4294967295 values");
         }
         "0x01/boolean_rle_ends_early" => {
             assert_snapshot!(err, @"decodable stream size expected 2, got 1");
@@ -113,7 +114,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
         }
         "0x01/fastpfor_more_values_than_1024_per_word" => {
-            assert_snapshot!(err, @"FastPFor error: Expected element count 1280 exceeds maximum 1024");
+            assert_snapshot!(err, @"a 4-byte stream cannot hold 1280 values");
         }
         "0x01/fastpfor_payload_not_word_aligned" => {
             assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 83");
@@ -126,6 +127,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/fastpfor_value_count_mismatch" => {
             assert_snapshot!(err, @"FastPFor error: Decoded 256 elements, expected 257");
+        }
+        "0x01/fastpfor_value_count_overflow" => {
+            assert_snapshot!(err, @"a 84-byte stream cannot hold 4294967295 values");
         }
         "0x01/fastpfor_vbyte_unterminated" => {
             assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
@@ -237,6 +241,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x01/logical_combination_invalid" => {
             assert_snapshot!(err, @"invalid combination of logical encodings: Morton + None");
+        }
+        "0x01/long_id_count_overflow" => {
+            assert_snapshot!(err, @"a 5-byte stream cannot hold 4294967295 values");
         }
         "0x01/long_id_varint_too_long" => {
             assert_snapshot!(err, @"varint does not fit in 64 bits");
@@ -487,7 +494,10 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
         }
         "0x01/varint_stream_value_count_exceeds_bytes" => {
-            assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
+            assert_snapshot!(err, @"a 1-byte stream cannot hold 2 values");
+        }
+        "0x01/varint_stream_value_count_overflow" => {
+            assert_snapshot!(err, @"a 1-byte stream cannot hold 4294967295 values");
         }
         "0x01/vertex_encoding_unassigned" => {
             assert_snapshot!(err, @"error parsing logical technique: code=160");
@@ -599,7 +609,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"FastPFor error: Not enough data in the input buffer");
         }
         "0x02/fastpfor_more_values_than_1024_per_word" => {
-            assert_snapshot!(err, @"FastPFor error: Expected element count 1152 exceeds maximum 1024");
+            assert_snapshot!(err, @"a 4-byte stream cannot hold 1152 values");
         }
         "0x02/fastpfor_payload_not_word_aligned" => {
             assert_snapshot!(err, @"FastPFor data byte length expected multiple of 4, got 9");
@@ -617,7 +627,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"feature count 2147483648 is above the 2^31 - 1 features a layer can hold");
         }
         "0x02/feature_count_overflow" => {
-            assert_snapshot!(err, @"memory limit exceeded: limit=67108864, used=0, requested=960000000");
+            assert_snapshot!(err, @"a 4-byte stream cannot hold 2000000000 values");
         }
         "0x02/float_alp_without_physical" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x10");
@@ -883,7 +893,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
         }
         "0x02/predicted_empty_payload" => {
-            assert_snapshot!(err, @"predicted vertex stream is malformed: no header byte");
+            assert_snapshot!(err, @"a 0-byte stream cannot hold 1 values");
         }
         "0x02/predicted_escape_bits_cut_short" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
@@ -1097,6 +1107,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/varint_payload_truncated" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
+        }
+        "0x02/varint_stream_value_count_overflow" => {
+            assert_snapshot!(err, @"a 1-byte stream cannot hold 4294967295 values");
         }
         "0x02/vertex_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x02/vertex_extension_bit_1" => {
