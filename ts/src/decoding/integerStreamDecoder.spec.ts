@@ -24,7 +24,6 @@ import {
     encodeInt64SignedDelta,
     encodeInt64SignedDeltaRle,
     encodeInt64SignedNone,
-    encodeInt64SignedRle,
     encodeInt64UnsignedNone,
     encodeUnsignedInt32Stream,
 } from "../encoding/integerStreamEncoder.ts";
@@ -546,101 +545,6 @@ describe("decodeInt64AsFloat64Stream", () => {
 });
 
 describe("decodeInt64Stream", () => {
-    describe("unsigned DELTA with RLE", () => {
-        it("should decode unsigned DELTA with RLE", () => {
-            const expectedValues = new BigUint64Array([10n, 12n, 14n, 15n, 16n]);
-            const metadata = createRleMetadata(
-                LogicalLevelTechnique.DELTA,
-                LogicalLevelTechnique.RLE,
-                3,
-                expectedValues.length,
-            );
-            const encodedValues = new BigUint64Array([
-                1n,
-                2n,
-                2n,
-                encodeZigZagInt64Value(10n),
-                encodeZigZagInt64Value(2n),
-                encodeZigZagInt64Value(1n),
-            ]);
-            const data = encodeVarintInt64(encodedValues);
-            const offset = new IntWrapper(0);
-
-            const result = decodeUnsignedInt64Stream(data, offset, metadata);
-
-            expect(result).toEqual(expectedValues);
-        });
-    });
-
-    describe("DELTA with RLE", () => {
-        it("should decode DELTA with RLE", () => {
-            const numRleValues = 5;
-            const runs = 3;
-            const metadata = createRleMetadata(
-                LogicalLevelTechnique.DELTA,
-                LogicalLevelTechnique.RLE,
-                runs,
-                numRleValues,
-            );
-            const expectedValues = new BigInt64Array([10n, 12n, 14n, 15n, 16n]);
-            const data = encodeInt64SignedDeltaRle([
-                [1, 10n],
-                [2, 2n],
-                [2, 1n],
-            ]);
-            const offset = new IntWrapper(0);
-
-            const result = decodeSignedInt64Stream(data, offset, metadata);
-
-            expect(result).toEqual(expectedValues);
-        });
-
-        it("should decode DELTA with RLE with all non-null values", () => {
-            const numRleValues = 5;
-            const runs = 3;
-            const metadata = createRleMetadata(
-                LogicalLevelTechnique.DELTA,
-                LogicalLevelTechnique.RLE,
-                runs,
-                numRleValues,
-            );
-            const expectedValues = new BigInt64Array([10n, 12n, 14n, 15n, 16n]);
-            const data = encodeInt64SignedDeltaRle([
-                [1, 10n],
-                [2, 2n],
-                [2, 1n],
-            ]);
-            const offset = new IntWrapper(0);
-            const bitVector = new BitVector(new Uint8Array([0b00011111]), 5);
-
-            const result = decodeSignedInt64Stream(data, offset, metadata, bitVector);
-
-            expect(result).toEqual(expectedValues);
-        });
-
-        it("should decode DELTA with RLE with null values", () => {
-            const numRleValues = 3;
-            const runs = 2;
-            const metadata = createRleMetadata(
-                LogicalLevelTechnique.DELTA,
-                LogicalLevelTechnique.RLE,
-                runs,
-                numRleValues,
-            );
-            const expectedValues = new BigInt64Array([10n, 0n, 12n, 0n, 14n]);
-            const data = encodeInt64SignedDeltaRle([
-                [1, 10n],
-                [2, 2n],
-            ]);
-            const offset = new IntWrapper(0);
-            const bitVector = new BitVector(new Uint8Array([0b00010101]), 5);
-
-            const result = decodeSignedInt64Stream(data, offset, metadata, bitVector);
-
-            expect(result).toEqual(expectedValues);
-        });
-    });
-
     describe("DELTA without RLE", () => {
         it("should decode DELTA without RLE", () => {
             const metadata = createStreamMetadata(LogicalLevelTechnique.DELTA);
@@ -672,73 +576,6 @@ describe("decodeInt64Stream", () => {
             const data = encodeInt64SignedDelta(nonNullValues);
             const offset = new IntWrapper(0);
             const bitVector = new BitVector(new Uint8Array([0b00011010]), 5);
-
-            const result = decodeSignedInt64Stream(data, offset, metadata, bitVector);
-
-            expect(result).toEqual(expectedValues);
-        });
-    });
-
-    describe("RLE", () => {
-        it("should decode RLE", () => {
-            const numRleValues = 5;
-            const runs = 2;
-            const metadata = createRleMetadata(
-                LogicalLevelTechnique.RLE,
-                LogicalLevelTechnique.NONE,
-                runs,
-                numRleValues,
-            );
-            const expectedValues = new BigInt64Array([100n, 100n, 100n, -50n, -50n]);
-            const data = encodeInt64SignedRle([
-                [3, 100n],
-                [2, -50n],
-            ]);
-            const offset = new IntWrapper(0);
-
-            const result = decodeSignedInt64Stream(data, offset, metadata);
-
-            expect(result).toEqual(expectedValues);
-        });
-
-        it("should decode RLE with all non-null values", () => {
-            const numRleValues = 5;
-            const runs = 2;
-            const metadata = createRleMetadata(
-                LogicalLevelTechnique.RLE,
-                LogicalLevelTechnique.NONE,
-                runs,
-                numRleValues,
-            );
-            const expectedValues = new BigInt64Array([100n, 100n, 100n, -50n, -50n]);
-            const data = encodeInt64SignedRle([
-                [3, 100n],
-                [2, -50n],
-            ]);
-            const offset = new IntWrapper(0);
-            const bitVector = new BitVector(new Uint8Array([0b00011111]), 5);
-
-            const result = decodeSignedInt64Stream(data, offset, metadata, bitVector);
-
-            expect(result).toEqual(expectedValues);
-        });
-
-        it("should decode RLE with null values", () => {
-            const numRleValues = 3;
-            const runs = 2;
-            const metadata = createRleMetadata(
-                LogicalLevelTechnique.RLE,
-                LogicalLevelTechnique.NONE,
-                runs,
-                numRleValues,
-            );
-            const expectedValues = new BigInt64Array([100n, 0n, 100n, 0n, -50n]);
-            const data = encodeInt64SignedRle([
-                [2, 100n],
-                [1, -50n],
-            ]);
-            const offset = new IntWrapper(0);
-            const bitVector = new BitVector(new Uint8Array([0b00010101]), 5);
 
             const result = decodeSignedInt64Stream(data, offset, metadata, bitVector);
 

@@ -125,9 +125,9 @@ pub fn cases() -> Vec<Case> {
         Case::new(
             "0x02/feature_count_overflow",
             "0x02/point",
-            "A `Points` layer of 60,000,000 features and 1 vertex",
+            "A `Points` layer of 2,000,000,000 features and 1 vertex",
         )
-        .set_varint("layer[0]/feature_count", 60_000_000),
+        .set_varint("layer[0]/feature_count", 2_000_000_000),
         Case::new(
             "0x02/geometry_layout_unassigned",
             "0x02/point",

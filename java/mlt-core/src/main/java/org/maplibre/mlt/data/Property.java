@@ -24,12 +24,11 @@ public class Property {
     this.name = name;
     this.value = value;
 
-    if (!isNested(type) && value != null) {
+    if (value != null) {
       if (type.scalarType() == null
           || type.scalarType().physicalType() == null
           || type.scalarType().physicalType().ordinal() > MltMetadata.ScalarType.STRING.ordinal()) {
-        throw new IllegalArgumentException(
-            "FieldType must have either a valid scalarType or a complexType of MAP");
+        throw new IllegalArgumentException("FieldType must have a valid scalarType");
       }
     }
   }
@@ -40,17 +39,5 @@ public class Property {
    */
   public Object getValue(int featureIndex) {
     return value;
-  }
-
-  private static boolean isNested(MltMetadata.FieldType type) {
-    return (type.complexType() != null
-        && type.complexType().physicalType() == MltMetadata.ComplexType.MAP);
-  }
-
-  /**
-   * @return True if the property is nested
-   */
-  public boolean isNested() {
-    return isNested(type);
   }
 }

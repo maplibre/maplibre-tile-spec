@@ -1,6 +1,18 @@
 import { describe, it, expect } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { VectorTile } from "@mapbox/vector-tile";
+import { PbfReader } from "pbf";
 import decodeTile from "../mltDecoder.ts";
-import { encodeTile, type EncodeOptions, type Feature, type FeatureGeometry } from "./mltEncoder.ts";
+import { getGeometry } from "../vector/featureTablesToGeoJson.ts";
+import {
+    encodeTile,
+    encodeVectorTile,
+    type EncodeOptions,
+    type Feature,
+    type FeatureGeometry,
+    type VectorTileLike,
+} from "./mltEncoder.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.ts";
 import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
@@ -48,6 +60,23 @@ describe("encodeTile - geometry", () => {
         const [decoded] = roundTrip([{ geometry }]);
         expect(decoded.type).toBe(GEOMETRY_TYPE.MULTIPOINT);
         expect(decoded.coordinates).toEqual([[[1, 2]], [[3, 4]]]);
+    });
+
+    it("rounds fractional coordinates to the nearest whole unit", () => {
+        const geometry: FeatureGeometry = {
+            type: "LineString",
+            coordinates: [
+                [0.6, -0.7],
+                [2.4, 3.5],
+            ],
+        };
+        const [decoded] = roundTrip([{ geometry }]);
+        expect(decoded.coordinates).toEqual([
+            [
+                [1, -1],
+                [2, 4],
+            ],
+        ]);
     });
 
     it("round-trips a line string", () => {
@@ -309,18 +338,13 @@ describe("encodeTile - ids and properties", () => {
         expect(decoded.every((feature) => feature.properties.note === undefined)).toBe(true);
     });
 
-    it("rejects a property column that mixes value types", () => {
-        expect(() =>
-            encodeTile([
-                {
-                    name: "layer",
-                    features: [
-                        { geometry: point, properties: { mixed: "a" } },
-                        { geometry: point, properties: { mixed: 1 } },
-                    ],
-                },
-            ]),
-        ).toThrow(/mixes value types/);
+    it("keeps every value of a property column that mixes value types", () => {
+        const decoded = roundTrip([
+            { geometry: point, properties: { mixed: "a" } },
+            { geometry: point, properties: { mixed: 1 } },
+            { geometry: point, properties: { mixed: true } },
+        ]);
+        expect(decoded.map((feature) => feature.properties.mixed)).toEqual(["a", 1, true]);
     });
 });
 
@@ -410,5 +434,82 @@ describe("encodeTile - tiles and layers", () => {
     it("uses the default extent when none is given", () => {
         const tile = encodeTile([{ name: "layer", features: [{ geometry: { type: "Point", coordinates: [0, 0] } }] }]);
         expect(decodeTile(tile, undefined, false)[0].extent).toBe(4096);
+    });
+});
+
+describe("encodeVectorTile", () => {
+    it("keeps the id, geometry and properties of every feature of a decoded MVT tile", () => {
+        const fixtures = "../test/fixtures/simple";
+        for (const file of readdirSync(fixtures).filter((name) => name.endsWith(".mvt"))) {
+            const mvt = new VectorTile(new PbfReader(readFileSync(join(fixtures, file))));
+
+            const tables = decodeTile(encodeVectorTile(mvt), undefined, true, true);
+
+            for (const table of tables) {
+                const layer = mvt.layers[table.name];
+                expect(table.numFeatures, file).toBe(layer.length);
+                for (let index = 0; index < layer.length; index++) {
+                    const mvtFeature = layer.feature(index);
+                    const feature = table.getFeature(index);
+                    expect(feature.id, file).toBe(mvtFeature.id);
+                    expect(feature.geometry.coordinates, file).toEqual(mvtFeature.loadGeometry());
+                    expect(feature.properties, file).toEqual({ ...mvtFeature.properties });
+                }
+            }
+        }
+    });
+
+    it("splits the rings of a polygon feature into polygons by winding", () => {
+        const square = (x: number, y: number, size: number) => [
+            { x, y },
+            { x: x + size, y },
+            { x: x + size, y: y + size },
+            { x, y: y + size },
+            { x, y },
+        ];
+        const features = [
+            { type: 3, id: 1, properties: {}, loadGeometry: () => [square(0, 0, 100), square(20, 20, 10).reverse()] },
+            { type: 3, id: 2, properties: {}, loadGeometry: () => [square(0, 0, 100), square(200, 200, 100)] },
+        ];
+        const tile: VectorTileLike = {
+            layers: {
+                shapes: { name: "shapes", extent: 4096, length: features.length, feature: (index) => features[index] },
+            },
+        };
+
+        const [table] = decodeTile(encodeVectorTile(tile));
+
+        const withHole = getGeometry(table.getFeature(0).geometry);
+        const separate = getGeometry(table.getFeature(1).geometry);
+        expect(withHole.type).toBe("Polygon");
+        expect((withHole as GeoJSON.Polygon).coordinates).toHaveLength(2);
+        expect(separate.type).toBe("MultiPolygon");
+        expect((separate as GeoJSON.MultiPolygon).coordinates).toHaveLength(2);
+    });
+
+    it("keeps the index of a feature with no positions or of unknown type", () => {
+        const features = [
+            { type: 1, id: 1, properties: {}, loadGeometry: () => [[{ x: 1, y: 2 }]] },
+            { type: 2, id: 2, properties: {}, loadGeometry: () => [] },
+            { type: 3, id: 3, properties: {}, loadGeometry: () => [[]] },
+            { type: 0, id: 4, properties: {}, loadGeometry: () => [] },
+            { type: 1, id: 5, properties: {}, loadGeometry: () => [[{ x: 3.6, y: -0.6 }]] },
+        ];
+        const tile: VectorTileLike = {
+            layers: {
+                shapes: { name: "shapes", extent: 4096, length: features.length, feature: (index) => features[index] },
+            },
+        };
+
+        const [table] = decodeTile(encodeVectorTile(tile));
+
+        expect(table.getFeatures().map((feature) => [feature.id, feature.geometry.coordinates.flat().length])).toEqual([
+            [1, 1],
+            [2, 0],
+            [3, 0],
+            [4, 0],
+            [5, 1],
+        ]);
+        expect(table.getFeature(4).geometry.coordinates[0][0]).toMatchObject({ x: 4, y: -1 });
     });
 });

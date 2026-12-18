@@ -4,9 +4,10 @@ import { PhysicalStreamType } from "../metadata/tile/physicalStreamType.ts";
 import { LengthType } from "../metadata/tile/lengthType.ts";
 import { DictionaryType } from "../metadata/tile/dictionaryType.ts";
 import { PhysicalLevelTechnique } from "../metadata/tile/physicalLevelTechnique.ts";
-import { createStream } from "../decoding/decodingTestUtils.ts";
+import { createStream } from "./streamEncoder.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "./encodingUtils.ts";
+import { classifyRings } from "../vector/geometry/classifyRings.ts";
 import { encodeChildCount, encodeFieldName, encodeTypeCode, scalarTypeCode } from "./embeddedTilesetMetadataEncoder.ts";
 import { ColumnTypeCode } from "../metadata/tileset/typeMap.ts";
 import { encodeDictionaryStrings, encodePlainStrings } from "./stringEncoder.ts";
@@ -28,7 +29,7 @@ import {
 } from "./propertyEncoder.ts";
 import { encodeVarintInt32, encodeVarintInt32Value, encodeZigZagVarintInt32 } from "../codecs/varint.ts";
 
-/** A coordinate pair in tile-local units. */
+/** A coordinate pair in tile-local units. A fractional coordinate is rounded to the nearest whole unit. */
 export type Position = [number, number];
 
 /**
@@ -63,13 +64,69 @@ export interface Layer {
     extent?: number;
 }
 
+/** A position of a vector tile geometry, as `@mapbox/vector-tile` gives one. */
+export interface VectorTilePoint {
+    x: number;
+    y: number;
+}
+
+/** A feature the way `@mapbox/vector-tile` reads one, which is the shape {@link encodeVectorTile} takes. */
+export interface VectorTileFeatureLike {
+    /** 1 for points, 2 for line strings, 3 for polygons; any other value for a geometry of unknown type. */
+    type: number;
+    id?: number;
+    properties: Record<string, PropertyValue>;
+    /**
+     * The rings of the geometry: one per point of a point feature, one per line string, and the rings of every polygon
+     * in order, each closed by repeating its first position.
+     */
+    loadGeometry(): VectorTilePoint[][];
+}
+
+/** A layer the way `@mapbox/vector-tile` reads one. */
+export interface VectorTileLayerLike {
+    name: string;
+    extent: number;
+    length: number;
+    feature(index: number): VectorTileFeatureLike;
+}
+
+/** A tile the way `@mapbox/vector-tile` reads one. */
+export interface VectorTileLike {
+    layers: Record<string, VectorTileLayerLike>;
+}
+
+/** A position as a coordinate pair, or as a point with `x` and `y` the way a vector tile reader gives one. */
+type Vertex = Position | VectorTilePoint;
+
+/**
+ * A geometry the way the geometry column walks it: its type, and its positions grouped polygon -> ring -> position, so
+ * one walk covers every type. A single point keeps its position in `point` instead, which spares it the lists around
+ * it.
+ */
+interface ColumnGeometry {
+    type: number;
+    point?: Vertex;
+    polygons: Vertex[][][];
+}
+
+/** A layer reduced to the values its columns are written from, one entry per feature in each list. */
+interface ColumnLayer {
+    name: string;
+    extent: number;
+    ids: (number | bigint | undefined)[];
+    geometries: ColumnGeometry[];
+    properties: (Record<string, PropertyValue> | undefined)[];
+}
+
 /**
  * The physical type a property column is written as. Inferred per column when not given, which is
  * all the synthetic cases need; pass it explicitly to pin a width the values alone do not imply.
  *
  * `map` is the nested column, which holds maps, lists and scalars of any shape. It is inferred for
  * any column holding a map or a list, and can be pinned to keep a column nested even when the
- * values it happens to hold are all scalars.
+ * values it happens to hold are all scalars. It is also inferred for a column whose scalars are of more than one
+ * type, such as strings in some features and numbers in others.
  */
 export type PropertyType = "boolean" | "int32" | "int64" | "uint64" | "float" | "double" | "string" | "map";
 
@@ -111,31 +168,73 @@ const TAG = 1;
  * the format has no plainer form to write them in.
  */
 export function encodeTile(layers: Layer[], options: EncodeOptions = {}): Uint8Array {
-    return concatenateBuffers(...layers.map((layer) => encodeLayer(layer, options)));
+    return concatenateBuffers(...layers.map((layer) => encodeLayer(toColumnLayer(layer), options)));
+}
+
+/**
+ * Encodes a tile read the way `@mapbox/vector-tile` reads one, such as a decoded MVT tile, into an MLT tile, written as
+ * {@link encodeTile} writes one.
+ *
+ * Every feature is kept, in order, so a feature has the same index in the MLT layer as in the tile it came from. A
+ * feature with no positions goes out as an empty multi-geometry of its type, and one of unknown type as an empty
+ * multi-point. A polygon feature goes out as one polygon holding all its rings, which a reader splits by winding as
+ * it does those of a vector tile.
+ */
+export function encodeVectorTile(tile: VectorTileLike, options: EncodeOptions = {}): Uint8Array {
+    return concatenateBuffers(
+        ...Object.values(tile.layers).map((layer) => encodeLayer(vectorTileToColumnLayer(layer), options)),
+    );
+}
+
+function toColumnLayer(layer: Layer): ColumnLayer {
+    return {
+        name: layer.name,
+        extent: layer.extent ?? DEFAULT_EXTENT,
+        ids: layer.features.map((feature) => feature.id),
+        geometries: layer.features.map((feature) => toColumnGeometry(feature.geometry)),
+        properties: layer.features.map((feature) => feature.properties),
+    };
+}
+
+function vectorTileToColumnLayer(layer: VectorTileLayerLike): ColumnLayer {
+    const columnLayer: ColumnLayer = {
+        name: layer.name,
+        extent: layer.extent,
+        ids: [],
+        geometries: [],
+        properties: [],
+    };
+    for (let index = 0; index < layer.length; index++) {
+        const feature = layer.feature(index);
+        columnLayer.ids.push(feature.id);
+        columnLayer.geometries.push(vectorTileToColumnGeometry(feature.type, feature.loadGeometry()));
+        columnLayer.properties.push(feature.properties);
+    }
+    return columnLayer;
 }
 
 /** Each layer is a self-contained, length-prefixed block, so tiles are concatenations of layers. */
-function encodeLayer(layer: Layer, options: EncodeOptions): Uint8Array {
-    const extent = layer.extent ?? DEFAULT_EXTENT;
-    const propertyNames = collectPropertyNames(layer.features);
-    const hasIds = layer.features.some((feature) => feature.id !== undefined);
+function encodeLayer(layer: ColumnLayer, options: EncodeOptions): Uint8Array {
+    const { extent } = layer;
+    const propertyNames = collectPropertyNames(layer.properties);
+    const hasIds = layer.ids.some((id) => id !== undefined);
 
     const columns: Uint8Array[] = [];
     const metadata: Uint8Array[] = [];
 
     if (hasIds) {
-        const ids = encodeIdColumn(layer.features);
+        const ids = encodeIdColumn(layer.ids);
         metadata.push(encodeTypeCode(ids.typeCode));
         columns.push(ids.data);
     }
 
     metadata.push(encodeTypeCode(ColumnTypeCode.GEOMETRY));
-    columns.push(encodeGeometryColumn(layer.features));
+    columns.push(encodeGeometryColumn(layer.geometries));
 
     const { stringEncodings } = options;
     for (const name of propertyNames) {
-        const values = layer.features.map((feature) => feature.properties?.[name] ?? null);
-        const type = options.propertyTypes?.[name] ?? inferPropertyType(name, values);
+        const values = layer.properties.map((properties) => properties?.[name] ?? null);
+        const type = options.propertyTypes?.[name] ?? inferPropertyType(values);
 
         if (type === "map") {
             const { data, numStreams } = encodeMapPropertyColumn([values], options.mapOptions);
@@ -163,39 +262,38 @@ function encodeLayer(layer: Layer, options: EncodeOptions): Uint8Array {
 }
 
 /** Property columns appear in every feature's order of first appearance, so the layout is stable. */
-function collectPropertyNames(features: Feature[]): string[] {
+function collectPropertyNames(featureProperties: (Record<string, PropertyValue> | undefined)[]): string[] {
     const names = new Set<string>();
-    for (const feature of features) {
-        for (const name of Object.keys(feature.properties ?? {})) names.add(name);
+    for (const properties of featureProperties) {
+        for (const name of Object.keys(properties ?? {})) names.add(name);
     }
     return [...names];
 }
 
-function inferPropertyType(name: string, values: PropertyValue[]): PropertyType {
-    const kinds = new Set<string>();
+function inferPropertyType(values: PropertyValue[]): PropertyType {
+    let kind: string | undefined;
     let aboveInt64 = false;
     let allSafeIntegers = true;
     let allInt32 = true;
     for (const value of values) {
         if (value === null) continue;
-        // One map or list anywhere in the column makes the whole column nested. The nested encoding also
-        // takes plain scalars, so the features whose value is a scalar still fit.
-        if (typeof value === "object") return "map";
-        kinds.add(typeof value);
-        if (typeof value === "bigint" && value > INT64_MAX) aboveInt64 = true;
-        if (typeof value !== "number") continue;
+        const valueKind = typeof value;
+        // One map or list anywhere in the column makes the whole column nested, and so do scalars of more than one
+        // type. The nested encoding also takes plain scalars, so every feature's value still fits.
+        if (valueKind === "object") return "map";
+        kind ??= valueKind;
+        if (valueKind !== kind) return "map";
+        if (valueKind === "bigint" && (value as bigint) > INT64_MAX) aboveInt64 = true;
+        if (valueKind !== "number") continue;
         if (!Number.isSafeInteger(value)) allSafeIntegers = false;
-        else if (value < INT32_MIN || value > INT32_MAX) allInt32 = false;
+        else if ((value as number) < INT32_MIN || (value as number) > INT32_MAX) allInt32 = false;
     }
-    if (kinds.size === 0) return "string";
-    const kind = kinds.size === 1 ? [...kinds][0] : undefined;
+    if (kind === undefined || kind === "string") return "string";
     if (kind === "boolean") return "boolean";
-    if (kind === "string") return "string";
     // Values past the signed maximum only fit in the unsigned column.
     if (kind === "bigint") return aboveInt64 ? "uint64" : "int64";
-    if (kind === "number" && !allSafeIntegers) return "double";
-    if (kind === "number") return allInt32 ? "int32" : "int64";
-    throw new Error(`Property "${name}" mixes value types, so no single column type fits it`);
+    if (!allSafeIntegers) return "double";
+    return allInt32 ? "int32" : "int64";
 }
 
 function scalarTypeOf(type: Exclude<PropertyType, "map">): number {
@@ -221,9 +319,13 @@ function scalarTypeOf(type: Exclude<PropertyType, "map">): number {
  * Writes the id column and the type code describing it. Nullable ids always go out as 64-bit,
  * because only the 64-bit encoder has a nullable form.
  */
-function encodeIdColumn(features: Feature[]): { typeCode: number; data: Uint8Array } {
-    const ids = features.map((feature) => feature.id);
-    const nullable = ids.some((id) => id === undefined);
+function encodeIdColumn(ids: (number | bigint | undefined)[]): { typeCode: number; data: Uint8Array } {
+    let nullable = false;
+    let wide = false;
+    for (const id of ids) {
+        if (id === undefined) nullable = true;
+        else if (id > UINT32_MAX) wide = true;
+    }
 
     if (nullable) {
         return {
@@ -231,14 +333,15 @@ function encodeIdColumn(features: Feature[]): { typeCode: number; data: Uint8Arr
             data: encodeUint64NullableColumn(ids.map((id) => (id === undefined ? null : BigInt(id)))),
         };
     }
-    const wide = ids.some((id) => id !== undefined && id > UINT32_MAX);
     if (wide) {
         return {
             typeCode: ColumnTypeCode.ID | ColumnTypeCode.ID_LONG,
             data: encodeUint64Column(BigUint64Array.from(ids, (id) => BigInt(id ?? 0))),
         };
     }
-    return { typeCode: ColumnTypeCode.ID, data: encodeUint32Column(Uint32Array.from(ids, (id) => Number(id ?? 0))) };
+    const narrowIds = new Uint32Array(ids.length);
+    for (let i = 0; i < ids.length; i++) narrowIds[i] = Number(ids[i]);
+    return { typeCode: ColumnTypeCode.ID, data: encodeUint32Column(narrowIds) };
 }
 
 /** Writes one non-nested column. Nested columns go through {@link encodeMapPropertyColumn}. */
@@ -296,8 +399,8 @@ function encodePropertyColumn(
  * - line strings only: PARTS (vertices per line string)
  * - points only: no length streams at all
  */
-function encodeGeometryColumn(features: Feature[]): Uint8Array {
-    const types = features.map((feature) => geometryTypeOf(feature.geometry));
+function encodeGeometryColumn(geometries: ColumnGeometry[]): Uint8Array {
+    const types = geometries.map((geometry) => geometry.type);
     const hasMulti = types.some((type) => type > GEOMETRY_TYPE.POLYGON);
     const hasPolygon = types.some((type) => type === GEOMETRY_TYPE.POLYGON || type === GEOMETRY_TYPE.MULTIPOLYGON);
     const hasLine = types.some((type) => type === GEOMETRY_TYPE.LINESTRING || type === GEOMETRY_TYPE.MULTILINESTRING);
@@ -307,11 +410,12 @@ function encodeGeometryColumn(features: Feature[]): Uint8Array {
     const ringLengths: number[] = [];
     const vertices: number[] = [];
 
-    for (let index = 0; index < features.length; index++) {
-        const feature = features[index];
-        const type = types[index];
-        // Every geometry is normalised to polygon -> ring -> position, so one walk covers them all.
-        const polygons = toPolygons(feature.geometry);
+    for (const { type, point, polygons } of geometries) {
+        // A point writes its position and nothing else, whichever length streams the column holds.
+        if (point) {
+            vertices.push(Math.round(vertexX(point)), Math.round(vertexY(point)));
+            continue;
+        }
         const polygonal = type === GEOMETRY_TYPE.POLYGON || type === GEOMETRY_TYPE.MULTIPOLYGON;
         const linear = type === GEOMETRY_TYPE.LINESTRING || type === GEOMETRY_TYPE.MULTILINESTRING;
 
@@ -335,7 +439,7 @@ function encodeGeometryColumn(features: Feature[]): Uint8Array {
             }
 
             for (const ring of rings) {
-                for (let i = 0; i < ring.length; i++) vertices.push(ring[i][0], ring[i][1]);
+                for (const vertex of ring) vertices.push(Math.round(vertexX(vertex)), Math.round(vertexY(vertex)));
             }
         }
     }
@@ -387,11 +491,59 @@ function geometryTypeOf(geometry: FeatureGeometry): number {
     }
 }
 
-/** Normalises any geometry to polygon -> ring -> position, so one walk covers every type. */
-function toPolygons(geometry: FeatureGeometry): Position[][][] {
+function toColumnGeometry(geometry: FeatureGeometry): ColumnGeometry {
+    if (geometry.type === "Point") return { type: GEOMETRY_TYPE.POINT, point: geometry.coordinates, polygons: [] };
+    return { type: geometryTypeOf(geometry), polygons: toPolygons(geometry) };
+}
+
+/**
+ * Returns the geometry of a vector tile feature as the geometry column walks it. A vector tile stores the parts of a
+ * multi-geometry as consecutive rings and gives the points of a point feature one ring each. The rings of a polygon
+ * feature are split into polygons by winding, as {@link classifyRings} does, and more than one makes a multi-polygon.
+ */
+function vectorTileToColumnGeometry(type: number, rings: VectorTilePoint[][]): ColumnGeometry {
+    switch (type) {
+        case 1: {
+            const points = rings.length === 1 ? rings[0] : rings.flat();
+            if (points.length === 1) return { type: GEOMETRY_TYPE.POINT, point: points[0], polygons: [] };
+            return { type: GEOMETRY_TYPE.MULTIPOINT, polygons: points.map((point) => [[point]]) };
+        }
+        case 2: {
+            const lines = rings.filter((ring) => ring.length > 0);
+            if (lines.length === 1) return { type: GEOMETRY_TYPE.LINESTRING, polygons: [lines] };
+            return { type: GEOMETRY_TYPE.MULTILINESTRING, polygons: lines.map((line) => [line]) };
+        }
+        case 3: {
+            const polygonRings = rings.filter((ring) => ring.length > 0);
+            const polygons = classifyRings(polygonRings, vertexRingArea).map((polygon) => polygon.map(openRing));
+            if (polygons.length === 1) return { type: GEOMETRY_TYPE.POLYGON, polygons };
+            return { type: GEOMETRY_TYPE.MULTIPOLYGON, polygons };
+        }
+        default:
+            return { type: GEOMETRY_TYPE.MULTIPOINT, polygons: [] };
+    }
+}
+
+/** Returns twice the signed area of a ring of points, whose sign gives its winding. */
+function vertexRingArea(ring: VectorTilePoint[]): number {
+    let sum = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        sum += (ring[j].x - ring[i].x) * (ring[i].y + ring[j].y);
+    }
+    return sum;
+}
+
+function vertexX(vertex: Vertex): number {
+    return Array.isArray(vertex) ? vertex[0] : vertex.x;
+}
+
+function vertexY(vertex: Vertex): number {
+    return Array.isArray(vertex) ? vertex[1] : vertex.y;
+}
+
+/** Normalises any geometry but a single point to polygon -> ring -> position, so one walk covers every type. */
+function toPolygons(geometry: Exclude<FeatureGeometry, { type: "Point" }>): Position[][][] {
     switch (geometry.type) {
-        case "Point":
-            return [[[geometry.coordinates]]];
         case "MultiPoint":
             return geometry.coordinates.map((position) => [[position]]);
         case "LineString":
@@ -406,11 +558,11 @@ function toPolygons(geometry: FeatureGeometry): Position[][][] {
 }
 
 /** Rings are stored without the repeated closing position; the decoder puts it back. */
-function openRing(ring: Position[]): Position[] {
+function openRing<T extends Vertex>(ring: T[]): T[] {
     if (ring.length < 2) return ring;
-    const [firstX, firstY] = ring[0];
-    const [lastX, lastY] = ring[ring.length - 1];
-    return firstX === lastX && firstY === lastY ? ring.slice(0, -1) : ring;
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    return vertexX(first) === vertexX(last) && vertexY(first) === vertexY(last) ? ring.slice(0, -1) : ring;
 }
 
 function encodeVarints(values: number[] | Uint32Array): Uint8Array {

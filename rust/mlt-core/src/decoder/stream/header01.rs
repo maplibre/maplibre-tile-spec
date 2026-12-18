@@ -214,16 +214,15 @@ fn kind_of(stream_type: StreamType, hint: ValueKind) -> ValueKind {
 /// If `is_bool` is true, compute RLE parameters for boolean streams automatically
 /// instead of reading them from the input.
 ///
-/// Returns the stream metadata and the size of the payload in bytes. Reserves an
-/// upper-bound estimate of decoded bytes (`num_values * 8`) on the parser for all
-/// stream types. RLE uses `num_rle_values * 8` since that is the actual expanded count.
+/// Returns the stream metadata, the size of the payload in bytes, and an upper-bound
+/// estimate of decoded bytes (`num_values * 8`) for the caller to reserve once the payload is checked.
+/// RLE uses `num_rle_values * 8` since that is the actual expanded count.
 #[cfg(feature = "decoding")]
-pub(crate) fn parse_stream_meta<'a>(
-    input: &'a [u8],
+pub(crate) fn parse_stream_meta(
+    input: &[u8],
     hint: ValueKind,
     is_bool: bool,
-    parser: &mut Parser,
-) -> MltRefResult<'a, (StreamMeta, u32)> {
+) -> MltRefResult<'_, (StreamMeta, u32, u32)> {
     use LogicalCombination as LC;
 
     let (input, st_byte) = parse_u8(input)?;
@@ -242,12 +241,12 @@ pub(crate) fn parse_stream_meta<'a>(
     let (input, byte_length) = parse_varint::<u32>(input)?;
 
     let mut input = input;
+    let decoded_bytes;
     let not_in_kind = || MltError::LogicalEncodingNotInKind(logical, kind);
     let logical_encoding = match logical {
         LC::None | LC::Delta | LC::ComponentwiseDelta => {
-            // Reserve decoded memory upper bound: worst case u64 = 8 bytes per value
-            let decoded_bytes = num_values.saturating_mul(8);
-            parser.reserve(decoded_bytes)?;
+            // Decoded memory upper bound: worst case u64 = 8 bytes per value
+            decoded_bytes = num_values.saturating_mul(8);
             match (kind, logical) {
                 (ValueKind::Int, LC::None) => LogicalEncoding::Int(IntLogical::None),
                 (ValueKind::Int, LC::Delta) => LogicalEncoding::Int(IntLogical::Delta),
@@ -271,9 +270,8 @@ pub(crate) fn parse_stream_meta<'a>(
                 (input, runs) = parse_varint::<u32>(input)?;
                 (input, num_rle_values) = parse_varint::<u32>(input)?;
             }
-            // Reserve decoded memory (worst case: u64 = 8 bytes per value)
-            let decoded_bytes = num_rle_values.saturating_mul(8);
-            parser.reserve(decoded_bytes)?;
+            // Decoded memory (worst case: u64 = 8 bytes per value)
+            decoded_bytes = num_rle_values.saturating_mul(8);
             let rle = RleMeta::Split {
                 runs,
                 num_rle_values,
@@ -286,9 +284,8 @@ pub(crate) fn parse_stream_meta<'a>(
             }
         }
         LC::MortonDelta => {
-            // Reserve decoded memory upper bound: worst case u64 = 8 bytes per value
-            let decoded_bytes = num_values.saturating_mul(8);
-            parser.reserve(decoded_bytes)?;
+            // Decoded memory upper bound: worst case u64 = 8 bytes per value
+            decoded_bytes = num_values.saturating_mul(8);
             let bits;
             let shift;
             (input, bits) = parse_varint::<u32>(input)?;
@@ -322,7 +319,7 @@ pub(crate) fn parse_stream_meta<'a>(
         IntEncoding::new(logical_encoding, physical_encoding),
         num_values / per_value,
     );
-    Ok((input, (meta, byte_length)))
+    Ok((input, (meta, byte_length, decoded_bytes)))
 }
 
 /// Serialize a v1 stream header for `meta`.
@@ -485,12 +482,25 @@ fn parse_stream_internal<'a>(
     is_bool: bool,
     parser: &mut Parser,
 ) -> MltRefResult<'a, RawStream<'a>> {
+    let (input, (stream, decoded_bytes)) = parse_stream_unreserved(input, hint, is_bool)?;
+    parser.reserve(decoded_bytes)?;
+    Ok((input, stream))
+}
+
+/// Parse and check one v1 stream, handing back the decoded bytes it needs reserved.
+#[cfg(feature = "decoding")]
+fn parse_stream_unreserved(
+    input: &[u8],
+    hint: ValueKind,
+    is_bool: bool,
+) -> MltRefResult<'_, (RawStream<'_>, u32)> {
     use IntLogical as IL;
     use LogicalEncoding as LE;
     use PhysicalEncoding as PD;
 
-    let (input, (meta, byte_length)) = parse_stream_meta(input, hint, is_bool, parser)?;
+    let (input, (meta, byte_length, decoded_bytes)) = parse_stream_meta(input, hint, is_bool)?;
     let (input, data) = take(input, byte_length)?;
+    meta.encoding.check_count(meta.num_values, data)?;
 
     // For RLE with VarInt physical encoding, validate stream: run lengths must sum to num_rle_values.
     // v1 parsing only ever produces the Split layout.
@@ -510,7 +520,7 @@ fn parse_stream_internal<'a>(
         validate_rle_varint_stream(data, runs, num_rle_values)?;
     }
 
-    Ok((input, RawStream::new(meta, data)))
+    Ok((input, (RawStream::new(meta, data), decoded_bytes)))
 }
 
 /// Validate RLE stream data: first `runs` varints must sum to `num_rle_values`.
@@ -647,7 +657,7 @@ mod tests {
         5
     ))]
     fn header_roundtrip(#[case] meta: StreamMeta) {
-        let payload = [1_u8, 2, 3];
+        let payload = [1_u8; 16];
         let mut buf = Vec::new();
         let byte_length = u32::try_from(payload.len()).unwrap();
         write_stream_meta(&meta, &mut buf, false, byte_length).unwrap();

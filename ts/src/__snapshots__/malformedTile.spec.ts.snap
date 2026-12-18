@@ -1,5 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`malformed tiles > rejects column_type_31.mlt 1`] = `[Error: Unsupported field type code 48. Supported: 10-29(scalars), 30(STRUCT), 31(MAP)]`;
+
 exports[`malformed tiles > rejects column_type_int8.mlt 1`] = `[Error: The specified data type for the field is currently not supported: [object Object]]`;
 
 exports[`malformed tiles > rejects column_type_out_of_range.mlt 1`] = `[Error: Unsupported column type code 32. Supported: 0-3(ID), 4(GEOMETRY), 10-29(scalars), 30(STRUCT), 31(MAP)]`;
@@ -42,6 +44,8 @@ exports[`malformed tiles > rejects fastpfor_unused_packed_words.mlt 1`] = `[Erro
 
 exports[`malformed tiles > rejects fastpfor_value_count_mismatch.mlt 1`] = `[Error: FastPFOR VByte: the tail holds 0 values, expected 1 (vbyteStart=21, vbyteEnd=21)]`;
 
+exports[`malformed tiles > rejects fastpfor_value_count_overflow.mlt 1`] = `[Error: FastPFOR decode: 21 words cannot hold 4294967295 values (at most 1024 per word)]`;
+
 exports[`malformed tiles > rejects fastpfor_vbyte_unterminated.mlt 1`] = `[Error: FastPFOR VByte: unterminated value (expected MSB=1 terminator within 5 bytes; shift=35, partial=-1, decoded=0/1, inPos=2, inEnd=3)]`;
 
 exports[`malformed tiles > rejects fastpfor_zero_values_with_payload.mlt 1`] = `[Error: FastPFOR: expected no values, but encodedByteLength=4 at offset=71]`;
@@ -49,6 +53,12 @@ exports[`malformed tiles > rejects fastpfor_zero_values_with_payload.mlt 1`] = `
 exports[`malformed tiles > rejects frame_size_varint_truncated.mlt 1`] = `[Error: Block overruns tile: 29 > 25]`;
 
 exports[`malformed tiles > rejects geometries_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
+
+exports[`malformed tiles > rejects geometry_stream_data_none.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
+
+exports[`malformed tiles > rejects geometry_stream_string_offsets.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
+
+exports[`malformed tiles > rejects geometry_stream_varbinary_lengths.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
 
 exports[`malformed tiles > rejects geometry_type_unassigned.mlt 1`] = `[Error: The specified geometry type (9) is currently not supported.]`;
 
@@ -58,7 +68,7 @@ exports[`malformed tiles > rejects id_count_mismatch_features.mlt 1`] = `[Error:
 
 exports[`malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: Missing layer name]`;
 
-exports[`malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'numGeometries')]`;
+exports[`malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
 
 exports[`malformed tiles > rejects layer_size_past_tile_end.mlt 1`] = `[Error: Block overruns tile: 24 > 23]`;
 
@@ -68,6 +78,8 @@ exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[
 
 exports[`malformed tiles > rejects linestring_without_parts_stream.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
 
+exports[`malformed tiles > rejects long_id_count_overflow.mlt 1`] = `[Error: Unexpected end of buffer while decoding varints (expected 4294967295 values, buffer length 38)]`;
+
 exports[`malformed tiles > rejects long_id_varint_too_long.mlt 1`] = `[Error: Varint too long]`;
 
 exports[`malformed tiles > rejects long_id_varint_truncated.mlt 1`] = `[Error: FastPFOR decode: 0 words cannot hold 1 values (at most 1024 per word)]`;
@@ -76,13 +88,15 @@ exports[`malformed tiles > rejects morton_delta_on_plain_vertex_stream.mlt 1`] =
 
 exports[`malformed tiles > rejects morton_dictionary_without_offsets.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 16, but there are only 16]`;
 
+exports[`malformed tiles > rejects multiline_parts_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 3]`;
+
 exports[`malformed tiles > rejects multipoint_point_count_overflow.mlt 1`] = `[Error: Invalid geometry: 8589934590 vertex coordinates needed from index 0, but there are only 6]`;
 
 exports[`malformed tiles > rejects multipoint_without_geometries_stream.mlt 1`] = `[Error: Invalid geometry: the geometry offsets have no entry 1]`;
 
 exports[`malformed tiles > rejects multipolygon_without_rings_stream.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 1]`;
 
-exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'numGeometries')]`;
+exports[`malformed tiles > rejects no_geometry_column.mlt 1`] = `[TypeError: Cannot read properties of null (reading 'getGeometries')]`;
 
 exports[`malformed tiles > rejects parts_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the part offsets decrease at entry 2]`;
 
@@ -91,6 +105,8 @@ exports[`malformed tiles > rejects physical_code_11.mlt 1`] = `[Error: Specified
 exports[`malformed tiles > rejects point_feature_count_overflow.mlt 1`] = `[Error: Invalid geometry: 2 vertex coordinates needed from index 2, but there are only 2]`;
 
 exports[`malformed tiles > rejects polygon_ring_count_overflow.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 2]`;
+
+exports[`malformed tiles > rejects polygon_rings_stream_too_short.mlt 1`] = `[Error: Invalid geometry: the ring offsets have no entry 3]`;
 
 exports[`malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: Invalid geometry: a polygon has no rings]`;
 
@@ -127,6 +143,10 @@ exports[`malformed tiles > rejects string_dictionary_lengths_varbinary.mlt 1`] =
 exports[`malformed tiles > rejects string_dictionary_without_offsets.mlt 1`] = `[Error: Incomplete dictionary string column "val"]`;
 
 exports[`malformed tiles > rejects string_fsst_without_dictionary.mlt 1`] = `[Error: Incomplete FSST dictionary string column "val"]`;
+
+exports[`malformed tiles > rejects string_fsst_without_offsets.mlt 1`] = `[Error: Incomplete FSST dictionary string column "val"]`;
+
+exports[`malformed tiles > rejects tessellated_points_without_outlines.mlt 1`] = `[Error: Cannot convert GpuVector to coordinates without topology information]`;
 
 exports[`malformed tiles > rejects tessellated_polygon_without_outlines.mlt 1`] = `[Error: Cannot convert GpuVector to coordinates without topology information]`;
 
