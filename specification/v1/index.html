@@ -32,7 +32,7 @@
       
       
       <link rel="icon" href="https://maplibre.org/favicon.ico">
-      <meta name="generator" content="zensical-0.1.6">
+      <meta name="generator" content="zensical-0.1.7">
     
     
       
@@ -43,7 +43,7 @@
       
         
       
-      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.66234c7e.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
       
         
           
@@ -1181,6 +1181,29 @@ A stream is a sequence of values of a known length, all of the same type, stored
 </svg></p>
 <p><code>num_values</code> is the number of values the stream holds after decoding.
 <code>byte_length</code> is the payload size and allows a decoder to skip the stream.</p>
+<p>A decoder MUST reject <code>num_values</code>, before it allocates anything for the values:</p>
+<table>
+<thead>
+<tr>
+<th>Encoding</th>
+<th>At most</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../encodings/#varint">VarInt</a></td>
+<td>1 value per byte</td>
+</tr>
+<tr>
+<td><a href="../../encodings/#fastpfor">FastPFOR</a></td>
+<td>1024 values per 32-bit word</td>
+</tr>
+<tr>
+<td><a href="../../encodings/#boolean-rle">Boolean RLE</a>, for a <code>Present</code> or boolean stream</td>
+<td>520 values per byte</td>
+</tr>
+</tbody>
+</table>
 <p>A <code>Present</code> stream is always boolean and derives its RLE parameters from <code>num_values</code>.</p>
 <h3 id="stream-types">Stream Types<a class="headerlink" href="#stream-types" title="Link to this section">&para;</a></h3>
 <p>The <code>stream_type</code> byte names the role the stream plays.
@@ -3691,7 +3714,7 @@ The annotations are generated from the tiles.</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","search.suggest","navigation.instant","navigation.instant.prefetch","navigation.instant.progress","navigation.path","navigation.tracking","navigation.sections","navigation.footer","navigation.top","content.action.edit","toc.follow","toc.integrate","header.autohide"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.6e080b7b.min.js"></script>
+      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
       
       
         <script src="../../assets/mathjax.js"></script>

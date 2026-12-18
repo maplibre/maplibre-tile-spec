@@ -123,6 +123,14 @@ The header of the vertex stream of `line`:
 
 `num_values` is the number of values the stream holds after decoding. `byte_length` is the payload size and allows a decoder to skip the stream.
 
+A decoder MUST reject `num_values`, before it allocates anything for the values:
+
+| Encoding | At most |
+| --- | --- |
+| [VarInt](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#varint>) | 1 value per byte |
+| [FastPFOR](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#fastpfor>) | 1024 values per 32-bit word |
+| [Boolean RLE](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#boolean-rle>), for a `Present` or boolean stream | 520 values per byte |
+
 A `Present` stream is always boolean and derives its RLE parameters from `num_values`.
 
 ### Stream Types

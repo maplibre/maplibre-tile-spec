@@ -880,6 +880,16 @@ A vertex stream counts vertices: one per `(x, y)` pair, [`(x, y, z)`](<#z-coordi
 
 For an RLE stream the value count is the decoded element count. The number of `(run, value)` pairs is not stored. A decoder reads pairs until `byte_length` is exhausted. The run lengths MUST sum to the value count, and a decoder MUST check that before it allocates the values.
 
+Inconsistent value count vs lenghts MUST be rejected before anything is allocated for the values:
+
+| Encoding | At most |
+| --- | --- |
+| [VarInt](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#varint>) | 1 value per byte |
+| [Bit packing](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#bit-packing>), [bitmap](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#bitmap>) | 8 values per byte |
+| [Predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>) without copies | 8 vertices per byte |
+| [FastPFOR](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#fastpfor>) | 1024 values per 32-bit word |
+| [Boolean RLE](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#boolean-rle>) | 520 values per byte |
+
 #### Byte Length
 
 `byte_length` is present unless the stream is a [`Bool` stream](<#bool-streams>) or logical `None` over [physical](<#physical-field>) `00`. A `Bool` stream's payload delimits itself, so it never writes one. On logical `None` the payload is the raw elements, so with that pattern the length follows from the value count and the element width fixed by the stream's type:
