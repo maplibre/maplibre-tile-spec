@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { encodeTile, type FeatureGeometry } from "../encoding/mltEncoder.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { getTestCases } from "../../../test/synthetic/synthetic-test-utils/index.ts";
+import { getTestCases } from "../../../test/synthetic/synthetic-test-utils";
 import { decodeTileColumns } from "./decodeTileColumns.ts";
 import type { MltColumnLayer } from "./columnTypes.ts";
 
@@ -117,6 +117,20 @@ describe("decodeTileColumns contract", () => {
         // Each polygon is a single triangle, so the line in between adds no triangles.
         expect(Array.from(geometry.triangleOffsets)).toEqual([0, 1, 1, 2]);
         expect(geometry.indexBuffer).toHaveLength(geometry.triangleOffsets.at(-1) * 3);
+        // The second polygon follows 6 vertices (the first polygon's 3 and the line's 3), so its indices shift by 6.
+        expect(Array.from(geometry.indexBuffer)).toEqual([1, 2, 0, 7, 8, 6]);
+    });
+
+    it("a multipolygon's triangle indices count from the layer's first vertex", () => {
+        const geometry = decodeTileColumns(readTile(SYNTHETIC_DIR, "0x01-rust/mix_2_poly_mpoly_tes.mlt").data)
+            .layers[0].geometry;
+        expect(geometry.layout).toBe("tessPolygonsWithOutlines");
+        expect(Array.from(geometry.types)).toEqual([GEOMETRY_TYPE.POLYGON, GEOMETRY_TYPE.MULTIPOLYGON]);
+        expect(Array.from(geometry.triangleOffsets)).toEqual([0, 1, 8]);
+        // The multipolygon starts at vertex 3, after the polygon, and its second polygon at vertex 9.
+        expect(Array.from(geometry.indexBuffer)).toEqual([
+            1, 2, 0, 3, 6, 7, 8, 6, 3, 8, 3, 4, 8, 4, 5, 5, 3, 7, 5, 7, 8, 10, 11, 9,
+        ]);
     });
 
     it("layers and properties restrict what is decoded", () => {
