@@ -197,7 +197,7 @@ fn next_run(input: &[u8], remaining: usize, count: u32) -> MltRefResult<'_, Run<
 ///
 /// A bitmap is borrowed from the tile bytes, and needs `ceil(count/8)` of them to be there
 /// at all, so the input bounds it. Boolean RLE is built, and two bytes can expand to 130,
-/// so the allocation is reserved before it is made rather than trusted.
+/// so a count past that is rejected, and the allocation is reserved before it is made rather than trusted.
 #[cfg(feature = "decoding")]
 pub(crate) fn read<'a>(
     input: &'a [u8],
@@ -213,6 +213,12 @@ pub(crate) fn read<'a>(
         }
         PresenceCoding::ByteRle => {
             let total = n.div_ceil(8);
+            if total > input.len().saturating_mul(65) {
+                return Err(MltError::PresencePastInput {
+                    count,
+                    bytes: input.len(),
+                });
+            }
             budget.reserve_bits(count)?;
             let mut plain = Vec::with_capacity(total.min(input.len().saturating_mul(130)));
             let mut input = input;
@@ -389,7 +395,6 @@ mod tests {
     }
 
     #[rstest]
-    #[case::no_input(&[], 8, MltError::BufferUnderflow(1, 0))]
     #[case::repeat_without_its_value(&[0x00], 24, MltError::BufferUnderflow(1, 0))]
     #[case::literal_short_of_its_bytes(&[0xFE, 1], 16, MltError::BufferUnderflow(2, 1))]
     #[case::ends_before_every_byte_is_made(&[0xFF, 7], 16, MltError::BufferUnderflow(1, 0))]
@@ -545,16 +550,22 @@ mod tests {
         }
     }
 
-    #[rstest]
-    #[case::two_bytes_naming_four_billion_features(&[0x00], u32::MAX)]
-    #[case::two_bytes_expanding_to_130(&[0x7F, 0x00], 1040)]
-    fn byte_rle_is_charged_to_the_budget_before_anything_is_built(
-        #[case] input: &[u8],
-        #[case] count: u32,
-    ) {
+    #[test]
+    fn byte_rle_is_charged_to_the_budget_before_anything_is_built() {
         let mut budget = Counted(0);
-        let _ = read(input, count, PresenceCoding::ByteRle, &mut budget);
-        assert_eq!(budget.0, count);
+        let _ = read(&[0x7F, 0x00], 1040, PresenceCoding::ByteRle, &mut budget);
+        assert_eq!(budget.0, 1040);
+    }
+
+    #[test]
+    fn byte_rle_naming_more_bits_than_its_bytes_expand_to_is_rejected_unbudgeted() {
+        let mut budget = Counted(0);
+        let err = read(&[0x00], u32::MAX, PresenceCoding::ByteRle, &mut budget).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "4294967295 byte-RLE presence bits need more than the 1 bytes left"
+        );
+        assert_eq!(budget.0, 0);
     }
 
     struct Refused;

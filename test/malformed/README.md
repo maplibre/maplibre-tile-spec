@@ -457,6 +457,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/shared_presence_flag_without_fields.mlt` | 19 | The shared presence flag with 0 shared fields |
 | `0x02/shared_presence_ref_past_count.mlt` | 38 | A column on shared presence field 1, with only field 0 in the layer |
 | `0x02/shared_presence_rle_cut_by_layer_end.mlt` | 15 | A shared Boolean RLE run cut by the layer end before its value byte |
+| `0x02/shared_presence_rle_feature_count_overflow.mlt` | 296 | A layer of 2,147,483,647 features with byte-RLE shared presence runs for 200 |
 | `0x02/shared_presence_rle_literal_cut_by_layer_end.mlt` | 18 | A shared Boolean RLE literal of 2 bytes cut by the layer end after 1 |
 | `0x02/shared_presence_rle_overrun.mlt` | 293 | A shared Boolean RLE run of 130 bytes in 25 presence bytes for 200 features |
 | `0x02/string_dict_code_past_end.mlt` | 84 | Dictionary code 3 into a dictionary of 3 entries |

@@ -529,6 +529,8 @@ pub enum MltError {
     PointVertexCount { features: usize, count: usize },
     #[error("a {bytes}-byte stream cannot hold {count} values")]
     CountPastPayload { count: u32, bytes: usize },
+    #[error("{count} byte-RLE presence bits need more than the {bytes} bytes left")]
+    PresencePastInput { count: u32, bytes: usize },
     #[error("a length stream holds {len} lengths, but the geometry reads {used} of them")]
     LengthsNotConsumed { used: usize, len: usize },
     #[error("{triangles} triangles need {} indices, but the index stream holds {indices}", u64::from(*.triangles) * 3)]

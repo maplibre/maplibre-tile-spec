@@ -88,6 +88,8 @@ exports[`v2 malformed tiles > rejects shared_presence_flag_without_fields.mlt 1`
 
 exports[`v2 malformed tiles > rejects shared_presence_rle_cut_by_layer_end.mlt 1`] = `[Error: Boolean RLE of 200 bits ends before the value of a repeated run]`;
 
+exports[`v2 malformed tiles > rejects shared_presence_rle_feature_count_overflow.mlt 1`] = `[Error: Boolean RLE of 2147483647 bits ends before all 268435456 bytes are produced]`;
+
 exports[`v2 malformed tiles > rejects shared_presence_rle_literal_cut_by_layer_end.mlt 1`] = `[Error: Boolean RLE of 200 bits ends inside a literal run of 2 bytes]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_rle_overrun.mlt 1`] = `[Error: Boolean RLE has a run past the 25 bytes of its 200 bits]`;
