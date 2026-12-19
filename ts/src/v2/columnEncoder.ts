@@ -1,8 +1,16 @@
+import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import { encodeZigZagInt32, encodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { type Column02, type ColumnEncoding02, DataType02, dataStreamFamily02 } from "./columns.ts";
+import { PRESENCE_ALL, PRESENCE_BITMAP, PRESENCE_BOOLEAN_RLE } from "./columnDecoder.ts";
+import {
+    type Column02,
+    type ColumnEncoding02,
+    type ColumnPresence02,
+    DataType02,
+    dataStreamFamily02,
+} from "./columns.ts";
 import { Physical02, type Stream02 } from "./streamDecoder.ts";
 import { encodeStream02, encodeU32Stream02, encodeU8Stream02 } from "./streamEncoder.ts";
 
@@ -16,7 +24,8 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
  * Writes the column section of a v2 layer body without m-values.
  * `encodings[i]` is the physical encoding of column `i`'s data stream, `VarInt` if missing.
  * An 8-bit column ignores its encoding and writes one raw byte per value.
- * Value counts are always left implied.
+ * Value counts are always left implied, and inline presence fields use the smaller coding.
+ * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
  */
 export function encodeColumns02(
     columns: readonly Column02[],
@@ -46,20 +55,17 @@ export function encodeColumns02(
             names.add(column.name);
         }
 
-        if (column.presence.kind !== "all") {
-            throw new Error("v2 cannot encode a presence field yet, only columns whose every feature has a value");
-        }
-        // Every feature has a value: presence nibble 0, and no presence field.
-        if (column.values.length !== featureCount) {
+        const presence = encodeColumnPresence(column.presence, featureCount);
+        if (column.values.length !== presence.count) {
             throw new Error(
-                `A column holds one value per present feature, ${featureCount}, not ${column.values.length}`,
+                `A column holds one value per present feature, ${presence.count}, not ${column.values.length}`,
             );
         }
 
         const name = column.type === DataType02.Id ? null : textEncoder.encode(column.name);
         const head = new Uint8Array(1 + MAX_VARINT32_BYTES + (name?.length ?? 0));
         const offset = new IntWrapper(0);
-        head[offset.increment()] = column.type;
+        head[offset.increment()] = presence.presenceBits | column.type;
         if (name !== null) {
             encodeVarintInt32Value(name.length, head, offset);
             head.set(name, offset.get());
@@ -68,7 +74,8 @@ export function encodeColumns02(
         const physical = encodings[i]?.physical ?? Physical02.VarInt;
         parts.push(
             head.subarray(0, offset.get()),
-            encodeStream02(dataStreamOf(column, physical), dataStreamFamily02(column.type), featureCount),
+            presence.bytes,
+            encodeStream02(dataStreamOf(column, physical), dataStreamFamily02(column.type), presence.count),
         );
     }
 
@@ -91,4 +98,32 @@ function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
         case DataType02.Int8:
             return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
     }
+}
+
+/** The type byte's presence bits, the inline presence field (empty if none), and how many features have a value. */
+function encodeColumnPresence(
+    presence: ColumnPresence02,
+    featureCount: number,
+): { presenceBits: number; bytes: Uint8Array; count: number } {
+    if (presence.kind === "all") {
+        return { presenceBits: PRESENCE_ALL, bytes: new Uint8Array(), count: featureCount };
+    }
+    const { bits } = presence;
+    if (bits.size() !== featureCount) {
+        throw new Error(`An inline presence field holds one bit per feature, ${featureCount}, not ${bits.size()}`);
+    }
+    const field = Array.from({ length: featureCount }, (_, i) => bits.get(i));
+    const { coding, bytes } = encodeSmallestPresence(field);
+    const presenceBits = coding === PresenceCoding.Bitmap ? PRESENCE_BITMAP : PRESENCE_BOOLEAN_RLE;
+    return { presenceBits, bytes, count: countPresent(field) };
+}
+
+function countPresent(field: readonly boolean[]): number {
+    let count = 0;
+    for (const present of field) {
+        if (present) {
+            count++;
+        }
+    }
+    return count;
 }
