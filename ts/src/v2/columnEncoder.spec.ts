@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import BitVector from "../vector/flat/bitVector.ts";
 import { encodeColumns02 } from "./columnEncoder.ts";
 import { type Column02, DataType02 } from "./columns.ts";
 import { Physical02 } from "./streamDecoder.ts";
@@ -146,6 +147,18 @@ describe("encodeColumns02 refuses", () => {
         };
         expect(() => encodeColumns02([named], [], 1)).toThrow(
             'An id column has no name field, so its name must be empty, not "id"',
+        );
+    });
+
+    it("a presence field", () => {
+        const withPresence: Column02 = {
+            type: DataType02.UInt8,
+            name: "a",
+            presence: { kind: "inline", bits: new BitVector(Uint8Array.of(0b01), 2) },
+            values: Uint8Array.of(1),
+        };
+        expect(() => encodeColumns02([withPresence], [], 2)).toThrow(
+            "v2 cannot encode a presence field yet, only columns whose every feature has a value",
         );
     });
 

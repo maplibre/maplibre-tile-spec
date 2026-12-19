@@ -1,6 +1,8 @@
+import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt32, decodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
 import {
     type Column02,
     type ColumnEncoding02,
@@ -20,6 +22,10 @@ import {
 // The presence constants are the type byte's high nibble in place, as `typeByte & 0xf0` gives it.
 /** Every feature has a value. */
 export const PRESENCE_ALL = 0x00;
+/** An inline Bitmap. */
+export const PRESENCE_BITMAP = 0x10;
+/** An inline Boolean RLE. */
+export const PRESENCE_BOOLEAN_RLE = 0x20;
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -61,8 +67,8 @@ export function decodeColumns02(
             names.set(name, i);
         }
 
-        const presence = readPresence(presenceBits);
-        const count = featureCount;
+        const presence = readPresence(data, offset, presenceBits, featureCount);
+        const count = presentCount(presence, featureCount);
         const stream = decodeStream02(data, offset, dataStreamFamily02(type), count);
         if (stream.header.numValues !== count) {
             const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
@@ -137,11 +143,41 @@ export function decodeName02(bytes: Uint8Array, what: string): string {
     }
 }
 
-function readPresence(presenceBits: number): ColumnPresence02 {
-    if (presenceBits !== PRESENCE_ALL) {
-        throw new Error(`The v2 presence nibble ${presenceBits / 0x10} is not supported yet`);
+/** Reads the column's inline presence field, if it has one. */
+function readPresence(
+    data: Uint8Array,
+    offset: IntWrapper,
+    presenceBits: number,
+    featureCount: number,
+): ColumnPresence02 {
+    if (presenceBits === PRESENCE_ALL) {
+        return { kind: "all" };
     }
-    return { kind: "all" };
+    if (presenceBits === PRESENCE_BITMAP || presenceBits === PRESENCE_BOOLEAN_RLE) {
+        const coding = presenceBits === PRESENCE_BITMAP ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
+        return { kind: "inline", bits: decodePresence(data, offset, featureCount, coding) };
+    }
+    throw new Error(`The v2 presence nibble ${presenceBits / 0x10} is not supported yet`);
+}
+
+/** Counts the features with a value, ignoring padding bits past `featureCount`. */
+function presentCount(presence: ColumnPresence02, featureCount: number): number {
+    switch (presence.kind) {
+        case "all":
+            return featureCount;
+        case "inline":
+            return countPresent(presence.bits, featureCount);
+    }
+}
+
+function countPresent(bits: BitVector, featureCount: number): number {
+    let count = 0;
+    for (let i = 0; i < featureCount; i++) {
+        if (bits.get(i)) {
+            count++;
+        }
+    }
+    return count;
 }
 
 /** Converts the data stream's words to the column's values, zigzag-decoding the signed types. */
