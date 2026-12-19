@@ -26,17 +26,19 @@ export type ColumnPresence02 =
     { kind: "all" };
 
 /** The data types stored as one stream of 32-bit words. */
-export type IntDataType02 = DataType02.Id;
+export type IntDataType02 = DataType02.Id | DataType02.Int32 | DataType02.UInt32;
 
 /** The value array of each data type, as in `columns/columnTypes.ts`. */
 interface IntValues02 {
     [DataType02.Id]: Uint32Array;
+    [DataType02.Int32]: Int32Array;
+    [DataType02.UInt32]: Uint32Array;
 }
 
 /**
- * An id column.
+ * An id column or an integer property column.
  * `values` has one entry per feature with a value, in feature order.
- * `name` is `""`, since an id column has no name field.
+ * `name` is `""` for an id column, which has no name field.
  */
 export type IntColumn02 = {
     [T in IntDataType02]: {
