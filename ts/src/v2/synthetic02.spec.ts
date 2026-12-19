@@ -8,9 +8,11 @@ import {
     writeActualOutput,
 } from "../../../test/synthetic/synthetic-test-utils/index.ts";
 import FeatureTable from "../vector/featureTable.ts";
+import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import type { Column02 } from "./columns.ts";
 import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
@@ -97,6 +99,12 @@ const SUPPORTED = new Set([
     "extent_buf_4096",
     "extent_buf_512",
     "extent_nibble_15",
+    "id",
+    "id_explicit_count_equal_to_implied",
+    "id_max",
+    "id_min",
+    "ids",
+    "ids_fpf",
     "line",
     "line_diagonal_predicted",
     "line_jump_x_predicted",
@@ -321,7 +329,11 @@ describe("MLT v2 decoder - synthetic tests", () => {
 });
 
 describe("MLT v2 encoder - synthetic round trips", () => {
-    it.each([...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON])("writes the layers of %s back byte for byte", (name) => {
+    // The encoder writes no columns yet.
+    const withoutColumns = [...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON].filter((name) =>
+        v2LayerBodies(readSynthetic(`${name}.mlt`)).every((body) => decodeLayer02(body).columns.length === 0),
+    );
+    it.each(withoutColumns)("writes the layers of %s back byte for byte", (name) => {
         const bodies = v2LayerBodies(readSynthetic(`${name}.mlt`));
         expect(bodies.map(reencode)).toEqual(bodies);
     });
@@ -357,7 +369,14 @@ async function decodeV2(mltFilePath: string) {
     return featureTablesToFeatureCollection(tables) as unknown as Record<string, unknown>;
 }
 
-function toFeatureTable({ header, geometry }: Layer02): FeatureTable {
+function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
     const vector = createFlatGeometryVector(Uint32Array.from(geometry.types), geometry, undefined, geometry.vertices);
-    return new FeatureTable(header.name, vector, undefined, [], header.extent);
+    // Only id columns decode so far, and a layer holds at most one.
+    const [ids] = columns.map((column) => toFlatVector(column, header.featureCount));
+    return new FeatureTable(header.name, vector, ids, [], header.extent);
+}
+
+/** A column as a vector of one value per feature. */
+function toFlatVector(column: Column02, featureCount: number): Int32FlatVector {
+    return new Int32FlatVector(column.name, column.values, featureCount);
 }

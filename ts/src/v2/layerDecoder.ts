@@ -1,6 +1,8 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import { decodeColumns02 } from "./columnDecoder.ts";
+import type { Column02, ColumnEncoding02 } from "./columns.ts";
 import { decodeGeometry02, type Geometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02, LAYOUT_LEVELS, TopologyLevel02 } from "./geometryLayout.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
@@ -54,27 +56,32 @@ export interface Layer02 {
     header: LayerHeader02;
     sharedPresence: BitVector[];
     geometry: Geometry02;
+    /** The attribute columns, the id column among them, in the order the layer stores them. */
+    columns: Column02[];
+    /** How the data stream of each of {@link columns} is stored, so an encoder can write it back the same way. */
+    columnEncodings: ColumnEncoding02[];
 }
 
 /**
  * Reads a v2 layer body, the bytes after the `0x02` tag.
- * Columns and m-values are not supported yet.
+ * Only id columns are supported so far, and m-values are not.
  */
 export function decodeLayer02(body: Uint8Array): Layer02 {
     const { header, sharedPresence, rest } = decodeLayerHeader02(body);
     const offset = new IntWrapper(0);
     const geometry = decodeGeometry02(rest, offset, header);
-    if (readVarint02(rest, offset, "column counts") !== 0) {
-        throw new Error("v2 columns are not supported yet");
-    }
     if (header.hasMValues) {
+        // The column counts are then a Morton code of two counts, which only an m-value decoder splits,
+        // but a varint that does not end is rejected for that first.
+        readVarint02(rest, offset, "column counts");
         throw new Error("v2 m-values are not supported yet");
     }
+    const { columns, encodings } = decodeColumns02(rest, offset, header.featureCount);
     const trailing = rest.length - offset.get();
     if (trailing > 0) {
         throw new Error(`The v2 layer body has trailing bytes after its last section, ${trailing} in all`);
     }
-    return { header, sharedPresence, geometry };
+    return { header, sharedPresence, geometry, columns, columnEncodings: encodings };
 }
 
 /** Reads a v2 layer body up to its geometry section. */
