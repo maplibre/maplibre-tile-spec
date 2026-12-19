@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { encodeColumns02 } from "./columnEncoder.ts";
 import { type Column02, type ColumnPresence02, DataType02 } from "./columns.ts";
@@ -7,6 +8,10 @@ import { Physical02 } from "./streamDecoder.ts";
 const ALL: ColumnPresence02 = { kind: "all" };
 const NONE_OVER_VARINT = 0b0_000_10_00;
 const NONE_WITHOUT_LENGTH = 0b0_000_00_00;
+
+function inline(bits: boolean[]): ColumnPresence02 {
+    return { kind: "inline", bits: new BitVector(encodePresence(bits, PresenceCoding.Bitmap), bits.length) };
+}
 
 function uint8(name: string, values: number[], presence = ALL): Column02 {
     return { type: DataType02.UInt8, name, presence, values: Uint8Array.from(values) };
@@ -19,6 +24,30 @@ function uint32(name: string, values: number[], presence = ALL): Column02 {
 function id(values: number[], presence = ALL): Column02 {
     return { type: DataType02.Id, name: "", presence, values: Uint32Array.from(values) };
 }
+
+describe("encodeColumns02 presence", () => {
+    it("writes inline Boolean RLE where it is smaller", () => {
+        // The bitmap is ff ff ff 00 00 00 00 00, so 8 bytes against 4 of runs.
+        const bits = Array.from({ length: 64 }, (_, i) => i < 24);
+        const values = Array.from({ length: 24 }, (_, i) => i);
+        const booleanRleUInt32 = 0x26;
+        const threeFf = [0x00, 0xff];
+        const fiveZeros = [0x02, 0x00];
+        expect(encodeColumns02([uint32("r", values, inline(bits))], [], 64)).toEqual(
+            Uint8Array.of(1, booleanRleUInt32, 1, 0x72, ...threeFf, ...fiveZeros, NONE_OVER_VARINT, 24, ...values),
+        );
+    });
+
+    it("drops set padding bits past the feature count", () => {
+        // A decoded field is a view into the tile, whose last byte may have padding bits set.
+        const paddedBits: ColumnPresence02 = { kind: "inline", bits: new BitVector(Uint8Array.of(0xff), 3) };
+        const bitmapUInt32 = 0x16;
+        const threePresent = 0b111;
+        expect(encodeColumns02([uint32("p", [1, 2, 3], paddedBits)], [], 3)).toEqual(
+            Uint8Array.of(1, bitmapUInt32, 1, 0x70, threePresent, NONE_OVER_VARINT, 3, 1, 2, 3),
+        );
+    });
+});
 
 describe("encodeColumns02 physical encodings", () => {
     it("writes VarInt where an encoding is missing", () => {
@@ -64,16 +93,21 @@ describe("encodeColumns02 refuses", () => {
         );
     });
 
-    it("a presence field", () => {
-        const inline: ColumnPresence02 = { kind: "inline", bits: new BitVector(Uint8Array.of(0b01), 2) };
-        expect(() => encodeColumns02([uint8("a", [1], inline)], [], 2)).toThrow(
-            "v2 cannot encode a presence field yet, only columns whose every feature has a value",
-        );
-    });
-
     it("fewer values than features", () => {
         expect(() => encodeColumns02([uint8("a", [1])], [], 2)).toThrow(
             "A column holds one value per present feature, 2, not 1",
+        );
+    });
+
+    it("more values than an inline field has present", () => {
+        expect(() => encodeColumns02([uint8("a", [1, 2, 3], inline([true, false, true]))], [], 3)).toThrow(
+            "A column holds one value per present feature, 2, not 3",
+        );
+    });
+
+    it("an inline field without one bit per feature", () => {
+        expect(() => encodeColumns02([uint8("a", [1, 2], inline([true, false, true]))], [], 4)).toThrow(
+            "An inline presence field holds one bit per feature, 4, not 3",
         );
     });
 });

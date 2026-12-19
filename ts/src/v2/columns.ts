@@ -58,7 +58,11 @@ export type IntColumn02 = {
 /** A decoded column. Only integer columns are supported so far. */
 export type Column02 = IntColumn02;
 
-/** How a column's data stream is stored, beyond its values. */
+/**
+ * How a column's data stream is stored, beyond its values.
+ * The encoder writes whatever else it chooses canonically: an inline presence field in its smaller coding,
+ * and a value count only where it differs from the implied one.
+ */
 export interface ColumnEncoding02 {
     /** The physical encoding of the data stream, whose logical encoding is `None`. */
     physical: Physical02;
