@@ -27177,6 +27177,44 @@
     }
   },
   {
+    "name": "id_between_props.mlt",
+    "directory": "0x02",
+    "bytes": 35,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "i32!",
+        "id!",
+        "u32!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "id_delta2_wraps.mlt",
     "directory": "0x02",
     "bytes": 28,
@@ -27453,6 +27491,43 @@
       ],
       "dataType": [
         "id!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "id_prop_empty_name.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "id!",
+        "u32!"
       ],
       "mValue": [],
       "strLayout": [],
@@ -41673,6 +41748,42 @@
     }
   },
   {
+    "name": "presence_padding_bits_set_u32.mlt",
+    "directory": "0x02",
+    "bytes": 28,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "presence_rle.mlt",
     "directory": "0x02",
     "bytes": 3620,
@@ -46274,6 +46385,42 @@
     }
   },
   {
+    "name": "prop_u32_all_null.mlt",
+    "directory": "0x02",
+    "bytes": 29,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "prop_u32_delta.mlt",
     "directory": "0x02",
     "bytes": 28,
@@ -46742,6 +46889,42 @@
       "logical": [
         "predicted",
         "rle"
+      ]
+    }
+  },
+  {
+    "name": "prop_u32_utf8_name.mlt",
+    "directory": "0x02",
+    "bytes": 31,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
       ]
     }
   },
@@ -47853,6 +48036,42 @@
       ],
       "dataType": [
         "u8?"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "props_bom_name.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u32!"
       ],
       "mValue": [],
       "strLayout": [],
