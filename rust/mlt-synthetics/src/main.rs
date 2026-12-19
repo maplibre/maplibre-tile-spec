@@ -1080,6 +1080,18 @@ fn generate_properties(w: &mut SynthWriter) {
         P::opt_bool("hello\u{0000} world\n", vec![Some(true)]),
     )
     .write(w, "prop_special_name");
+    // Names on integer columns, which a decoder reads before it reads booleans
+    p0().no_v1()
+        .add_prop(e_any, P::u32("道📍", vec![42]))
+        .write(w, "prop_u32_utf8_name");
+    p0().no_v1()
+        .add_prop(e_any, P::u32("a", vec![1]))
+        .add_prop(e_any, P::u32("\u{FEFF}a", vec![2]))
+        .write(w, "props_bom_name");
+    p0().no_v1()
+        .ids(Id::u32(vec![1]), E::varint_with(L::None))
+        .add_prop(e_any, P::u32("", vec![2]))
+        .write(w, "id_prop_empty_name");
     p0().add_prop(e_any, P::bool("val", vec![true]))
         .write(w, "prop_bool_np");
     p0().add_prop(e_any, P::opt_bool("val", vec![Some(true)]))
@@ -1289,6 +1301,11 @@ fn generate_properties(w: &mut SynthWriter) {
         .geos([P0, P0])
         .add_prop(e_int, P::opt_u32("val", vec![None, Some(42)]))
         .write(w, "prop_u32_null_val");
+    geo_varint_with_rle()
+        .geos([P0, P0])
+        .no_v1()
+        .add_prop(e_int, P::opt_u32("val", vec![None, None]))
+        .write(w, "prop_u32_all_null");
 
     p0().add_prop(e_int, P::i64("val", vec![9_876_543_210]))
         .write(w, "prop_i64_np");
