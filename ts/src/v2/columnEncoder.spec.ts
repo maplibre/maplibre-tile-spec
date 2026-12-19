@@ -110,4 +110,10 @@ describe("encodeColumns02 refuses", () => {
             "An inline presence field holds one bit per feature, 4, not 3",
         );
     });
+
+    it("a shared presence field", () => {
+        expect(() => encodeColumns02([uint8("a", [1], { kind: "shared", index: 0 })], [], 1)).toThrow(
+            "v2 cannot encode a column with a shared presence field yet",
+        );
+    });
 });

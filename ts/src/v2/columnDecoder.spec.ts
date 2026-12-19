@@ -3,6 +3,7 @@ import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
+import BitVector from "../vector/flat/bitVector.ts";
 import { decodeColumns02 } from "./columnDecoder.ts";
 import { DataType02 } from "./columns.ts";
 import { Physical02, StreamFamily02 } from "./streamDecoder.ts";
@@ -34,8 +35,8 @@ function section(...columns: Uint8Array[]): Uint8Array {
     return concatenateBuffers(varint(columns.length), ...columns);
 }
 
-function decode(data: Uint8Array, featureCount: number) {
-    return decodeColumns02(data, new IntWrapper(0), featureCount);
+function decode(data: Uint8Array, featureCount: number, sharedPresence: BitVector[] = []) {
+    return decodeColumns02(data, new IntWrapper(0), featureCount, sharedPresence);
 }
 
 const typeByte = (presenceNibble: number, type: DataType02) => (presenceNibble << 4) | type;
@@ -60,6 +61,36 @@ describe("decodeColumns02", () => {
             const [{ presence, values }] = decode(data, bits.length).columns;
             expect(presence.kind === "inline" ? bitsOf(presence.bits) : presence).toEqual(bits);
             expect(values).toEqual(Uint32Array.of(1, 2, 3, 4));
+        });
+
+        it("reads a shared presence field by its index", () => {
+            const shared = [
+                new BitVector(encodePresence(Array(10).fill(true), PresenceCoding.Bitmap), 10),
+                new BitVector(encodePresence(bits, PresenceCoding.Bitmap), 10),
+            ];
+            const data = section(column(typeByte(5, DataType02.UInt32), nameField("v"), dataStream([1, 2, 3, 4])));
+            const [col] = decode(data, bits.length, shared).columns;
+            expect(col.presence).toEqual({ kind: "shared", index: 1 });
+            expect(col.values).toEqual(Uint32Array.of(1, 2, 3, 4));
+        });
+    });
+
+    describe("rejects", () => {
+        it("type byte 0x32, for its reserved presence nibble before its Bool data type", () => {
+            const data = section(column(0x32, nameField("v"), dataStream([1])));
+            expect(() => decode(data, 1)).toThrow("The v2 type byte 0x32 of column 0 has reserved presence nibble 3");
+        });
+
+        it.each([
+            ["42", 0],
+            ["a6", 1],
+        ])("type byte 0x%s, naming a shared field past the %i declared", (hex, sharedCount) => {
+            const byte = parseInt(hex, 16);
+            const shared = Array.from({ length: sharedCount }, () => new BitVector(Uint8Array.of(1), 1));
+            const data = section(column(byte, nameField("v"), dataStream([1])));
+            expect(() => decode(data, 1, shared)).toThrow(
+                `names shared presence field ${(byte >> 4) - 4}, but the layer has only ${sharedCount}`,
+            );
         });
     });
 

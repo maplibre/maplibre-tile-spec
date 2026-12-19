@@ -12,6 +12,8 @@ exports[`v2 malformed tiles > rejects column_name_invalid_utf8.mlt 1`] = `[Error
 
 exports[`v2 malformed tiles > rejects column_name_length_past_end.mlt 1`] = `[Error: The v2 name of column 0 overruns the data: 16393 > 16]`;
 
+exports[`v2 malformed tiles > rejects data_count_mismatch_present.mlt 1`] = `[Error: The v2 data stream of column "a" has an explicit count of 3, but its presence implies 2]`;
+
 exports[`v2 malformed tiles > rejects duplicate_property_name.mlt 1`] = `[Error: The v2 column name "a" of column 2 is already the name of column 0]`;
 
 exports[`v2 malformed tiles > rejects explicit_count_above_implied.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 2, but its presence implies 1]`;
@@ -114,6 +116,10 @@ exports[`v2 malformed tiles > rejects predicted_physical_nonzero.mlt 1`] = `[Err
 
 exports[`v2 malformed tiles > rejects predicted_run_alignment_padding_set.mlt 1`] = `[Error: A Rice padding bit is set]`;
 
+exports[`v2 malformed tiles > rejects presence_nibble_above_shared_range.mlt 1`] = `[Error: The v2 type byte 0xb6 of column 0 has reserved presence nibble 11]`;
+
+exports[`v2 malformed tiles > rejects presence_nibble_reserved.mlt 1`] = `[Error: The v2 type byte 0x36 of column 0 has reserved presence nibble 3]`;
+
 exports[`v2 malformed tiles > rejects raw_u32_byte_length_not_4n.mlt 1`] = `[Error: A raw 32-bit payload with count 1 takes 4 bytes, not 3]`;
 
 exports[`v2 malformed tiles > rejects ring_lengths_unread.mlt 1`] = `[Error: The ring lengths hold 2 values, but the features read 1 of them]`;
@@ -129,6 +135,8 @@ exports[`v2 malformed tiles > rejects shared_presence_coding_explicit_count.mlt 
 exports[`v2 malformed tiles > rejects shared_presence_encoding_byte_reserved.mlt 1`] = `[Error: Shared presence field 0 has encoding byte 0x11, not 0x00 (Bitmap) or 0x10 (Boolean RLE)]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_flag_without_fields.mlt 1`] = `[Error: Layer layout byte 0x80 flags shared presence encodings but declares no shared presence field]`;
+
+exports[`v2 malformed tiles > rejects shared_presence_ref_past_count.mlt 1`] = `[Error: The v2 type byte 0x56 of column 0 names shared presence field 1, but the layer has only 1]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_rle_cut_by_layer_end.mlt 1`] = `[Error: Boolean RLE of 200 bits ends before the value of a repeated run]`;
 
