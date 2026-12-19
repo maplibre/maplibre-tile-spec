@@ -328,6 +328,14 @@ const GROUPED_BY_WINDING_IN_GEOJSON = [
     "empty_mpoly_gap_mid_run_aligned",
 ];
 
+/**
+ * Supported tiles that the encoder cannot reproduce byte for byte, and why.
+ * Their round trip compares features instead.
+ */
+const NOT_CANONICAL = new Map([
+    ["id_explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
+]);
+
 const UNSUPPORTED = [
     "0x01",
     "0x01-rust",
@@ -355,19 +363,45 @@ describe("MLT v2 decoder - synthetic tests", () => {
 });
 
 describe("MLT v2 encoder - synthetic round trips", () => {
-    // The encoder writes no columns yet.
-    const withoutColumns = [...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON].filter((name) =>
-        v2LayerBodies(readSynthetic(`${name}.mlt`)).every((body) => decodeLayer02(body).columns.length === 0),
+    // The encoder writes no property columns yet.
+    const canonical = [...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON].filter(
+        (name) => !NOT_CANONICAL.has(name) && idsOnly(name),
     );
-    it.each(withoutColumns)("writes the layers of %s back byte for byte", (name) => {
+    it.each(canonical)("writes the layers of %s back byte for byte", (name) => {
         const bodies = v2LayerBodies(readSynthetic(`${name}.mlt`));
         expect(bodies.map(reencode)).toEqual(bodies);
     });
+
+    it.each([...NOT_CANONICAL])("writes the layers of %s back to the same features, since it %s", (name) => {
+        const bodies = v2LayerBodies(readSynthetic(`${name}.mlt`));
+        expect(toFeatures(bodies.map(reencode))).toEqual(toFeatures(bodies));
+    });
+
+    it("lists only supported tiles as not canonical", () => {
+        expect([...NOT_CANONICAL.keys()].filter((name) => !SUPPORTED.has(name))).toEqual([]);
+    });
 });
 
+function idsOnly(name: string): boolean {
+    return v2LayerBodies(readSynthetic(`${name}.mlt`)).every((body) =>
+        decodeLayer02(body).columns.every((column) => column.type === DataType02.Id),
+    );
+}
+
+function toFeatures(bodies: Uint8Array[]) {
+    return featureTablesToFeatureCollection(bodies.map((body) => toFeatureTable(decodeLayer02(body))));
+}
+
 function reencode(body: Uint8Array): Uint8Array {
-    const { header, sharedPresence, geometry } = decodeLayer02(body);
-    return encodeLayer02(header, geometry, geometryEncodingOf(body), sharedPresence.map(bitsOf));
+    const { header, sharedPresence, geometry, columns, columnEncodings } = decodeLayer02(body);
+    return encodeLayer02(
+        header,
+        geometry,
+        geometryEncodingOf(body),
+        sharedPresence.map(bitsOf),
+        columns,
+        columnEncodings,
+    );
 }
 
 function geometryEncodingOf(body: Uint8Array): GeometryEncoding02 {
@@ -391,8 +425,7 @@ function geometryEncodingOf(body: Uint8Array): GeometryEncoding02 {
 
 async function decodeV2(mltFilePath: string) {
     const tile = new Uint8Array(await readFile(mltFilePath));
-    const tables = v2LayerBodies(tile).map((body) => toFeatureTable(decodeLayer02(body)));
-    return featureTablesToFeatureCollection(tables) as unknown as Record<string, unknown>;
+    return toFeatures(v2LayerBodies(tile)) as unknown as Record<string, unknown>;
 }
 
 function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
