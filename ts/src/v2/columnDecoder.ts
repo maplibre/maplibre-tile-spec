@@ -58,8 +58,9 @@ export function decodeColumns02(
         const count = featureCount;
         const stream = decodeStream02(data, offset, StreamFamily02.Int32, count);
         if (stream.header.numValues !== count) {
+            const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
             throw new Error(
-                `The v2 data stream of ${describeColumn(type, name)} has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
+                `The v2 data stream of ${label} has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
             );
         }
         const words = decodeU32Stream02(stream);
@@ -140,8 +141,4 @@ function intColumn(type: IntDataType02, name: string, presence: ColumnPresence02
         case DataType02.Int32:
             return { type, name, presence, values: decodeZigZagInt32(words) };
     }
-}
-
-function describeColumn(type: IntDataType02, name: string): string {
-    return type === DataType02.Id ? "the id column" : `column "${name}"`;
 }
