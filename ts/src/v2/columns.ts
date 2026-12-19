@@ -26,7 +26,9 @@ export type ColumnPresence02 =
     /** Nibble `0`: every feature has a value, and nothing is stored. */
     | { kind: "all" }
     /** Nibbles `1`-`2`: a presence field of the column's own, one bit per feature. */
-    | { kind: "inline"; bits: BitVector };
+    | { kind: "inline"; bits: BitVector }
+    /** Nibbles `4`-`10`: the layer's shared presence field at `index`. */
+    | { kind: "shared"; index: number };
 
 /** The data types whose single data stream holds 32-bit integer words. */
 export type IntDataType02 = DataType02.Id | DataType02.Int8 | DataType02.UInt8 | DataType02.Int32 | DataType02.UInt32;

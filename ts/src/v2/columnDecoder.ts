@@ -20,6 +20,10 @@ export const ALL_PRESENT_NIBBLE = 0;
 export const FIRST_INLINE_NIBBLE = 1;
 /** The presence nibble between the inline codings and the shared fields, which is reserved. */
 export const RESERVED_NIBBLE = 3;
+/** The first presence nibble that names a shared presence field, the one at index `0`. */
+export const FIRST_SHARED_NIBBLE = 4;
+/** The last presence nibble that names a shared presence field, the one at index `6`. */
+export const LAST_SHARED_NIBBLE = 10;
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -27,16 +31,16 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
  * Reads the attribute columns of a v2 layer body at `offset`, and moves `offset` past the last one.
  *
  * `column_count` is a plain varint here, since a layer with m-values, which Morton-codes it, is rejected before.
- * `featureCount` comes from the layer header.
+ * `featureCount` and `sharedPresence` come from the layer header.
  * `encodings[i]` says how the data stream of `columns[i]` is stored, so an encoder can write the same bytes back.
  *
- * Only `Id` and 8- and 32-bit integer property columns without a shared presence field,
- * with a logical `None` data stream, are supported so far.
+ * Only `Id` and 8- and 32-bit integer property columns, with a logical `None` data stream, are supported so far.
  */
 export function decodeColumns02(
     data: Uint8Array,
     offset: IntWrapper,
     featureCount: number,
+    sharedPresence: readonly BitVector[],
 ): { columns: Column02[]; encodings: ColumnEncoding02[] } {
     const columnCount = readVarint02(data, offset, "column counts");
     const bytesLeft = data.length - offset.get();
@@ -52,7 +56,7 @@ export function decodeColumns02(
     const names = new Map<string, number>();
     let idColumn: number | null = null;
     for (let i = 0; i < columnCount; i++) {
-        const { type, presenceNibble } = readTypeByte(data, offset, i, idColumn);
+        const { type, presenceNibble } = readTypeByte(data, offset, i, sharedPresence.length, idColumn);
         let name = "";
         if (type === DataType02.Id) {
             idColumn = i;
@@ -66,7 +70,7 @@ export function decodeColumns02(
         }
 
         const presence = readPresence(data, offset, presenceNibble, featureCount);
-        const count = presentCount(presence, featureCount);
+        const count = presentCount(presence, featureCount, sharedPresence);
         const stream = decodeStream02(data, offset, StreamFamily02.Int32, count);
         if (stream.header.numValues !== count) {
             throw new Error(
@@ -85,12 +89,14 @@ export function decodeColumns02(
 /**
  * Reads the type byte of column `index`, its data type and presence nibble, and validates it.
  *
- * Throws "not supported yet" for a data type outside the integer columns.
+ * Throws "not supported yet" for a data type outside the integer columns, after rejecting a malformed presence nibble,
+ * except for a shared dictionary, whose high nibble is its dictionary kind and is not looked at.
  */
 function readTypeByte(
     data: Uint8Array,
     offset: IntWrapper,
     index: number,
+    sharedCount: number,
     idColumn: number | null,
 ): { type: IntDataType02; presenceNibble: number } {
     const pos = offset.get();
@@ -105,6 +111,17 @@ function readTypeByte(
     }
 
     const presenceNibble = typeByte >> PRESENCE_SHIFT;
+    const typeByteHex = `0x${typeByte.toString(16).padStart(2, "0")}`;
+    if (presenceNibble === RESERVED_NIBBLE || presenceNibble > LAST_SHARED_NIBBLE) {
+        throw new Error(
+            `The v2 type byte ${typeByteHex} of column ${index} has reserved presence nibble ${presenceNibble}`,
+        );
+    }
+    if (presenceNibble >= FIRST_SHARED_NIBBLE && presenceNibble - FIRST_SHARED_NIBBLE >= sharedCount) {
+        throw new Error(
+            `The v2 type byte ${typeByteHex} of column ${index} names shared presence field ${presenceNibble - FIRST_SHARED_NIBBLE}, but the layer has only ${sharedCount}`,
+        );
+    }
     if ((type === DataType02.Id || type === DataType02.LongId) && idColumn !== null) {
         throw new Error(`The v2 ${DataType02[type]} column ${index} is a second id column, after column ${idColumn}`);
     }
@@ -137,10 +154,7 @@ function readColumnName(data: Uint8Array, offset: IntWrapper, index: number): st
     }
 }
 
-/**
- * Resolves a presence nibble, reading the column's inline presence field when it has one.
- * A shared presence field is not supported yet.
- */
+/** Resolves a validated presence nibble, reading the column's inline presence field when it has one. */
 function readPresence(
     data: Uint8Array,
     offset: IntWrapper,
@@ -154,16 +168,18 @@ function readPresence(
         const coding: PresenceCoding = presenceNibble - FIRST_INLINE_NIBBLE;
         return { kind: "inline", bits: decodePresence(data, offset, featureCount, coding) };
     }
-    throw new Error(`The v2 presence nibble ${presenceNibble} is not supported yet`);
+    return { kind: "shared", index: presenceNibble - FIRST_SHARED_NIBBLE };
 }
 
 /** The number of values a column holds: one per feature its presence marks, ignoring padding past `featureCount`. */
-function presentCount(presence: ColumnPresence02, featureCount: number): number {
+function presentCount(presence: ColumnPresence02, featureCount: number, sharedPresence: readonly BitVector[]): number {
     switch (presence.kind) {
         case "all":
             return featureCount;
         case "inline":
             return countPresent(presence.bits, featureCount);
+        case "shared":
+            return countPresent(sharedPresence[presence.index], featureCount);
     }
 }
 

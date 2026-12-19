@@ -64,8 +64,7 @@ export interface Layer02 {
 
 /**
  * Reads a v2 layer body, the bytes after the `0x02` tag.
- * Only id and 8- and 32-bit integer columns without a shared presence field are supported so far,
- * and m-values are not.
+ * Only id and 8- and 32-bit integer columns are supported so far, and m-values are not.
  */
 export function decodeLayer02(body: Uint8Array): Layer02 {
     const { header, sharedPresence, rest } = decodeLayerHeader02(body);
@@ -77,7 +76,7 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
         readVarint02(rest, offset, "column counts");
         throw new Error("v2 m-values are not supported yet");
     }
-    const { columns, encodings } = decodeColumns02(rest, offset, header.featureCount);
+    const { columns, encodings } = decodeColumns02(rest, offset, header.featureCount, sharedPresence);
     const trailing = rest.length - offset.get();
     if (trailing > 0) {
         throw new Error(`The v2 layer body has trailing bytes after its last section, ${trailing} in all`);
