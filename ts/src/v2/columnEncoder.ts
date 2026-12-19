@@ -107,6 +107,9 @@ function encodeColumnPresence(
     if (presence.kind === "all") {
         return { presenceBits: PRESENCE_ALL, bytes: new Uint8Array(), count: featureCount };
     }
+    if (presence.kind === "shared") {
+        throw new Error("v2 cannot encode a column with a shared presence field yet");
+    }
     const { bits } = presence;
     if (bits.size() !== featureCount) {
         throw new Error(`An inline presence field holds one bit per feature, ${featureCount}, not ${bits.size()}`);

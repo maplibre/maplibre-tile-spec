@@ -24,6 +24,10 @@ import {
 export const PRESENCE_ALL = 0x00;
 export const PRESENCE_BITMAP = 0x10;
 export const PRESENCE_BOOLEAN_RLE = 0x20;
+export const PRESENCE_RESERVED = 0x30;
+/** Shared presence fields 0 to 6, `0x10` apart. */
+export const PRESENCE_FIRST_SHARED = 0x40;
+export const PRESENCE_LAST_SHARED = 0xa0;
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -37,6 +41,7 @@ export function decodeColumns02(
     data: Uint8Array,
     offset: IntWrapper,
     featureCount: number,
+    sharedPresence: readonly BitVector[],
 ): { columns: Column02[]; encodings: ColumnEncoding02[] } {
     const columnCount = readVarint02(data, offset, "column counts");
     const bytesLeft = data.length - offset.get();
@@ -52,7 +57,7 @@ export function decodeColumns02(
     const names = new Map<string, number>();
     let idColumn: number | null = null;
     for (let i = 0; i < columnCount; i++) {
-        const { type, presenceBits } = readTypeByte(data, offset, i, idColumn);
+        const { type, presenceBits } = readTypeByte(data, offset, i, sharedPresence.length, idColumn);
         let name = "";
         if (type === DataType02.Id) {
             idColumn = i;
@@ -66,7 +71,7 @@ export function decodeColumns02(
         }
 
         const presence = readPresence(data, offset, presenceBits, featureCount);
-        const count = presentCount(presence, featureCount);
+        const count = presentCount(presence, featureCount, sharedPresence);
         const stream = decodeStream02(data, offset, dataStreamFamily02(type), count);
         if (stream.header.numValues !== count) {
             const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
@@ -90,6 +95,7 @@ function readTypeByte(
     data: Uint8Array,
     offset: IntWrapper,
     index: number,
+    sharedCount: number,
     idColumn: number | null,
 ): { type: IntDataType02; presenceBits: number } {
     const pos = offset.get();
@@ -104,6 +110,18 @@ function readTypeByte(
     }
 
     const presenceBits = typeByte & 0xf0;
+    const typeByteHex = `0x${typeByte.toString(16).padStart(2, "0")}`;
+    if (presenceBits === PRESENCE_RESERVED || presenceBits > PRESENCE_LAST_SHARED) {
+        throw new Error(
+            `The v2 type byte ${typeByteHex} of column ${index} has reserved presence nibble ${presenceBits / 0x10}`,
+        );
+    }
+    const sharedField = (presenceBits - PRESENCE_FIRST_SHARED) / 0x10;
+    if (presenceBits >= PRESENCE_FIRST_SHARED && sharedField >= sharedCount) {
+        throw new Error(
+            `The v2 type byte ${typeByteHex} of column ${index} names shared presence field ${sharedField}, but the layer has only ${sharedCount}`,
+        );
+    }
     if ((type === DataType02.Id || type === DataType02.LongId) && idColumn !== null) {
         throw new Error(`The v2 ${DataType02[type]} column ${index} is a second id column, after column ${idColumn}`);
     }
@@ -154,16 +172,18 @@ function readPresence(
         const coding = presenceBits === PRESENCE_BITMAP ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
         return { kind: "inline", bits: decodePresence(data, offset, featureCount, coding) };
     }
-    throw new Error(`The v2 presence nibble ${presenceBits / 0x10} is not supported yet`);
+    return { kind: "shared", index: (presenceBits - PRESENCE_FIRST_SHARED) / 0x10 };
 }
 
 /** Counts the features with a value, ignoring padding bits past `featureCount`. */
-function presentCount(presence: ColumnPresence02, featureCount: number): number {
+function presentCount(presence: ColumnPresence02, featureCount: number, sharedPresence: readonly BitVector[]): number {
     switch (presence.kind) {
         case "all":
             return featureCount;
         case "inline":
             return countPresent(presence.bits, featureCount);
+        case "shared":
+            return countPresent(sharedPresence[presence.index], featureCount);
     }
 }
 
