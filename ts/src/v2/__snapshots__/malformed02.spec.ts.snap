@@ -1,10 +1,20 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`v2 malformed tiles > rejects bitpacked_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x48 has physical field 0b10, but BitPacked defines its own payload layout]`;
+
 exports[`v2 malformed tiles > rejects byte_length_past_end.mlt 1`] = `[Error: The 127-byte payload of a v2 stream overruns the buffer: 129 > 7]`;
 
 exports[`v2 malformed tiles > rejects column_count_overflow.mlt 1`] = `[Error: The v2 column count 4294967295 is more than the 0 bytes left, though each column takes at least its type byte]`;
 
 exports[`v2 malformed tiles > rejects column_count_past_columns.mlt 1`] = `[Error: The v2 column section ends before the type byte of column 1]`;
+
+exports[`v2 malformed tiles > rejects column_name_invalid_utf8.mlt 1`] = `[Error: The v2 name of column 0 is not valid UTF-8]`;
+
+exports[`v2 malformed tiles > rejects column_name_length_past_end.mlt 1`] = `[Error: The v2 name of column 0 overruns the data: 16393 > 16]`;
+
+exports[`v2 malformed tiles > rejects duplicate_property_name.mlt 1`] = `[Error: The v2 column name "a" of column 2 is already the name of column 0]`;
+
+exports[`v2 malformed tiles > rejects explicit_count_above_implied.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 2, but its presence implies 1]`;
 
 exports[`v2 malformed tiles > rejects extension_bits_on_plain_stream.mlt 1`] = `[Error: Encoding byte 0x09 has extension bits 0b01, which the Int32 family does not assign]`;
 
@@ -37,6 +47,10 @@ exports[`v2 malformed tiles > rejects int_encoding_unassigned.mlt 1`] = `[Error:
 exports[`v2 malformed tiles > rejects layer_body_truncated.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
 
 exports[`v2 malformed tiles > rejects layer_ends_before_shared_presence_byte.mlt 1`] = `[Error: The v2 layer body ends before its shared presence field 0 encoding byte]`;
+
+exports[`v2 malformed tiles > rejects layer_ends_before_stream.mlt 1`] = `[Error: The v2 stream ends before its encoding byte]`;
+
+exports[`v2 malformed tiles > rejects layer_ends_inside_value_count.mlt 1`] = `[Error: The v2 stream ends inside its value count]`;
 
 exports[`v2 malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: A v2 layer name must not be empty]`;
 
@@ -94,6 +108,8 @@ exports[`v2 malformed tiles > rejects predicted_physical_nonzero.mlt 1`] = `[Err
 
 exports[`v2 malformed tiles > rejects predicted_run_alignment_padding_set.mlt 1`] = `[Error: A Rice padding bit is set]`;
 
+exports[`v2 malformed tiles > rejects raw_u32_byte_length_not_4n.mlt 1`] = `[Error: A raw 32-bit payload with count 1 takes 4 bytes, not 3]`;
+
 exports[`v2 malformed tiles > rejects ring_lengths_unread.mlt 1`] = `[Error: The ring lengths hold 2 values, but the features read 1 of them]`;
 
 exports[`v2 malformed tiles > rejects ring_vertex_count_past_end.mlt 1`] = `[Error: The geometry offsets end at vertex 7, but the layer holds 6 vertices]`;
@@ -122,7 +138,13 @@ exports[`v2 malformed tiles > rejects uniform_mesh_outside_meshes_layout.mlt 1`]
 
 exports[`v2 malformed tiles > rejects uniform_type_disagrees_with_layout.mlt 1`] = `[Error: Uniform geometry type POLYGON needs length streams the Points layout does not store]`;
 
+exports[`v2 malformed tiles > rejects value_count_above_32_bits.mlt 1`] = `[Error: The value count varint exceeds 32 bits]`;
+
+exports[`v2 malformed tiles > rejects varint_not_canonical.mlt 1`] = `[Error: The byte length varint ends in a redundant zero byte]`;
+
 exports[`v2 malformed tiles > rejects varint_payload_truncated.mlt 1`] = `[Error: The v2 stream ends inside its payload]`;
+
+exports[`v2 malformed tiles > rejects varint_stream_value_count_overflow.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 4294967295, but its presence implies 1]`;
 
 exports[`v2 malformed tiles > rejects vertex_count_overflow.mlt 1`] = `[Error: A Predicted payload of 14 bytes cannot hold 4294967295 vertices]`;
 

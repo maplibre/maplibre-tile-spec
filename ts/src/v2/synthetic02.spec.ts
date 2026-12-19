@@ -12,7 +12,7 @@ import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import type { Column02 } from "./columns.ts";
+import { type Column02, DataType02 } from "./columns.ts";
 import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
@@ -90,6 +90,7 @@ const SUPPORTED = new Set([
     "empty_poly_own_around",
     "empty_poly_own_before",
     "empty_poly_twice",
+    "explicit_count_equal_to_implied",
     "extent_131072",
     "extent_32768",
     "extent_4096",
@@ -100,9 +101,11 @@ const SUPPORTED = new Set([
     "extent_buf_512",
     "extent_nibble_15",
     "id",
+    "id_between_props",
     "id_explicit_count_equal_to_implied",
     "id_max",
     "id_min",
+    "id_prop_empty_name",
     "ids",
     "ids_fpf",
     "line",
@@ -279,6 +282,7 @@ const SUPPORTED = new Set([
     "multiline",
     "multiline_predicted",
     "multipoint",
+    "none_with_byte_length",
     "point",
     "points_run_aligned",
     "poly",
@@ -293,6 +297,19 @@ const SUPPORTED = new Set([
     "poly_self_intersect",
     "poly_self_intersect_fpf",
     "poly_shared_wall_predicted",
+    "prop_i32_max_np",
+    "prop_i32_min_np",
+    "prop_i32_neg_np",
+    "prop_i32_np",
+    "prop_i32_plain_np",
+    "prop_u32_max_np",
+    "prop_u32_min_np",
+    "prop_u32_np",
+    "prop_u32_plain_np",
+    "prop_u32_utf8_name",
+    "props_bom_name",
+    "props_i32_np",
+    "props_u32_np",
     "vertex_delta_wraps",
 ]);
 
@@ -371,9 +388,17 @@ async function decodeV2(mltFilePath: string) {
 
 function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
     const vector = createFlatGeometryVector(Uint32Array.from(geometry.types), geometry, undefined, geometry.vertices);
-    // Only id columns decode so far, and a layer holds at most one.
-    const [ids] = columns.map((column) => toFlatVector(column, header.featureCount));
-    return new FeatureTable(header.name, vector, ids, [], header.extent);
+    let ids: Int32FlatVector | undefined;
+    const properties: Int32FlatVector[] = [];
+    for (const column of columns) {
+        const flat = toFlatVector(column, header.featureCount);
+        if (column.type === DataType02.Id) {
+            ids = flat;
+        } else {
+            properties.push(flat);
+        }
+    }
+    return new FeatureTable(header.name, vector, ids, properties, header.extent);
 }
 
 /** A column as a vector of one value per feature. */

@@ -1,4 +1,5 @@
 import { readVarint02 } from "../codecs/varint.ts";
+import { decodeZigZagInt32 } from "../codecs/zigZag.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
 import {
     type Column02,
@@ -14,6 +15,8 @@ export const PRESENCE_SHIFT = 4;
 /** The presence nibble of a column whose every feature has a value. */
 export const ALL_PRESENT_NIBBLE = 0;
 
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 /**
  * Reads the attribute columns of a v2 layer body at `offset`, and moves `offset` past the last one.
  *
@@ -21,7 +24,8 @@ export const ALL_PRESENT_NIBBLE = 0;
  * `featureCount` comes from the layer header.
  * `encodings[i]` says how the data stream of `columns[i]` is stored, so an encoder can write the same bytes back.
  *
- * Only `Id` columns where every feature has a value, with a logical `None` data stream, are supported so far.
+ * Only `Id` and 32-bit integer property columns where every feature has a value, with a logical `None` data stream,
+ * are supported so far.
  */
 export function decodeColumns02(
     data: Uint8Array,
@@ -38,11 +42,22 @@ export function decodeColumns02(
 
     const columns: Column02[] = [];
     const encodings: ColumnEncoding02[] = [];
+    /** The index of the column holding each property name, ids aside, since they have none. */
+    const names = new Map<string, number>();
     let idColumn: number | null = null;
     for (let i = 0; i < columnCount; i++) {
         const { type, presenceNibble } = readTypeByte(data, offset, i, idColumn);
-        // Only an id column gets past readColumnType so far.
-        idColumn = i;
+        let name = "";
+        if (type === DataType02.Id) {
+            idColumn = i;
+        } else {
+            name = readColumnName(data, offset, i);
+            const holder = names.get(name);
+            if (holder !== undefined) {
+                throw new Error(`The v2 column name "${name}" of column ${i} is already the name of column ${holder}`);
+            }
+            names.set(name, i);
+        }
 
         const presence = readPresence(presenceNibble);
         // Every feature has a value, so the stream holds one per feature.
@@ -50,13 +65,13 @@ export function decodeColumns02(
         const stream = decodeStream02(data, offset, StreamFamily02.Int32, count);
         if (stream.header.numValues !== count) {
             throw new Error(
-                `The v2 data stream of the id column has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
+                `The v2 data stream of ${describeColumn(type, name)} has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
             );
         }
         const words = decodeU32Stream02(stream);
         // decodeU32Stream02 decodes only logical None, whose header has a physical field.
         const { physical } = stream.header as { physical: Physical02 };
-        columns.push({ type, name: "", presence, values: words });
+        columns.push(intColumn(type, name, presence, words));
         encodings.push({ physical });
     }
     return { columns, encodings };
@@ -65,7 +80,7 @@ export function decodeColumns02(
 /**
  * Reads the type byte of column `index`, its data type and presence nibble, and validates it.
  *
- * Throws "not supported yet" for a data type other than `Id`.
+ * Throws "not supported yet" for a data type outside the integer columns.
  */
 function readTypeByte(
     data: Uint8Array,
@@ -91,9 +106,27 @@ function readTypeByte(
 
     switch (type) {
         case DataType02.Id:
+        case DataType02.Int32:
+        case DataType02.UInt32:
             return { type, presenceNibble };
         default:
             throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);
+    }
+}
+
+/** Reads the name field of column `index`: a varint byte length, then that many bytes of UTF-8. */
+function readColumnName(data: Uint8Array, offset: IntWrapper, index: number): string {
+    const length = readVarint02(data, offset, `column ${index} name length`);
+    const start = offset.get();
+    const end = start + length;
+    if (end > data.length) {
+        throw new Error(`The v2 name of column ${index} overruns the data: ${end} > ${data.length}`);
+    }
+    offset.set(end);
+    try {
+        return strictUtf8.decode(data.subarray(start, end));
+    } catch {
+        throw new Error(`The v2 name of column ${index} is not valid UTF-8`);
     }
 }
 
@@ -103,4 +136,20 @@ function readPresence(presenceNibble: number): ColumnPresence02 {
         throw new Error(`The v2 presence nibble ${presenceNibble} is not supported yet`);
     }
     return { kind: "all" };
+}
+
+/** Turns the 32-bit words of a column's data stream into its values, un-zigzagging only the signed types. */
+function intColumn(type: IntDataType02, name: string, presence: ColumnPresence02, words: Uint32Array): Column02 {
+    switch (type) {
+        case DataType02.Id:
+            return { type, name, presence, values: words };
+        case DataType02.UInt32:
+            return { type, name, presence, values: words };
+        case DataType02.Int32:
+            return { type, name, presence, values: decodeZigZagInt32(words) };
+    }
+}
+
+function describeColumn(type: IntDataType02, name: string): string {
+    return type === DataType02.Id ? "the id column" : `column "${name}"`;
 }
