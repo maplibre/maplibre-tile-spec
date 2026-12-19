@@ -46,6 +46,9 @@ export function encodeColumns02(
             names.add(column.name);
         }
 
+        if (column.presence.kind !== "all") {
+            throw new Error("v2 cannot encode a presence field yet, only columns whose every feature has a value");
+        }
         // Every feature has a value: presence nibble 0, and no presence field.
         if (column.values.length !== featureCount) {
             throw new Error(

@@ -1,3 +1,4 @@
+import type BitVector from "../vector/flat/bitVector.ts";
 import { type Physical02, StreamFamily02 } from "./streamDecoder.ts";
 
 /** The low nibble of a column's type byte. */
@@ -23,7 +24,9 @@ export enum DataType02 {
 /** Which features have a value, as the presence nibble says. */
 export type ColumnPresence02 =
     /** Nibble 0: every feature has a value. */
-    { kind: "all" };
+    | { kind: "all" }
+    /** Nibbles 1 and 2: the column's own presence field. */
+    | { kind: "inline"; bits: BitVector };
 
 /** The data types stored as one integer stream: one byte per value for 8-bit types, 32-bit words for the others. */
 export type IntDataType02 = DataType02.Id | DataType02.Int8 | DataType02.UInt8 | DataType02.Int32 | DataType02.UInt32;
