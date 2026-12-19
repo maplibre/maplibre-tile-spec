@@ -19,6 +19,7 @@ pub fn generate_unusual(w: &mut SynthWriter) {
     generate_framing(w);
     generate_streams(w);
     generate_presence(w);
+    generate_columns(w);
     generate_geometry(w);
     generate_strings(w);
 }
@@ -214,6 +215,17 @@ fn generate_presence(w: &mut SynthWriter) {
     );
     let tile = edited(
         w,
+        "0x02/prop_u32",
+        &Edits::default().set_bytes("layer[0]/column[0]/present", &[0xff]),
+    );
+    w.write_tile(
+        V2,
+        "presence_padding_bits_set_u32",
+        &tile,
+        DecodesAs::Fixture("0x02/prop_u32"),
+    );
+    let tile = edited(
+        w,
         "0x02/props_sp",
         &Edits::default().set_bytes("layer[0]/shared_presence/present[0]", &[0xf5]),
     );
@@ -278,6 +290,24 @@ fn generate_presence(w: &mut SynthWriter) {
         &tile,
         DecodesAs::Fixture("0x02/props_sp"),
     );
+}
+
+fn generate_columns(w: &mut SynthWriter) {
+    // The encoder writes the id column first, but a layer may hold it between property columns.
+    let layer = p0()
+        .no_v1()
+        .ids(Id::u32(vec![7]), E::varint_with(L::None))
+        .add_prop(E::varint(), P::u32("a", vec![1]))
+        .add_prop(E::varint(), P::i32("b", vec![-2]));
+    let id_column = [0x00, 0x08, 0x01, 0x07];
+    let (base, tile) = edited_layer(
+        &layer,
+        V2,
+        &Edits::default()
+            .delete("layer[0]/column[0]")
+            .insert_after("layer[0]/column[1]", &id_column),
+    );
+    w.write_tile(V2, "id_between_props", &tile, DecodesAs::Tile(&base));
 }
 
 fn generate_geometry(w: &mut SynthWriter) {
