@@ -24,6 +24,8 @@ exports[`v2 malformed tiles > rejects fastpfor_payload_not_word_aligned.mlt 1`] 
 
 exports[`v2 malformed tiles > rejects fastpfor_value_count_mismatch.mlt 1`] = `[Error: FastPFOR (v2): decoded 3 values, expected 4]`;
 
+exports[`v2 malformed tiles > rejects fastpfor_zero_values_with_payload.mlt 1`] = `[Error: FastPFOR (v2): a stream of no values has a payload of 4 bytes]`;
+
 exports[`v2 malformed tiles > rejects feature_count_above_i32_max.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 2147483648 vertices]`;
 
 exports[`v2 malformed tiles > rejects feature_count_overflow.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 2000000000 vertices]`;
@@ -117,6 +119,8 @@ exports[`v2 malformed tiles > rejects raw_u32_byte_length_not_4n.mlt 1`] = `[Err
 exports[`v2 malformed tiles > rejects ring_lengths_unread.mlt 1`] = `[Error: The ring lengths hold 2 values, but the features read 1 of them]`;
 
 exports[`v2 malformed tiles > rejects ring_vertex_count_past_end.mlt 1`] = `[Error: The geometry offsets end at vertex 7, but the layer holds 6 vertices]`;
+
+exports[`v2 malformed tiles > rejects rle_value_count_overflow.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 4294967295, but its presence implies 1]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_bitmap_past_layer_end.mlt 1`] = `[Error: A bitmap of 9 bits needs 2 bytes, but only 1 are left]`;
 

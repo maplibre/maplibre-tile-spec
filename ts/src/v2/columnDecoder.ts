@@ -1,6 +1,8 @@
+import { decodePresence, type PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt32, decodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
 import {
     type Column02,
     type ColumnEncoding02,
@@ -14,6 +16,10 @@ import { decodeStream02, decodeU32Stream02, type Physical02, StreamFamily02 } fr
 export const PRESENCE_SHIFT = 4;
 /** The presence nibble of a column whose every feature has a value. */
 export const ALL_PRESENT_NIBBLE = 0;
+/** The presence nibble of an inline `Bitmap` field. The next one is `Boolean RLE`. */
+export const FIRST_INLINE_NIBBLE = 1;
+/** The presence nibble between the inline codings and the shared fields, which is reserved. */
+export const RESERVED_NIBBLE = 3;
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -24,7 +30,7 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
  * `featureCount` comes from the layer header.
  * `encodings[i]` says how the data stream of `columns[i]` is stored, so an encoder can write the same bytes back.
  *
- * Only `Id` and 8- and 32-bit integer property columns where every feature has a value,
+ * Only `Id` and 8- and 32-bit integer property columns without a shared presence field,
  * with a logical `None` data stream, are supported so far.
  */
 export function decodeColumns02(
@@ -59,9 +65,8 @@ export function decodeColumns02(
             names.set(name, i);
         }
 
-        const presence = readPresence(presenceNibble);
-        // Every feature has a value, so the stream holds one per feature.
-        const count = featureCount;
+        const presence = readPresence(data, offset, presenceNibble, featureCount);
+        const count = presentCount(presence, featureCount);
         const stream = decodeStream02(data, offset, StreamFamily02.Int32, count);
         if (stream.header.numValues !== count) {
             throw new Error(
@@ -132,12 +137,44 @@ function readColumnName(data: Uint8Array, offset: IntWrapper, index: number): st
     }
 }
 
-/** Resolves a presence nibble. Only `0`, where every feature has a value, is supported so far. */
-function readPresence(presenceNibble: number): ColumnPresence02 {
-    if (presenceNibble !== ALL_PRESENT_NIBBLE) {
-        throw new Error(`The v2 presence nibble ${presenceNibble} is not supported yet`);
+/**
+ * Resolves a presence nibble, reading the column's inline presence field when it has one.
+ * A shared presence field is not supported yet.
+ */
+function readPresence(
+    data: Uint8Array,
+    offset: IntWrapper,
+    presenceNibble: number,
+    featureCount: number,
+): ColumnPresence02 {
+    if (presenceNibble === ALL_PRESENT_NIBBLE) {
+        return { kind: "all" };
     }
-    return { kind: "all" };
+    if (presenceNibble < RESERVED_NIBBLE) {
+        const coding: PresenceCoding = presenceNibble - FIRST_INLINE_NIBBLE;
+        return { kind: "inline", bits: decodePresence(data, offset, featureCount, coding) };
+    }
+    throw new Error(`The v2 presence nibble ${presenceNibble} is not supported yet`);
+}
+
+/** The number of values a column holds: one per feature its presence marks, ignoring padding past `featureCount`. */
+function presentCount(presence: ColumnPresence02, featureCount: number): number {
+    switch (presence.kind) {
+        case "all":
+            return featureCount;
+        case "inline":
+            return countPresent(presence.bits, featureCount);
+    }
+}
+
+function countPresent(bits: BitVector, featureCount: number): number {
+    let count = 0;
+    for (let i = 0; i < featureCount; i++) {
+        if (bits.get(i)) {
+            count++;
+        }
+    }
+    return count;
 }
 
 /** Turns the 32-bit words of a column's data stream into its values, un-zigzagging only the signed types. */
