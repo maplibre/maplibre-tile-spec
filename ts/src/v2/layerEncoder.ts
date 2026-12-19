@@ -2,6 +2,8 @@ import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
+import { encodeColumns02 } from "./columnEncoder.ts";
+import type { Column02, ColumnEncoding02 } from "./columns.ts";
 import type { Geometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
 import { encodeGeometry02, type GeometryEncoding02 } from "./geometryEncoder.ts";
@@ -86,17 +88,26 @@ export function encodeLayerHeader02(
     );
 }
 
-/** Columns are not supported yet. */
+/**
+ * Writes a v2 layer body: the header, the geometry section and the columns.
+ * `columnEncodings[i]` gives the physical encoding of `columns[i]`'s data stream, as `encodeColumns02` takes it.
+ *
+ * Only id columns where every feature has a value are supported so far, and m-values are not.
+ */
 export function encodeLayer02(
     header: LayerHeader02,
     geometry: Geometry02,
     encoding: GeometryEncoding02,
     sharedPresence: readonly (readonly boolean[])[] = [],
+    columns: readonly Column02[] = [],
+    columnEncodings: readonly ColumnEncoding02[] = [],
 ): Uint8Array {
-    const columnCountZero = Uint8Array.of(0);
+    if (header.hasMValues) {
+        throw new Error("v2 cannot encode m-values yet, so the header must not set the m-value bit");
+    }
     return concatenateBuffers(
         encodeLayerHeader02(header, sharedPresence),
         encodeGeometry02(geometry, header, encoding),
-        columnCountZero,
+        encodeColumns02(columns, columnEncodings, header.featureCount),
     );
 }
