@@ -152,7 +152,7 @@ pub fn cases() -> Vec<Case> {
         .set_bytes("layer[0]/column_schema[1]/name", b"\x03\xffal"),
         Case::new(
             "0x02/column_name_invalid_utf8",
-            "0x02/props_str_plain_np",
+            "0x02/prop_u32_np",
             "A column name with a `0xFF` byte",
         )
         .set_bytes("layer[0]/column[0]/name", b"\x03\xffal"),
@@ -164,16 +164,16 @@ pub fn cases() -> Vec<Case> {
         .set_bytes("layer[0]/column_schema[1]/name", b"\x7fval"),
         Case::new(
             "0x02/column_name_length_past_end",
-            "0x02/props_str_plain_np",
-            "A column name of 16,383 bytes in a 213-byte layer",
+            "0x02/prop_u32_np",
+            "A column name of 16,383 bytes in a 27-byte layer",
         )
         .set_bytes("layer[0]/column[0]/name", b"\xff\x7fval"),
         Case::new(
             "0x02/duplicate_property_name",
-            "0x02/props_sp",
-            "2 property columns named `a`",
+            "0x02/id_between_props",
+            "2 property columns named `a`, with an id column between them",
         )
-        .set_bytes("layer[0]/column[1]/name", b"\x01a"),
+        .set_bytes("layer[0]/column[2]/name", b"\x01a"),
         Case::new(
             "0x02/duplicate_m_value_name",
             "0x02/mvalues_8cols",
@@ -199,6 +199,12 @@ pub fn cases() -> Vec<Case> {
             "A column of presence code 3, unassigned in v2",
         )
         .set_byte("layer[0]/column[0]/type", 0x36),
+        Case::new(
+            "0x02/presence_nibble_above_shared_range",
+            "0x02/props_sp",
+            "A column of presence code 11, unassigned in v2",
+        )
+        .set_byte("layer[0]/column[0]/type", 0xb6),
         Case::new(
             "0x02/shared_presence_ref_past_count",
             "0x02/props_sp",
@@ -474,6 +480,14 @@ pub fn cases() -> Vec<Case> {
         .set_encoding("layer[0]/column[0]/data", 0x88)
         .set_bytes("layer[0]/column[0]/data/byte_length", &[0x02, 0x02])
         .set_bytes("layer[0]/column[0]/data/data", &[0x2a, 0x2b]),
+        Case::new(
+            "0x02/id_explicit_count_above_implied",
+            "0x02/id",
+            "An id column of 2 values in a layer of 1 feature",
+        )
+        .set_encoding("layer[0]/column[0]/data", 0x88)
+        .set_bytes("layer[0]/column[0]/data/byte_length", &[0x02, 0x02])
+        .set_bytes("layer[0]/column[0]/data/data", &[0x64, 0x65]),
         Case::new(
             "0x01/float_stream_fastpfor",
             "0x01/prop_f32",
