@@ -26,11 +26,13 @@ export type ColumnPresence02 =
     { kind: "all" };
 
 /** The data types whose single data stream holds 32-bit integer words. */
-export type IntDataType02 = DataType02.Id | DataType02.Int32 | DataType02.UInt32;
+export type IntDataType02 = DataType02.Id | DataType02.Int8 | DataType02.UInt8 | DataType02.Int32 | DataType02.UInt32;
 
 /** The value array of each integer data type, the same arrays the column contract in `columns/columnTypes.ts` uses. */
 interface IntValues02 {
     [DataType02.Id]: Uint32Array;
+    [DataType02.Int8]: Int8Array;
+    [DataType02.UInt8]: Uint8Array;
     [DataType02.Int32]: Int32Array;
     [DataType02.UInt32]: Uint32Array;
 }
@@ -50,7 +52,7 @@ export type IntColumn02 = {
     };
 }[IntDataType02];
 
-/** A decoded column. Only id and 32-bit integer columns are supported so far. */
+/** A decoded column. Only integer columns are supported so far. */
 export type Column02 = IntColumn02;
 
 /** How a column's data stream is stored, beyond its values. */
