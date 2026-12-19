@@ -9,10 +9,9 @@ import {
 } from "./columns.ts";
 import { decodeStream02, decodeU32Stream02, type Physical02, StreamFamily02 } from "./streamDecoder.ts";
 
-/** The presence nibble is the high nibble of the type byte. */
-export const PRESENCE_SHIFT = 4;
+// The presence constants are the type byte's high nibble in place, as `typeByte & 0xf0` gives it.
 /** Every feature has a value. */
-export const ALL_PRESENT_NIBBLE = 0;
+export const PRESENCE_ALL = 0x00;
 
 /**
  * Reads the column section of a v2 layer body and moves `offset` past it.
@@ -37,11 +36,11 @@ export function decodeColumns02(
     const encodings: ColumnEncoding02[] = [];
     let idColumn: number | null = null;
     for (let i = 0; i < columnCount; i++) {
-        const { type, presenceNibble } = readTypeByte(data, offset, i, idColumn);
+        const { type, presenceBits } = readTypeByte(data, offset, i, idColumn);
         // readTypeByte lets only id columns through so far.
         idColumn = i;
 
-        const presence = readPresence(presenceNibble);
+        const presence = readPresence(presenceBits);
         const count = featureCount;
         const stream = decodeStream02(data, offset, StreamFamily02.Int32, count);
         if (stream.header.numValues !== count) {
@@ -67,34 +66,34 @@ function readTypeByte(
     offset: IntWrapper,
     index: number,
     idColumn: number | null,
-): { type: IntDataType02; presenceNibble: number } {
+): { type: IntDataType02; presenceBits: number } {
     const pos = offset.get();
     if (pos >= data.length) {
         throw new Error(`The v2 column section ends before the type byte of column ${index}`);
     }
     offset.set(pos + 1);
     const typeByte = data[pos];
-    const type: DataType02 = typeByte & 0xf;
+    const type: DataType02 = typeByte & 0x0f;
     if (type === DataType02.SharedDict) {
         throw new Error("The v2 shared dictionary column type is not supported yet");
     }
 
-    const presenceNibble = typeByte >> PRESENCE_SHIFT;
+    const presenceBits = typeByte & 0xf0;
     if ((type === DataType02.Id || type === DataType02.LongId) && idColumn !== null) {
         throw new Error(`The v2 ${DataType02[type]} column ${index} is a second id column, after column ${idColumn}`);
     }
 
     switch (type) {
         case DataType02.Id:
-            return { type, presenceNibble };
+            return { type, presenceBits };
         default:
             throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);
     }
 }
 
-function readPresence(presenceNibble: number): ColumnPresence02 {
-    if (presenceNibble !== ALL_PRESENT_NIBBLE) {
-        throw new Error(`The v2 presence nibble ${presenceNibble} is not supported yet`);
+function readPresence(presenceBits: number): ColumnPresence02 {
+    if (presenceBits !== PRESENCE_ALL) {
+        throw new Error(`The v2 presence nibble ${presenceBits / 0x10} is not supported yet`);
     }
     return { kind: "all" };
 }
