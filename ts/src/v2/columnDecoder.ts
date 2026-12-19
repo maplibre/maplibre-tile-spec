@@ -1,5 +1,5 @@
 import { readVarint02 } from "../codecs/varint.ts";
-import { decodeZigZagInt32 } from "../codecs/zigZag.ts";
+import { decodeZigZagInt32, decodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
 import {
     type Column02,
@@ -100,6 +100,8 @@ function readTypeByte(
 
     switch (type) {
         case DataType02.Id:
+        case DataType02.Int8:
+        case DataType02.UInt8:
         case DataType02.Int32:
         case DataType02.UInt32:
             return { type, presenceBits };
@@ -140,5 +142,26 @@ function intColumn(type: IntDataType02, name: string, presence: ColumnPresence02
             return { type, name, presence, values: words };
         case DataType02.Int32:
             return { type, name, presence, values: decodeZigZagInt32(words) };
+        case DataType02.Int8: {
+            const values = new Int8Array(words.length);
+            for (let i = 0; i < words.length; i++) {
+                const value = decodeZigZagInt32Value(words[i]);
+                if (value < -128 || value > 127) {
+                    throw new Error(`The v2 Int8 column "${name}" holds ${value}, outside -128..=127`);
+                }
+                values[i] = value;
+            }
+            return { type, name, presence, values };
+        }
+        case DataType02.UInt8: {
+            const values = new Uint8Array(words.length);
+            for (let i = 0; i < words.length; i++) {
+                if (words[i] > 255) {
+                    throw new Error(`The v2 UInt8 column "${name}" holds ${words[i]}, above 255`);
+                }
+                values[i] = words[i];
+            }
+            return { type, name, presence, values };
+        }
     }
 }
