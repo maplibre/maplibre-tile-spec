@@ -2,8 +2,14 @@ import { encodeSmallestPresence } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import { encodeZigZagInt32 } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { ALL_PRESENT_NIBBLE, FIRST_INLINE_NIBBLE, PRESENCE_SHIFT } from "./columnDecoder.ts";
+import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
+import {
+    ALL_PRESENT_NIBBLE,
+    FIRST_INLINE_NIBBLE,
+    FIRST_SHARED_NIBBLE,
+    LAST_SHARED_NIBBLE,
+    PRESENCE_SHIFT,
+} from "./columnDecoder.ts";
 import { type Column02, type ColumnEncoding02, type ColumnPresence02, DataType02 } from "./columns.ts";
 import { Physical02, StreamFamily02 } from "./streamDecoder.ts";
 import { encodeStream02, encodeU32Stream02 } from "./streamEncoder.ts";
@@ -19,6 +25,7 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
  * then each column.
  *
  * `encodings[i]` gives the physical encoding of column `i`'s data stream, `VarInt` where the entry is missing.
+ * `sharedPresence` holds the layer's shared presence fields, as `encodeLayerHeader02` takes them.
  * An inline presence field uses whichever encoding is smaller,
  * and each data stream leaves its value count implied by the column's presence.
  * A column keeps the presence it is given: an inline field with every bit set, as in `prop_i8`, stays inline
@@ -26,12 +33,17 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
  *
  * It rejects what the decoder would: a repeated column name, a second id column, an id with a name,
  * and presence fields or values whose counts do not match.
+ * It does not check that `featureCount` and `sharedPresence` are the ones the layer header writes.
  */
 export function encodeColumns02(
     columns: readonly Column02[],
     encodings: readonly ColumnEncoding02[],
     featureCount: number,
+    sharedPresence: readonly (readonly boolean[])[] = [],
 ): Uint8Array {
+    checkSharedPresence02(sharedPresence, featureCount);
+    const sharedCounts = sharedPresence.map(countPresent);
+
     const names = new Set<string>();
     let hasId = false;
     const parts: Uint8Array[] = [];
@@ -56,7 +68,7 @@ export function encodeColumns02(
             names.add(column.name);
         }
 
-        const presence = encodeColumnPresence(column.presence, featureCount);
+        const presence = encodeColumnPresence(column.presence, featureCount, sharedCounts);
         if (column.values.length !== presence.count) {
             throw new Error(
                 `A column holds one value per present feature, ${presence.count}, not ${column.values.length}`,
@@ -105,20 +117,38 @@ function wordsOf(column: Column02): Uint32Array {
 function encodeColumnPresence(
     presence: ColumnPresence02,
     featureCount: number,
+    sharedCounts: readonly number[],
 ): { nibble: number; bytes: Uint8Array; count: number } {
     if (presence.kind === "all") {
         return { nibble: ALL_PRESENT_NIBBLE, bytes: new Uint8Array(), count: featureCount };
     }
-    if (presence.kind === "shared") {
-        throw new Error("v2 cannot encode a column with a shared presence field yet");
+    if (presence.kind === "inline") {
+        const { bits } = presence;
+        if (bits.size() !== featureCount) {
+            throw new Error(`An inline presence field holds one bit per feature, ${featureCount}, not ${bits.size()}`);
+        }
+        const field = Array.from({ length: featureCount }, (_, i) => bits.get(i));
+        const { coding, bytes } = encodeSmallestPresence(field);
+        return { nibble: FIRST_INLINE_NIBBLE + coding, bytes, count: countPresent(field) };
     }
-    const { bits } = presence;
-    if (bits.size() !== featureCount) {
-        throw new Error(`An inline presence field holds one bit per feature, ${featureCount}, not ${bits.size()}`);
+    const { index } = presence;
+    assertUint("Shared presence index", index, LAST_SHARED_NIBBLE - FIRST_SHARED_NIBBLE);
+    if (index >= sharedCounts.length) {
+        throw new Error(`Shared presence index ${index} is past the layer's ${sharedCounts.length} shared fields`);
     }
-    const field = Array.from({ length: featureCount }, (_, i) => bits.get(i));
-    const { coding, bytes } = encodeSmallestPresence(field);
-    return { nibble: FIRST_INLINE_NIBBLE + coding, bytes, count: countPresent(field) };
+    return { nibble: FIRST_SHARED_NIBBLE + index, bytes: new Uint8Array(), count: sharedCounts[index] };
+}
+
+/**
+ * Rejects shared presence fields without one bit per feature.
+ * The layer header writes them and the columns count their present values, so both check them here.
+ */
+export function checkSharedPresence02(sharedPresence: readonly (readonly boolean[])[], featureCount: number): void {
+    for (const field of sharedPresence) {
+        if (field.length !== featureCount) {
+            throw new Error(`A shared presence field holds one bit per feature, ${featureCount}, not ${field.length}`);
+        }
+    }
 }
 
 function countPresent(field: readonly boolean[]): number {

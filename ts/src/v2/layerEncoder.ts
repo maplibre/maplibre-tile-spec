@@ -2,7 +2,7 @@ import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { encodeColumns02 } from "./columnEncoder.ts";
+import { checkSharedPresence02, encodeColumns02 } from "./columnEncoder.ts";
 import type { Column02, ColumnEncoding02 } from "./columns.ts";
 import type { Geometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
@@ -58,13 +58,7 @@ export function encodeLayerHeader02(
     assertUint("Feature count", header.featureCount, 0xffffffff);
     assertUint("Shared presence count", sharedPresence.length, MAX_SHARED_PRESENCE_COUNT);
     assertUint("Geometry layout", header.geometryLayout, GeoLayout02.Meshes);
-    for (const field of sharedPresence) {
-        if (field.length !== header.featureCount) {
-            throw new Error(
-                `A shared presence field holds one bit per feature, ${header.featureCount}, not ${field.length}`,
-            );
-        }
-    }
+    checkSharedPresence02(sharedPresence, header.featureCount);
     const fields = sharedPresence.map(encodeSmallestPresence);
     const encoded = fields.some(({ coding }) => coding !== PresenceCoding.Bitmap);
 
@@ -92,8 +86,7 @@ export function encodeLayerHeader02(
  * Writes a v2 layer body: the header, the geometry section and the columns.
  * `columnEncodings[i]` gives the physical encoding of `columns[i]`'s data stream, as `encodeColumns02` takes it.
  *
- * Only id and 8- and 32-bit integer columns without a shared presence field are supported so far,
- * and m-values are not.
+ * Only id and 8- and 32-bit integer columns are supported so far, and m-values are not.
  */
 export function encodeLayer02(
     header: LayerHeader02,
@@ -109,6 +102,6 @@ export function encodeLayer02(
     return concatenateBuffers(
         encodeLayerHeader02(header, sharedPresence),
         encodeGeometry02(geometry, header, encoding),
-        encodeColumns02(columns, columnEncodings, header.featureCount),
+        encodeColumns02(columns, columnEncodings, header.featureCount, sharedPresence),
     );
 }
