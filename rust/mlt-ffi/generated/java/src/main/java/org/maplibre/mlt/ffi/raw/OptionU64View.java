@@ -31,7 +31,7 @@ public class OptionU64View {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             DiplomatU64View.layout().withName("ok")
-        ).withName("$anon$83:1"),
+        ).withName("$anon$86:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok"),
         MemoryLayout.paddingLayout(7)
     ).withName("OptionU64View");
@@ -43,7 +43,7 @@ public class OptionU64View {
         return $LAYOUT;
     }
 
-    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$83:1"), groupElement("ok"));
+    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$86:1"), groupElement("ok"));
 
     /**
      * Layout for field:

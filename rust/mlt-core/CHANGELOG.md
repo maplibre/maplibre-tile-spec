@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.29.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.28.1...rust-mlt-core-v0.29.0) - 2026-12-18
+
+### Fixed
+
+- *(rust)* [**breaking**] a tessellated layer holds one triangle length per polygon feature ([#2282](https://github.com/maplibre/maplibre-tile-spec/pull/2282))
+- *(rust)* reject byte-RLE presence that names more bits than its bytes can expand to ([#2317](https://github.com/maplibre/maplibre-tile-spec/pull/2317))
+- *(rust)* reject a stream count its payload cannot hold before allocating ([#2285](https://github.com/maplibre/maplibre-tile-spec/pull/2285))
+- *(rust)* check that RLE runs add up before reserving memory for them ([#2316](https://github.com/maplibre/maplibre-tile-spec/pull/2316))
+- *(rust)* reject a v1 FSST string column without offsets ([#2340](https://github.com/maplibre/maplibre-tile-spec/pull/2340))
+- *(rust)* reject a v1 geometry column missing a topology stream its types need ([#2281](https://github.com/maplibre/maplibre-tile-spec/pull/2281))
+- *(rust)* reject an id or property column without one entry per feature ([#2280](https://github.com/maplibre/maplibre-tile-spec/pull/2280))
+- *(rust)* reject a string row that ends past its corpus ([#2279](https://github.com/maplibre/maplibre-tile-spec/pull/2279))
+
+### Other
+
+- add malformed tiles for RLE payloads no tile reached ([#2323](https://github.com/maplibre/maplibre-tile-spec/pull/2323))
+- add malformed tiles for stream encodings and counts no tile reached ([#2322](https://github.com/maplibre/maplibre-tile-spec/pull/2322))
+- add malformed tiles for v2 nested, m-value and predicted payloads ([#2326](https://github.com/maplibre/maplibre-tile-spec/pull/2326))
+- add malformed tiles for string, dictionary and presence streams ([#2325](https://github.com/maplibre/maplibre-tile-spec/pull/2325))
+- add malformed tiles for geometry streams no tile reached ([#2324](https://github.com/maplibre/maplibre-tile-spec/pull/2324))
+- add v2 malformed tiles for a polygon without rings and unread lengths ([#2314](https://github.com/maplibre/maplibre-tile-spec/pull/2314))
+- *(rust)* decode every string column through one checked string table ([#2295](https://github.com/maplibre/maplibre-tile-spec/pull/2295))
+
 ## [0.28.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.28.0...rust-mlt-core-v0.28.1) - 2026-12-13
 
 ### Fixed

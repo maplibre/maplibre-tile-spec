@@ -31,7 +31,7 @@ public class OptionU8ViewMut {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             DiplomatU8ViewMut.layout().withName("ok")
-        ).withName("$anon$77:1"),
+        ).withName("$anon$80:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok"),
         MemoryLayout.paddingLayout(7)
     ).withName("OptionU8ViewMut");
@@ -43,7 +43,7 @@ public class OptionU8ViewMut {
         return $LAYOUT;
     }
 
-    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$77:1"), groupElement("ok"));
+    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$80:1"), groupElement("ok"));
 
     /**
      * Layout for field:

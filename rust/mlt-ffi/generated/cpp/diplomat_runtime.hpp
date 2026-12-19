@@ -51,6 +51,9 @@ typedef struct DiplomatWrite {
     bool (*grow)(struct DiplomatWrite*, size_t);
 } DiplomatWrite;
 
+bool diplomat_is_utf8_str(const char* buf, size_t len);
+
+// Deprecated: use `diplomat_is_utf8_str` instead
 bool diplomat_is_str(const char* buf, size_t len);
 
 #define MAKE_SLICES(name, c_ty)              \
@@ -116,12 +119,12 @@ MAKE_SLICES_AND_OPTIONS(Strings16, DiplomatString16View)
 } // extern "C"
 } // namespace capi
 
-extern "C" inline void _flush(capi::DiplomatWrite* w) {
+extern "C" inline void diplomat_write_flush(capi::DiplomatWrite* w) {
     std::string* string = reinterpret_cast<std::string*>(w->context);
     string->resize(w->len);
 }
 
-extern "C" inline bool _grow_impl(capi::DiplomatWrite* w, uintptr_t requested) {
+extern "C" inline bool diplomat_write_grow_impl(capi::DiplomatWrite* w, uintptr_t requested) {
     std::string* string = reinterpret_cast<std::string*>(w->context);
     string->resize(requested);
     w->cap = string->length();
@@ -129,8 +132,8 @@ extern "C" inline bool _grow_impl(capi::DiplomatWrite* w, uintptr_t requested) {
     return true;
 }
 
-extern "C" inline bool _grow(capi::DiplomatWrite* w, size_t requested) {
-    return _grow_impl(w, static_cast<uintptr_t>(requested));
+extern "C" inline bool diplomat_write_grow(capi::DiplomatWrite* w, size_t requested) {
+    return diplomat_write_grow_impl(w, static_cast<uintptr_t>(requested));
 }
 
 inline capi::DiplomatWrite WriteFromString(std::string& string) {
@@ -139,19 +142,19 @@ inline capi::DiplomatWrite WriteFromString(std::string& string) {
     w.buf = &string[0];
     w.len = string.length();
     w.cap = string.length();
-    // Will never become true, as _grow is infallible.
+    // Will never become true, as diplomat_write_grow is infallible.
     w.grow_failed = false;
-    w.flush = _flush;
-    w.grow = _grow;
+    w.flush = diplomat_write_flush;
+    w.grow = diplomat_write_grow;
     return w;
 }
 
-extern "C" inline void _flush_u16string(capi::DiplomatWrite* w) {
+extern "C" inline void diplomat_write_flush_u16string(capi::DiplomatWrite* w) {
     std::u16string* string = reinterpret_cast<std::u16string*>(w->context);
     string->resize(w->len / sizeof(char16_t));
 }
 
-extern "C" inline bool _grow_u16string_impl(capi::DiplomatWrite* w, uintptr_t requested) {
+extern "C" inline bool diplomat_write_grow_u16string_impl(capi::DiplomatWrite* w, uintptr_t requested) {
     std::u16string* string = reinterpret_cast<std::u16string*>(w->context);
     size_t requested_elements = (requested + sizeof(char16_t) - 1) / sizeof(char16_t);
     string->resize(requested_elements);
@@ -160,8 +163,8 @@ extern "C" inline bool _grow_u16string_impl(capi::DiplomatWrite* w, uintptr_t re
     return true;
 }
 
-extern "C" inline bool _grow_u16string(capi::DiplomatWrite* w, size_t requested) {
-    return _grow_u16string_impl(w, static_cast<uintptr_t>(requested));
+extern "C" inline bool diplomat_write_grow_u16string(capi::DiplomatWrite* w, size_t requested) {
+    return diplomat_write_grow_u16string_impl(w, static_cast<uintptr_t>(requested));
 }
 
 inline capi::DiplomatWrite WriteFromString16(std::u16string& string) {
@@ -170,10 +173,10 @@ inline capi::DiplomatWrite WriteFromString16(std::u16string& string) {
     w.buf = reinterpret_cast<char*>(&string[0]);
     w.len = string.length() * sizeof(char16_t);
     w.cap = string.length() * sizeof(char16_t);
-    // Will never become true, as _grow_u16string is infallible.
+    // Will never become true, as diplomat_write_grow_u16string is infallible.
     w.grow_failed = false;
-    w.flush = _flush_u16string;
-    w.grow = _grow_u16string;
+    w.flush = diplomat_write_flush_u16string;
+    w.grow = diplomat_write_grow_u16string;
     return w;
 }
 

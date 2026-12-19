@@ -31,7 +31,7 @@ public class OptionCharViewMut {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             DiplomatCharViewMut.layout().withName("ok")
-        ).withName("$anon$89:1"),
+        ).withName("$anon$92:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok"),
         MemoryLayout.paddingLayout(7)
     ).withName("OptionCharViewMut");
@@ -43,7 +43,7 @@ public class OptionCharViewMut {
         return $LAYOUT;
     }
 
-    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$89:1"), groupElement("ok"));
+    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$92:1"), groupElement("ok"));
 
     /**
      * Layout for field:

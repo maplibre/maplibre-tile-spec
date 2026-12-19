@@ -31,7 +31,7 @@ public class OptionUsizeArray {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             DiplomatUsizeArray.layout().withName("ok")
-        ).withName("$anon$85:1"),
+        ).withName("$anon$88:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok"),
         MemoryLayout.paddingLayout(7)
     ).withName("OptionUsizeArray");
@@ -43,7 +43,7 @@ public class OptionUsizeArray {
         return $LAYOUT;
     }
 
-    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$85:1"), groupElement("ok"));
+    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$88:1"), groupElement("ok"));
 
     /**
      * Layout for field:

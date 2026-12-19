@@ -31,7 +31,7 @@ public class OptionF64ViewMut {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             DiplomatF64ViewMut.layout().withName("ok")
-        ).withName("$anon$87:1"),
+        ).withName("$anon$90:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok"),
         MemoryLayout.paddingLayout(7)
     ).withName("OptionF64ViewMut");
@@ -43,7 +43,7 @@ public class OptionF64ViewMut {
         return $LAYOUT;
     }
 
-    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$87:1"), groupElement("ok"));
+    private static final GroupLayout ok$LAYOUT = (GroupLayout)$LAYOUT.select(groupElement("$anon$90:1"), groupElement("ok"));
 
     /**
      * Layout for field:
