@@ -12,7 +12,6 @@ import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import type { Column02 } from "./columns.ts";
 import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
@@ -372,11 +371,6 @@ async function decodeV2(mltFilePath: string) {
 function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
     const vector = createFlatGeometryVector(Uint32Array.from(geometry.types), geometry, undefined, geometry.vertices);
     // Only id columns decode so far, and a layer holds at most one.
-    const [ids] = columns.map((column) => toFlatVector(column, header.featureCount));
+    const [ids] = columns.map((column) => new Int32FlatVector(column.name, column.values, header.featureCount));
     return new FeatureTable(header.name, vector, ids, [], header.extent);
-}
-
-/** A column as a vector of one value per feature. */
-function toFlatVector(column: Column02, featureCount: number): Int32FlatVector {
-    return new Int32FlatVector(column.name, column.values, featureCount);
 }
