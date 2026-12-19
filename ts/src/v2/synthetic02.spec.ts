@@ -372,6 +372,9 @@ const NOT_CANONICAL = new Map([
     ["id_explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["none_with_byte_length", "writes a byte length on a raw stream, which physical 0b00 leaves out"],
     ["presence_padding_bits_set_u32", "sets the padding bits of an inline field, which decode as nothing"],
+    ["shared_presence_flag_all_bitmap", "sets the shared encoding flag though every shared field is a bitmap"],
+    ["shared_presence_padding_bits_set", "sets the padding bits of a shared field, which decode as nothing"],
+    ["shared_presence_rle_where_bitmap_smaller", "stores a shared field as Boolean RLE where the bitmap is smaller"],
 ]);
 
 const UNSUPPORTED = [
@@ -401,14 +404,7 @@ describe("MLT v2 decoder - synthetic tests", () => {
 });
 
 describe("MLT v2 encoder - synthetic round trips", () => {
-    // The encoder writes no shared presence yet.
-    const canonical = [...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON].filter(
-        (name) =>
-            !NOT_CANONICAL.has(name) &&
-            !v2LayerBodies(readSynthetic(`${name}.mlt`)).some((body) =>
-                decodeLayer02(body).columns.some((column) => column.presence.kind === "shared"),
-            ),
-    );
+    const canonical = [...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON].filter((name) => !NOT_CANONICAL.has(name));
     it.each(canonical)("writes the layers of %s back byte for byte", (name) => {
         const bodies = v2LayerBodies(readSynthetic(`${name}.mlt`));
         expect(bodies.map(reencode)).toEqual(bodies);
