@@ -75,7 +75,7 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
         readVarint02(rest, offset, "column counts");
         throw new Error("v2 m-values are not supported yet");
     }
-    const { columns, encodings } = decodeColumns02(rest, offset, header.featureCount);
+    const { columns, encodings } = decodeColumns02(rest, offset, header.featureCount, sharedPresence);
     const trailing = rest.length - offset.get();
     if (trailing > 0) {
         throw new Error(`The v2 layer body has trailing bytes after its last section, ${trailing} in all`);

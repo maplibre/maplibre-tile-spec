@@ -212,4 +212,16 @@ describe("encodeColumns02 refuses", () => {
             "An inline presence field holds one bit per feature, 4, not 3",
         );
     });
+
+    it("a shared presence field", () => {
+        const column: Column02 = {
+            type: DataType02.UInt8,
+            name: "a",
+            presence: { kind: "shared", index: 0 },
+            values: Uint8Array.of(1),
+        };
+        expect(() => encodeColumns02([column], [], 1)).toThrow(
+            "v2 cannot encode a column with a shared presence field yet",
+        );
+    });
 });
