@@ -364,6 +364,7 @@ const NOT_CANONICAL = new Map([
     ["explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["id_explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["none_with_byte_length", "writes a byte length on a raw stream, which physical 0b00 leaves out"],
+    ["presence_padding_bits_set_u32", "sets the padding bits of an inline field, which decode as nothing"],
 ]);
 
 const UNSUPPORTED = [
@@ -393,10 +394,7 @@ describe("MLT v2 decoder - synthetic tests", () => {
 });
 
 describe("MLT v2 encoder - synthetic round trips", () => {
-    // The encoder writes no presence fields yet.
-    const canonical = [...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON].filter(
-        (name) => !NOT_CANONICAL.has(name) && allPresent(name),
-    );
+    const canonical = [...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON].filter((name) => !NOT_CANONICAL.has(name));
     it.each(canonical)("writes the layers of %s back byte for byte", (name) => {
         const bodies = v2LayerBodies(readSynthetic(`${name}.mlt`));
         expect(bodies.map(reencode)).toEqual(bodies);
@@ -411,12 +409,6 @@ describe("MLT v2 encoder - synthetic round trips", () => {
         expect([...NOT_CANONICAL.keys()].filter((name) => !SUPPORTED.has(name))).toEqual([]);
     });
 });
-
-function allPresent(name: string): boolean {
-    return v2LayerBodies(readSynthetic(`${name}.mlt`)).every((body) =>
-        decodeLayer02(body).columns.every((column) => column.presence.kind === "all"),
-    );
-}
 
 function toFeatures(bodies: Uint8Array[]) {
     return featureTablesToFeatureCollection(bodies.map((body) => toFeatureTable(decodeLayer02(body))));

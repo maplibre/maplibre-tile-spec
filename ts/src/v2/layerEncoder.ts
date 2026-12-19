@@ -92,7 +92,7 @@ export function encodeLayerHeader02(
  * Writes a v2 layer body: the header, the geometry section and the columns.
  * `columnEncodings[i]` gives the physical encoding of `columns[i]`'s data stream, as `encodeColumns02` takes it.
  *
- * Only id and 8- and 32-bit integer columns where every feature has a value are supported so far,
+ * Only id and 8- and 32-bit integer columns without a shared presence field are supported so far,
  * and m-values are not.
  */
 export function encodeLayer02(
