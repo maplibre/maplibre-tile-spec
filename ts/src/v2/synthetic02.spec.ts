@@ -302,11 +302,20 @@ const SUPPORTED = new Set([
     "prop_i32_neg_np",
     "prop_i32_np",
     "prop_i32_plain_np",
+    "prop_i8_max_np",
+    "prop_i8_min_np",
+    "prop_i8_neg_np",
+    "prop_i8_np",
+    "prop_i8_plain_np",
     "prop_u32_max_np",
     "prop_u32_min_np",
     "prop_u32_np",
     "prop_u32_plain_np",
     "prop_u32_utf8_name",
+    "prop_u8_max_np",
+    "prop_u8_min_np",
+    "prop_u8_np",
+    "prop_u8_plain_np",
     "props_bom_name",
     "props_i32_np",
     "props_u32_np",
@@ -401,7 +410,9 @@ function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
     return new FeatureTable(header.name, vector, ids, properties, header.extent);
 }
 
-/** A column as a vector of one value per feature. */
+/** A column as a vector of one value per feature, widened to 32 bits. */
 function toFlatVector(column: Column02, featureCount: number): Int32FlatVector {
-    return new Int32FlatVector(column.name, column.values, featureCount);
+    const signed = column.values instanceof Int8Array || column.values instanceof Int32Array;
+    const values = signed ? Int32Array.from(column.values) : Uint32Array.from(column.values);
+    return new Int32FlatVector(column.name, values, featureCount);
 }
