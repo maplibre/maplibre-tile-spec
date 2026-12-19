@@ -365,7 +365,11 @@ describe("MLT v2 decoder - synthetic tests", () => {
 describe("MLT v2 encoder - synthetic round trips", () => {
     // The encoder writes no property columns yet.
     const canonical = [...SUPPORTED, ...GROUPED_BY_WINDING_IN_GEOJSON].filter(
-        (name) => !NOT_CANONICAL.has(name) && idsOnly(name),
+        (name) =>
+            !NOT_CANONICAL.has(name) &&
+            v2LayerBodies(readSynthetic(`${name}.mlt`)).every((body) =>
+                decodeLayer02(body).columns.every((column) => column.type === DataType02.Id),
+            ),
     );
     it.each(canonical)("writes the layers of %s back byte for byte", (name) => {
         const bodies = v2LayerBodies(readSynthetic(`${name}.mlt`));
@@ -381,12 +385,6 @@ describe("MLT v2 encoder - synthetic round trips", () => {
         expect([...NOT_CANONICAL.keys()].filter((name) => !SUPPORTED.has(name))).toEqual([]);
     });
 });
-
-function idsOnly(name: string): boolean {
-    return v2LayerBodies(readSynthetic(`${name}.mlt`)).every((body) =>
-        decodeLayer02(body).columns.every((column) => column.type === DataType02.Id),
-    );
-}
 
 function toFeatures(bodies: Uint8Array[]) {
     return featureTablesToFeatureCollection(bodies.map((body) => toFeatureTable(decodeLayer02(body))));
