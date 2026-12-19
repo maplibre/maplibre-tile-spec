@@ -1,0 +1,56 @@
+import type { Physical02 } from "./streamDecoder.ts";
+
+/** The low nibble of a column's type byte. */
+export enum DataType02 {
+    Id = 0x0,
+    LongId = 0x1,
+    Bool = 0x2,
+    Int8 = 0x3,
+    UInt8 = 0x4,
+    Int32 = 0x5,
+    UInt32 = 0x6,
+    Int64 = 0x7,
+    UInt64 = 0x8,
+    Float = 0x9,
+    Double = 0xa,
+    String = 0xb,
+    Struct = 0xc,
+    List = 0xd,
+    Map = 0xe,
+    SharedDict = 0xf,
+}
+
+/** Which features have a value, as the presence nibble says. */
+export type ColumnPresence02 =
+    /** Nibble 0: every feature has a value. */
+    { kind: "all" };
+
+/** The data types stored as one stream of 32-bit words. */
+export type IntDataType02 = DataType02.Id;
+
+/** The value array of each data type, as in `columns/columnTypes.ts`. */
+interface IntValues02 {
+    [DataType02.Id]: Uint32Array;
+}
+
+/**
+ * An id column.
+ * `values` has one entry per feature with a value, in feature order.
+ * `name` is `""`, since an id column has no name field.
+ */
+export type IntColumn02 = {
+    [T in IntDataType02]: {
+        type: T;
+        name: string;
+        presence: ColumnPresence02;
+        values: IntValues02[T];
+    };
+}[IntDataType02];
+
+export type Column02 = IntColumn02;
+
+/** The part of a column's encoding that the encoder cannot derive from its values. */
+export interface ColumnEncoding02 {
+    /** The physical encoding of the logical `None` data stream. */
+    physical: Physical02;
+}
