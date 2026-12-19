@@ -296,13 +296,14 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/byte_length_past_end.mlt` | 19 | A vertex stream of 127 bytes with 5 bytes left in the layer |
 | `0x02/bytes_family_code_unassigned.mlt` | 67 | A byte blob of logical code 2, unassigned for byte blobs |
 | `0x02/column_count_overflow.mlt` | 23 | A column count of 4,294,967,295 and no columns |
-| `0x02/column_name_invalid_utf8.mlt` | 214 | A column name with a `0xFF` byte |
-| `0x02/column_name_length_past_end.mlt` | 215 | A column name of 16,383 bytes in a 213-byte layer |
+| `0x02/column_count_past_columns.mlt` | 23 | A column count of 2 with 1 column in the layer |
+| `0x02/column_name_invalid_utf8.mlt` | 27 | A column name with a `0xFF` byte |
+| `0x02/column_name_length_past_end.mlt` | 28 | A column name of 16,383 bytes in a 27-byte layer |
 | `0x02/data_count_mismatch_present.mlt` | 40 | 3 values for 2 present bits in a shared-presence column |
 | `0x02/dict_layout_vertices_not_morton.mlt` | 39 | A `Predicted` vertex dictionary in a `PointsDict` layout |
 | `0x02/duplicate_layer_name.mlt` | 38 | 2 layers named `layer1` |
 | `0x02/duplicate_m_value_name.mlt` | 162 | 2 m-value columns named `m0` |
-| `0x02/duplicate_property_name.mlt` | 38 | 2 property columns named `a` |
+| `0x02/duplicate_property_name.mlt` | 35 | 2 property columns named `a`, with an id column between them |
 | `0x02/explicit_count_above_implied.mlt` | 29 | A `u32` column of 2 values in a layer of 1 feature |
 | `0x02/extension_bits_on_plain_stream.mlt` | 23 | Extension bits `01` on a plain integer stream |
 | `0x02/fastpfor_block_byte_count_overflow.mlt` | 48 | A `FastPFOR` block metadata of 4,294,967,295 bytes in a 16-byte payload |
@@ -343,7 +344,11 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/geometry_layout_unassigned.mlt` | 19 | Geometry layout `0xF`, unassigned in v2 |
 | `0x02/geometry_lengths_unread.mlt` | 41 | 2 geometry lengths for 1 `MultiLineString` |
 | `0x02/geometry_type_unassigned.mlt` | 36 | A feature of geometry type 7, unassigned in v2 |
+| `0x02/id_and_long_id_columns.mlt` | 27 | A layer of an `Id` column, then a `LongId` column |
+| `0x02/id_explicit_count_above_implied.mlt` | 25 | An id column of 2 values in a layer of 1 feature |
 | `0x02/implicit_length_on_delta.mlt` | 23 | A `Delta` stream of physical technique `00`, without a `byte_length` |
+| `0x02/int8_value_above_127.mlt` | 28 | An `Int8` column holding 128, zigzagged as `80 02` |
+| `0x02/int8_value_below_minus_128.mlt` | 28 | An `Int8` column holding -129, zigzagged as `81 02` |
 | `0x02/int_encoding_unassigned.mlt` | 23 | An integer stream of logical code 6, unassigned for integers |
 | `0x02/layer_body_truncated.mlt` | 18 | A column count 1 byte past the end of its layer and the tile |
 | `0x02/layer_ends_before_shared_presence_byte.mlt` | 12 | 1 RLE shared presence field in a layer that ends after the layout byte |
@@ -436,6 +441,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/predicted_z_escape_width_above_32.mlt` | 24 | A z rice escape of width 33 after a fast (x, y) pair |
 | `0x02/predicted_z_param_reserved_bits.mlt` | 35 | A z parameter byte with bit 5 set, reserved in v2 |
 | `0x02/predicted_z_zero_flag_with_k.mlt` | 35 | A z parameter byte with the zero flag and `k_z` 1 |
+| `0x02/presence_nibble_above_shared_range.mlt` | 38 | A column of presence code 11, unassigned in v2 |
 | `0x02/presence_nibble_reserved.mlt` | 38 | A column of presence code 3, unassigned in v2 |
 | `0x02/presence_rle_overrun.mlt` | 3620 | A Boolean RLE run of 130 bytes in 250 presence bytes for 2,000 features |
 | `0x02/raw_float_physical_varint.mlt` | 34 | A raw `f64` stream of physical technique `VarInt` |
@@ -483,6 +489,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/types_stream_holds_mesh.mlt` | 36 | A `Mesh` feature in a types stream |
 | `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 47 | A `MultiLineString` in a `MultiPointsDict` layout |
 | `0x02/types_stream_type_outside_layout.mlt` | 47 | A `Polygon` feature in a `LinesDict` layout |
+| `0x02/uint8_value_above_255.mlt` | 28 | A `UInt8` column holding 256 |
 | `0x02/uniform_mesh_outside_meshes_layout.mlt` | 19 | A uniform `Mesh` type on the `Points` layout |
 | `0x02/uniform_type_disagrees_with_layout.mlt` | 19 | A uniform `Polygon` type on the `Points` layout |
 | `0x02/value_count_above_32_bits.mlt` | 32 | A `u32` value count of 4,563,402,751 |

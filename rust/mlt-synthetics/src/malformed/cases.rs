@@ -142,6 +142,19 @@ pub fn cases() -> Vec<Case> {
         .set_varint("layer[0]/column_count", 2)
         .duplicate("layer[0]/column[0]"),
         Case::new(
+            "0x02/id_and_long_id_columns",
+            "0x02/id",
+            "A layer of an `Id` column, then a `LongId` column",
+        )
+        .set_varint("layer[0]/column_count", 2)
+        .insert_after("layer[0]/column[0]", &[0x01, 0x08, 0x01, 0x65]),
+        Case::new(
+            "0x02/column_count_past_columns",
+            "0x02/id",
+            "A column count of 2 with 1 column in the layer",
+        )
+        .set_varint("layer[0]/column_count", 2),
+        Case::new(
             "0x02/layer_trailing_bytes",
             "0x02/point",
             "A `00` byte after the last column, inside the layer `size`",
