@@ -86,6 +86,24 @@ pub fn cases() -> Vec<Case> {
         )
         .truncate("layer[0]/column[0]/data/data", 1),
         Case::new(
+            "0x02/int8_value_above_127",
+            "0x02/prop_i8_np",
+            "An `Int8` column holding 128, zigzagged as `80 02`",
+        )
+        .set_bytes("layer[0]/column[0]/data/data", &[0x80, 0x02]),
+        Case::new(
+            "0x02/int8_value_below_minus_128",
+            "0x02/prop_i8_np",
+            "An `Int8` column holding -129, zigzagged as `81 02`",
+        )
+        .set_bytes("layer[0]/column[0]/data/data", &[0x81, 0x02]),
+        Case::new(
+            "0x02/uint8_value_above_255",
+            "0x02/prop_u8_np",
+            "A `UInt8` column holding 256",
+        )
+        .set_bytes("layer[0]/column[0]/data/data", &[0x80, 0x02]),
+        Case::new(
             "0x01/string_stream_count_unsupported",
             "0x01/props_str",
             "A string column of 1 stream besides `Present`: lengths without string data",

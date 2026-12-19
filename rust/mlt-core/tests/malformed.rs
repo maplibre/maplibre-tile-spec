@@ -568,6 +568,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/column_count_overflow" => {
             assert_snapshot!(err, @"buffer underflow: needed 4294967295 bytes, but only 0 remain");
         }
+        "0x02/column_count_past_columns" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
+        }
         "0x02/column_name_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
         }
@@ -705,8 +708,20 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/geometry_type_unassigned" => {
             assert_snapshot!(err, @"num_enum conversion error: No discriminant in enum `GeometryType` matches the value `7`");
         }
+        "0x02/id_and_long_id_columns" => {
+            assert_snapshot!(err, @"duplicate value found where unique required");
+        }
+        "0x02/id_explicit_count_above_implied" => {
+            assert_snapshot!(err, @"column id holds 2 values, but the layer has 1 features");
+        }
         "0x02/implicit_length_on_delta" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x10");
+        }
+        "0x02/int8_value_above_127" => {
+            assert_snapshot!(err, @"integer conversion error: number too large to fit in target type");
+        }
+        "0x02/int8_value_below_minus_128" => {
+            assert_snapshot!(err, @"integer conversion error: number too small to fit in target type");
         }
         "0x02/int_encoding_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x68");
@@ -970,6 +985,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_z_zero_flag_with_k" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: z parameter with the zero flag has a nonzero k");
         }
+        "0x02/presence_nibble_above_shared_range" => {
+            assert_snapshot!(err, @"error parsing column type: code=182");
+        }
         "0x02/presence_nibble_reserved" => {
             assert_snapshot!(err, @"error parsing column type: code=54");
         }
@@ -1110,6 +1128,9 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/types_stream_type_outside_layout" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires ring_offsets");
+        }
+        "0x02/uint8_value_above_255" => {
+            assert_snapshot!(err, @"integer conversion error: number too large to fit in target type");
         }
         "0x02/uniform_mesh_outside_meshes_layout" => {
             assert_snapshot!(err, @"uniform geometry type Some(Mesh) cannot go with geometry layout Points: a Mesh needs the Meshes layout, which holds nothing else");
