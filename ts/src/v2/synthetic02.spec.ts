@@ -412,7 +412,7 @@ function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
 
 /** A column as a vector of one value per feature, widened to 32 bits. */
 function toFlatVector(column: Column02, featureCount: number): Int32FlatVector {
-    const signed = column.values instanceof Int8Array || column.values instanceof Int32Array;
+    const signed = column.type === DataType02.Int8 || column.type === DataType02.Int32;
     const values = signed ? Int32Array.from(column.values) : Uint32Array.from(column.values);
     return new Int32FlatVector(column.name, values, featureCount);
 }
