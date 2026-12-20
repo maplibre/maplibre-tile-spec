@@ -119,10 +119,15 @@ function readColumnName(data: Uint8Array, offset: IntWrapper, index: number): st
         throw new Error(`The v2 name of column ${index} overruns the data: ${end} > ${data.length}`);
     }
     offset.set(end);
+    return decodeName02(data.subarray(start, end), `name of column ${index}`);
+}
+
+/** Decodes the bytes of a layer or column name, which must be valid UTF-8. */
+export function decodeName02(bytes: Uint8Array, what: string): string {
     try {
-        return strictUtf8.decode(data.subarray(start, end));
+        return strictUtf8.decode(bytes);
     } catch {
-        throw new Error(`The v2 name of column ${index} is not valid UTF-8`);
+        throw new Error(`The v2 ${what} is not valid UTF-8`);
     }
 }
 
