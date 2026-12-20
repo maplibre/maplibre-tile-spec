@@ -64,25 +64,25 @@ pub(crate) use crate::decoder::geometry::Geometry;
 #[cfg(feature = "decoding")]
 pub(crate) use crate::decoder::geometry::{GeoTypes, IndexBase, RawGeometry};
 pub use crate::decoder::geometry::{GeometryLayout, GeometryType, GeometryValues};
-pub use crate::decoder::id::ParsedId;
 // pub (not pub(crate)) so __private module can re-export it
 pub(crate) use crate::decoder::id::Id;
+pub use crate::decoder::id::ParsedId;
 #[cfg(feature = "decoding")]
 pub(crate) use crate::decoder::id::{RawId, RawIdValue};
 #[cfg(feature = "decoding")]
 pub use crate::decoder::iterators::{
     ColNames, ColumnRef, FeatureRef, Layer01FeatureIter, LendingIterator, PropName, PropNamesIter,
 };
-#[cfg(feature = "decoding")]
-pub(crate) use crate::decoder::limits::sum_bytes;
-#[cfg(feature = "decoding")]
-pub use crate::decoder::limits::{Decoder, Parser};
 // Without `decoding` the memory budget still bounds what the encoder rebuilds, but is not public.
 #[cfg(all(
     not(feature = "decoding"),
     any(feature = "decoding", feature = "simple-encoding")
 ))]
 pub(crate) use crate::decoder::limits::Decoder;
+#[cfg(feature = "decoding")]
+pub(crate) use crate::decoder::limits::sum_bytes;
+#[cfg(feature = "decoding")]
+pub use crate::decoder::limits::{Decoder, Parser};
 pub use crate::decoder::model::{Layer, LayerBytes, ParsedLayer, Unknown};
 #[cfg(feature = "decoding")]
 pub(crate) use crate::decoder::model01::{BASE_TYPE_MASK, Column, OPTIONAL_FLAG};

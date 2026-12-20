@@ -50,16 +50,6 @@ pub(crate) mod utils;
 pub(crate) use errors::MltRefResult;
 
 pub use crate::convert::{InferredKind, geojson, mvt};
-#[cfg(feature = "decoding")]
-pub use crate::decoder::{
-    ColNames, ColumnRef, Decoder, FeatureRef, Layer01FeatureIter, LendingIterator, Parser,
-    PropName, PropNamesIter,
-};
-pub use crate::decoder::{
-    GeometryLayout, GeometryType, GeometryValues, Layer, Layer01, ParsedId, ParsedLayer,
-    ParsedLayer01, ParsedProperty, ParsedScalar, ParsedSharedDict, ParsedSharedDictItem,
-    ParsedStrings, Unknown,
-};
 // Crate-internal re-exports: allow internal modules to use `crate::Lazy` etc.
 // without exposing these implementation details to external users.
 #[cfg(all(
@@ -72,8 +62,18 @@ pub(crate) use crate::decoder::RawPresence;
 pub(crate) use crate::decoder::RawSharedDict;
 #[cfg(feature = "decoding")]
 pub(crate) use crate::decoder::RawSharedDictItem;
+#[cfg(feature = "decoding")]
+pub use crate::decoder::{
+    ColNames, ColumnRef, Decoder, FeatureRef, Layer01FeatureIter, LendingIterator, Parser,
+    PropName, PropNamesIter,
+};
 #[cfg(feature = "full-encoding")]
 pub(crate) use crate::decoder::{ColumnType, DictionaryType, LengthType, OffsetType, StreamType};
+pub use crate::decoder::{
+    GeometryLayout, GeometryType, GeometryValues, Layer, Layer01, ParsedId, ParsedLayer,
+    ParsedLayer01, ParsedProperty, ParsedScalar, ParsedSharedDict, ParsedSharedDictItem,
+    ParsedStrings, Unknown,
+};
 #[cfg(feature = "unstable-v2")]
 pub use crate::decoder::{
     Layer02, MValueColumn, MValueSpans, MValues, Nested, ParsedInterior, ParsedLayer02, ParsedLeaf,

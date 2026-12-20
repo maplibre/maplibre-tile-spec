@@ -65,8 +65,7 @@ use crate::decoder::{
     BoolLogical, FastPForKind, FloatLogical, IntEncoding, IntLogical, LogicalEncoding,
     PhysicalEncoding, RleMeta, StreamMeta, VertexLogical,
 };
-use crate::decoder::{DataType02, DictLayout};
-use crate::decoder::{DictionaryType, LengthType};
+use crate::decoder::{DataType02, DictLayout, DictionaryType, LengthType};
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::decoder::{OffsetType, StreamType};
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
