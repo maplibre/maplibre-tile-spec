@@ -108,6 +108,7 @@ const SUPPORTED = new Set([
     "id_prop_empty_name",
     "ids",
     "ids_fpf",
+    "ids_opt",
     "line",
     "line_diagonal_predicted",
     "line_jump_x_predicted",
@@ -297,28 +298,55 @@ const SUPPORTED = new Set([
     "poly_self_intersect",
     "poly_self_intersect_fpf",
     "poly_shared_wall_predicted",
+    "presence_padding_bits_set_u32",
+    "prop_i32",
+    "prop_i32_max",
     "prop_i32_max_np",
+    "prop_i32_min",
     "prop_i32_min_np",
+    "prop_i32_neg",
     "prop_i32_neg_np",
     "prop_i32_np",
+    "prop_i32_null_val",
     "prop_i32_plain_np",
+    "prop_i32_val_null",
+    "prop_i8",
+    "prop_i8_max",
     "prop_i8_max_np",
+    "prop_i8_min",
     "prop_i8_min_np",
+    "prop_i8_neg",
     "prop_i8_neg_np",
     "prop_i8_np",
+    "prop_i8_null_val",
     "prop_i8_plain_np",
+    "prop_i8_val_null",
+    "prop_u32",
+    "prop_u32_all_null",
+    "prop_u32_max",
     "prop_u32_max_np",
+    "prop_u32_min",
     "prop_u32_min_np",
     "prop_u32_np",
+    "prop_u32_null_val",
     "prop_u32_plain_np",
     "prop_u32_utf8_name",
+    "prop_u32_val_null",
+    "prop_u8",
+    "prop_u8_max",
     "prop_u8_max_np",
+    "prop_u8_min",
     "prop_u8_min_np",
     "prop_u8_np",
+    "prop_u8_null_val",
     "prop_u8_plain_np",
+    "prop_u8_val_null",
     "props_bom_name",
+    "props_i32",
     "props_i32_np",
+    "props_u32",
     "props_u32_np",
+    "shared_presence_no_user",
     "vertex_delta_wraps",
 ]);
 
@@ -336,6 +364,7 @@ const NOT_CANONICAL = new Map([
     ["explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["id_explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["none_with_byte_length", "writes a byte length on a raw stream, which physical 0b00 leaves out"],
+    ["presence_padding_bits_set_u32", "sets the padding bits of an inline field, which decode as nothing"],
 ]);
 
 const UNSUPPORTED = [
@@ -436,9 +465,17 @@ function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
     return new FeatureTable(header.name, vector, ids, properties, header.extent);
 }
 
-/** A column as a vector of one value per feature, widened to 32 bits. */
+/** Expands a column to one value per feature. A feature without a value gets `0`. */
 function toFlatVector(column: Column02, featureCount: number): Int32FlatVector {
+    const { presence } = column;
+    const present = presence.kind === "all" ? null : presence.bits;
     const signed = column.type === DataType02.Int8 || column.type === DataType02.Int32;
-    const values = signed ? Int32Array.from(column.values) : Uint32Array.from(column.values);
-    return new Int32FlatVector(column.name, values, featureCount);
+    const values = signed ? new Int32Array(featureCount) : new Uint32Array(featureCount);
+    let next = 0;
+    for (let i = 0; i < featureCount; i++) {
+        if (present === null || present.get(i)) {
+            values[i] = column.values[next++];
+        }
+    }
+    return new Int32FlatVector(column.name, values, present ?? featureCount);
 }
