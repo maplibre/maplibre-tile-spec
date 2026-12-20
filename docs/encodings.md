@@ -24,6 +24,7 @@ An integer stream is decoded in two steps.
 The **physical** encoding turns the payload bytes into a sequence of unsigned words.
 The **logical** encoding turns those words into the values.
 A stream of `Int64`, `UInt64` or `LongId` values has 64-bit words, and so does a [framed, exception-free ALP](#alp) offset stream.
+In v2, a stream of `Int8` or `UInt8` values has [8-bit words](specification/v2.md#8-bit-streams).
 Every other integer stream has 32-bit words.
 
 ```
@@ -53,7 +54,8 @@ zigzag(n)   = (n << 1) ^ (n >> 31)        // arithmetic shift, 32-bit
 unzigzag(u) = (u >> 1) ^ -(u & 1)         // logical shift
 ```
 
-For 64-bit values the shift is `63`.
+For 8-bit values the shift is `7`, which maps `-128` to `127` onto `0` to `255`.
+For 64-bit values it is `63`.
 
 === "Mapping"
 
@@ -71,7 +73,7 @@ For 64-bit values the shift is `63`.
 
 ### None {#physical-none}
 
-Each word is stored as it is, little-endian, 4 or 8 bytes per word.
+Each word is stored as it is, little-endian, 1, 4 or 8 bytes per word.
 
 In v2 a stream whose logical encoding is also `None` may leave out `byte_length`, since the value count and the word width determine it.
 See [byte length](specification/v2.md#byte-length).
@@ -81,6 +83,7 @@ See [byte length](specification/v2.md#byte-length).
 Each word is stored in 7-bit groups, least significant group first.
 Bit 7 of each byte is set when another byte follows.
 A 32-bit word takes 1 to 5 bytes and a 64-bit word 1 to 10.
+An 8-bit word is never stored as a varint, which would be no shorter than the byte itself.
 A varint MUST take the fewest bytes its value needs, so a decoder MUST reject one of two or more bytes whose last byte is `0x00`.
 
 [View example](inspector/app/?fixture=0x02%2Fprops_u32_np.mlt&at=column%5B0%5D){target=_blank .inspector-example} - four `9000`s, two bytes each, the first byte of each with bit 7 set.
@@ -109,14 +112,14 @@ Every word is stored in the same number of bits, the bit width of the largest va
 Bit packing stands in for the whole physical step: the words come straight out of the packed bits, and only [zigzag](#zigzag) on a signed stream is applied to them.
 
 ```
-payload := [u8 width]                        1-32
+payload := [u8 width]                        1-32, or 1-8 for 8-bit words
            [u8 packed[ceil(count * width / 8)]]
 ```
 
 Words are laid out LSB-first, end to end, so word `i` occupies bits `i * width` to `i * width + width - 1` of the byte run.
 Bits past the last word in the final byte are padding.
 Encoders write them as `0` and decoders MUST ignore them.
-`width` MUST be `1` to `32`.
+`width` MUST be `1` to `32`, and `1` to `8` on a stream of 8-bit words.
 An empty or all-zero stream has `width = 1`.
 A payload whose length is not exactly `1 + ceil(count * width / 8)` MUST be rejected.
 
@@ -306,6 +309,7 @@ The same values as `u64` take 22 words, since the bitmap has two.
 
 In v2 a stream of 64-bit words, such as the offsets of a [framed, exception-free ALP](#alp) column, uses the `u64` form.
 v1 has no 64-bit FastPFOR, so a v1 stream of 64-bit words cannot use it.
+A v2 stream of 8-bit words cannot use FastPFOR either; [bit packing](#bit-packing) does its job there.
 
 ## Logical Encodings
 
@@ -386,7 +390,7 @@ The two tile versions lay the runs out differently:
 | | Payload | Run count |
 |---|---|---|
 | **v1** | All run lengths, then all values, physically encoded as one word sequence | `runs` varint in the stream header |
-| **v2** | Interleaved `(run_length, value)` pairs as varints, no physical field | Not stored; read pairs until `byte_length` is exhausted |
+| **v2** | Interleaved `(run_length, value)` pairs as varints, no physical field. On a stream of 8-bit words, `value` is one byte. | Not stored; read pairs until `byte_length` is exhausted |
 
 For the input `[5, 5, 5, 3, 3, 3, 3]`:
 
@@ -408,7 +412,7 @@ In both versions the decoded element count is known before the payload is read.
 v1 stores it in the header as `num_rle_values`.
 v2 takes it from the stream's value count.
 Run lengths that do not sum to exactly that count MUST be rejected.
-A v2 payload with an odd number of varints MUST be rejected.
+A v2 payload with an odd number of varints MUST be rejected, and so MUST a v2 payload of 8-bit words that ends after a `run_length`.
 
 ### Delta-RLE {#delta-rle}
 
