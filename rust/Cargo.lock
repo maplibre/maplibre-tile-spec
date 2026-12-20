@@ -1308,8 +1308,7 @@ checksum = "4f551b382f601850b4f57052d064d1c60dca971aeee4ccb40ac103b87f766640"
 [[package]]
 name = "fastpfor"
 version = "0.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb508e388f7f6b090ffd635b835c9f72247f1e698787166e80dec9836976feb3"
+source = "git+https://github.com/nyurik/FastPFOR-rs?branch=pfor-codec#788a7e9d21a4885fcad97abe7b4f6d0822dae811"
 dependencies = [
  "bytemuck",
  "num-traits",

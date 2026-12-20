@@ -1,5 +1,7 @@
 //! Predicted vertices: residuals against a guess from the decoded vertices, Rice coded with parameters per class.
 
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+use fastpfor::Pfor;
 #[cfg(feature = "full-encoding")]
 use rustc_hash::FxHashMap;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
@@ -129,8 +131,16 @@ pub(crate) const COPIES: u8 = 0x08;
 const LINE_REFERENCES: u8 = 0x10;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const RUN_ALIGNED: u8 = 0x20;
+/// Header flag: the residuals are `Pfor` streams, one per axis of every class, instead of Rice bits.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+const PFOR: u8 = 0x40;
+/// Header bits no format uses; `PFOR` is only known with `pfor-vertices`.
 #[cfg(feature = "decoding")]
-const RESERVED: u8 = 0xC0;
+const RESERVED: u8 = if cfg!(feature = "pfor-vertices") {
+    0x80
+} else {
+    0xC0
+};
 /// The z parameter byte flag of a class whose z residuals are all zero and have no codeword.
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const Z_ZERO: u8 = 0x10;
@@ -769,6 +779,7 @@ fn encode_shortest<const D: usize>(
         &best.plan,
         aligned.as_deref(),
     );
+    #[cfg(not(feature = "pfor-vertices"))]
     debug_assert_eq!(payload.len(), best.len);
     Ok(payload)
 }
@@ -880,7 +891,9 @@ fn write<const D: usize>(
     }
     let params = stored.map(|c| c.params().0);
     let mut out = Vec::with_capacity(residuals.len() + plan.ops.len() + plan.bits.len() + 8);
-    out.push(header.byte());
+    // `pfor-vertices` writes Pfor streams (no Rice parameters, bits or byte length); alignment pads a bit stream only.
+    let pfor = cfg!(feature = "pfor-vertices");
+    out.push(header.byte() | if pfor { PFOR } else { 0 });
     if header.sharing.any() {
         for (&total, &count) in totals.iter().zip(&shared) {
             if total > 0 {
@@ -890,6 +903,12 @@ fn write<const D: usize>(
     }
     if header.sharing.copies && header.sharing.line_references {
         write_varint(plan.ops.len(), &mut out);
+    }
+    if pfor {
+        write_pfor::<D>(&mut out, chunks, tags, plan);
+        out.extend_from_slice(&plan.ops);
+        out.extend_from_slice(&plan.bits);
+        return out;
     }
     for (class, p) in stored.iter().zip(&params) {
         if class.vertices > 0 {
@@ -926,6 +945,24 @@ fn write<const D: usize>(
     out
 }
 
+/// Appends, per class in order, one `Pfor` stream per axis of the residuals of the vertices `plan` stores.
+#[cfg(feature = "simple-encoding")]
+fn write_pfor<const D: usize>(out: &mut Vec<u8>, chunks: &[[u32; D]], tags: &[Tag], plan: &Plan) {
+    let mut columns: [[Vec<u32>; D]; CLASSES] =
+        std::array::from_fn(|_| std::array::from_fn(|_| Vec::new()));
+    for (i, (&tag, residual)) in tags.iter().zip(chunks).enumerate() {
+        if !plan.shared[i] {
+            for (column, &v) in columns[tag.stream()].iter_mut().zip(residual) {
+                column.push(v);
+            }
+        }
+    }
+    let codec = Pfor::new(128).expect("128 is a valid chunk size");
+    for column in columns.iter().flatten() {
+        codec.encode(column, out);
+    }
+}
+
 /// Decode `vertex_count` interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`.
 ///
 /// `point_features` holds the first vertex of every point feature in order, which only a run-aligned payload reads.
@@ -940,10 +977,12 @@ pub fn decode<const D: usize>(
     const { assert!(D == 2 || D == 3, "a vertex is a pair or a triple") };
     let (&byte, rest) = data.split_first().ok_or(Malformed("no header byte"))?;
     let header = Header::from_byte(byte)?;
-    if header.run_aligned {
-        decode_with::<D, true>(rest, header, runs, point_features, vertex_count, dec)
+    let pfor = byte & PFOR != 0;
+    // Pfor streams have no bit cursor to pad.
+    if header.run_aligned && !pfor {
+        decode_with::<D, true>(rest, header, pfor, runs, point_features, vertex_count, dec)
     } else {
-        decode_with::<D, false>(rest, header, runs, &[], vertex_count, dec)
+        decode_with::<D, false>(rest, header, pfor, runs, &[], vertex_count, dec)
     }
 }
 
@@ -954,6 +993,7 @@ fn decode_with<const D: usize, const ALIGNED: bool>(
     Header {
         guesses, sharing, ..
     }: Header,
+    pfor: bool,
     runs: &[Run],
     point_features: &[u32],
     vertex_count: u32,
@@ -978,7 +1018,11 @@ fn decode_with<const D: usize, const ALIGNED: bool>(
     } else {
         None
     };
-    let (mut walk, rest) = Walk::<D>::new(rest, &lengths, guesses, sharing.any())?;
+    let (mut walk, rest) = if pfor {
+        Walk::<D>::pfor(rest, &lengths, guesses, dec)?
+    } else {
+        Walk::<D>::new(rest, &lengths, guesses, sharing.any())?
+    };
     let (ops, bits) = match (sharing.copies, ops_len) {
         (false, _) => (&[][..], rest),
         (true, None) => (rest, &[][..]),
@@ -1089,10 +1133,94 @@ struct Walk<'a, const D: usize> {
     continued_from: usize,
     /// The first vertex of the latest run.
     run_start: [i32; D],
+    /// The residuals of a Pfor payload, decoded up front; `bits` and `params` are then unused.
+    pre: Option<Pre<D>>,
+}
+
+/// The residuals of every class of a Pfor payload: `n` vertices of `D` axes, one column per axis, and how many are used.
+#[cfg(feature = "decoding")]
+struct Pre<const D: usize> {
+    columns: [Vec<u32>; CLASSES],
+    n: [usize; CLASSES],
+    at: [usize; CLASSES],
+    bad: bool,
+}
+
+#[cfg(feature = "decoding")]
+impl<const D: usize> Pre<D> {
+    /// Sets each vertex of `out` to `step` of the next residual of class `c`.
+    fn fill(&mut self, c: usize, out: &mut [[i32; D]], mut step: impl FnMut([i32; D]) -> [i32; D]) {
+        let (n, at) = (self.n[c], self.at[c]);
+        let Some(end) = at.checked_add(out.len()).filter(|&end| end <= n) else {
+            self.bad = true;
+            return;
+        };
+        self.at[c] = end;
+        let columns: [&[u32]; D] =
+            std::array::from_fn(|a| &self.columns[c][a * n + at..a * n + end]);
+        for (i, v) in out.iter_mut().enumerate() {
+            *v = step(std::array::from_fn(|a| unzigzag(columns[a][i])));
+        }
+    }
+
+    fn residual(&mut self, c: usize) -> [i32; D] {
+        let mut r = [0; D];
+        self.fill(c, std::slice::from_mut(&mut r), |r| r);
+        r
+    }
+
+    fn finish(&self) -> MltResult<()> {
+        if self.bad || self.at != self.n {
+            return Err(Malformed(
+                "shared vertices disagree with the stream lengths",
+            ));
+        }
+        Ok(())
+    }
 }
 
 #[cfg(feature = "decoding")]
 impl<'a, const D: usize> Walk<'a, D> {
+    /// Decodes the Pfor streams of the classes with `lengths` vertices off `data`: per class, the `D` axes in turn.
+    fn pfor(
+        data: &'a [u8],
+        lengths: &[usize; CLASSES],
+        guesses: Guesses,
+        dec: &mut Decoder,
+    ) -> MltResult<(Self, &'a [u8])> {
+        let codec = Pfor::new(128)?;
+        let mut pre = Pre {
+            columns: Default::default(),
+            n: *lengths,
+            at: [0; CLASSES],
+            bad: false,
+        };
+        let mut rest = data;
+        for (column, &n) in pre.columns.iter_mut().zip(lengths).filter(|(_, n)| **n > 0) {
+            let words = n.checked_mul(D).or_overflow()?;
+            if codec.max_values(rest.len()) < words {
+                return Err(Malformed("pfor residuals are cut short"));
+            }
+            *column = dec.alloc::<u32>(words)?;
+            column.resize(words, 0);
+            for axis in column.chunks_exact_mut(n) {
+                let used = codec.decode(rest, axis)?;
+                rest = rest
+                    .get(used..)
+                    .ok_or(Malformed("pfor residuals are cut short"))?;
+            }
+        }
+        let walk = Self {
+            bits: Bits::default(),
+            params: [Params::default(); CLASSES],
+            start_guess: guesses.start,
+            continued_from: guesses.line.min_len().map_or(usize::MAX, u32::into_usize),
+            run_start: [0; D],
+            pre: Some(pre),
+        };
+        Ok((walk, rest))
+    }
+
     /// Reads the parameters of the classes with `lengths` vertices off `data`, then locates the bit data.
     ///
     /// With `delimited`, a `byte_len` varint precedes the bit data, which otherwise runs to the end.
@@ -1135,6 +1263,7 @@ impl<'a, const D: usize> Walk<'a, D> {
             start_guess: guesses.start,
             continued_from: guesses.line.min_len().map_or(usize::MAX, u32::into_usize),
             run_start: [0; D],
+            pre: None,
         };
         Ok((walk, rest))
     }
@@ -1147,6 +1276,46 @@ impl<'a, const D: usize> Walk<'a, D> {
             bits: &mut self.bits,
             p: &mut self.params[c],
         }
+    }
+
+    /// The next residual of class `c`.
+    fn residual(&mut self, c: usize) -> [i32; D] {
+        match &mut self.pre {
+            Some(pre) => pre.residual(c),
+            None => self.rice(c).residual(),
+        }
+    }
+
+    /// Sets each vertex of `out` to `step` of the next residual of class `c`.
+    fn fill(&mut self, c: usize, out: &mut [[i32; D]], step: impl FnMut([i32; D]) -> [i32; D]) {
+        match &mut self.pre {
+            Some(pre) => pre.fill(c, out, step),
+            None => self.rice(c).fill(out, step),
+        }
+    }
+
+    /// Decodes each vertex of `run` after the first as the one before it plus its residual of class `c`.
+    fn deltas(&mut self, c: usize, run: &mut [[i32; D]]) {
+        let Some((first, later)) = run.split_first_mut() else {
+            return;
+        };
+        let mut p = *first;
+        self.fill(c, later, |r| {
+            p = add(p, r);
+            p
+        });
+    }
+
+    /// Decodes each vertex of `run` after the second as the last edge continued plus its residual of class `c`.
+    fn continued(&mut self, c: usize, run: &mut [[i32; D]]) {
+        let [mut a, mut b, ..] = *run else {
+            return;
+        };
+        self.fill(c, &mut run[2..], |r| {
+            let guess = std::array::from_fn(|axis| b[axis].wrapping_mul(2).wrapping_sub(a[axis]));
+            (a, b) = (b, add(guess, r));
+            b
+        });
     }
 
     /// Decodes the points from `from` to the end of `vertices`, padding to a byte before each point feature when `ALIGNED`.
@@ -1188,7 +1357,7 @@ impl<'a, const D: usize> Walk<'a, D> {
             }
             let stop = copier.next().min(vertices.len());
             let mut p = previous(vertices, i);
-            self.rice(POINT).fill(&mut vertices[i..stop], |r| {
+            self.fill(POINT, &mut vertices[i..stop], |r| {
                 p = add(p, r);
                 p
             });
@@ -1249,7 +1418,7 @@ impl<'a, const D: usize> Walk<'a, D> {
                 StartGuess::Previous => previous(vertices, start),
                 StartGuess::RunStart => self.run_start,
             };
-            self.run_start = add(guess, self.rice(START).residual());
+            self.run_start = add(guess, self.residual(START));
             vertices[start] = self.run_start;
             k = 1;
         }
@@ -1259,31 +1428,30 @@ impl<'a, const D: usize> Walk<'a, D> {
         }
         match kind {
             RunKind::Ring if len == QUAD.into_usize() && k == 1 && run.len() == len => {
-                let mut ring = self.rice(RING);
-                run[1] = add(run[0], ring.residual());
-                run[2] = add(run[1], ring.residual());
-                run[3] = add(corner(run), self.rice(CORNER).residual());
+                run[1] = add(run[0], self.residual(RING));
+                run[2] = add(run[1], self.residual(RING));
+                run[3] = add(corner(run), self.residual(CORNER));
             }
             RunKind::Ring if len == QUAD.into_usize() => {
                 for k in k..run.len() {
                     if k == 3 {
-                        run[3] = add(corner(run), self.rice(CORNER).residual());
+                        run[3] = add(corner(run), self.residual(CORNER));
                     } else {
-                        run[k] = add(run[k - 1], self.rice(RING).residual());
+                        run[k] = add(run[k - 1], self.residual(RING));
                     }
                 }
             }
-            RunKind::Ring => self.rice(RING).deltas(&mut run[k - 1..]),
+            RunKind::Ring => self.deltas(RING, &mut run[k - 1..]),
             RunKind::Line => {
                 if k == 1 {
-                    run[1] = add(run[0], self.rice(LINE_SECOND).residual());
+                    run[1] = add(run[0], self.residual(LINE_SECOND));
                     k = 2;
                 }
                 if k < run.len() {
                     if len >= self.continued_from {
-                        self.rice(LINE).continued(&mut run[k - 2..]);
+                        self.continued(LINE, &mut run[k - 2..]);
                     } else {
-                        self.rice(LINE).deltas(&mut run[k - 1..]);
+                        self.deltas(LINE, &mut run[k - 1..]);
                     }
                 }
             }
@@ -1292,6 +1460,9 @@ impl<'a, const D: usize> Walk<'a, D> {
 
     /// Checks that the vertices took every residual of every class and only padding is left.
     fn finish(&self) -> MltResult<()> {
+        if let Some(pre) = &self.pre {
+            return pre.finish();
+        }
         for p in &self.params {
             p.finish()?;
         }
@@ -1520,30 +1691,6 @@ impl<const D: usize> Rice<'_, '_, D> {
     /// Bits an escaped value takes at most, the largest read between two refills.
     #[cfg(feature = "decoding")]
     const MAX_BITS: u32 = RICE_ESCAPE_Q + 6 + 32;
-
-    /// Decodes each vertex of `run` after the first as the one before it plus its residual.
-    fn deltas(&mut self, run: &mut [[i32; D]]) {
-        let Some((first, later)) = run.split_first_mut() else {
-            return;
-        };
-        let mut p = *first;
-        self.fill(later, |r| {
-            p = add(p, r);
-            p
-        });
-    }
-
-    /// Decodes each vertex of `run` after the second as the last edge continued plus its residual.
-    fn continued(&mut self, run: &mut [[i32; D]]) {
-        let [mut a, mut b, ..] = *run else {
-            return;
-        };
-        self.fill(&mut run[2..], |r| {
-            let guess = std::array::from_fn(|axis| b[axis].wrapping_mul(2).wrapping_sub(a[axis]));
-            (a, b) = (b, add(guess, r));
-            b
-        });
-    }
 
     /// The value of the next residual, with parameter `k`.
     #[inline]
@@ -2072,6 +2219,24 @@ mod tests {
             line_references: true,
         },
     ];
+
+    #[cfg(feature = "pfor-vertices")]
+    #[test]
+    fn pfor_residuals_round_trip_and_truncation_is_an_error() {
+        let vertices = [
+            100, 200, 130, 200, 130, 240, 100, 240, 105, 205, 115, 205, 125, 207,
+        ];
+        let runs = [ring(0, 4), line(4, 3)];
+        let payload = encode::<2>(&vertices, &runs).unwrap();
+        assert_eq!(payload[0] & PFOR, PFOR);
+        assert_eq!(
+            decode::<2>(&payload, &runs, &[], 7, &mut dec()).unwrap(),
+            vertices
+        );
+        for len in 1..payload.len() {
+            assert!(decode::<2>(&payload[..len], &runs, &[], 7, &mut dec()).is_err());
+        }
+    }
 
     #[test]
     fn a_ring_and_a_line_encode_to_the_exact_payload() {

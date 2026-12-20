@@ -65,6 +65,10 @@ full-encoding = [
     "dep:xxhash-rust",
 ]
 unstable-v2 = []
+# Prototype: v2 `FastPFor128` streams are `fastpfor::Pfor` with 128-value chunks, and the encoder never picks `BitPacked`.
+pfor-proto = ["unstable-v2"]
+# Prototype: predicted vertices store their residuals as `fastpfor::Pfor` streams (the decoder reads both forms).
+pfor-vertices = ["pfor-proto", "dep:fastpfor"]
 # Used internally for testing and benchmarking, not intended for public use
 __private = ["decoding", "full-encoding"]
 __private-v2 = ["__private", "unstable-v2"]

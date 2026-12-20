@@ -6,6 +6,9 @@ default-members = ["mlt", "mlt-core", "mlt-ffi", "mlt-synthetics"]
 #  - mlt-core/fuzz: cargo-fuzz does not have workspace support
 exclude = ["mlt-core/fuzz"]
 
+[patch.crates-io]
+fastpfor = { git = "https://github.com/nyurik/FastPFOR-rs", branch = "pfor-codec" }
+
 [workspace.package]
 authors = ["Maplibre Contributors"]
 categories = ["science::geo"]

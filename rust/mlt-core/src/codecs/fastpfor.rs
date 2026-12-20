@@ -1,5 +1,5 @@
 use fastpfor::{AnyLenCodec, FastPForSequential32x256};
-#[cfg(feature = "unstable-v2")]
+#[cfg(all(feature = "unstable-v2", any(test, not(feature = "pfor-proto"))))]
 use fastpfor::{FastPForInterleaved32x128, FastPForInterleaved64x128};
 use usize_cast::IntoUsize as _;
 
@@ -26,17 +26,42 @@ pub fn decode_fastpfor(
         FastPForKind::Block256Be => {
             decode_words::<FastPForSequential32x256>(data, num_values, u32::from_be_bytes, dec)
         }
-        #[cfg(feature = "unstable-v2")]
+        #[cfg(all(feature = "unstable-v2", feature = "pfor-proto"))]
+        FastPForKind::Block128Le => decode_pfor(data, num_values, dec),
+        #[cfg(all(feature = "unstable-v2", not(feature = "pfor-proto")))]
         FastPForKind::Block128Le => {
             decode_words::<FastPForInterleaved32x128>(data, num_values, u32::from_le_bytes, dec)
         }
     }
 }
 
+/// Decode a `pfor-proto` v2 stream: `fastpfor::Pfor` over 128-value chunks.
+#[cfg(feature = "pfor-proto")]
+fn decode_pfor<T: fastpfor::PforInt + Default>(
+    data: &[u8],
+    num_values: u32,
+    dec: &mut Decoder,
+) -> MltResult<Vec<T>> {
+    let pfor = fastpfor::Pfor::new(128).expect("128 is a valid chunk size");
+    if pfor.max_values(data.len()) < num_values.into_usize() {
+        return Err(MltError::InvalidFastPforByteLength(data.len()));
+    }
+    dec.consume_items::<T>(num_values.into_usize())?;
+    let mut out = vec![T::default(); num_values.into_usize()];
+    let used = pfor.decode(data, &mut out)?;
+    if used != data.len() {
+        return Err(MltError::InvalidFastPforByteLength(data.len()));
+    }
+    Ok(out)
+}
+
 /// Decode a v2 `FastPFOR` stream of 64-bit values.
 /// Only v2 has this form: 128-value blocks of two `u64` lanes, in little-endian words.
 #[cfg(feature = "unstable-v2")]
 pub fn decode_fastpfor_u64(data: &[u8], num_values: u32, dec: &mut Decoder) -> MltResult<Vec<u64>> {
+    #[cfg(feature = "pfor-proto")]
+    return decode_pfor(data, num_values, dec);
+    #[cfg(not(feature = "pfor-proto"))]
     decode_words::<FastPForInterleaved64x128>(data, num_values, u32::from_le_bytes, dec)
 }
 

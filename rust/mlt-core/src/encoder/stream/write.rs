@@ -111,8 +111,22 @@ impl PhysicalCodecs {
         Some(&self.u8_tmp)
     }
 
+    /// v2 `FastPFor128` under `pfor-proto`: [`fastpfor::Pfor`] with 128-value chunks.
+    #[cfg(all(feature = "full-encoding", feature = "pfor-proto"))]
+    pub(crate) fn pfor128<T: fastpfor::PforInt>(&mut self, values: &[T]) -> &[u8] {
+        self.u8_tmp.clear();
+        fastpfor::Pfor::new(128)
+            .expect("128 is a valid chunk size")
+            .encode(values, &mut self.u8_tmp);
+        &self.u8_tmp
+    }
+
     #[cfg(feature = "full-encoding")]
     pub(crate) fn fastpfor(&mut self, kind: FastPForKind, values: &[u32]) -> MltResult<&[u8]> {
+        #[cfg(feature = "pfor-proto")]
+        if kind == FastPForKind::Block128Le {
+            return Ok(self.pfor128(values));
+        }
         self.u32_tmp.clear();
         if !values.is_empty() {
             match kind {
@@ -131,12 +145,24 @@ impl PhysicalCodecs {
     }
 
     #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
+    #[cfg_attr(
+        feature = "pfor-proto",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "Pfor cannot fail; FastPFor128 can"
+        )
+    )]
     pub(crate) fn fastpfor_u64(&mut self, values: &[u64]) -> MltResult<&[u8]> {
-        self.u32_tmp.clear();
-        if !values.is_empty() {
-            self.fastpfor128_u64.encode(values, &mut self.u32_tmp)?;
+        #[cfg(feature = "pfor-proto")]
+        return Ok(self.pfor128(values));
+        #[cfg(not(feature = "pfor-proto"))]
+        {
+            self.u32_tmp.clear();
+            if !values.is_empty() {
+                self.fastpfor128_u64.encode(values, &mut self.u32_tmp)?;
+            }
+            Ok(cast_slice(&self.u32_tmp))
         }
-        Ok(cast_slice(&self.u32_tmp))
     }
 
     /// Physically encode and write stream to the output.
@@ -184,6 +210,24 @@ impl PhysicalCodecs {
         write_stream_payload(enc, meta, false, vals)
     }
 
+    /// Prototype switches for codec-set experiments, read once: `MLT_PFOR_KEEP_BITPACKED`, `MLT_PFOR_NO_VARINT`.
+    #[cfg(feature = "pfor-proto")]
+    fn proto_flag(name: &str) -> bool {
+        use std::sync::OnceLock;
+        static FLAGS: OnceLock<(bool, bool)> = OnceLock::new();
+        let (keep_bitpacked, no_varint) = *FLAGS.get_or_init(|| {
+            (
+                std::env::var_os("MLT_PFOR_KEEP_BITPACKED").is_some(),
+                std::env::var_os("MLT_PFOR_NO_VARINT").is_some(),
+            )
+        });
+        if name == "keep_bitpacked" {
+            keep_bitpacked
+        } else {
+            no_varint
+        }
+    }
+
     pub(crate) fn write_alternatives<P: PhysicalIntStreamKind + ?Sized>(
         &mut self,
         alt: &mut AltSession<'_>,
@@ -197,7 +241,16 @@ impl PhysicalCodecs {
 
         // Bit packing is over the values as they are, so it only competes where they are.
         #[cfg(feature = "unstable-v2")]
-        if bitpacked && logical == LogicalEncoding::Int(IntLogical::None) {
+        if bitpacked
+            && (!cfg!(feature = "pfor-proto") || {
+                #[cfg(feature = "pfor-proto")]
+                let keep = Self::proto_flag("keep_bitpacked");
+                #[cfg(not(feature = "pfor-proto"))]
+                let keep = true;
+                keep
+            })
+            && logical == LogicalEncoding::Int(IntLogical::None)
+        {
             let width = bitpack::bit_width(values);
             if width.is_some() {
                 alt.with(|enc| {
@@ -209,6 +262,8 @@ impl PhysicalCodecs {
         }
         // `fastpfor` is the caller's runtime preference, already resolved to this layer's codec.
         // v2's interleaved RLE is a varint pair stream, so it admits no other physical encoding.
+        #[allow(unused_mut)]
+        let mut packed = false;
         #[cfg(feature = "full-encoding")]
         if !logical.scans_to_end()
             && let Some(pe @ PE::FastPFor(kind)) = fastpfor
@@ -218,7 +273,13 @@ impl PhysicalCodecs {
                 let meta = StreamMeta::new2(stream_type, logical, pe, values.len())?;
                 write_stream_payload(enc, meta, false, P::fastpfor(self, kind, values)?)
             })?;
+            packed = true;
         }
+        #[cfg(feature = "pfor-proto")]
+        if packed && Self::proto_flag("no_varint") {
+            return Ok(());
+        }
+        let _ = packed;
         alt.with(|enc| {
             let meta = StreamMeta::new2(stream_type, logical, PE::VarInt, values.len())?;
             write_stream_payload(enc, meta, false, self.varint(values))

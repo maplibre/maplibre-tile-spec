@@ -520,6 +520,9 @@ impl IntEncoding {
             }
             // A string blob counts its strings, and an empty string takes no byte.
             (LogicalEncoding::Int(_), PhysicalEncoding::None) => return Ok(()),
+            // pfor-proto: a 128-value chunk takes at least one byte.
+            #[cfg(feature = "pfor-proto")]
+            (_, PhysicalEncoding::FastPFor(FastPForKind::Block128Le)) => bytes * 128,
             (_, PhysicalEncoding::FastPFor(_)) => bytes / 4 * 1024,
             #[cfg(feature = "unstable-v2")]
             (_, PhysicalEncoding::BitPacked) => bytes * 8,
