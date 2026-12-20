@@ -25,9 +25,11 @@ export const PRESENCE_ALL = 0x00;
 export const PRESENCE_BITMAP = 0x10;
 export const PRESENCE_BOOLEAN_RLE = 0x20;
 export const PRESENCE_RESERVED = 0x30;
-/** Shared presence fields 0 to 6, `0x10` apart. */
+/** Shared presence fields 0 to 6, `PRESENCE_STEP` apart. */
 export const PRESENCE_FIRST_SHARED = 0x40;
 export const PRESENCE_LAST_SHARED = 0xa0;
+/** The nibble's lowest bit in place, so nibble `n` is `n * PRESENCE_STEP`. */
+const PRESENCE_STEP = 0x10;
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -113,10 +115,10 @@ function readTypeByte(
     const typeByteHex = `0x${typeByte.toString(16).padStart(2, "0")}`;
     if (presenceBits === PRESENCE_RESERVED || presenceBits > PRESENCE_LAST_SHARED) {
         throw new Error(
-            `The v2 type byte ${typeByteHex} of column ${index} has reserved presence nibble ${presenceBits / 0x10}`,
+            `The v2 type byte ${typeByteHex} of column ${index} has reserved presence nibble ${presenceBits / PRESENCE_STEP}`,
         );
     }
-    const sharedField = (presenceBits - PRESENCE_FIRST_SHARED) / 0x10;
+    const sharedField = (presenceBits - PRESENCE_FIRST_SHARED) / PRESENCE_STEP;
     if (presenceBits >= PRESENCE_FIRST_SHARED && sharedField >= sharedCount) {
         throw new Error(
             `The v2 type byte ${typeByteHex} of column ${index} names shared presence field ${sharedField}, but the layer has only ${sharedCount}`,
@@ -172,7 +174,7 @@ function readPresence(
         const coding = presenceBits === PRESENCE_BITMAP ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
         return { kind: "inline", bits: decodePresence(data, offset, featureCount, coding) };
     }
-    return { kind: "shared", index: (presenceBits - PRESENCE_FIRST_SHARED) / 0x10 };
+    return { kind: "shared", index: (presenceBits - PRESENCE_FIRST_SHARED) / PRESENCE_STEP };
 }
 
 /** Counts the features with a value, ignoring padding bits past `featureCount`. */
