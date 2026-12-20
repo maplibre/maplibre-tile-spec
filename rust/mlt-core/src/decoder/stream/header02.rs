@@ -603,28 +603,36 @@ fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<Logi
             no_physical(enc_byte)?;
             LogicalInt::DeltaRle
         }
-        Logical::BitPacked => {
+    use LogicalInt as LI;
+    use Logical as L;
+    let int = match logical {
+        L::None => LI::None(raw_int(enc_byte)?),
+        L::Delta => LI::Delta(physical_int(enc_byte)?),
+        L::Rle => {
             no_physical(enc_byte)?;
-            LogicalInt::BitPacked
+            LI::Rle
         }
-        Logical::Delta2 => LogicalInt::Delta2(physical_int(enc_byte)?),
-        Logical::Morton | Logical::Alp | Logical::FrontCoded | Logical::Predicted => {
+        L::DeltaRle => {
+            no_physical(enc_byte)?;
+            LI::DeltaRle
+        }
+        L::BitPacked => {
+            no_physical(enc_byte)?;
+            LI::BitPacked
+        }
+        L::Delta2 => LI::Delta2(physical_int(enc_byte)?),
+        L::Morton | L::Alp | L::FrontCoded | L::Predicted => {
             unreachable_member(family, logical)
         }
     };
-    // An 8-bit stream stores its bytes as they are: a varint of one is never shorter,
-    // and bit packing does what a FastPFOR block of them would.
-    let physical = match int {
-        LogicalInt::None(RawInt::WithLen(p)) | LogicalInt::Delta(p) | LogicalInt::Delta2(p) => {
-            Some(p)
-        }
-        LogicalInt::None(RawInt::NoneNoLen)
-        | LogicalInt::Rle
-        | LogicalInt::DeltaRle
-        | LogicalInt::BitPacked => None,
-    };
+    // An 8-bit stream stores its bytes as they are
     if family == Family::Int(WordWidth::W8)
-        && physical.is_some_and(|p| p != PhysicalInt::NoneWithLen)
+        && match int {
+        LI::None(RawInt::WithLen(PhysicalInt::NoneWithLen)) | LI::Delta(PhysicalInt::NoneWithLen) | LI::Delta2(PhysicalInt::NoneWithLen) => false
+        LI::None(_) | LI::Delta(_) | LI::Delta2(_)| LI::Rle
+        | LI::DeltaRle
+        | LI::BitPacked => true,
+    }
     {
         return Err(MltError::ParsingEncodingByte(enc_byte));
     }
