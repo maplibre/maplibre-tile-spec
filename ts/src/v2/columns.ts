@@ -33,13 +33,13 @@ export function dataStreamFamily02(type: IntDataType02): StreamFamily02 {
 }
 
 /** The value array of each data type, as in `columns/columnTypes.ts`. */
-interface IntValues02 {
+type IntValues02 = {
     [DataType02.Id]: Uint32Array;
     [DataType02.Int8]: Int8Array;
     [DataType02.UInt8]: Uint8Array;
     [DataType02.Int32]: Int32Array;
     [DataType02.UInt32]: Uint32Array;
-}
+};
 
 /**
  * An id column or an integer property column.
