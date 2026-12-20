@@ -9,6 +9,7 @@ import {
     PRESENCE_BOOLEAN_RLE,
     PRESENCE_FIRST_SHARED,
     PRESENCE_LAST_SHARED,
+    PRESENCE_STEP,
 } from "./columnDecoder.ts";
 import {
     type Column02,
@@ -130,11 +131,15 @@ function encodeColumnPresence(
         return { presenceBits, bytes, count: countPresent(field) };
     }
     const { index } = presence;
-    assertUint("Shared presence index", index, (PRESENCE_LAST_SHARED - PRESENCE_FIRST_SHARED) / 0x10);
+    assertUint("Shared presence index", index, (PRESENCE_LAST_SHARED - PRESENCE_FIRST_SHARED) / PRESENCE_STEP);
     if (index >= sharedCounts.length) {
         throw new Error(`Shared presence index ${index} is past the layer's ${sharedCounts.length} shared fields`);
     }
-    return { presenceBits: PRESENCE_FIRST_SHARED + index * 0x10, bytes: new Uint8Array(), count: sharedCounts[index] };
+    return {
+        presenceBits: PRESENCE_FIRST_SHARED + index * PRESENCE_STEP,
+        bytes: new Uint8Array(),
+        count: sharedCounts[index],
+    };
 }
 
 /**

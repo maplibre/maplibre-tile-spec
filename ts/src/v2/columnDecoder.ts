@@ -29,7 +29,7 @@ export const PRESENCE_RESERVED = 0x30;
 export const PRESENCE_FIRST_SHARED = 0x40;
 export const PRESENCE_LAST_SHARED = 0xa0;
 /** The nibble's lowest bit in place, so nibble `n` is `n * PRESENCE_STEP`. */
-const PRESENCE_STEP = 0x10;
+export const PRESENCE_STEP = 0x10;
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
