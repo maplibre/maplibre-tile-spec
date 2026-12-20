@@ -28,7 +28,6 @@ export type ColumnPresence02 =
 /** The data types stored as one integer stream: one byte per value for 8-bit types, 32-bit words for the others. */
 export type IntDataType02 = DataType02.Id | DataType02.Int8 | DataType02.UInt8 | DataType02.Int32 | DataType02.UInt32;
 
-/** The family of a column's data stream. An 8-bit column stores one byte per value. */
 export function dataStreamFamily02(type: IntDataType02): StreamFamily02 {
     return type === DataType02.Int8 || type === DataType02.UInt8 ? StreamFamily02.Int8 : StreamFamily02.Int32;
 }
