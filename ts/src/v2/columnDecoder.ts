@@ -22,9 +22,7 @@ import {
 // The presence constants are the type byte's high nibble in place, as `typeByte & 0xf0` gives it.
 /** Every feature has a value. */
 export const PRESENCE_ALL = 0x00;
-/** An inline Bitmap. */
 export const PRESENCE_BITMAP = 0x10;
-/** An inline Boolean RLE. */
 export const PRESENCE_BOOLEAN_RLE = 0x20;
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -143,7 +141,6 @@ export function decodeName02(bytes: Uint8Array, what: string): string {
     }
 }
 
-/** Reads the column's inline presence field, if it has one. */
 function readPresence(
     data: Uint8Array,
     offset: IntWrapper,
