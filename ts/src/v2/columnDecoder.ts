@@ -1,4 +1,5 @@
 import { readVarint02 } from "../codecs/varint.ts";
+import { decodeZigZagInt32 } from "../codecs/zigZag.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
 import {
     type Column02,
@@ -12,6 +13,8 @@ import { decodeStream02, decodeU32Stream02, type Physical02, StreamFamily02 } fr
 // The presence constants are the type byte's high nibble in place, as `typeByte & 0xf0` gives it.
 /** Every feature has a value. */
 export const PRESENCE_ALL = 0x00;
+
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /**
  * Reads the column section of a v2 layer body and moves `offset` past it.
@@ -34,24 +37,36 @@ export function decodeColumns02(
 
     const columns: Column02[] = [];
     const encodings: ColumnEncoding02[] = [];
+    /** The column that holds each property name. */
+    const names = new Map<string, number>();
     let idColumn: number | null = null;
     for (let i = 0; i < columnCount; i++) {
         const { type, presenceBits } = readTypeByte(data, offset, i, idColumn);
-        // readTypeByte lets only id columns through so far.
-        idColumn = i;
+        let name = "";
+        if (type === DataType02.Id) {
+            idColumn = i;
+        } else {
+            name = readColumnName(data, offset, i);
+            const holder = names.get(name);
+            if (holder !== undefined) {
+                throw new Error(`The v2 column name "${name}" of column ${i} is already the name of column ${holder}`);
+            }
+            names.set(name, i);
+        }
 
         const presence = readPresence(presenceBits);
         const count = featureCount;
         const stream = decodeStream02(data, offset, StreamFamily02.Int32, count);
         if (stream.header.numValues !== count) {
+            const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
             throw new Error(
-                `The v2 data stream of the id column has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
+                `The v2 data stream of ${label} has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
             );
         }
         const words = decodeU32Stream02(stream);
         // decodeU32Stream02 decodes only logical None, whose header has a physical field.
         const { physical } = stream.header as { physical: Physical02 };
-        columns.push({ type, name: "", presence, values: words });
+        columns.push(intColumn(type, name, presence, words));
         encodings.push({ physical });
     }
     return { columns, encodings };
@@ -85,9 +100,27 @@ function readTypeByte(
 
     switch (type) {
         case DataType02.Id:
+        case DataType02.Int32:
+        case DataType02.UInt32:
             return { type, presenceBits };
         default:
             throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);
+    }
+}
+
+/** Reads a name field: a varint byte length, then that many bytes of UTF-8. */
+function readColumnName(data: Uint8Array, offset: IntWrapper, index: number): string {
+    const length = readVarint02(data, offset, `column ${index} name length`);
+    const start = offset.get();
+    const end = start + length;
+    if (end > data.length) {
+        throw new Error(`The v2 name of column ${index} overruns the data: ${end} > ${data.length}`);
+    }
+    offset.set(end);
+    try {
+        return strictUtf8.decode(data.subarray(start, end));
+    } catch {
+        throw new Error(`The v2 name of column ${index} is not valid UTF-8`);
     }
 }
 
@@ -96,4 +129,16 @@ function readPresence(presenceBits: number): ColumnPresence02 {
         throw new Error(`The v2 presence nibble ${presenceBits / 0x10} is not supported yet`);
     }
     return { kind: "all" };
+}
+
+/** Converts the data stream's words to the column's values, zigzag-decoding the signed types. */
+function intColumn(type: IntDataType02, name: string, presence: ColumnPresence02, words: Uint32Array): Column02 {
+    switch (type) {
+        case DataType02.Id:
+            return { type, name, presence, values: words };
+        case DataType02.UInt32:
+            return { type, name, presence, values: words };
+        case DataType02.Int32:
+            return { type, name, presence, values: decodeZigZagInt32(words) };
+    }
 }
