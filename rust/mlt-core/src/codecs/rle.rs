@@ -139,8 +139,7 @@ pub fn decode_byte_rle(input: &[u8], num_bytes: usize, dec: &mut Decoder) -> Mlt
     Ok(output)
 }
 
-/// Write `values` as the `(run, value)` pairs of a v2 8-bit RLE stream:
-/// a varint run length, then the value's own byte.
+/// Encode `values` as v2 8-bit RLE pairs: a varint run length followed by the value byte.
 #[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
 pub fn encode_byte_runs<'a>(values: &[u8], target: &'a mut Vec<u8>) -> &'a [u8] {
     use integer_encoding::VarInt as _;
@@ -155,7 +154,7 @@ pub fn encode_byte_runs<'a>(values: &[u8], target: &'a mut Vec<u8>) -> &'a [u8] 
     target
 }
 
-/// Read one `(run, value)` pair of a v2 8-bit RLE stream: a varint run length, then the value's own byte.
+/// Parse one v2 8-bit RLE pair: a varint run length followed by the value byte.
 #[cfg(feature = "decoding")]
 pub(crate) fn parse_byte_run(input: &[u8]) -> MltRefResult<'_, (u64, u8)> {
     let (input, run) = parse_varint::<u64>(input)?;
@@ -163,7 +162,7 @@ pub(crate) fn parse_byte_run(input: &[u8]) -> MltRefResult<'_, (u64, u8)> {
     Ok((input, (run, value)))
 }
 
-/// Expand the `(run, value)` pairs of a v2 8-bit RLE stream into its `num_values` bytes, charging `dec`.
+/// Expand v2 8-bit RLE pairs into `num_values` bytes, and charge the allocation to `dec`.
 #[cfg(feature = "decoding")]
 pub(crate) fn decode_byte_runs(
     mut data: &[u8],

@@ -459,7 +459,8 @@ fn write_prop02(
     use Presence02::AllPresent;
     use StagedProperty as D;
 
-    /// Non-optional scalar: `[type][name][data stream]`, the stream written by `$write`.
+    /// Non-optional scalar: `[type][name][data stream]`.
+    /// `$write` writes the data stream and defaults to `write_int_stream`.
     macro_rules! scalar {
         ($ct:ident, $v:expr) => {
             scalar!($ct, $v, write_int_stream)
@@ -469,7 +470,8 @@ fn write_prop02(
             codecs.$write(&$v.values, &StreamCtx::prop_data(&$v.name), enc)
         }};
     }
-    /// Optional scalar: `[type][name][presence bitfield?][data stream]`, the stream written by `$write`.
+    /// Optional scalar: `[type][name][presence bitfield?][data stream]`.
+    /// `$write` writes the data stream and defaults to `write_int_stream`.
     macro_rules! opt_scalar {
         ($ct:ident, $v:expr) => {
             opt_scalar!($ct, $v, write_int_stream)

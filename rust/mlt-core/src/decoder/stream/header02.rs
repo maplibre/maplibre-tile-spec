@@ -988,7 +988,7 @@ fn wire_fields(
                 physical @ (PhysicalEncoding::VarInt | PhysicalEncoding::FastPFor(_)),
             ) => Err(MltError::UnsupportedPhysicalEncodingForType(
                 physical,
-                "a v2 8-bit stream, which stores its bytes as they are",
+                "a v2 8-bit stream",
             )),
             _ => physical_int_field(encoding.physical),
         }
@@ -1180,7 +1180,7 @@ pub(crate) fn parse_stream<'a>(
 }
 
 /// Reject `(run, value)` pairs whose runs do not add up to `count`, before `count` values are reserved.
-/// The value of a pair is a varint, or on an 8-bit stream the value's own byte.
+/// Each value is a varint, or one byte on an 8-bit stream.
 #[cfg(feature = "decoding")]
 fn check_run_total(mut data: &[u8], count: u32, family: Family) -> MltResult<()> {
     let mut total = 0_u64;
@@ -2041,7 +2041,7 @@ mod tests {
 
     #[test]
     fn an_8bit_run_holds_its_value_in_one_byte() {
-        // Three runs, the first two of values a varint would take two bytes for.
+        // Three runs. The first two values are 128 or more, which take two bytes as varints.
         let buf = [0b0010_0000, 6, 3, 200, 1, 0x80, 1, 1];
         let (rest, parsed) = parse_stream(&buf, BYTE, Count02::Implied(5), &mut parser()).unwrap();
         assert_eq!(rest, b"");

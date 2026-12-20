@@ -435,8 +435,8 @@ fn test_encode_strings_dict(
     assert_eq!(lengths, expected_lengths);
 }
 
-/// Write `values` as the data stream of a v2 column of `data_type`, then read the stream back.
-/// `explicit` pins the encoding, which is otherwise the shortest.
+/// Write `values` as the data stream of a v2 `data_type` column, then decode it.
+/// `explicit` pins the encoding. Without it, the encoder picks the shortest.
 #[cfg(feature = "unstable-v2")]
 fn roundtrip_byte_stream<T>(
     values: &[T],
@@ -489,7 +489,7 @@ proptest! {
     }
 }
 
-/// Values that only round-trip if the steps and runs of an 8-bit stream wrap, hold a byte each, and run past 255.
+/// Values that round-trip only if 8-bit deltas wrap, run values take one byte, and runs can be longer than 255.
 #[cfg(feature = "unstable-v2")]
 #[rstest]
 #[case::extremes(vec![0, 255, 0, 128, 127])]
@@ -519,10 +519,10 @@ fn u8_stream_wraps_and_runs(
     );
 }
 
-/// An 8-bit stream stores each value or step in one byte, so neither a varint nor `FastPFOR` is ever written.
+/// A pinned `VarInt` on an 8-bit stream falls back to raw bytes.
 #[cfg(feature = "unstable-v2")]
 #[test]
-fn an_8bit_stream_writes_a_pinned_varint_as_its_bytes() {
+fn an_8bit_stream_writes_a_pinned_varint_as_raw_bytes() {
     let cfg = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
         .with_wire_version(WireVersion::V02);
     let mut enc = Encoder::with_explicit(cfg, ExplicitEncoder::all(IntEncoder::varint()));

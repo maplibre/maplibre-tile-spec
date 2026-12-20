@@ -56,7 +56,7 @@ pub(crate) fn pack<T: Copy + Into<u64>>(values: &[T], width: u32, out: &mut Vec<
     }
 }
 
-/// Read `count` values back out of a packed payload, each at most as wide as a `T`.
+/// Read `count` values from a packed payload. The width must fit in a `T`.
 #[cfg(feature = "decoding")]
 pub fn unpack<T: PhysicalWord>(data: &[u8], count: u32) -> MltResult<Vec<T>> {
     #[expect(

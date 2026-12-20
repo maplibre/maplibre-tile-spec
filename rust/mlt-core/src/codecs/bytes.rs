@@ -31,11 +31,11 @@ pub fn encode_bools_to_bytes(
     target
 }
 
-/// A physical word type a stream can be decoded into (`u32` or `u64`, or `u8` for a v2 8-bit stream).
+/// A physical word type a stream can be decoded into: `u32`, `u64`, or `u8` for a v2 8-bit stream.
 /// Decoder-side mirror of the encoder's `PhysicalIntStreamKind`.
 #[cfg(feature = "decoding")]
 pub trait PhysicalWord: Copy + Sized + VarInt + From<u8> {
-    /// How many bits one word holds, which bounds the width it can be bit-packed at.
+    /// Bits per word. Bit packing accepts widths up to this value.
     #[cfg(feature = "unstable-v2")]
     const WORD_BITS: u32;
 
@@ -56,7 +56,7 @@ pub trait PhysicalWord: Copy + Sized + VarInt + From<u8> {
     ) -> MltResult<Vec<Self>>;
 }
 
-/// The word of a v2 `Int8` or `UInt8` data stream, one byte per value.
+/// The word type of a v2 `Int8` or `UInt8` data stream.
 #[cfg(feature = "decoding")]
 impl PhysicalWord for u8 {
     #[cfg(feature = "unstable-v2")]
@@ -83,14 +83,17 @@ impl PhysicalWord for u8 {
         _kind: FastPForKind,
         _dec: &mut Decoder,
     ) -> MltResult<Vec<Self>> {
-        Err(UnsupportedPhysicalEncoding("FastPFOR of 8-bit words"))
+        Err(UnsupportedPhysicalEncoding("FastPFOR on 8-bit words"))
     }
 }
 
 #[cfg(feature = "decoding")]
 impl PhysicalWord for u32 {
     #[cfg(feature = "unstable-v2")]
-    #[expect(clippy::use_self, reason = "the trait fixes the type of the count")]
+    #[expect(
+        clippy::use_self,
+        reason = "`WORD_BITS` is a `u32` for every word type"
+    )]
     const WORD_BITS: u32 = Self::BITS;
 
     #[inline]

@@ -80,18 +80,18 @@ impl<'a> RawStream<'a> {
         Ok(bools)
     }
 
-    /// Decode a v2 `Int8` or `UInt8` data stream, whose words are one byte each.
+    /// Decode a v2 `Int8` or `UInt8` data stream, which stores one byte per word.
     ///
-    /// Every byte is a value or a zigzagged step, so no value can be out of range,
-    /// and the deltas wrap at 8 bits.
-    /// The header parser has already rejected a varint or `FastPFOR` physical field.
+    /// Every byte decodes to a valid value, so no range check is needed.
+    /// Deltas wrap at 8 bits.
+    /// The header parser already rejects `VarInt` and `FastPFOR` on these streams.
     pub fn decode_8bit<T: DecodeByte>(self, dec: &mut Decoder) -> MltResult<Vec<T>>
     where
         i8: AsPrimitive<T>,
     {
         let num_values = self.meta.num_values;
         let words = match (self.meta.encoding.logical, self.meta.encoding.physical) {
-            // A pair is a varint run and the value's own byte, whatever the physical field says.
+            // An RLE pair is a varint run length and a value byte. The physical field does not apply.
             (LogicalEncoding::Int(IntLogical::Rle(_) | IntLogical::DeltaRle(_)), _) => {
                 decode_byte_runs(self.data, num_values, dec)?
             }
@@ -103,7 +103,7 @@ impl<'a> RawStream<'a> {
             }
             (_, PhysicalEncoding::VarInt | PhysicalEncoding::FastPFor(_)) => {
                 return Err(MltError::UnsupportedPhysicalEncoding(
-                    "8-bit streams, which store their bytes as they are",
+                    "VarInt or FastPFOR on an 8-bit stream",
                 ));
             }
         };
@@ -249,9 +249,9 @@ impl<'a> RawStream<'a> {
     }
 }
 
-/// The value of a v2 `Int8` or `UInt8` column, which its data stream holds one byte of.
+/// The value type of a v2 `Int8` or `UInt8` column, stored as one byte.
 pub trait DecodeByte: Copy + 'static {
-    /// The values `words` hold as they are: the bytes themselves, or zigzagged for a signed type.
+    /// Convert raw words to values: unchanged for `u8`, zigzag-decoded for `i8`.
     fn from_words(words: Vec<u8>, dec: &mut Decoder) -> MltResult<Vec<Self>>;
 }
 

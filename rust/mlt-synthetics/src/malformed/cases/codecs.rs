@@ -27,7 +27,7 @@ const FPF_V2_U32: u8 = 0x06;
 
 const IDS_FPF_V2_DATA: &str = "layer[0]/column[0]/data/data";
 
-/// The data stream of the one `UInt8` column of `0x02/prop_u8_np` and `0x02/prop_u8_rle_np`, its header included.
+/// The `UInt8` data stream, header included, of `0x02/prop_u8_np` and `0x02/prop_u8_rle_np`.
 const BYTE_STREAM: &str = "layer[0]/column[0]/data";
 
 impl Case {
@@ -134,7 +134,7 @@ pub fn cases() -> Vec<Case> {
         Case::new(
             "0x02/rle_byte_value_missing",
             "0x02/prop_u8_rle_np",
-            "An RLE `UInt8` stream of 1 run length and no value byte",
+            "An RLE `UInt8` stream with a run length and no value byte",
         )
         .set_bytes(BYTE_STREAM, &[0x20, 0x01, 0x01]),
         Case::new(

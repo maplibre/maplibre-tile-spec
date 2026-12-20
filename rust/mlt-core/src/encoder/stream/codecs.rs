@@ -202,12 +202,12 @@ impl Codecs {
         encoder::write_stream_payload(enc, meta, false, payload)
     }
 
-    /// Write the data stream of a v2 `Int8` or `UInt8` column, whose words are one byte each.
+    /// Write the data stream of a v2 `Int8` or `UInt8` column, one byte per word.
     ///
-    /// A byte is never longer than its varint, and bit packing does what `FastPFOR` would,
-    /// so the bytes are stored as they are, bit-packed, or as runs, whichever is shortest.
-    /// A pinned physical encoding only chooses between plain and bit-packed bytes, and only
-    /// for logical `None`: a pinned varint or `FastPFOR` is written as the bytes themselves.
+    /// Tries raw, bit-packed, delta, delta2 (when allowed), RLE and delta-RLE, and keeps the shortest.
+    /// `VarInt` and `FastPFOR` are not allowed on 8-bit streams.
+    /// A pinned encoding keeps its logical part. A pinned `BitPacked` applies only with logical `None`,
+    /// and every other pinned physical encoding falls back to raw bytes.
     #[cfg(feature = "unstable-v2")]
     #[expect(
         clippy::unused_self,
@@ -240,7 +240,7 @@ impl Codecs {
         };
         let packed = |words: &[u8]| {
             let mut packed = Vec::new();
-            let width = bitpack::bit_width(words).expect("a byte is narrower than the codec");
+            let width = bitpack::bit_width(words).expect("a u8 is at most 8 bits wide");
             bitpack::pack(words, width, &mut packed);
             packed
         };
@@ -278,7 +278,7 @@ impl Codecs {
 
         #[cfg(feature = "full-encoding")]
         let allow_delta2 = enc.config().allow_delta2();
-        // On a tie the simpler encoding, tried first, is kept.
+        // Candidates go from simplest to most complex, and a tie keeps the earlier one.
         let mut alt = enc.try_alternatives();
         alt.with(|enc| write(enc, IL::None, PE::None, &words))?;
         alt.with(|enc| write(enc, IL::None, PE::BitPacked, &packed(&words)))?;

@@ -1119,7 +1119,7 @@ fn generate_properties(w: &mut SynthWriter) {
         .write(w, "prop_bool_null_false");
 
     let e_int = E::varint();
-    // An 8-bit column's stream holds one byte per value, which no varint is shorter than.
+    // 8-bit columns store raw bytes. VarInt is not allowed on them.
     let e_byte = E::plain();
     let e_byte_delta = E::new(L::Delta, PhysicalEncoder::None);
     p0().no_v1()
@@ -1228,8 +1228,8 @@ fn generate_properties(w: &mut SynthWriter) {
         .add_prop(e_byte, P::opt_u8("val", vec![None, Some(42)]))
         .write(w, "prop_u8_null_val");
 
-    // Runs and steps whose bytes differ from a varint's: run values of 0x80 or more,
-    // and steps that wrap at 8 bits.
+    // Cases where one-byte storage differs from varints: run values of 0x80 or more,
+    // and deltas that wrap at 8 bits.
     points(4)
         .no_v1()
         .add_prop(E::rle_varint(), P::u8("val", vec![200, 200, 200, 7]))

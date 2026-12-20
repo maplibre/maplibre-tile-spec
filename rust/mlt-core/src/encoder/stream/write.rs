@@ -304,13 +304,13 @@ pub(crate) trait LogicalIntCodec<T: LogicalIntStreamKind + ?Sized> {
     )>;
 }
 
-/// The value of an `Int8` or `UInt8` column, which a v2 data stream stores one byte of.
+/// The value type of a v2 `Int8` or `UInt8` column, stored as one byte.
 #[cfg(feature = "unstable-v2")]
 pub(crate) trait ByteValue: Copy {
-    /// The byte the value is stored as: itself, or zigzagged for a signed type.
+    /// The stored byte: the value for `u8`, zigzag-encoded for `i8`.
     fn word(self) -> u8;
 
-    /// The value's bits read as an `i8`, which the deltas are taken between, wrapping at 8 bits.
+    /// The value's bits as an `i8`. Deltas are computed on these with 8-bit wrapping.
     fn bits(self) -> i8;
 }
 

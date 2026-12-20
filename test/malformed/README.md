@@ -447,7 +447,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/raw_u32_byte_length_not_4n.mlt` | 29 | A raw `u32` stream of 3 bytes |
 | `0x02/ring_lengths_unread.mlt` | 33 | 2 ring lengths for 1 `Polygon` of 1 ring |
 | `0x02/ring_vertex_count_past_end.mlt` | 38 | Rings of 3 and 4 vertices in a tile of 6 vertices |
-| `0x02/rle_byte_value_missing.mlt` | 27 | An RLE `UInt8` stream of 1 run length and no value byte |
+| `0x02/rle_byte_value_missing.mlt` | 27 | An RLE `UInt8` stream with a run length and no value byte |
 | `0x02/rle_odd_varint_count.mlt` | 68 | An RLE stream of 3 varints, an odd count for (run, value) pairs |
 | `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
 | `0x02/rle_run_length_overflow.mlt` | 33 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
