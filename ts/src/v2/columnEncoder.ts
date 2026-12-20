@@ -1,10 +1,10 @@
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
-import { encodeZigZagInt32 } from "../codecs/zigZag.ts";
+import { encodeZigZagInt32, encodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { type Column02, type ColumnEncoding02, DataType02 } from "./columns.ts";
-import { Physical02, StreamFamily02 } from "./streamDecoder.ts";
-import { encodeStream02, encodeU32Stream02 } from "./streamEncoder.ts";
+import { type Column02, type ColumnEncoding02, DataType02, dataStreamFamily02 } from "./columns.ts";
+import { Physical02, type Stream02 } from "./streamDecoder.ts";
+import { encodeStream02, encodeU32Stream02, encodeU8Stream02 } from "./streamEncoder.ts";
 
 const MAX_VARINT32_BYTES = 5;
 
@@ -15,6 +15,7 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
 /**
  * Writes the column section of a v2 layer body without m-values.
  * `encodings[i]` is the physical encoding of column `i`'s data stream, `VarInt` if missing.
+ * An 8-bit column ignores its encoding and writes one raw byte per value.
  * Value counts are always left implied.
  */
 export function encodeColumns02(
@@ -26,7 +27,6 @@ export function encodeColumns02(
     let hasId = false;
     const parts: Uint8Array[] = [];
     for (const [i, column] of columns.entries()) {
-        const words = wordsOf(column);
         if (column.type === DataType02.Id) {
             if (hasId) {
                 throw new Error("A v2 layer holds at most one id column");
@@ -65,7 +65,7 @@ export function encodeColumns02(
         const physical = encodings[i]?.physical ?? Physical02.VarInt;
         parts.push(
             head.subarray(0, offset.get()),
-            encodeStream02(encodeU32Stream02(words, physical), StreamFamily02.Int32, featureCount),
+            encodeStream02(dataStreamOf(column, physical), dataStreamFamily02(column.type), featureCount),
         );
     }
 
@@ -75,17 +75,17 @@ export function encodeColumns02(
     return concatenateBuffers(columnCountField.subarray(0, offset.get()), ...parts);
 }
 
-/** The data stream's words, with signed values zigzag-encoded. */
-function wordsOf(column: Column02): Uint32Array {
+/** The column's data stream, with signed values zigzag-encoded. */
+function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
     switch (column.type) {
         case DataType02.Id:
         case DataType02.UInt32:
-            return column.values;
-        case DataType02.UInt8:
-            return Uint32Array.from(column.values);
-        case DataType02.Int8:
-            return encodeZigZagInt32(Int32Array.from(column.values));
+            return encodeU32Stream02(column.values, physical);
         case DataType02.Int32:
-            return encodeZigZagInt32(column.values);
+            return encodeU32Stream02(encodeZigZagInt32(column.values), physical);
+        case DataType02.UInt8:
+            return encodeU8Stream02(column.values);
+        case DataType02.Int8:
+            return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
     }
 }

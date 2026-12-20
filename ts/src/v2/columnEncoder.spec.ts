@@ -8,13 +8,47 @@ const NONE_WITHOUT_LENGTH = 0b0_000_00_00;
 
 describe("encodeColumns02 physical encodings", () => {
     it("writes VarInt where an encoding is missing", () => {
-        const a: Column02 = { type: DataType02.UInt8, name: "a", presence: { kind: "all" }, values: Uint8Array.of(1) };
-        const b: Column02 = { type: DataType02.UInt8, name: "b", presence: { kind: "all" }, values: Uint8Array.of(2) };
+        const a: Column02 = {
+            type: DataType02.UInt32,
+            name: "a",
+            presence: { kind: "all" },
+            values: Uint32Array.of(1),
+        };
+        const b: Column02 = {
+            type: DataType02.UInt32,
+            name: "b",
+            presence: { kind: "all" },
+            values: Uint32Array.of(2),
+        };
         expect(encodeColumns02([a, b], [{ physical: Physical02.None }], 1)).toEqual(
             Uint8Array.of(
                 2,
-                ...[0x04, 1, 0x61, NONE_WITHOUT_LENGTH, 0x01, 0x00, 0x00, 0x00],
-                ...[0x04, 1, 0x62, NONE_OVER_VARINT, 1, 2],
+                ...[0x06, 1, 0x61, NONE_WITHOUT_LENGTH, 0x01, 0x00, 0x00, 0x00],
+                ...[0x06, 1, 0x62, NONE_OVER_VARINT, 1, 2],
+            ),
+        );
+    });
+
+    it("writes an 8-bit column as one raw byte per value, ignoring its encoding", () => {
+        const int8: Column02 = {
+            type: DataType02.Int8,
+            name: "a",
+            presence: { kind: "all" },
+            values: Int8Array.of(-1, 127),
+        };
+        const uint8: Column02 = {
+            type: DataType02.UInt8,
+            name: "b",
+            presence: { kind: "all" },
+            values: Uint8Array.of(200, 0),
+        };
+        const encodings = [{ physical: Physical02.VarInt }, { physical: Physical02.FastPfor128 }];
+        const zigzagged = [0x01, 0xfe];
+        expect(encodeColumns02([int8, uint8], encodings, 2)).toEqual(
+            Uint8Array.of(
+                2,
+                ...[0x03, 1, 0x61, NONE_WITHOUT_LENGTH, ...zigzagged],
+                ...[0x04, 1, 0x62, NONE_WITHOUT_LENGTH, 200, 0],
             ),
         );
     });
