@@ -4,7 +4,13 @@ use num_traits::PrimInt;
 use usize_cast::IntoUsize as _;
 
 #[cfg(feature = "decoding")]
-use crate::{Decoder, MltError, MltResult};
+use crate::codecs::varint::parse_varint;
+#[cfg(feature = "decoding")]
+use crate::errors::fail_if_invalid_stream_size;
+#[cfg(feature = "decoding")]
+use crate::utils::parse_u8;
+#[cfg(feature = "decoding")]
+use crate::{Decoder, MltError, MltRefResult, MltResult};
 
 /// Generic run-length encode: returns `(run_lengths, values)`.
 #[cfg(feature = "simple-encoding")]
@@ -131,6 +137,54 @@ pub fn decode_byte_rle(input: &[u8], num_bytes: usize, dec: &mut Decoder) -> Mlt
     }
     dec.adjust_alloc(&output, num_bytes)?;
     Ok(output)
+}
+
+/// Write `values` as the `(run, value)` pairs of a v2 8-bit RLE stream:
+/// a varint run length, then the value's own byte.
+#[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
+pub fn encode_byte_runs<'a>(values: &[u8], target: &'a mut Vec<u8>) -> &'a [u8] {
+    use integer_encoding::VarInt as _;
+
+    target.clear();
+    let mut buf = [0_u8; 10];
+    for run in values.chunk_by(|a, b| a == b) {
+        let n = run.len().encode_var(&mut buf);
+        target.extend_from_slice(&buf[..n]);
+        target.push(run[0]);
+    }
+    target
+}
+
+/// Read one `(run, value)` pair of a v2 8-bit RLE stream: a varint run length, then the value's own byte.
+#[cfg(feature = "decoding")]
+pub(crate) fn parse_byte_run(input: &[u8]) -> MltRefResult<'_, (u64, u8)> {
+    let (input, run) = parse_varint::<u64>(input)?;
+    let (input, value) = parse_u8(input)?;
+    Ok((input, (run, value)))
+}
+
+/// Expand the `(run, value)` pairs of a v2 8-bit RLE stream into its `num_values` bytes, charging `dec`.
+#[cfg(feature = "decoding")]
+pub(crate) fn decode_byte_runs(
+    mut data: &[u8],
+    num_values: u32,
+    dec: &mut Decoder,
+) -> MltResult<Vec<u8>> {
+    let alloc_size = num_values.into_usize();
+    let mut values = dec.alloc(alloc_size)?;
+    while !data.is_empty() {
+        let (run, value);
+        (data, (run, value)) = parse_byte_run(data)?;
+        let len = usize::try_from(run)
+            .ok()
+            .filter(|&len| len <= alloc_size - values.len())
+            .ok_or_else(|| MltError::RleRunLenInvalid(i128::from(run)))?;
+        values.extend(std::iter::repeat_n(value, len));
+    }
+    // The expanded count must exactly match the count declared by the stream context.
+    fail_if_invalid_stream_size(values.len(), alloc_size)?;
+    dec.adjust_alloc(&values, alloc_size)?;
+    Ok(values)
 }
 
 #[cfg(all(test, feature = "decoding", feature = "full-encoding"))]

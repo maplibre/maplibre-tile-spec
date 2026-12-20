@@ -31,9 +31,15 @@ pub enum DecodeHint {
     Presence,
     /// Boolean data stream (byte-RLE -> bools).
     Bool,
-    /// Signed 32-bit integers (`i8`/`i32` columns).
+    /// Signed 8-bit integers, one byte each (`i8` columns).
+    #[cfg(feature = "unstable-v2")]
+    I8,
+    /// Unsigned 8-bit integers, one byte each (`u8` columns).
+    #[cfg(feature = "unstable-v2")]
+    U8,
+    /// Signed 32-bit integers (`i32` columns).
     I32,
-    /// Unsigned 32-bit integers (`u8`/`u32` columns, offsets, lengths).
+    /// Unsigned 32-bit integers (`u32` columns, offsets, lengths).
     U32,
     /// The geometry types stream: `u32`s that each name a [`GeometryType`](crate::GeometryType).
     GeometryType,

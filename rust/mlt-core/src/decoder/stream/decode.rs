@@ -3,17 +3,20 @@ use std::mem;
 
 use bitvec::prelude::{BitSlice, BitVec, Lsb0};
 use bitvec::view::BitView as _;
+use num_traits::AsPrimitive;
 use usize_cast::IntoUsize as _;
 
 use crate::codecs::bytes::{PhysicalWord, debug_assert_length, decode_bytes_to_words};
 #[cfg(feature = "unstable-v2")]
 use crate::codecs::presence_coding::{self, PresenceCoding};
-use crate::codecs::rle::decode_byte_rle;
+use crate::codecs::rle::{decode_byte_rle, decode_byte_runs};
 use crate::codecs::varint::{parse_varint_vec, parse_varint_vec_all};
+use crate::codecs::zigzag::{decode_zigzag, decode_zigzag_delta, decode_zigzag_delta2};
 #[cfg(feature = "unstable-v2")]
 use crate::decoder::Alp;
 use crate::decoder::{
-    BoolLogical, FloatLogical, LogicalEncoding, LogicalValue, PhysicalEncoding, RawStream,
+    BoolLogical, FloatLogical, IntLogical, LogicalEncoding, LogicalValue, PhysicalEncoding,
+    RawStream,
 };
 use crate::errors::{AsMltError as _, fail_if_invalid_stream_size};
 use crate::{Decoder, MltError, MltResult};
@@ -77,18 +80,48 @@ impl<'a> RawStream<'a> {
         Ok(bools)
     }
 
-    /// Decode via physical type `W`, then narrow to `N`, erroring if a value is out of range.
-    pub fn decode_narrow<N, W>(self, dec: &mut Decoder) -> MltResult<Vec<N>>
+    /// Decode a v2 `Int8` or `UInt8` data stream, whose words are one byte each.
+    ///
+    /// Every byte is a value or a zigzagged step, so no value can be out of range,
+    /// and the deltas wrap at 8 bits.
+    /// The header parser has already rejected a varint or `FastPFOR` physical field.
+    pub fn decode_8bit<T: DecodeByte>(self, dec: &mut Decoder) -> MltResult<Vec<T>>
     where
-        W: DecodeInt,
-        N: TryFrom<W>,
-        MltError: From<<N as TryFrom<W>>::Error>,
+        i8: AsPrimitive<T>,
     {
-        self.decode_ints::<W>(dec)?
-            .into_iter()
-            .map(N::try_from)
-            .collect::<Result<Vec<N>, _>>()
-            .map_err(Into::into)
+        let num_values = self.meta.num_values;
+        let words = match (self.meta.encoding.logical, self.meta.encoding.physical) {
+            // A pair is a varint run and the value's own byte, whatever the physical field says.
+            (LogicalEncoding::Int(IntLogical::Rle(_) | IntLogical::DeltaRle(_)), _) => {
+                decode_byte_runs(self.data, num_values, dec)?
+            }
+            (_, PhysicalEncoding::None) => decode_bytes_to_words::<u8>(self.data, num_values, dec)?,
+            #[cfg(feature = "unstable-v2")]
+            (_, PhysicalEncoding::BitPacked) => {
+                dec.consume_items::<u8>(num_values.into_usize())?;
+                crate::codecs::bitpack::unpack::<u8>(self.data, num_values)?
+            }
+            (_, PhysicalEncoding::VarInt | PhysicalEncoding::FastPFor(_)) => {
+                return Err(MltError::UnsupportedPhysicalEncoding(
+                    "8-bit streams, which store their bytes as they are",
+                ));
+            }
+        };
+        match self.meta.encoding.logical {
+            LogicalEncoding::Int(IntLogical::None | IntLogical::Rle(_)) => {
+                T::from_words(words, dec)
+            }
+            LogicalEncoding::Int(IntLogical::Delta | IntLogical::DeltaRle(_)) => {
+                decode_zigzag_delta::<i8, T>(&words, dec)
+            }
+            LogicalEncoding::Int(IntLogical::Delta2) => decode_zigzag_delta2::<i8, T>(&words, dec),
+            logical @ (LogicalEncoding::Bool(_)
+            | LogicalEncoding::Float(_)
+            | LogicalEncoding::Vertex(_)) => Err(MltError::UnsupportedLogicalEncoding(
+                logical,
+                "8-bit streams",
+            )),
+        }
     }
 
     /// Decode an integer stream into `Vec<T>`, applying the logical transform.
@@ -216,6 +249,24 @@ impl<'a> RawStream<'a> {
     }
 }
 
+/// The value of a v2 `Int8` or `UInt8` column, which its data stream holds one byte of.
+pub trait DecodeByte: Copy + 'static {
+    /// The values `words` hold as they are: the bytes themselves, or zigzagged for a signed type.
+    fn from_words(words: Vec<u8>, dec: &mut Decoder) -> MltResult<Vec<Self>>;
+}
+
+impl DecodeByte for u8 {
+    fn from_words(words: Vec<u8>, _dec: &mut Decoder) -> MltResult<Vec<Self>> {
+        Ok(words)
+    }
+}
+
+impl DecodeByte for i8 {
+    fn from_words(words: Vec<u8>, dec: &mut Decoder) -> MltResult<Vec<Self>> {
+        decode_zigzag::<Self>(&words, dec)
+    }
+}
+
 /// Logical output integer type of a decoded stream (`i32` / `u32` / `i64` / `u64`).
 ///
 /// Decoder-side mirror of the encoder's `LogicalIntStreamKind`.
@@ -233,7 +284,7 @@ pub trait DecodeInt: Sized {
         dec: &mut Decoder,
     ) -> MltResult<Vec<Self>>;
 
-    /// Fast path for [`IntLogical::None`](crate::decoder::IntLogical::None):
+    /// Fast path for [`IntLogical::None`]:
     /// for unsigned types the physical words are already the output, so decode straight into a fresh `Vec`.
     /// Signed types return `None` (zigzag transform always required), so they fall through to the general path.
     fn decode_none_passthrough(

@@ -4,9 +4,17 @@ use fastpfor::FastPForSequential32x256;
 #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
 use fastpfor::{FastPForInterleaved32x128, FastPForInterleaved64x128};
 
+#[cfg(feature = "unstable-v2")]
+use crate::codecs::bitpack;
 use crate::codecs::bytes::encode_bools_to_bytes;
 use crate::codecs::float::FloatValue;
 use crate::codecs::rle::encode_byte_rle;
+#[cfg(feature = "unstable-v2")]
+use crate::codecs::rle::encode_byte_runs;
+#[cfg(feature = "unstable-v2")]
+use crate::codecs::zigzag::encode_zigzag_delta;
+#[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
+use crate::codecs::zigzag::encode_zigzag_delta2;
 #[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::decoder::FloatLogical;
 #[cfg(feature = "unstable-v2")]
@@ -28,6 +36,10 @@ use crate::encoder::model::StreamCtx;
 use crate::encoder::stream::float_alp::AlpStream;
 use crate::encoder::stream::logical::LogicalEncoder;
 use crate::encoder::stream::optimizer::DataProfile;
+#[cfg(feature = "unstable-v2")]
+use crate::encoder::stream::physical::PhysicalEncoder;
+#[cfg(feature = "unstable-v2")]
+use crate::encoder::write::ByteValue;
 use crate::encoder::write::{LogicalIntCodec, LogicalIntStreamKind, PhysicalIntStreamKind};
 #[cfg(all(feature = "unstable-v2", feature = "full-encoding"))]
 use crate::errors::MltError;
@@ -188,6 +200,95 @@ impl Codecs {
             count,
         )?;
         encoder::write_stream_payload(enc, meta, false, payload)
+    }
+
+    /// Write the data stream of a v2 `Int8` or `UInt8` column, whose words are one byte each.
+    ///
+    /// A byte is never longer than its varint, and bit packing does what `FastPFOR` would,
+    /// so the bytes are stored as they are, bit-packed, or as runs, whichever is shortest.
+    /// A pinned physical encoding only chooses between plain and bit-packed bytes, and only
+    /// for logical `None`: a pinned varint or `FastPFOR` is written as the bytes themselves.
+    #[cfg(feature = "unstable-v2")]
+    #[expect(
+        clippy::unused_self,
+        reason = "kept as a Codecs method to match the other stream writers"
+    )]
+    pub(crate) fn write_byte_stream<T: ByteValue>(
+        &mut self,
+        values: &[T],
+        ctx: &StreamCtx<'_>,
+        enc: &mut Encoder,
+    ) -> MltResult<()> {
+        use IntLogical as IL;
+        use PhysicalEncoding as PE;
+
+        let words: Vec<u8> = values.iter().map(|&v| v.word()).collect();
+        let bits: Vec<i8> = values.iter().map(|&v| v.bits()).collect();
+        let mut deltas = Vec::new();
+        encode_zigzag_delta(&bits, &mut deltas);
+        let rle = RleMeta::Interleaved {
+            num_rle_values: u32::try_from(values.len())?,
+        };
+        let write = |enc: &mut Encoder, logical: IL, physical: PE, payload: &[u8]| {
+            let meta = StreamMeta::new2(
+                ctx.stream_type,
+                LogicalEncoding::Int(logical),
+                physical,
+                values.len(),
+            )?;
+            encoder::write_stream_payload(enc, meta, false, payload)
+        };
+        let packed = |words: &[u8]| {
+            let mut packed = Vec::new();
+            let width = bitpack::bit_width(words).expect("a byte is narrower than the codec");
+            bitpack::pack(words, width, &mut packed);
+            packed
+        };
+        let runs = |words: &[u8]| {
+            let mut runs = Vec::new();
+            encode_byte_runs(words, &mut runs);
+            runs
+        };
+        #[cfg(feature = "full-encoding")]
+        let second_order = || {
+            let mut steps = Vec::new();
+            encode_zigzag_delta2(&bits, &mut steps);
+            steps
+        };
+
+        if let Some(int_enc) = enc.override_int_enc(ctx) {
+            return match int_enc.logical {
+                LogicalEncoder::None if int_enc.physical == PhysicalEncoder::BitPacked => {
+                    write(enc, IL::None, PE::BitPacked, &packed(&words))
+                }
+                LogicalEncoder::None => write(enc, IL::None, PE::None, &words),
+                LogicalEncoder::Delta => write(enc, IL::Delta, PE::None, &deltas),
+                #[cfg(feature = "full-encoding")]
+                LogicalEncoder::Delta2 => write(enc, IL::Delta2, PE::None, &second_order()),
+                LogicalEncoder::Rle => write(enc, IL::Rle(rle), PE::VarInt, &runs(&words)),
+                LogicalEncoder::DeltaRle => {
+                    write(enc, IL::DeltaRle(rle), PE::VarInt, &runs(&deltas))
+                }
+            };
+        }
+
+        if values.is_empty() {
+            return write(enc, IL::None, PE::None, &words);
+        }
+
+        #[cfg(feature = "full-encoding")]
+        let allow_delta2 = enc.config().allow_delta2();
+        // On a tie the simpler encoding, tried first, is kept.
+        let mut alt = enc.try_alternatives();
+        alt.with(|enc| write(enc, IL::None, PE::None, &words))?;
+        alt.with(|enc| write(enc, IL::None, PE::BitPacked, &packed(&words)))?;
+        alt.with(|enc| write(enc, IL::Delta, PE::None, &deltas))?;
+        #[cfg(feature = "full-encoding")]
+        if allow_delta2 {
+            alt.with(|enc| write(enc, IL::Delta2, PE::None, &second_order()))?;
+        }
+        alt.with(|enc| write(enc, IL::Rle(rle), PE::VarInt, &runs(&words)))?;
+        alt.with(|enc| write(enc, IL::DeltaRle(rle), PE::VarInt, &runs(&deltas)))
     }
 
     pub(crate) fn write_int_stream<T>(

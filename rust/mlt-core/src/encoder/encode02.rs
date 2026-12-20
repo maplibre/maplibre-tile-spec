@@ -459,18 +459,24 @@ fn write_prop02(
     use Presence02::AllPresent;
     use StagedProperty as D;
 
-    /// Non-optional scalar: `[type][name][data stream]`.
+    /// Non-optional scalar: `[type][name][data stream]`, the stream written by `$write`.
     macro_rules! scalar {
-        ($ct:ident, $v:expr) => {{
+        ($ct:ident, $v:expr) => {
+            scalar!($ct, $v, write_int_stream)
+        };
+        ($ct:ident, $v:expr, $write:ident) => {{
             begin_col02(enc, AllPresent, DT::$ct, Some(&$v.name))?;
-            codecs.write_int_stream(&$v.values, &StreamCtx::prop_data(&$v.name), enc)
+            codecs.$write(&$v.values, &StreamCtx::prop_data(&$v.name), enc)
         }};
     }
-    /// Optional scalar: `[type][name][presence bitfield?][data stream]`.
+    /// Optional scalar: `[type][name][presence bitfield?][data stream]`, the stream written by `$write`.
     macro_rules! opt_scalar {
-        ($ct:ident, $v:expr) => {{
+        ($ct:ident, $v:expr) => {
+            opt_scalar!($ct, $v, write_int_stream)
+        };
+        ($ct:ident, $v:expr, $write:ident) => {{
             write_opt_col02(enc, shared, DT::$ct, Some(&$v.name), &$v.presence, |enc| {
-                codecs.write_int_stream(&$v.values, &StreamCtx::prop_data(&$v.name), enc)
+                codecs.$write(&$v.values, &StreamCtx::prop_data(&$v.name), enc)
             })
         }};
     }
@@ -503,10 +509,10 @@ fn write_prop02(
             codecs.write_float_stream(&v.values, &StreamCtx::prop_data(&v.name), enc)
         }
         D::OptF64(v) => opt_float!(F64, v),
-        D::I8(v) => scalar!(I8, v),
-        D::OptI8(v) => opt_scalar!(I8, v),
-        D::U8(v) => scalar!(U8, v),
-        D::OptU8(v) => opt_scalar!(U8, v),
+        D::I8(v) => scalar!(I8, v, write_byte_stream),
+        D::OptI8(v) => opt_scalar!(I8, v, write_byte_stream),
+        D::U8(v) => scalar!(U8, v, write_byte_stream),
+        D::OptU8(v) => opt_scalar!(U8, v, write_byte_stream),
         D::I32(v) => scalar!(I32, v),
         D::OptI32(v) => opt_scalar!(I32, v),
         D::U32(v) => scalar!(U32, v),
@@ -634,8 +640,8 @@ fn write_m_value02(
     let ctx = StreamCtx::prop_data(name);
     let result = match values {
         V::Bool(v) => write_bool_bitfield(enc, v),
-        V::I8(v) => codecs.write_int_stream(v, &ctx, enc),
-        V::U8(v) => codecs.write_int_stream(v, &ctx, enc),
+        V::I8(v) => codecs.write_byte_stream(v, &ctx, enc),
+        V::U8(v) => codecs.write_byte_stream(v, &ctx, enc),
         V::I32(v) => codecs.write_int_stream(v, &ctx, enc),
         V::U32(v) => codecs.write_int_stream(v, &ctx, enc),
         V::I64(v) => codecs.write_int_stream(v, &ctx, enc),
@@ -904,8 +910,8 @@ fn write_leaf02(
     enc.family_context = StreamCtx02::Property(value_type02(&leaf.values).into()).family();
     match &leaf.values {
         V::Bool(v) => write_bool_bitfield(enc, v),
-        V::I8(v) => codecs.write_int_stream(v, &ctx, enc),
-        V::U8(v) => codecs.write_int_stream(v, &ctx, enc),
+        V::I8(v) => codecs.write_byte_stream(v, &ctx, enc),
+        V::U8(v) => codecs.write_byte_stream(v, &ctx, enc),
         V::I32(v) => codecs.write_int_stream(v, &ctx, enc),
         V::U32(v) => codecs.write_int_stream(v, &ctx, enc),
         V::I64(v) => codecs.write_int_stream(v, &ctx, enc),

@@ -27,6 +27,9 @@ const FPF_V2_U32: u8 = 0x06;
 
 const IDS_FPF_V2_DATA: &str = "layer[0]/column[0]/data/data";
 
+/// The data stream of the one `UInt8` column of `0x02/prop_u8_np` and `0x02/prop_u8_rle_np`, its header included.
+const BYTE_STREAM: &str = "layer[0]/column[0]/data";
+
 impl Case {
     /// Replace the payload and value count of the `u32` column of [`FPF_V1_BASE`].
     fn fastpfor_v1(self, payload: &[u8], num_values: u64) -> Self {
@@ -110,6 +113,30 @@ pub fn cases() -> Vec<Case> {
             "5 values bit-packed at width 11 in 8 bytes, not 7",
         )
         .insert_after("layer[0]/column[0]/data/data", &[0x00]),
+        Case::new(
+            "0x02/bitpack_width_above_8",
+            "0x02/prop_u8_np",
+            "A bit-packed `UInt8` stream of width 9",
+        )
+        .set_bytes(BYTE_STREAM, &[0x40, 0x03, 0x09, 0x2a, 0x00]),
+        Case::new(
+            "0x02/uint8_stream_varint",
+            "0x02/prop_u8_np",
+            "A `UInt8` stream of physical technique `10`, VarInt",
+        )
+        .set_bytes(BYTE_STREAM, &[0x08, 0x01, 0x2a]),
+        Case::new(
+            "0x02/uint8_stream_fastpfor",
+            "0x02/prop_u8_np",
+            "A `UInt8` stream of physical technique `11`, FastPFOR",
+        )
+        .set_bytes(BYTE_STREAM, &[0x0c, 0x08, 0, 0, 0, 0, 0xaa, 0, 0, 0]),
+        Case::new(
+            "0x02/rle_byte_value_missing",
+            "0x02/prop_u8_rle_np",
+            "An RLE `UInt8` stream of 1 run length and no value byte",
+        )
+        .set_bytes(BYTE_STREAM, &[0x20, 0x01, 0x01]),
         Case::new(
             "0x02/alp_scale_above_189",
             "0x02/prop_f64_alp",

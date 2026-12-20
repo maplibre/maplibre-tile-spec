@@ -31,10 +31,14 @@ pub fn encode_bools_to_bytes(
     target
 }
 
-/// A physical word type a stream can be decoded into (`u32` or `u64`).
+/// A physical word type a stream can be decoded into (`u32` or `u64`, or `u8` for a v2 8-bit stream).
 /// Decoder-side mirror of the encoder's `PhysicalIntStreamKind`.
 #[cfg(feature = "decoding")]
 pub trait PhysicalWord: Copy + Sized + VarInt + From<u8> {
+    /// How many bits one word holds, which bounds the width it can be bit-packed at.
+    #[cfg(feature = "unstable-v2")]
+    const WORD_BITS: u32;
+
     /// Read one little-endian word from exactly `size_of::<Self>()` bytes.
     fn from_le_word(bytes: &[u8]) -> Self;
 
@@ -52,8 +56,43 @@ pub trait PhysicalWord: Copy + Sized + VarInt + From<u8> {
     ) -> MltResult<Vec<Self>>;
 }
 
+/// The word of a v2 `Int8` or `UInt8` data stream, one byte per value.
+#[cfg(feature = "decoding")]
+impl PhysicalWord for u8 {
+    #[cfg(feature = "unstable-v2")]
+    const WORD_BITS: u32 = Self::BITS;
+
+    #[inline]
+    fn from_le_word(bytes: &[u8]) -> Self {
+        bytes[0]
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[inline]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the caller bounds the value to this word's width"
+    )]
+    fn from_u64(value: u64) -> Self {
+        value as Self
+    }
+
+    fn decode_fastpfor(
+        _data: &[u8],
+        _num_values: u32,
+        _kind: FastPForKind,
+        _dec: &mut Decoder,
+    ) -> MltResult<Vec<Self>> {
+        Err(UnsupportedPhysicalEncoding("FastPFOR of 8-bit words"))
+    }
+}
+
 #[cfg(feature = "decoding")]
 impl PhysicalWord for u32 {
+    #[cfg(feature = "unstable-v2")]
+    #[expect(clippy::use_self, reason = "the trait fixes the type of the count")]
+    const WORD_BITS: u32 = Self::BITS;
+
     #[inline]
     fn from_le_word(bytes: &[u8]) -> Self {
         Self::from_le_bytes(bytes.try_into().expect("infallible: 4-byte chunk"))
@@ -81,6 +120,9 @@ impl PhysicalWord for u32 {
 
 #[cfg(feature = "decoding")]
 impl PhysicalWord for u64 {
+    #[cfg(feature = "unstable-v2")]
+    const WORD_BITS: u32 = Self::BITS;
+
     #[inline]
     fn from_le_word(bytes: &[u8]) -> Self {
         Self::from_le_bytes(bytes.try_into().expect("infallible: 8-byte chunk"))

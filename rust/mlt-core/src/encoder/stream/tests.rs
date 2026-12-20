@@ -1,14 +1,26 @@
+#[cfg(feature = "unstable-v2")]
+use num_traits::AsPrimitive;
 use proptest::prelude::*;
 use rstest::rstest;
 
 use crate::MltError;
+#[cfg(feature = "unstable-v2")]
+use crate::decoder::DataType02;
+#[cfg(feature = "unstable-v2")]
+use crate::decoder::stream::decode::DecodeByte;
 use crate::decoder::stream::header01;
+#[cfg(feature = "unstable-v2")]
+use crate::decoder::stream::header02::{self, Count02, StreamCtx02};
 use crate::decoder::{
     BoolLogical, DictionaryType, FastPForKind, IntEncoding, IntLogical, LengthType,
     LogicalEncoding, LogicalValue, Morton, OffsetType, PhysicalEncoding, RawStream, RleMeta,
     StreamMeta, StreamType, ValueKind, VertexLogical,
 };
+#[cfg(feature = "unstable-v2")]
+use crate::encoder::WireVersion;
 use crate::encoder::model::StreamCtx;
+#[cfg(feature = "unstable-v2")]
+use crate::encoder::write::ByteValue;
 use crate::encoder::{
     Codecs, EncodedStream, Encoder, EncoderConfig, ExplicitEncoder, IntEncoder, Network,
     PhysicalEncoder, Profile,
@@ -423,37 +435,106 @@ fn test_encode_strings_dict(
     assert_eq!(lengths, expected_lengths);
 }
 
+/// Write `values` as the data stream of a v2 column of `data_type`, then read the stream back.
+/// `explicit` pins the encoding, which is otherwise the shortest.
+#[cfg(feature = "unstable-v2")]
+fn roundtrip_byte_stream<T>(
+    values: &[T],
+    data_type: DataType02,
+    explicit: Option<IntEncoder>,
+) -> Vec<T>
+where
+    T: ByteValue + DecodeByte,
+    i8: AsPrimitive<T>,
+{
+    let cfg = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
+        .with_wire_version(WireVersion::V02);
+    let mut enc = match explicit {
+        Some(encoding) => Encoder::with_explicit(cfg, ExplicitEncoder::all(encoding)),
+        None => Encoder::new(cfg),
+    };
+    let ctx = StreamCtx02::Property(data_type);
+    let count = Count02::Implied(u32::try_from(values.len()).unwrap());
+    enc.family_context = ctx.family();
+    enc.count_context = count;
+    let mut codecs = Codecs::default();
+    codecs
+        .write_byte_stream(values, &StreamCtx::prop_data("test"), &mut enc)
+        .unwrap();
+    let parsed = assert_empty(header02::parse_stream(
+        enc.data(),
+        ctx,
+        count,
+        &mut parser(),
+    ));
+    parsed.decode_8bit::<T>(&mut dec()).unwrap()
+}
+
+#[cfg(feature = "unstable-v2")]
 proptest! {
     #[test]
-    fn test_i8_roundtrip(
+    fn i8_stream_roundtrip(
         values in prop::collection::vec(any::<i8>(), 0..100),
-        encoding in any::<IntEncoder>(),
+        encoding in prop::option::of(any::<IntEncoder>()),
     ) {
-        let widened: Vec<i32> = values.iter().map(|&v| i32::from(v)).collect();
-        let mut enc = Encoder::explicit(ExplicitEncoder::all(encoding));
-        let mut codecs = Codecs::default();
-        codecs.write_int_stream(&widened, &StreamCtx::prop_data("test"), &mut enc).unwrap();
-        let parsed_stream = assert_empty(header01::parse_stream(enc.data(), ValueKind::Int, &mut parser()));
-        let decoded_values = parsed_stream.decode_narrow::<i8, i32>(&mut dec()).unwrap();
-
-        assert_eq!(decoded_values, values);
+        prop_assert_eq!(roundtrip_byte_stream(&values, DataType02::I8, encoding), values);
     }
 
     #[test]
-    fn test_u8_roundtrip(
+    fn u8_stream_roundtrip(
         values in prop::collection::vec(any::<u8>(), 0..100),
-        encoding in any::<IntEncoder>()
+        encoding in prop::option::of(any::<IntEncoder>()),
     ) {
-        let widened: Vec<u32> = values.iter().map(|&v| u32::from(v)).collect();
-        let mut enc = Encoder::explicit(ExplicitEncoder::all(encoding));
-        let mut codecs = Codecs::default();
-        codecs.write_int_stream(&widened, &StreamCtx::prop_data("test"), &mut enc).unwrap();
-        let parsed_stream = assert_empty(header01::parse_stream(enc.data(), ValueKind::Int, &mut parser()));
-        let decoded_values = parsed_stream.decode_narrow::<u8, u32>(&mut dec()).unwrap();
-
-        assert_eq!(decoded_values, values);
+        prop_assert_eq!(roundtrip_byte_stream(&values, DataType02::U8, encoding), values);
     }
+}
 
+/// Values that only round-trip if the steps and runs of an 8-bit stream wrap, hold a byte each, and run past 255.
+#[cfg(feature = "unstable-v2")]
+#[rstest]
+#[case::extremes(vec![0, 255, 0, 128, 127])]
+#[case::wrapping_steps(vec![255, 0, 255, 0, 1, 2, 3])]
+#[case::long_run(vec![200; 300])]
+#[case::long_rising_run((0..=255).chain(0..=255).collect())]
+fn u8_stream_wraps_and_runs(
+    #[case] values: Vec<u8>,
+    #[values(
+        None,
+        Some(IntEncoder::plain()),
+        Some(IntEncoder::bitpacked()),
+        Some(IntEncoder::delta_varint()),
+        Some(IntEncoder::rle_varint()),
+        Some(IntEncoder::delta_rle_varint())
+    )]
+    encoding: Option<IntEncoder>,
+) {
+    assert_eq!(
+        roundtrip_byte_stream(&values, DataType02::U8, encoding),
+        values
+    );
+    let signed: Vec<i8> = values.iter().map(|&v| v.cast_signed()).collect();
+    assert_eq!(
+        roundtrip_byte_stream(&signed, DataType02::I8, encoding),
+        signed
+    );
+}
+
+/// An 8-bit stream stores each value or step in one byte, so neither a varint nor `FastPFOR` is ever written.
+#[cfg(feature = "unstable-v2")]
+#[test]
+fn an_8bit_stream_writes_a_pinned_varint_as_its_bytes() {
+    let cfg = EncoderConfig::from_profile(Profile::Native(Network::Cellular4G))
+        .with_wire_version(WireVersion::V02);
+    let mut enc = Encoder::with_explicit(cfg, ExplicitEncoder::all(IntEncoder::varint()));
+    enc.family_context = StreamCtx02::Property(DataType02::U8).family();
+    enc.count_context = Count02::Implied(2);
+    Codecs::default()
+        .write_byte_stream(&[200_u8, 1], &StreamCtx::prop_data("test"), &mut enc)
+        .unwrap();
+    assert_eq!(enc.data(), [0b0000_0000, 200, 1]);
+}
+
+proptest! {
     #[test]
     fn test_u32_roundtrip(
         values in prop::collection::vec(any::<u32>(), 0..100),
