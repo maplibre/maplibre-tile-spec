@@ -538,6 +538,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/bitpack_width_above_32" => {
             assert_snapshot!(err, @"bit-packed stream width 33 is outside 1..=32");
         }
+        "0x02/bitpack_width_above_8" => {
+            assert_snapshot!(err, @"bit-packed stream width 9 is outside 1..=8");
+        }
         "0x02/bitpack_width_zero" => {
             assert_snapshot!(err, @"bit-packed stream width 0 is outside 1..=32");
         }
@@ -716,12 +719,6 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/implicit_length_on_delta" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x10");
-        }
-        "0x02/int8_value_above_127" => {
-            assert_snapshot!(err, @"integer conversion error: number too large to fit in target type");
-        }
-        "0x02/int8_value_below_minus_128" => {
-            assert_snapshot!(err, @"integer conversion error: number too small to fit in target type");
         }
         "0x02/int_encoding_unassigned" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x68");
@@ -1006,6 +1003,9 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/ring_vertex_count_past_end" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: a run ends past the last vertex");
         }
+        "0x02/rle_byte_value_missing" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
+        }
         "0x02/rle_odd_varint_count" => {
             assert_snapshot!(err, @"invalid RLE run length (cannot convert to usize): value=3");
         }
@@ -1129,8 +1129,11 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/types_stream_type_outside_layout" => {
             assert_snapshot!(err, @"geometry[0]: Polygon requires ring_offsets");
         }
-        "0x02/uint8_value_above_255" => {
-            assert_snapshot!(err, @"integer conversion error: number too large to fit in target type");
+        "0x02/uint8_stream_fastpfor" => {
+            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x0C");
+        }
+        "0x02/uint8_stream_varint" => {
+            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x08");
         }
         "0x02/uniform_mesh_outside_meshes_layout" => {
             assert_snapshot!(err, @"uniform geometry type Some(Mesh) cannot go with geometry layout Points: a Mesh needs the Meshes layout, which holds nothing else");

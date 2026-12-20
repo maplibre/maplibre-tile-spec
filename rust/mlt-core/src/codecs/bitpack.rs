@@ -56,7 +56,7 @@ pub(crate) fn pack<T: Copy + Into<u64>>(values: &[T], width: u32, out: &mut Vec<
     }
 }
 
-/// Read `count` values back out of a packed payload.
+/// Read `count` values from a packed payload. The width must fit in a `T`.
 #[cfg(feature = "decoding")]
 pub fn unpack<T: PhysicalWord>(data: &[u8], count: u32) -> MltResult<Vec<T>> {
     #[expect(
@@ -67,8 +67,9 @@ pub fn unpack<T: PhysicalWord>(data: &[u8], count: u32) -> MltResult<Vec<T>> {
         .split_first()
         .ok_or_else(|| InvalidDecodingStreamSize(0, 1))?;
     let width = u32::from(width);
-    if !(1..=MAX_WIDTH).contains(&width) {
-        return Err(ParsingBitWidth(width));
+    let max = MAX_WIDTH.min(T::WORD_BITS);
+    if !(1..=max).contains(&width) {
+        return Err(ParsingBitWidth { width, max });
     }
     let count = count as usize;
     let expected = packed_len(count, width) - 1;
@@ -139,7 +140,17 @@ mod tests {
     #[case::past_max_width(&[33, 0])]
     fn a_width_outside_the_codec_is_rejected(#[case] payload: &[u8]) {
         let err = unpack::<u32>(payload, 1).unwrap_err();
-        assert!(matches!(err, ParsingBitWidth(_)), "{err:?}");
+        assert!(matches!(err, ParsingBitWidth { max: 32, .. }), "{err:?}");
+    }
+
+    #[test]
+    fn a_byte_packs_at_most_eight_bits_wide() {
+        assert_eq!(unpack::<u8>(&[8, 0xff], 1).unwrap(), [0xff]);
+        let err = unpack::<u8>(&[9, 0xff, 0x01], 1).unwrap_err();
+        assert!(
+            matches!(err, ParsingBitWidth { width: 9, max: 8 }),
+            "{err:?}"
+        );
     }
 
     #[test]

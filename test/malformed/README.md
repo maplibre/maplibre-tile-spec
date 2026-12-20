@@ -286,6 +286,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/alp_scale_above_189.mlt` | 42 | An ALP scale byte of 190 |
 | `0x02/bitpack_payload_length_mismatch.mlt` | 40 | 5 values bit-packed at width 11 in 8 bytes, not 7 |
 | `0x02/bitpack_width_above_32.mlt` | 39 | A bit-packed `i32` stream of width 33 |
+| `0x02/bitpack_width_above_8.mlt` | 29 | A bit-packed `UInt8` stream of width 9 |
 | `0x02/bitpack_width_zero.mlt` | 39 | A bit-packed stream of width 0 |
 | `0x02/bitpacked_physical_nonzero.mlt` | 39 | A `BitPacked` stream of physical technique `10` |
 | `0x02/bool_bitmap_past_layer_end.mlt` | 25 | A `Bool` column of 1 value without a bitmap byte |
@@ -347,8 +348,6 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/id_and_long_id_columns.mlt` | 27 | A layer of an `Id` column, then a `LongId` column |
 | `0x02/id_explicit_count_above_implied.mlt` | 25 | An id column of 2 values in a layer of 1 feature |
 | `0x02/implicit_length_on_delta.mlt` | 23 | A `Delta` stream of physical technique `00`, without a `byte_length` |
-| `0x02/int8_value_above_127.mlt` | 28 | An `Int8` column holding 128, zigzagged as `80 02` |
-| `0x02/int8_value_below_minus_128.mlt` | 28 | An `Int8` column holding -129, zigzagged as `81 02` |
 | `0x02/int_encoding_unassigned.mlt` | 23 | An integer stream of logical code 6, unassigned for integers |
 | `0x02/layer_body_truncated.mlt` | 18 | A column count 1 byte past the end of its layer and the tile |
 | `0x02/layer_ends_before_shared_presence_byte.mlt` | 12 | 1 RLE shared presence field in a layer that ends after the layout byte |
@@ -362,7 +361,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/m_value_count_mismatch_geometry.mlt` | 63 | 7 m-values for 8 vertices |
 | `0x02/m_value_count_overflow.mlt` | 77 | 4,294,967,295 m-value columns |
 | `0x02/m_value_name_repeats_property.mlt` | 65 | An m-value column named `prop`, like a property column |
-| `0x02/m_value_scope_reserved.mlt` | 85 | An m-value column of scope 2, reserved in v2 |
+| `0x02/m_value_scope_reserved.mlt` | 84 | An m-value column of scope 2, reserved in v2 |
 | `0x02/m_value_section_empty.mlt` | 40 | The m-value header bit with 0 m-value columns |
 | `0x02/m_value_shared_presence_out_of_range.mlt` | 74 | An m-value column on shared presence field 0, with no shared fields in the layer |
 | `0x02/m_value_stream_without_count.mlt` | 67 | An m-value data stream without `num_values` |
@@ -372,14 +371,14 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/m_value_varint_truncated.mlt` | 68 | An m-value varint without an end byte |
 | `0x02/m_values_on_points_layout.mlt` | 68 | M-values on the `Points` layout |
 | `0x02/m_values_on_tess_polygons_layout.mlt` | 68 | M-values on the `TessPolygons` layout |
-| `0x02/mesh_corner_outside_feature_run.mlt` | 102 | A triangle of feature 0 on vertex 5, outside its vertices 0 to 3 |
+| `0x02/mesh_corner_outside_feature_run.mlt` | 101 | A triangle of feature 0 on vertex 5, outside its vertices 0 to 3 |
 | `0x02/mesh_geo_lengths_fewer_than_features.mlt` | 69 | 1 geo length for 2 meshes |
 | `0x02/mesh_geo_lengths_sum_mismatch.mlt` | 43 | Mesh vertex counts that sum to 4 for 3 vertices |
-| `0x02/mesh_geo_lengths_sum_overflow.mlt` | 106 | Mesh vertex counts 4,294,967,295 and 10 for 9 vertices |
+| `0x02/mesh_geo_lengths_sum_overflow.mlt` | 105 | Mesh vertex counts 4,294,967,295 and 10 for 9 vertices |
 | `0x02/mesh_index_past_vertex_count.mlt` | 43 | A triangle on vertex 3 of a mesh of 3 vertices |
 | `0x02/mesh_tri_lengths_sum_mismatch.mlt` | 43 | A mesh of 2 triangles with a triangle tree of 1 |
 | `0x02/mesh_triangle_lengths_fewer_than_features.mlt` | 69 | 1 triangle length, of the right sum, for 2 meshes |
-| `0x02/mesh_triangles_without_vertices.mlt` | 102 | A mesh of 0 vertices and 2 triangles |
+| `0x02/mesh_triangles_without_vertices.mlt` | 101 | A mesh of 0 vertices and 2 triangles |
 | `0x02/mesh_vertices_without_z.mlt` | 42 | Mesh vertices as `(x, y)` pairs, without `z` |
 | `0x02/meshes_layout_with_other_uniform_type.mlt` | 43 | A uniform `Polygon` type on the `Meshes` layout |
 | `0x02/meshes_layout_with_types_stream.mlt` | 43 | A types stream on the `Meshes` layout |
@@ -448,6 +447,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/raw_u32_byte_length_not_4n.mlt` | 29 | A raw `u32` stream of 3 bytes |
 | `0x02/ring_lengths_unread.mlt` | 33 | 2 ring lengths for 1 `Polygon` of 1 ring |
 | `0x02/ring_vertex_count_past_end.mlt` | 38 | Rings of 3 and 4 vertices in a tile of 6 vertices |
+| `0x02/rle_byte_value_missing.mlt` | 27 | An RLE `UInt8` stream with a run length and no value byte |
 | `0x02/rle_odd_varint_count.mlt` | 68 | An RLE stream of 3 varints, an odd count for (run, value) pairs |
 | `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
 | `0x02/rle_run_length_overflow.mlt` | 33 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
@@ -489,7 +489,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/types_stream_holds_mesh.mlt` | 36 | A `Mesh` feature in a types stream |
 | `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 47 | A `MultiLineString` in a `MultiPointsDict` layout |
 | `0x02/types_stream_type_outside_layout.mlt` | 47 | A `Polygon` feature in a `LinesDict` layout |
-| `0x02/uint8_value_above_255.mlt` | 28 | A `UInt8` column holding 256 |
+| `0x02/uint8_stream_fastpfor.mlt` | 34 | A `UInt8` stream of physical technique `11`, FastPFOR |
+| `0x02/uint8_stream_varint.mlt` | 27 | A `UInt8` stream of physical technique `10`, VarInt |
 | `0x02/uniform_mesh_outside_meshes_layout.mlt` | 19 | A uniform `Mesh` type on the `Points` layout |
 | `0x02/uniform_type_disagrees_with_layout.mlt` | 19 | A uniform `Polygon` type on the `Points` layout |
 | `0x02/value_count_above_32_bits.mlt` | 32 | A `u32` value count of 4,563,402,751 |

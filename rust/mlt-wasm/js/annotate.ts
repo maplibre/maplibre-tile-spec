@@ -52,6 +52,8 @@ export interface BlobInfo {
 export type DecodeHint =
   | { kind: "presence" }
   | { kind: "bool" }
+  | { kind: "i8" }
+  | { kind: "u8" }
   | { kind: "i32" }
   | { kind: "u32" }
   | { kind: "geometryType" }

@@ -304,121 +304,35 @@ pub(crate) trait LogicalIntCodec<T: LogicalIntStreamKind + ?Sized> {
     )>;
 }
 
-fn encode_u8_as_u32<'a>(values: &[u8], target: &'a mut Vec<u32>) -> &'a [u32] {
-    target.clear();
-    target.extend(values.iter().map(|&v| u32::from(v)));
-    target
+/// The value type of a v2 `Int8` or `UInt8` column, stored as one byte.
+#[cfg(feature = "unstable-v2")]
+pub(crate) trait ByteValue: Copy {
+    /// The stored byte: the value for `u8`, zigzag-encoded for `i8`.
+    fn word(self) -> u8;
+
+    /// The value's bits as an `i8`. Deltas are computed on these with 8-bit wrapping.
+    fn bits(self) -> i8;
 }
 
-fn encode_i8_zigzag<'a>(values: &[i8], target: &'a mut Vec<u32>) -> &'a [u32] {
-    target.clear();
-    target.extend(values.iter().map(|&v| i32::encode(i32::from(v))));
-    target
-}
-
-/// Delta-then-zigzag-encode narrow (`u8`/`i8`) values, widening each to `i32` first.
-fn encode_narrow_delta<'a, T: Copy>(values: &[T], target: &'a mut Vec<u32>) -> &'a [u32]
-where
-    i32: From<T>,
-{
-    target.clear();
-    target.reserve(values.len());
-    let mut prev = 0_i32;
-    for &v in values {
-        let v = i32::from(v);
-        target.push(i32::encode(v.wrapping_sub(prev)));
-        prev = v;
-    }
-    target
-}
-
-impl LogicalIntStreamKind for [u8] {
-    type Input = u8;
-    type Output = [u32];
-    type Profile = i32;
-}
-
-impl LogicalIntCodec<[u8]> for LogicalCodecs {
-    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
-    fn delta2<'a>(&'a mut self, values: &'a [u8]) -> &'a [u32] {
-        let wide: Vec<i32> = values.iter().map(|&v| i32::from(v)).collect();
-        encode_zigzag_delta2(&wide, &mut self.u32_tmp)
+#[cfg(feature = "unstable-v2")]
+impl ByteValue for u8 {
+    fn word(self) -> u8 {
+        self
     }
 
-    fn none<'a>(&'a mut self, values: &'a [u8]) -> &'a [u32] {
-        encode_u8_as_u32(values, &mut self.u32_tmp)
-    }
-
-    fn delta<'a>(&'a mut self, values: &'a [u8]) -> &'a [u32] {
-        encode_narrow_delta(values, &mut self.u32_tmp)
-    }
-
-    fn rle<'a>(
-        &'a mut self,
-        values: &'a [u8],
-        layout: RleLayout,
-    ) -> MltResult<(LogicalEncoding, &'a [u32])> {
-        let data = encode_u8_as_u32(values, &mut self.u32_tmp);
-        let meta = apply_rle(data, values.len(), layout, &mut self.u32_tmp2)?;
-        Ok((LogicalEncoding::Int(IntLogical::Rle(meta)), &self.u32_tmp2))
-    }
-
-    fn delta_rle<'a>(
-        &'a mut self,
-        values: &'a [u8],
-        layout: RleLayout,
-    ) -> MltResult<(LogicalEncoding, &'a [u32])> {
-        let data = encode_narrow_delta(values, &mut self.u32_tmp);
-        let meta = apply_rle(data, values.len(), layout, &mut self.u32_tmp2)?;
-        Ok((
-            LogicalEncoding::Int(IntLogical::DeltaRle(meta)),
-            &self.u32_tmp2,
-        ))
+    fn bits(self) -> i8 {
+        self.cast_signed()
     }
 }
 
-impl LogicalIntStreamKind for [i8] {
-    type Input = i8;
-    type Output = [u32];
-    type Profile = i32;
-}
-
-impl LogicalIntCodec<[i8]> for LogicalCodecs {
-    #[cfg(all(feature = "full-encoding", feature = "unstable-v2"))]
-    fn delta2<'a>(&'a mut self, values: &'a [i8]) -> &'a [u32] {
-        let wide: Vec<i32> = values.iter().map(|&v| i32::from(v)).collect();
-        encode_zigzag_delta2(&wide, &mut self.u32_tmp)
+#[cfg(feature = "unstable-v2")]
+impl ByteValue for i8 {
+    fn word(self) -> u8 {
+        Self::encode(self)
     }
 
-    fn none<'a>(&'a mut self, values: &'a [i8]) -> &'a [u32] {
-        encode_i8_zigzag(values, &mut self.u32_tmp)
-    }
-
-    fn delta<'a>(&'a mut self, values: &'a [i8]) -> &'a [u32] {
-        encode_narrow_delta(values, &mut self.u32_tmp)
-    }
-
-    fn rle<'a>(
-        &'a mut self,
-        values: &'a [i8],
-        layout: RleLayout,
-    ) -> MltResult<(LogicalEncoding, &'a [u32])> {
-        let data = encode_i8_zigzag(values, &mut self.u32_tmp);
-        let meta = apply_rle(data, values.len(), layout, &mut self.u32_tmp2)?;
-        Ok((LogicalEncoding::Int(IntLogical::Rle(meta)), &self.u32_tmp2))
-    }
-
-    fn delta_rle<'a>(
-        &'a mut self,
-        values: &'a [i8],
-        layout: RleLayout,
-    ) -> MltResult<(LogicalEncoding, &'a [u32])> {
-        let data = encode_narrow_delta(values, &mut self.u32_tmp);
-        let meta = apply_rle(data, values.len(), layout, &mut self.u32_tmp2)?;
-        Ok((
-            LogicalEncoding::Int(IntLogical::DeltaRle(meta)),
-            &self.u32_tmp2,
-        ))
+    fn bits(self) -> i8 {
+        self
     }
 }
 

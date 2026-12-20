@@ -53,6 +53,8 @@ use crate::codecs::presence_coding;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::codecs::presence_coding::PresenceCoding;
 #[cfg(feature = "decoding")]
+use crate::codecs::rle::parse_byte_run;
+#[cfg(feature = "decoding")]
 use crate::codecs::varint::parse_varint;
 #[cfg(feature = "decoding")]
 use crate::decoder::RawStream;
@@ -172,7 +174,9 @@ impl StrLayout {
     )
 )]
 pub(crate) enum WordWidth {
-    /// Four bytes, for a 32-bit or narrower type.
+    /// One byte, for an 8-bit type.
+    W8,
+    /// Four bytes, for a 32-bit type.
     #[default]
     W32,
     /// Eight bytes, for a 64-bit type.
@@ -184,6 +188,7 @@ impl WordWidth {
     #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     const fn bytes(self) -> u32 {
         match self {
+            Self::W8 => 1,
             Self::W32 => 4,
             Self::W64 => 8,
         }
@@ -329,9 +334,10 @@ impl StreamCtx02 {
                 D::Bool => Family::Bool,
                 D::F32 => Family::Float(WordWidth::W32),
                 D::F64 => Family::Float(WordWidth::W64),
+                D::I8 | D::U8 => Family::Int(WordWidth::W8),
                 D::LongId | D::I64 | D::U64 => Family::Int(WordWidth::W64),
                 // A string or nested column heads a stream set of its own, so its family is never read.
-                D::Id | D::I8 | D::U8 | D::I32 | D::U32 | D::Str | D::Struct | D::List | D::Map => {
+                D::Id | D::I32 | D::U32 | D::Str | D::Struct | D::List | D::Map => {
                     Family::Int(WordWidth::W32)
                 }
             },
@@ -586,26 +592,45 @@ fn logical_bool(enc_byte: u8, coding: PresenceCoding) -> MltResult<LogicalBool> 
 /// Read an integer stream's logical field, in the terms the integer and string families share.
 #[cfg(feature = "decoding")]
 fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<LogicalInt> {
-    Ok(match logical {
-        Logical::None => LogicalInt::None(raw_int(enc_byte)?),
-        Logical::Delta => LogicalInt::Delta(physical_int(enc_byte)?),
-        Logical::Rle => {
+    use Logical as L;
+    use LogicalInt as LI;
+    use PhysicalInt as PI;
+
+    let int = match logical {
+        L::None => LI::None(raw_int(enc_byte)?),
+        L::Delta => LI::Delta(physical_int(enc_byte)?),
+        L::Rle => {
             no_physical(enc_byte)?;
-            LogicalInt::Rle
+            LI::Rle
         }
-        Logical::DeltaRle => {
+        L::DeltaRle => {
             no_physical(enc_byte)?;
-            LogicalInt::DeltaRle
+            LI::DeltaRle
         }
-        Logical::BitPacked => {
+        L::BitPacked => {
             no_physical(enc_byte)?;
-            LogicalInt::BitPacked
+            LI::BitPacked
         }
-        Logical::Delta2 => LogicalInt::Delta2(physical_int(enc_byte)?),
-        Logical::Morton | Logical::Alp | Logical::FrontCoded | Logical::Predicted => {
-            unreachable_member(family, logical)
+        L::Delta2 => LI::Delta2(physical_int(enc_byte)?),
+        L::Morton | L::Alp | L::FrontCoded | L::Predicted => unreachable_member(family, logical),
+    };
+    // An 8-bit stream stores raw bytes, so VarInt and FastPFOR are rejected.
+    if family == Family::Int(WordWidth::W8)
+        && match int {
+            LI::None(RawInt::NoneNoLen | RawInt::WithLen(PI::NoneWithLen))
+            | LI::Delta(PI::NoneWithLen)
+            | LI::Delta2(PI::NoneWithLen)
+            | LI::Rle
+            | LI::DeltaRle
+            | LI::BitPacked => false,
+            LI::None(RawInt::WithLen(PI::VarInt | PI::FastPFor128))
+            | LI::Delta(PI::VarInt | PI::FastPFor128)
+            | LI::Delta2(PI::VarInt | PI::FastPFor128) => true,
         }
-    })
+    {
+        return Err(MltError::ParsingEncodingByte(enc_byte));
+    }
+    Ok(int)
 }
 
 #[cfg(feature = "decoding")]
@@ -958,6 +983,13 @@ fn wire_fields(
                     "v2 float and blob streams store their elements as they are",
                 ))
             }
+            (
+                Family::Int(WordWidth::W8),
+                physical @ (PhysicalEncoding::VarInt | PhysicalEncoding::FastPFor(_)),
+            ) => Err(MltError::UnsupportedPhysicalEncodingForType(
+                physical,
+                "a v2 8-bit stream",
+            )),
             _ => physical_int_field(encoding.physical),
         }
     };
@@ -1135,7 +1167,7 @@ pub(crate) fn parse_stream<'a>(
     let (input, data) = take(input, byte_length)?;
     encoding.check_count(num_values, data)?;
     if let LogicalEncoding::Int(IntLogical::Rle(_) | IntLogical::DeltaRle(_)) = encoding.logical {
-        check_run_total(data, num_values)?;
+        check_run_total(data, num_values, family)?;
     }
     // Reserve decoded memory upper bound: a blob decodes to its own bytes, any other stream to a u64 per value.
     parser.reserve(if family == Family::Bytes {
@@ -1147,17 +1179,22 @@ pub(crate) fn parse_stream<'a>(
     Ok((input, RawStream::new(meta, data)))
 }
 
-/// Reject `(run, value)` varint pairs whose runs do not add up to `count`, before `count` values are reserved.
+/// Reject `(run, value)` pairs whose runs do not add up to `count`, before `count` values are reserved.
+/// Each value is a varint, or one byte on an 8-bit stream.
 #[cfg(feature = "decoding")]
-fn check_run_total(mut data: &[u8], count: u32) -> MltResult<()> {
+fn check_run_total(mut data: &[u8], count: u32, family: Family) -> MltResult<()> {
     let mut total = 0_u64;
     while !data.is_empty() {
         let run;
-        (data, run) = parse_varint::<u64>(data)?;
-        total = total.checked_add(run).or_overflow()?;
-        if !data.is_empty() {
-            (data, _) = parse_varint::<u64>(data)?;
+        if family == Family::Int(WordWidth::W8) {
+            (data, (run, _)) = parse_byte_run(data)?;
+        } else {
+            (data, run) = parse_varint::<u64>(data)?;
+            if !data.is_empty() {
+                (data, _) = parse_varint::<u64>(data)?;
+            }
         }
+        total = total.checked_add(run).or_overflow()?;
     }
     if total != u64::from(count) {
         return Err(MltError::InvalidDecodingStreamSize(
@@ -1292,9 +1329,10 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
-    use crate::test_helpers::parser;
+    use crate::test_helpers::{dec, parser};
     use crate::tile::{HeightMode, ZStep};
 
+    const BYTE: StreamCtx02 = StreamCtx02::Property(DataType02::U8);
     const INT: StreamCtx02 = StreamCtx02::Property(DataType02::U32);
     const LONG: StreamCtx02 = StreamCtx02::Property(DataType02::U64);
     const BOOL: StreamCtx02 = StreamCtx02::Property(DataType02::Bool);
@@ -1406,7 +1444,9 @@ mod tests {
     #[rstest]
     #[case::id(DataType02::Id, INT_FAMILY)]
     #[case::long_id(DataType02::LongId, Family::Int(WordWidth::W64))]
-    #[case::i8(DataType02::I8, INT_FAMILY)]
+    #[case::i8(DataType02::I8, Family::Int(WordWidth::W8))]
+    #[case::u8(DataType02::U8, Family::Int(WordWidth::W8))]
+    #[case::i32(DataType02::I32, INT_FAMILY)]
     #[case::i64(DataType02::I64, Family::Int(WordWidth::W64))]
     #[case::u64(DataType02::U64, Family::Int(WordWidth::W64))]
     #[case::bool(DataType02::Bool, Family::Bool)]
@@ -1669,6 +1709,7 @@ mod tests {
     }
 
     #[rstest]
+    #[case::u8_words(int(IntLogical::None, PE::None, 2), BYTE, &[1, 2], &[0b0000_0000])]
     #[case::u32_words(
         int(IntLogical::None, PE::None, 2),
         INT,
@@ -1860,6 +1901,13 @@ mod tests {
     #[case::xyz_predicted_with_a_physical_codec(VERTEX, 0b0001_0101)]
     #[case::vertex_extension_bit1(VERTEX, 0b0000_1010)]
     #[case::vertex_both_extension_bits(VERTEX, 0b0000_1011)]
+    #[case::byte_varint(BYTE, 0b0000_1000)]
+    #[case::byte_fastpfor(BYTE, 0b0000_1100)]
+    #[case::byte_delta_varint(BYTE, 0b0001_1000)]
+    #[case::byte_delta_fastpfor(BYTE, 0b0001_1100)]
+    #[case::byte_delta2_varint(BYTE, 0b0101_1000)]
+    #[case::byte_delta2_fastpfor(BYTE, 0b0101_1100)]
+    #[case::signed_byte_varint(StreamCtx02::Property(DataType02::I8), 0b0000_1000)]
     fn parse_rejects_malformed_encoding_byte(#[case] ctx: StreamCtx02, #[case] enc_byte: u8) {
         let buf = [enc_byte, 0];
         let err = parse_stream(&buf, ctx, Count02::Implied(0), &mut parser()).unwrap_err();
@@ -1970,6 +2018,11 @@ mod tests {
     #[case::varint_predicted(vertex(VertexLogical::Predicted, PE::VarInt, 5), Family::Vertex)]
     #[case::varint_xyz_predicted(vertex(xyz(), PE::VarInt, 9), Family::Vertex)]
     #[case::rle_without_varint(int(IntLogical::Rle(rle(5)), PE::None, 5), INT_FAMILY)]
+    #[case::varint_bytes(int(IntLogical::None, PE::VarInt, 5), BYTE.family())]
+    #[case::fastpfor_bytes(
+        int(IntLogical::Delta, PE::FastPFor(FastPForKind::Block128Le), 5),
+        BYTE.family()
+    )]
     fn write_rejects_a_physical_codec_the_encoding_cannot_carry(
         #[case] meta: StreamMeta,
         #[case] family: Family,
@@ -1984,6 +2037,29 @@ mod tests {
             ),
             "{err:?}"
         );
+    }
+
+    #[test]
+    fn an_8bit_run_holds_its_value_in_one_byte() {
+        use crate::codecs::rle::encode_byte_runs;
+
+        // Three runs. The first two values are 128 or more, which take two bytes as varints.
+        let buf = [0b0010_0000, 6, 3, 200, 1, 0x80, 1, 1];
+        let (rest, parsed) = parse_stream(&buf, BYTE, Count02::Implied(5), &mut parser()).unwrap();
+        assert_eq!(rest, b"");
+        let values = parsed.decode_8bit::<u8>(&mut dec()).unwrap();
+        assert_eq!(values, [200, 200, 200, 0x80, 1]);
+
+        let mut payload = Vec::new();
+        encode_byte_runs(&values, &mut payload);
+        assert_eq!(payload, buf[2..]);
+    }
+
+    #[test]
+    fn an_8bit_run_without_its_value_is_rejected() {
+        let buf = [0b0010_0000, 1, 4];
+        let err = parse_stream(&buf, BYTE, Count02::Implied(4), &mut parser()).unwrap_err();
+        assert!(matches!(err, MltError::UnableToTake(1)), "{err:?}");
     }
 
     #[test]
