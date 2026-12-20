@@ -2041,12 +2041,18 @@ mod tests {
 
     #[test]
     fn an_8bit_run_holds_its_value_in_one_byte() {
+        use crate::codecs::rle::encode_byte_runs;
+
         // Three runs. The first two values are 128 or more, which take two bytes as varints.
         let buf = [0b0010_0000, 6, 3, 200, 1, 0x80, 1, 1];
         let (rest, parsed) = parse_stream(&buf, BYTE, Count02::Implied(5), &mut parser()).unwrap();
         assert_eq!(rest, b"");
         let values = parsed.decode_8bit::<u8>(&mut dec()).unwrap();
         assert_eq!(values, [200, 200, 200, 0x80, 1]);
+
+        let mut payload = Vec::new();
+        encode_byte_runs(&values, &mut payload);
+        assert_eq!(payload, buf[2..]);
     }
 
     #[test]
