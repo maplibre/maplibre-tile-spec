@@ -59,6 +59,14 @@ export function encodeU32Stream02(values: Uint32Array, physical: Physical02): St
     return { header: { logical: Logical02.None, physical, numValues: values.length }, payload };
 }
 
+/** Writes `values` as a logical `None` stream of raw bytes. The inverse of `decodeU8Stream02`. */
+export function encodeU8Stream02(values: Uint8Array): Stream02 {
+    return {
+        header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
+        payload: values.slice(),
+    };
+}
+
 function writeStream(
     { header, payload }: Stream02,
     family: StreamFamily02,
