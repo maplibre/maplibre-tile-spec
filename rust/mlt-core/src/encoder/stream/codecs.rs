@@ -223,9 +223,13 @@ impl Codecs {
         use PhysicalEncoding as PE;
 
         let words: Vec<u8> = values.iter().map(|&v| v.word()).collect();
-        let bits: Vec<i8> = values.iter().map(|&v| v.bits()).collect();
-        let mut deltas = Vec::new();
-        encode_zigzag_delta(&bits, &mut deltas);
+        // The differences are built only for the encodings that use them.
+        let bits = || values.iter().map(|&v| v.bits()).collect::<Vec<i8>>();
+        let zigzag_deltas = || {
+            let mut deltas = Vec::new();
+            encode_zigzag_delta(&bits(), &mut deltas);
+            deltas
+        };
         let rle = RleMeta::Interleaved {
             num_rle_values: u32::try_from(values.len())?,
         };
@@ -252,7 +256,7 @@ impl Codecs {
         #[cfg(feature = "full-encoding")]
         let second_order = || {
             let mut steps = Vec::new();
-            encode_zigzag_delta2(&bits, &mut steps);
+            encode_zigzag_delta2(&bits(), &mut steps);
             steps
         };
 
@@ -262,12 +266,12 @@ impl Codecs {
                     write(enc, IL::None, PE::BitPacked, &packed(&words))
                 }
                 LogicalEncoder::None => write(enc, IL::None, PE::None, &words),
-                LogicalEncoder::Delta => write(enc, IL::Delta, PE::None, &deltas),
+                LogicalEncoder::Delta => write(enc, IL::Delta, PE::None, &zigzag_deltas()),
                 #[cfg(feature = "full-encoding")]
                 LogicalEncoder::Delta2 => write(enc, IL::Delta2, PE::None, &second_order()),
                 LogicalEncoder::Rle => write(enc, IL::Rle(rle), PE::VarInt, &runs(&words)),
                 LogicalEncoder::DeltaRle => {
-                    write(enc, IL::DeltaRle(rle), PE::VarInt, &runs(&deltas))
+                    write(enc, IL::DeltaRle(rle), PE::VarInt, &runs(&zigzag_deltas()))
                 }
             };
         }
@@ -279,6 +283,7 @@ impl Codecs {
         #[cfg(feature = "full-encoding")]
         let allow_delta2 = enc.config().allow_delta2();
         // Candidates go from simplest to most complex, and a tie keeps the earlier one.
+        let deltas = zigzag_deltas();
         let mut alt = enc.try_alternatives();
         alt.with(|enc| write(enc, IL::None, PE::None, &words))?;
         alt.with(|enc| write(enc, IL::None, PE::BitPacked, &packed(&words)))?;
