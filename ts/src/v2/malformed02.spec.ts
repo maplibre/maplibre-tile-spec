@@ -150,8 +150,6 @@ const NOT_SUPPORTED_YET = new Set([
     "triangles_only_layout_with_point_type.mlt",
     "types_stream_multiline_in_multipoints_dict.mlt",
     "types_stream_type_outside_layout.mlt",
-    "uint8_stream_fastpfor.mlt",
-    "uint8_stream_varint.mlt",
     "vertex_offset_past_dictionary.mlt",
     "xyz_vertex_count_overflow.mlt",
     "z_with_morton.mlt",

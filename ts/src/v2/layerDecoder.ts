@@ -1,7 +1,7 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { decodeColumns02 } from "./columnDecoder.ts";
+import { decodeColumns02, decodeName02 } from "./columnDecoder.ts";
 import type { Column02, ColumnEncoding02 } from "./columns.ts";
 import { decodeGeometry02, type Geometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02, LAYOUT_LEVELS, TopologyLevel02 } from "./geometryLayout.ts";
@@ -131,7 +131,7 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
     if (nameEnd > body.length) {
         throw new Error(`The v2 layer name overruns the layer body: ${nameEnd} > ${body.length}`);
     }
-    const name = decodeLayerName(body.subarray(pos, nameEnd));
+    const name = decodeName02(body.subarray(pos, nameEnd), "layer name");
     pos = nameEnd;
 
     const headerByte = readU8("layer header byte");
@@ -228,14 +228,4 @@ function levelsReached(type: GEOMETRY_TYPE): TopologyLevel02[] {
 /** Whether a layout stores the per-feature vertex counts an m-value section needs. */
 function allowsMValues(layout: GeoLayout02): boolean {
     return layout !== GeoLayout02.Points && layout !== GeoLayout02.PointsDict && layout !== GeoLayout02.TessPolygons;
-}
-
-const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-function decodeLayerName(bytes: Uint8Array): string {
-    try {
-        return strictUtf8.decode(bytes);
-    } catch {
-        throw new Error("The v2 layer name is not valid UTF-8");
-    }
 }

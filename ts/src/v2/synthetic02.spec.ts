@@ -12,7 +12,7 @@ import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { DataType02 } from "./columns.ts";
+import { type Column02, DataType02 } from "./columns.ts";
 import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
@@ -302,11 +302,20 @@ const SUPPORTED = new Set([
     "prop_i32_neg_np",
     "prop_i32_np",
     "prop_i32_plain_np",
+    "prop_i8_max_np",
+    "prop_i8_min_np",
+    "prop_i8_neg_np",
+    "prop_i8_np",
+    "prop_i8_plain_np",
     "prop_u32_max_np",
     "prop_u32_min_np",
     "prop_u32_np",
     "prop_u32_plain_np",
     "prop_u32_utf8_name",
+    "prop_u8_max_np",
+    "prop_u8_min_np",
+    "prop_u8_np",
+    "prop_u8_plain_np",
     "props_bom_name",
     "props_i32_np",
     "props_u32_np",
@@ -391,7 +400,7 @@ function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
     let ids: Int32FlatVector | undefined;
     const properties: Int32FlatVector[] = [];
     for (const column of columns) {
-        const flat = new Int32FlatVector(column.name, column.values, header.featureCount);
+        const flat = toFlatVector(column, header.featureCount);
         if (column.type === DataType02.Id) {
             ids = flat;
         } else {
@@ -399,4 +408,11 @@ function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
         }
     }
     return new FeatureTable(header.name, vector, ids, properties, header.extent);
+}
+
+/** A column as a vector of one value per feature, widened to 32 bits. */
+function toFlatVector(column: Column02, featureCount: number): Int32FlatVector {
+    const signed = column.type === DataType02.Int8 || column.type === DataType02.Int32;
+    const values = signed ? Int32Array.from(column.values) : Uint32Array.from(column.values);
+    return new Int32FlatVector(column.name, values, featureCount);
 }
