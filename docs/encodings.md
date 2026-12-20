@@ -54,8 +54,7 @@ zigzag(n)   = (n << 1) ^ (n >> 31)        // arithmetic shift, 32-bit
 unzigzag(u) = (u >> 1) ^ -(u & 1)         // logical shift
 ```
 
-For 8-bit values the shift is `7`, which maps `-128` to `127` onto `0` to `255`.
-For 64-bit values it is `63`.
+The shift is `7` for 8-bit values and `63` for 64-bit values.
 
 === "Mapping"
 
@@ -73,7 +72,7 @@ For 64-bit values it is `63`.
 
 ### None {#physical-none}
 
-Each word is stored as it is, little-endian, 1, 4 or 8 bytes per word.
+Each word is stored unchanged, little-endian, in 1, 4 or 8 bytes.
 
 In v2 a stream whose logical encoding is also `None` may leave out `byte_length`, since the value count and the word width determine it.
 See [byte length](specification/v2.md#byte-length).
@@ -83,7 +82,7 @@ See [byte length](specification/v2.md#byte-length).
 Each word is stored in 7-bit groups, least significant group first.
 Bit 7 of each byte is set when another byte follows.
 A 32-bit word takes 1 to 5 bytes and a 64-bit word 1 to 10.
-An 8-bit word is never stored as a varint, which would be no shorter than the byte itself.
+8-bit words never use VarInt, because a varint is never shorter than the raw byte.
 A varint MUST take the fewest bytes its value needs, so a decoder MUST reject one of two or more bytes whose last byte is `0x00`.
 
 [View example](inspector/app/?fixture=0x02%2Fprops_u32_np.mlt&at=column%5B0%5D){target=_blank .inspector-example} - four `9000`s, two bytes each, the first byte of each with bit 7 set.
@@ -309,7 +308,7 @@ The same values as `u64` take 22 words, since the bitmap has two.
 
 In v2 a stream of 64-bit words, such as the offsets of a [framed, exception-free ALP](#alp) column, uses the `u64` form.
 v1 has no 64-bit FastPFOR, so a v1 stream of 64-bit words cannot use it.
-A v2 stream of 8-bit words cannot use FastPFOR either; [bit packing](#bit-packing) does its job there.
+A v2 stream of 8-bit words cannot use FastPFOR either, and uses [bit packing](#bit-packing) instead.
 
 ## Logical Encodings
 
@@ -390,7 +389,7 @@ The two tile versions lay the runs out differently:
 | | Payload | Run count |
 |---|---|---|
 | **v1** | All run lengths, then all values, physically encoded as one word sequence | `runs` varint in the stream header |
-| **v2** | Interleaved `(run_length, value)` pairs as varints, no physical field. On a stream of 8-bit words, `value` is one byte. | Not stored; read pairs until `byte_length` is exhausted |
+| **v2** | Interleaved `(run_length, value)` pairs as varints, no physical field. For 8-bit words, each `value` is one byte instead of a varint. | Not stored; read pairs until `byte_length` is exhausted |
 
 For the input `[5, 5, 5, 3, 3, 3, 3]`:
 
@@ -412,7 +411,8 @@ In both versions the decoded element count is known before the payload is read.
 v1 stores it in the header as `num_rle_values`.
 v2 takes it from the stream's value count.
 Run lengths that do not sum to exactly that count MUST be rejected.
-A v2 payload with an odd number of varints MUST be rejected, and so MUST a v2 payload of 8-bit words that ends after a `run_length`.
+A v2 payload with an odd number of varints MUST be rejected.
+A v2 payload of 8-bit words that ends after a `run_length`, without its `value` byte, MUST be rejected.
 
 ### Delta-RLE {#delta-rle}
 
