@@ -28952,7 +28952,7 @@
   {
     "name": "mesh_mvalues_both.mlt",
     "directory": "0x02",
-    "bytes": 102,
+    "bytes": 101,
     "facets": {
       "extent": [
         "64"
@@ -28995,7 +28995,7 @@
   {
     "name": "mesh_mvalues_triangle.mlt",
     "directory": "0x02",
-    "bytes": 85,
+    "bytes": 84,
     "facets": {
       "extent": [
         "64"
@@ -38979,7 +38979,7 @@
   {
     "name": "mvalues_i8.mlt",
     "directory": "0x02",
-    "bytes": 59,
+    "bytes": 55,
     "facets": {
       "extent": [
         "64"
@@ -39805,7 +39805,7 @@
   {
     "name": "mvalues_u8.mlt",
     "directory": "0x02",
-    "bytes": 60,
+    "bytes": 55,
     "facets": {
       "extent": [
         "64"
@@ -40155,7 +40155,7 @@
   {
     "name": "nested_struct_types.mlt",
     "directory": "0x02",
-    "bytes": 168,
+    "bytes": 162,
     "facets": {
       "extent": [
         "64"
@@ -45121,7 +45121,7 @@
   {
     "name": "prop_i8.mlt",
     "directory": "0x02",
-    "bytes": 28,
+    "bytes": 27,
     "facets": {
       "extent": [
         "64"
@@ -45146,9 +45146,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45182,9 +45180,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "delta",
         "predicted"
@@ -45219,9 +45215,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "delta",
         "predicted"
@@ -45305,7 +45299,7 @@
   {
     "name": "prop_i8_max.mlt",
     "directory": "0x02",
-    "bytes": 29,
+    "bytes": 27,
     "facets": {
       "extent": [
         "64"
@@ -45330,9 +45324,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45341,7 +45333,7 @@
   {
     "name": "prop_i8_max_np.mlt",
     "directory": "0x02",
-    "bytes": 28,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -45366,9 +45358,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45377,7 +45367,7 @@
   {
     "name": "prop_i8_min.mlt",
     "directory": "0x02",
-    "bytes": 29,
+    "bytes": 27,
     "facets": {
       "extent": [
         "64"
@@ -45402,9 +45392,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45413,7 +45401,7 @@
   {
     "name": "prop_i8_min_np.mlt",
     "directory": "0x02",
-    "bytes": 28,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -45438,9 +45426,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45449,7 +45435,7 @@
   {
     "name": "prop_i8_neg.mlt",
     "directory": "0x02",
-    "bytes": 28,
+    "bytes": 27,
     "facets": {
       "extent": [
         "64"
@@ -45474,9 +45460,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45485,7 +45469,7 @@
   {
     "name": "prop_i8_neg_np.mlt",
     "directory": "0x02",
-    "bytes": 27,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -45510,9 +45494,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45521,7 +45503,7 @@
   {
     "name": "prop_i8_np.mlt",
     "directory": "0x02",
-    "bytes": 27,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -45546,9 +45528,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45557,7 +45537,7 @@
   {
     "name": "prop_i8_null_val.mlt",
     "directory": "0x02",
-    "bytes": 30,
+    "bytes": 29,
     "facets": {
       "extent": [
         "64"
@@ -45582,9 +45562,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -45593,7 +45571,7 @@
   {
     "name": "prop_i8_plain_np.mlt",
     "directory": "0x02",
-    "bytes": 29,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -45701,7 +45679,7 @@
   {
     "name": "prop_i8_val_null.mlt",
     "directory": "0x02",
-    "bytes": 30,
+    "bytes": 29,
     "facets": {
       "extent": [
         "64"
@@ -45726,9 +45704,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -47511,7 +47487,7 @@
   {
     "name": "prop_u8.mlt",
     "directory": "0x02",
-    "bytes": 28,
+    "bytes": 27,
     "facets": {
       "extent": [
         "64"
@@ -47536,9 +47512,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -47572,9 +47546,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "delta",
         "predicted"
@@ -47609,9 +47581,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "delta",
         "predicted"
@@ -47695,7 +47665,7 @@
   {
     "name": "prop_u8_max.mlt",
     "directory": "0x02",
-    "bytes": 29,
+    "bytes": 27,
     "facets": {
       "extent": [
         "64"
@@ -47720,9 +47690,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -47731,7 +47699,7 @@
   {
     "name": "prop_u8_max_np.mlt",
     "directory": "0x02",
-    "bytes": 28,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -47756,9 +47724,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -47767,7 +47733,7 @@
   {
     "name": "prop_u8_min.mlt",
     "directory": "0x02",
-    "bytes": 28,
+    "bytes": 27,
     "facets": {
       "extent": [
         "64"
@@ -47792,9 +47758,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -47803,7 +47767,7 @@
   {
     "name": "prop_u8_min_np.mlt",
     "directory": "0x02",
-    "bytes": 27,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -47828,9 +47792,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -47839,7 +47801,7 @@
   {
     "name": "prop_u8_np.mlt",
     "directory": "0x02",
-    "bytes": 27,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -47864,9 +47826,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -47875,7 +47835,7 @@
   {
     "name": "prop_u8_null_val.mlt",
     "directory": "0x02",
-    "bytes": 30,
+    "bytes": 29,
     "facets": {
       "extent": [
         "64"
@@ -47900,9 +47860,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -47911,7 +47869,7 @@
   {
     "name": "prop_u8_plain_np.mlt",
     "directory": "0x02",
-    "bytes": 29,
+    "bytes": 26,
     "facets": {
       "extent": [
         "64"
@@ -48019,7 +47977,7 @@
   {
     "name": "prop_u8_val_null.mlt",
     "directory": "0x02",
-    "bytes": 30,
+    "bytes": 29,
     "facets": {
       "extent": [
         "64"
@@ -48044,9 +48002,7 @@
         "data",
         "data[vertex]"
       ],
-      "physical": [
-        "varint"
-      ],
+      "physical": [],
       "logical": [
         "predicted"
       ]
@@ -48710,6 +48666,80 @@
       "logical": [
         "delta2",
         "predicted"
+      ]
+    }
+  },
+  {
+    "name": "props_i8_delta_rle_np.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "i8!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "delta-rle",
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "props_i8_rle_np.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "i8!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted",
+        "rle"
       ]
     }
   },
@@ -50837,6 +50867,114 @@
       ],
       "dataType": [
         "u64!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted",
+        "rle"
+      ]
+    }
+  },
+  {
+    "name": "props_u8_bp_np.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u8!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "bit-packed"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "props_u8_delta_np.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u8!"
+      ],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [],
+      "logical": [
+        "delta",
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "props_u8_rle_np.mlt",
+    "directory": "0x02",
+    "bytes": 34,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "u8!"
       ],
       "mValue": [],
       "strLayout": [],

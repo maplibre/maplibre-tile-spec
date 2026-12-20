@@ -20,7 +20,7 @@ v2 extends v1's [data model](<https://maplibre.org/maplibre-tile-spec/overview/i
 - **Uniform geometry type.** A layer where every feature has the same geometry type stores that type in the header and no geometry type stream. See [uniform geometry type](<#uniform-geometry-type>).
 - **Cheaper nulls.** The presence of a column is stored as a bitmap or byte RLE and can be shared between columns. See [presence encodings](<#presence-encodings>).
 - **Smaller triangles.** A tessellated layer stores about two bits per triangle and one index per outline vertex, instead of three indices per triangle. See [triangle trees](<#triangle-trees>).
-- **More encodings.** Bit packing, `Int8` and `UInt8` columns, [ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>) for floats, [front coding](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>) for strings and [predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>).
+- **More encodings.** Bit packing, [one-byte `Int8` and `UInt8` columns](<#8-bit-streams>), [ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>) for floats, [front coding](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>) for strings and [predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>).
 
 Over whole planets, an uncompressed v2 tile is 9-10% smaller than v1 and 4-8% smaller than gzipped MVT. Gzipped v2 is 10-18% smaller than gzipped MVT. See [benchmarks](<https://maplibre.org/maplibre-tile-spec/benchmarks/index.md>).
 
@@ -495,8 +495,8 @@ A name repeated by a second column MUST be rejected, whatever kinds of column re
 | `0x0` | `Id` | Feature id, up to 32 bits. No name field. |
 | `0x1` | `LongId` | Feature id, up to 64 bits. No name field. |
 | `0x2` | `Bool` |  |
-| `0x3` | `Int8` |  |
-| `0x4` | `UInt8` |  |
+| `0x3` | `Int8` | One byte per value. See [8-bit streams](<#8-bit-streams>). |
+| `0x4` | `UInt8` | One byte per value. See [8-bit streams](<#8-bit-streams>). |
 | `0x5` | `Int32` |  |
 | `0x6` | `UInt32` |  |
 | `0x7` | `Int64` |  |
@@ -896,6 +896,7 @@ Inconsistent value count vs lenghts MUST be rejected before anything is allocate
 
 | Stream | `byte_length` |
 | --- | --- |
+| The data stream of an `Int8` or `UInt8` column | `num_values * 1` |
 | The data stream of an `Int64`, `UInt64` or `LongId` column | `num_values * 8` |
 | Any other `Int` or `Str` stream, which holds 32-bit words | `num_values * 4` |
 | A `Float` column's values | `num_values * 4` |
@@ -918,9 +919,40 @@ The logical encodings available to a stream depend on what it holds. Each family
 
 The `Str` family has the same members as `Int`. It differs only in the use of the extension bits. A code not listed for the stream's family MUST be rejected.
 
+The data stream of an `Int8` or `UInt8` column is an `Int` stream of [8-bit words](<#8-bit-streams>).
+
 ### Bool Streams
 
 A `Bool` stream holds one bit per value, in the [encoding](<#presence-encodings>) its logical field names. Its value count is its [implied count](<#value-count>), or the explicit one when bit 7 is set, and it is the `N` of the encoding. Its physical field and extension bits MUST be `0`. It has no `byte_length`.
+
+### 8-bit Streams
+
+An `Int8` or `UInt8` column stores each value in one byte. This applies to counted columns, [m-value columns](<#m-values>) and [leaf nodes](<#leaf-nodes>) of nested columns. Every byte decodes to a valid value, so a decoder does not need a range check.
+
+[View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fmvalues_i8.mlt&at=m_value%5B0%5D>) - eight `Int8` m-values, each stored as one zigzag-encoded byte.
+
+Each word is one byte. For `None`, `RLE` and `BitPacked`, a `UInt8` word is the value itself and an `Int8` word is the value [zigzag](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#zigzag>)-encoded at 8 bits.
+
+| Logical | Payload |
+| --- | --- |
+| `None` | One word per value. |
+| [`Delta`](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#delta>), [`Delta2`](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#delta2>) | One word per difference. Each difference is taken modulo \\(2^8\\) and zigzag-encoded at 8 bits, for `UInt8` as well as `Int8`. |
+| [`RLE`](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#rle>) | `(run_length, value)` pairs. `run_length` is a varint and `value` is one word. |
+| [`DeltaRLE`](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#delta-rle>) | `(run_length, value)` pairs as in `RLE`, where each `value` is a difference as in `Delta`. |
+| [`BitPacked`](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#bit-packing>) | Words packed at a `width` of `1` to `8` bits. |
+
+A decoder adds the differences of `Delta`, `Delta2` and `DeltaRLE` back with wrapping 8-bit arithmetic. Wrapping keeps every difference in one byte.
+
+For example, the `UInt8` values `250`, `2` and `5` encoded with `Delta`:
+
+```text
+values:       [250, 2, 5]
+differences:  [250, 8, 3]     2 - 250 = -248, which is 8 modulo 256
+as Int8:      [-6, 8, 3]
+stored bytes: [11, 16, 6]     zigzag-encoded at 8 bits
+```
+
+A `None`, `Delta` or `Delta2` stream uses [physical](<#physical-field>) `01`, or `00` where [byte length](<#byte-length>) allows it. Physical `10` (VarInt) and `11` (FastPFOR) MUST be rejected. A varint is never shorter than the raw byte. To store small values in fewer than 8 bits, an encoder uses `BitPacked`.
 
 ### Physical Field
 
@@ -932,6 +964,8 @@ For a stream of integer words, meaning the `Int`, `Str` and `Vertex` families an
 | `01` | None: fixed-width little-endian words |
 | `10` | VarInt |
 | `11` | SIMD-FastPFOR, 128-value little-endian blocks |
+
+[8-bit streams](<#8-bit-streams>) use only `00` and `01`.
 
 For a stream of opaque fixed-width elements, meaning raw `Float` values or a `Bytes` blob:
 
