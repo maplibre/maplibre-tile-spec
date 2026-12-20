@@ -97,11 +97,13 @@ pub fn decode_zigzag_delta<T: Copy + ZigZag + WrappingAdd + AsPrimitive<U>, U: '
     dec: &mut Decoder,
 ) -> MltResult<Vec<U>> {
     dec.consume_items::<U>(data.len())?;
+    // `map` keeps the exact length, so `collect` allocates once; `scan` would grow the `Vec` step by step.
+    let mut state = T::zero();
     Ok(data
         .iter()
-        .scan(T::zero(), |state, &v| {
-            *state = state.wrapping_add(&T::decode(v));
-            Some((*state).as_())
+        .map(|&v| {
+            state = state.wrapping_add(&T::decode(v));
+            state.as_()
         })
         .collect())
 }
