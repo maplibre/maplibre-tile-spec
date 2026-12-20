@@ -6,9 +6,16 @@ import {
     type ColumnEncoding02,
     type ColumnPresence02,
     DataType02,
+    dataStreamFamily02,
     type IntDataType02,
 } from "./columns.ts";
-import { decodeStream02, decodeU32Stream02, type Physical02, StreamFamily02 } from "./streamDecoder.ts";
+import {
+    decodeStream02,
+    decodeU32Stream02,
+    decodeU8Stream02,
+    type Physical02,
+    type Stream02,
+} from "./streamDecoder.ts";
 
 // The presence constants are the type byte's high nibble in place, as `typeByte & 0xf0` gives it.
 /** Every feature has a value. */
@@ -56,17 +63,16 @@ export function decodeColumns02(
 
         const presence = readPresence(presenceBits);
         const count = featureCount;
-        const stream = decodeStream02(data, offset, StreamFamily02.Int32, count);
+        const stream = decodeStream02(data, offset, dataStreamFamily02(type), count);
         if (stream.header.numValues !== count) {
             const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
             throw new Error(
                 `The v2 data stream of ${label} has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
             );
         }
-        const words = decodeU32Stream02(stream);
-        // decodeU32Stream02 decodes only logical None, whose header has a physical field.
+        columns.push(intColumn(type, name, presence, stream));
+        // The stream decoders decode only logical None, whose header has a physical field.
         const { physical } = stream.header as { physical: Physical02 };
-        columns.push(intColumn(type, name, presence, words));
         encodings.push({ physical });
     }
     return { columns, encodings };
@@ -139,34 +145,18 @@ function readPresence(presenceBits: number): ColumnPresence02 {
 }
 
 /** Converts the data stream's words to the column's values, zigzag-decoding the signed types. */
-function intColumn(type: IntDataType02, name: string, presence: ColumnPresence02, words: Uint32Array): Column02 {
+function intColumn(type: IntDataType02, name: string, presence: ColumnPresence02, stream: Stream02): Column02 {
     switch (type) {
         case DataType02.Id:
-            return { type, name, presence, values: words };
+            return { type, name, presence, values: decodeU32Stream02(stream) };
         case DataType02.UInt32:
-            return { type, name, presence, values: words };
+            return { type, name, presence, values: decodeU32Stream02(stream) };
         case DataType02.Int32:
-            return { type, name, presence, values: decodeZigZagInt32(words) };
-        case DataType02.Int8: {
-            const values = new Int8Array(words.length);
-            for (let i = 0; i < words.length; i++) {
-                const value = decodeZigZagInt32Value(words[i]);
-                if (value < -128 || value > 127) {
-                    throw new Error(`The v2 Int8 column "${name}" holds ${value}, outside -128..=127`);
-                }
-                values[i] = value;
-            }
-            return { type, name, presence, values };
-        }
-        case DataType02.UInt8: {
-            const values = new Uint8Array(words.length);
-            for (let i = 0; i < words.length; i++) {
-                if (words[i] > 255) {
-                    throw new Error(`The v2 UInt8 column "${name}" holds ${words[i]}, above 255`);
-                }
-                values[i] = words[i];
-            }
-            return { type, name, presence, values };
-        }
+            return { type, name, presence, values: decodeZigZagInt32(decodeU32Stream02(stream)) };
+        case DataType02.UInt8:
+            return { type, name, presence, values: decodeU8Stream02(stream) };
+        case DataType02.Int8:
+            // A byte zigzag-decodes to -128..=127, so every value fits.
+            return { type, name, presence, values: Int8Array.from(decodeU8Stream02(stream), decodeZigZagInt32Value) };
     }
 }

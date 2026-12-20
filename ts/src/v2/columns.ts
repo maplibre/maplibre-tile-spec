@@ -1,4 +1,4 @@
-import type { Physical02 } from "./streamDecoder.ts";
+import { type Physical02, StreamFamily02 } from "./streamDecoder.ts";
 
 /** The low nibble of a column's type byte. */
 export enum DataType02 {
@@ -25,8 +25,13 @@ export type ColumnPresence02 =
     /** Nibble 0: every feature has a value. */
     { kind: "all" };
 
-/** The data types stored as one stream of 32-bit words. */
+/** The data types stored as one integer stream: one byte per value for 8-bit types, 32-bit words for the others. */
 export type IntDataType02 = DataType02.Id | DataType02.Int8 | DataType02.UInt8 | DataType02.Int32 | DataType02.UInt32;
+
+/** The family of a column's data stream. An 8-bit column stores one byte per value. */
+export function dataStreamFamily02(type: IntDataType02): StreamFamily02 {
+    return type === DataType02.Int8 || type === DataType02.UInt8 ? StreamFamily02.Int8 : StreamFamily02.Int32;
+}
 
 /** The value array of each data type, as in `columns/columnTypes.ts`. */
 interface IntValues02 {
