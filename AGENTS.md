@@ -10,7 +10,7 @@
 - **Parity**: all decoders accept and reject the same tiles, apart from listed [known gaps](test/malformed/README.md#a-tile-your-decoder-accepts).
 - **Stable v1**: v1 stays compatible; new format work goes into v2 (`unstable-v2` in Rust).
 - **Reuse first**: look for an existing helper, factory or v1 function before writing one.
-- **Comments**: only the why, in a line or two. A doc comment says what the name and signature can't, one sentence per line. Follow-ups go in your reply.
+- **Comments**: only the why, in a line or two. Follow-ups go in your reply.
 
 ## Tests
 
