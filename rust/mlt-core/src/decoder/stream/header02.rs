@@ -628,7 +628,7 @@ fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<Logi
     // An 8-bit stream stores its bytes as they are
     if family == Family::Int(WordWidth::W8)
         && match int {
-        LI::None(RawInt::WithLen(PhysicalInt::NoneWithLen)) | LI::Delta(PhysicalInt::NoneWithLen) | LI::Delta2(PhysicalInt::NoneWithLen) => false
+        LI::None(RawInt::WithLen(PI::NoneWithLen)) | LI::Delta(PI::NoneWithLen) | LI::Delta2(PI::NoneWithLen) => false
         LI::None(_) | LI::Delta(_) | LI::Delta2(_)| LI::Rle
         | LI::DeltaRle
         | LI::BitPacked => true,
