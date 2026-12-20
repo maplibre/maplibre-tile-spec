@@ -592,19 +592,10 @@ fn logical_bool(enc_byte: u8, coding: PresenceCoding) -> MltResult<LogicalBool> 
 /// Read an integer stream's logical field, in the terms the integer and string families share.
 #[cfg(feature = "decoding")]
 fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<LogicalInt> {
-    let int = match logical {
-        Logical::None => LogicalInt::None(raw_int(enc_byte)?),
-        Logical::Delta => LogicalInt::Delta(physical_int(enc_byte)?),
-        Logical::Rle => {
-            no_physical(enc_byte)?;
-            LogicalInt::Rle
-        }
-        Logical::DeltaRle => {
-            no_physical(enc_byte)?;
-            LogicalInt::DeltaRle
-        }
-    use LogicalInt as LI;
     use Logical as L;
+    use LogicalInt as LI;
+    use PhysicalInt as PI;
+
     let int = match logical {
         L::None => LI::None(raw_int(enc_byte)?),
         L::Delta => LI::Delta(physical_int(enc_byte)?),
@@ -621,18 +612,21 @@ fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<Logi
             LI::BitPacked
         }
         L::Delta2 => LI::Delta2(physical_int(enc_byte)?),
-        L::Morton | L::Alp | L::FrontCoded | L::Predicted => {
-            unreachable_member(family, logical)
-        }
+        L::Morton | L::Alp | L::FrontCoded | L::Predicted => unreachable_member(family, logical),
     };
-    // An 8-bit stream stores its bytes as they are
+    // An 8-bit stream stores raw bytes, so VarInt and FastPFOR are rejected.
     if family == Family::Int(WordWidth::W8)
         && match int {
-        LI::None(RawInt::WithLen(PI::NoneWithLen)) | LI::Delta(PI::NoneWithLen) | LI::Delta2(PI::NoneWithLen) => false
-        LI::None(_) | LI::Delta(_) | LI::Delta2(_)| LI::Rle
-        | LI::DeltaRle
-        | LI::BitPacked => true,
-    }
+            LI::None(RawInt::NoneNoLen | RawInt::WithLen(PI::NoneWithLen))
+            | LI::Delta(PI::NoneWithLen)
+            | LI::Delta2(PI::NoneWithLen)
+            | LI::Rle
+            | LI::DeltaRle
+            | LI::BitPacked => false,
+            LI::None(RawInt::WithLen(PI::VarInt | PI::FastPFor128))
+            | LI::Delta(PI::VarInt | PI::FastPFor128)
+            | LI::Delta2(PI::VarInt | PI::FastPFor128) => true,
+        }
     {
         return Err(MltError::ParsingEncodingByte(enc_byte));
     }
