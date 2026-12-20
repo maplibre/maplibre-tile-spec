@@ -6,9 +6,6 @@ default-members = ["mlt", "mlt-core", "mlt-ffi", "mlt-synthetics"]
 #  - mlt-core/fuzz: cargo-fuzz does not have workspace support
 exclude = ["mlt-core/fuzz"]
 
-[patch.crates-io]
-fastpfor = { git = "https://github.com/nyurik/FastPFOR-rs", branch = "pfor-codec" }
-
 [workspace.package]
 authors = ["Maplibre Contributors"]
 categories = ["science::geo"]
@@ -126,3 +123,6 @@ too_many_lines = "allow"
 # Optimized so the encoder-heavy tests run faster
 # Debug assertions and overflow checks stay on
 opt-level = 1
+
+[patch.crates-io]
+fastpfor = { git = "https://github.com/nyurik/FastPFOR-rs", branch = "pfor-codec" }
