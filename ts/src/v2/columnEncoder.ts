@@ -100,7 +100,6 @@ function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
     }
 }
 
-/** The type byte's presence bits, the inline presence field (empty if none), and how many features have a value. */
 function encodeColumnPresence(
     presence: ColumnPresence02,
     featureCount: number,
