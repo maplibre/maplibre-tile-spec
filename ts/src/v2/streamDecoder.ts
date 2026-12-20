@@ -12,7 +12,6 @@ import IntWrapper from "../decoding/intWrapper.ts";
 export enum StreamFamily02 {
     Int32,
     Int64,
-    /** One byte per word: the data stream of an `Int8` or `UInt8` column. */
     Int8,
     Bool,
     Float32,
