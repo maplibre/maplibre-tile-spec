@@ -230,6 +230,10 @@ fn decode_blob(info: BlobInfo, data: &[u8], dec: &mut Decoder) -> String {
             Err(e) => format!("<undecodable: {e}>"),
         },
         DecodeHint::Bool => fmt_res(RawStream::new(meta, data).decode_bools(dec)),
+        #[cfg(feature = "unstable-v2")]
+        DecodeHint::I8 => fmt_res(RawStream::new(meta, data).decode_8bit::<i8>(dec)),
+        #[cfg(feature = "unstable-v2")]
+        DecodeHint::U8 => fmt_res(RawStream::new(meta, data).decode_8bit::<u8>(dec)),
         DecodeHint::I32 => fmt_res(RawStream::new(meta, data).decode_ints::<i32>(dec)),
         DecodeHint::U32 | DecodeHint::GeometryType => {
             fmt_res(RawStream::new(meta, data).decode_ints::<u32>(dec))

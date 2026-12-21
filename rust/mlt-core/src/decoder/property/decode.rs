@@ -93,11 +93,11 @@ impl<'a> Decode<ParsedProperty<'a>> for RawProperty<'a> {
                 P::Bool(S::from_parts(v.name, v.presence, vals, dec)?)
             }
             Self::I8(v) => {
-                let vals = v.data.decode_narrow::<i8, i32>(dec)?;
+                let vals = v.data.decode_8bit::<i8>(dec)?;
                 P::I8(S::from_parts(v.name, v.presence, vals, dec)?)
             }
             Self::U8(v) => {
-                let vals = v.data.decode_narrow::<u8, u32>(dec)?;
+                let vals = v.data.decode_8bit::<u8>(dec)?;
                 P::U8(S::from_parts(v.name, v.presence, vals, dec)?)
             }
             Self::I32(v) => {

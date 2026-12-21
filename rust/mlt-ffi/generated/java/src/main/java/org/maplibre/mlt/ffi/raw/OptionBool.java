@@ -31,7 +31,7 @@ public class OptionBool {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             mlt_ffi_h.C_BOOL.withName("ok")
-        ).withName("$anon$88:1"),
+        ).withName("$anon$91:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok")
     ).withName("OptionBool");
 
@@ -42,7 +42,7 @@ public class OptionBool {
         return $LAYOUT;
     }
 
-    private static final OfBoolean ok$LAYOUT = (OfBoolean)$LAYOUT.select(groupElement("$anon$88:1"), groupElement("ok"));
+    private static final OfBoolean ok$LAYOUT = (OfBoolean)$LAYOUT.select(groupElement("$anon$91:1"), groupElement("ok"));
 
     /**
      * Layout for field:

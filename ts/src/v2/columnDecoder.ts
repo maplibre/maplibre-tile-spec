@@ -1,0 +1,195 @@
+import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
+import { readVarint02 } from "../codecs/varint.ts";
+import { decodeZigZagInt32, decodeZigZagInt32Value } from "../codecs/zigZag.ts";
+import type IntWrapper from "../decoding/intWrapper.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
+import {
+    type Column02,
+    type ColumnEncoding02,
+    type ColumnPresence02,
+    DataType02,
+    dataStreamFamily02,
+    type IntDataType02,
+} from "./columns.ts";
+import {
+    decodeStream02,
+    decodeU32Stream02,
+    decodeU8Stream02,
+    type Physical02,
+    type Stream02,
+} from "./streamDecoder.ts";
+
+// The presence constants are the type byte's high nibble in place, as `typeByte & 0xf0` gives it.
+/** Every feature has a value. */
+export const PRESENCE_ALL = 0x00;
+export const PRESENCE_BITMAP = 0x10;
+export const PRESENCE_BOOLEAN_RLE = 0x20;
+
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/**
+ * Reads the column section of a v2 layer body and moves `offset` past it.
+ *
+ * The caller must reject m-values first, since they turn `column_count` into a Morton code.
+ * `encodings[i]` records how `columns[i]` was stored, so the encoder can write the same bytes.
+ */
+export function decodeColumns02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    featureCount: number,
+): { columns: Column02[]; encodings: ColumnEncoding02[] } {
+    const columnCount = readVarint02(data, offset, "column counts");
+    const bytesLeft = data.length - offset.get();
+    if (columnCount > bytesLeft) {
+        throw new Error(
+            `The v2 column count ${columnCount} is more than the ${bytesLeft} bytes left, though each column takes at least its type byte`,
+        );
+    }
+
+    const columns: Column02[] = [];
+    const encodings: ColumnEncoding02[] = [];
+    /** The column that holds each property name. */
+    const names = new Map<string, number>();
+    let idColumn: number | null = null;
+    for (let i = 0; i < columnCount; i++) {
+        const { type, presenceBits } = readTypeByte(data, offset, i, idColumn);
+        let name = "";
+        if (type === DataType02.Id) {
+            idColumn = i;
+        } else {
+            name = readColumnName(data, offset, i);
+            const holder = names.get(name);
+            if (holder !== undefined) {
+                throw new Error(`The v2 column name "${name}" of column ${i} is already the name of column ${holder}`);
+            }
+            names.set(name, i);
+        }
+
+        const presence = readPresence(data, offset, presenceBits, featureCount);
+        const count = presentCount(presence, featureCount);
+        const stream = decodeStream02(data, offset, dataStreamFamily02(type), count);
+        if (stream.header.numValues !== count) {
+            const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
+            throw new Error(
+                `The v2 data stream of ${label} has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
+            );
+        }
+        columns.push(intColumn(type, name, presence, stream));
+        // The stream decoders decode only logical None, whose header has a physical field.
+        const { physical } = stream.header as { physical: Physical02 };
+        encodings.push({ physical });
+    }
+    return { columns, encodings };
+}
+
+/**
+ * Reads and checks the type byte of column `index`.
+ * A shared dictionary's high nibble is its dictionary kind, so it is never checked as a presence nibble.
+ */
+function readTypeByte(
+    data: Uint8Array,
+    offset: IntWrapper,
+    index: number,
+    idColumn: number | null,
+): { type: IntDataType02; presenceBits: number } {
+    const pos = offset.get();
+    if (pos >= data.length) {
+        throw new Error(`The v2 column section ends before the type byte of column ${index}`);
+    }
+    offset.set(pos + 1);
+    const typeByte = data[pos];
+    const type: DataType02 = typeByte & 0x0f;
+    if (type === DataType02.SharedDict) {
+        throw new Error("The v2 shared dictionary column type is not supported yet");
+    }
+
+    const presenceBits = typeByte & 0xf0;
+    if ((type === DataType02.Id || type === DataType02.LongId) && idColumn !== null) {
+        throw new Error(`The v2 ${DataType02[type]} column ${index} is a second id column, after column ${idColumn}`);
+    }
+
+    switch (type) {
+        case DataType02.Id:
+        case DataType02.Int8:
+        case DataType02.UInt8:
+        case DataType02.Int32:
+        case DataType02.UInt32:
+            return { type, presenceBits };
+        default:
+            throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);
+    }
+}
+
+/** Reads a name field: a varint byte length, then that many bytes of UTF-8. */
+function readColumnName(data: Uint8Array, offset: IntWrapper, index: number): string {
+    const length = readVarint02(data, offset, `column ${index} name length`);
+    const start = offset.get();
+    const end = start + length;
+    if (end > data.length) {
+        throw new Error(`The v2 name of column ${index} overruns the data: ${end} > ${data.length}`);
+    }
+    offset.set(end);
+    return decodeName02(data.subarray(start, end), `name of column ${index}`);
+}
+
+/** Decodes the bytes of a layer or column name, which must be valid UTF-8. */
+export function decodeName02(bytes: Uint8Array, what: string): string {
+    try {
+        return strictUtf8.decode(bytes);
+    } catch {
+        throw new Error(`The v2 ${what} is not valid UTF-8`);
+    }
+}
+
+function readPresence(
+    data: Uint8Array,
+    offset: IntWrapper,
+    presenceBits: number,
+    featureCount: number,
+): ColumnPresence02 {
+    if (presenceBits === PRESENCE_ALL) {
+        return { kind: "all" };
+    }
+    if (presenceBits === PRESENCE_BITMAP || presenceBits === PRESENCE_BOOLEAN_RLE) {
+        const coding = presenceBits === PRESENCE_BITMAP ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
+        return { kind: "inline", bits: decodePresence(data, offset, featureCount, coding) };
+    }
+    throw new Error(`The v2 presence nibble ${presenceBits / 0x10} is not supported yet`);
+}
+
+/** Counts the features with a value, ignoring padding bits past `featureCount`. */
+function presentCount(presence: ColumnPresence02, featureCount: number): number {
+    switch (presence.kind) {
+        case "all":
+            return featureCount;
+        case "inline":
+            return countPresent(presence.bits, featureCount);
+    }
+}
+
+function countPresent(bits: BitVector, featureCount: number): number {
+    let count = 0;
+    for (let i = 0; i < featureCount; i++) {
+        if (bits.get(i)) {
+            count++;
+        }
+    }
+    return count;
+}
+
+/** Converts the data stream's words to the column's values, zigzag-decoding the signed types. */
+function intColumn(type: IntDataType02, name: string, presence: ColumnPresence02, stream: Stream02): Column02 {
+    switch (type) {
+        case DataType02.Id:
+            return { type, name, presence, values: decodeU32Stream02(stream) };
+        case DataType02.UInt32:
+            return { type, name, presence, values: decodeU32Stream02(stream) };
+        case DataType02.Int32:
+            return { type, name, presence, values: decodeZigZagInt32(decodeU32Stream02(stream)) };
+        case DataType02.UInt8:
+            return { type, name, presence, values: decodeU8Stream02(stream) };
+        case DataType02.Int8:
+            // A byte zigzag-decodes to -128..=127, so every value fits.
+            return { type, name, presence, values: Int8Array.from(decodeU8Stream02(stream), decodeZigZagInt32Value) };
+    }
+}

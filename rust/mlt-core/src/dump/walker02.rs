@@ -938,8 +938,10 @@ fn hint_for(typ: DataType02) -> DecodeHint {
     use DataType02 as D;
     match typ {
         D::Bool => DecodeHint::Bool,
-        D::I8 | D::I32 => DecodeHint::I32,
-        D::Id | D::U8 | D::U32 => DecodeHint::U32,
+        D::I8 => DecodeHint::I8,
+        D::U8 => DecodeHint::U8,
+        D::I32 => DecodeHint::I32,
+        D::Id | D::U32 => DecodeHint::U32,
         D::I64 => DecodeHint::I64,
         D::LongId | D::U64 => DecodeHint::U64,
         D::F32 => DecodeHint::F32,

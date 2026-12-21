@@ -1,6 +1,8 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import { decodeColumns02, decodeName02 } from "./columnDecoder.ts";
+import type { Column02, ColumnEncoding02 } from "./columns.ts";
 import { decodeGeometry02, type Geometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02, LAYOUT_LEVELS, TopologyLevel02 } from "./geometryLayout.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
@@ -54,27 +56,31 @@ export interface Layer02 {
     header: LayerHeader02;
     sharedPresence: BitVector[];
     geometry: Geometry02;
+    /** The attribute columns, including the id column, in stored order. */
+    columns: Column02[];
+    /** How each of {@link columns} was stored, for `encodeLayer02`. */
+    columnEncodings: ColumnEncoding02[];
 }
 
 /**
  * Reads a v2 layer body, the bytes after the `0x02` tag.
- * Columns and m-values are not supported yet.
+ * Throws "not supported yet" for m-values and for the column types it cannot read yet.
  */
 export function decodeLayer02(body: Uint8Array): Layer02 {
     const { header, sharedPresence, rest } = decodeLayerHeader02(body);
     const offset = new IntWrapper(0);
     const geometry = decodeGeometry02(rest, offset, header);
-    if (readVarint02(rest, offset, "column counts") !== 0) {
-        throw new Error("v2 columns are not supported yet");
-    }
     if (header.hasMValues) {
+        // The column count is a Morton code here, but read it anyway so that a truncated varint gets its own error.
+        readVarint02(rest, offset, "column counts");
         throw new Error("v2 m-values are not supported yet");
     }
+    const { columns, encodings } = decodeColumns02(rest, offset, header.featureCount);
     const trailing = rest.length - offset.get();
     if (trailing > 0) {
         throw new Error(`The v2 layer body has trailing bytes after its last section, ${trailing} in all`);
     }
-    return { header, sharedPresence, geometry };
+    return { header, sharedPresence, geometry, columns, columnEncodings: encodings };
 }
 
 /** Reads a v2 layer body up to its geometry section. */
@@ -125,7 +131,7 @@ export function decodeLayerHeader02(body: Uint8Array): DecodedLayerHeader02 {
     if (nameEnd > body.length) {
         throw new Error(`The v2 layer name overruns the layer body: ${nameEnd} > ${body.length}`);
     }
-    const name = decodeLayerName(body.subarray(pos, nameEnd));
+    const name = decodeName02(body.subarray(pos, nameEnd), "layer name");
     pos = nameEnd;
 
     const headerByte = readU8("layer header byte");
@@ -222,14 +228,4 @@ function levelsReached(type: GEOMETRY_TYPE): TopologyLevel02[] {
 /** Whether a layout stores the per-feature vertex counts an m-value section needs. */
 function allowsMValues(layout: GeoLayout02): boolean {
     return layout !== GeoLayout02.Points && layout !== GeoLayout02.PointsDict && layout !== GeoLayout02.TessPolygons;
-}
-
-const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-function decodeLayerName(bytes: Uint8Array): string {
-    try {
-        return strictUtf8.decode(bytes);
-    } catch {
-        throw new Error("The v2 layer name is not valid UTF-8");
-    }
 }

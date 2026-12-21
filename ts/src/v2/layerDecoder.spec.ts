@@ -4,11 +4,8 @@ import { describe, expect, it } from "vitest";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
-import { decodeLayer02, decodeLayerHeader02, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
+import { decodeLayerHeader02, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
-import { encodeGeometry02 } from "./geometryEncoder.ts";
-import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
-import { Physical02 } from "./streamDecoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 const POINTS_HEADER: LayerHeader02 = {
@@ -158,30 +155,5 @@ describe("v2 shared presence fields", () => {
         expect(() => decodeLayerHeader02(body)).toThrow(
             "Shared presence field 0 has encoding byte 0x90, not 0x00 (Bitmap) or 0x10 (Boolean RLE)",
         );
-    });
-});
-
-describe("decodeLayer02", () => {
-    const geometry = { types: Uint8Array.of(GEOMETRY_TYPE.POINT), vertices: Int32Array.of(13, 42) };
-    const predicted = {
-        startGuess: StartGuess02.Previous,
-        lineGuess: LineGuess02.Previous,
-        copies: false,
-        lineReferences: false,
-        runAligned: false,
-    };
-
-    it("rejects columns as not supported yet", () => {
-        const columnCountOne = Uint8Array.of(1);
-        const body = concatenateBuffers(
-            encodeLayerHeader02(POINTS_HEADER),
-            encodeGeometry02(geometry, POINTS_HEADER, {
-                predicted,
-                types: Physical02.VarInt,
-                lengths: Physical02.VarInt,
-            }),
-            columnCountOne,
-        );
-        expect(() => decodeLayer02(body)).toThrow("v2 columns are not supported yet");
     });
 });

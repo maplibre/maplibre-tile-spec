@@ -991,6 +991,23 @@ fn generate_ids(w: &mut SynthWriter) {
         .ids(min_max(), E::varint_with(L::Delta))
         .write(w, "ids64_minmax_delta");
 
+    // Deltas 0, -1, -1, -1: the step from 0 to u64::MAX wraps around 64 bits.
+    four_p0()
+        .ids(
+            Id::u64(vec![0, u64::MAX, u64::MAX - 1, u64::MAX - 2]),
+            E::varint_with(L::DeltaRle),
+        )
+        .write(w, "ids64_wrap_delta_rle");
+
+    // A delta of 2^53 - 1 zigzags to 54 bits, more than a double holds exactly.
+    let max_f64_int = (1 << 53) - 1;
+    four_p0()
+        .ids(
+            Id::u64(vec![0, max_f64_int, 0, max_f64_int]),
+            E::varint_with(L::Delta),
+        )
+        .write(w, "ids64_53bit_delta");
+
     // FastPFOR physical encoding for u32 IDs (Rust-only: Java encoder does not support this)
     four_p0().ids(dup_id(), E::fastpfor()).write(w, "ids_fpf");
     four_p0()
@@ -1063,6 +1080,18 @@ fn generate_properties(w: &mut SynthWriter) {
         P::opt_bool("hello\u{0000} world\n", vec![Some(true)]),
     )
     .write(w, "prop_special_name");
+    // Names on integer columns, which a decoder reads before it reads booleans
+    p0().no_v1()
+        .add_prop(e_any, P::u32("道📍", vec![42]))
+        .write(w, "prop_u32_utf8_name");
+    p0().no_v1()
+        .add_prop(e_any, P::u32("a", vec![1]))
+        .add_prop(e_any, P::u32("\u{FEFF}a", vec![2]))
+        .write(w, "props_bom_name");
+    p0().no_v1()
+        .ids(Id::u32(vec![1]), E::varint_with(L::None))
+        .add_prop(e_any, P::u32("", vec![2]))
+        .write(w, "id_prop_empty_name");
     p0().add_prop(e_any, P::bool("val", vec![true]))
         .write(w, "prop_bool_np");
     p0().add_prop(e_any, P::opt_bool("val", vec![Some(true)]))
@@ -1090,17 +1119,20 @@ fn generate_properties(w: &mut SynthWriter) {
         .write(w, "prop_bool_null_false");
 
     let e_int = E::varint();
+    // 8-bit columns store raw bytes. VarInt is not allowed on them.
+    let e_byte = E::plain();
+    let e_byte_delta = E::new(L::Delta, PhysicalEncoder::None);
     p0().no_v1()
-        .add_prop(e_int, P::i8("val", vec![42]))
+        .add_prop(e_byte, P::i8("val", vec![42]))
         .write(w, "prop_i8_np");
     p0().no_v1()
-        .add_prop(e_int, P::opt_i8("val", vec![Some(42)]))
+        .add_prop(e_byte, P::opt_i8("val", vec![Some(42)]))
         .write(w, "prop_i8");
     p0().no_v1()
-        .add_prop(E::delta_varint(), P::i8("val", vec![42]))
+        .add_prop(e_byte_delta, P::i8("val", vec![42]))
         .write(w, "prop_i8_delta_np");
     p0().no_v1()
-        .add_prop(E::delta_varint(), P::opt_i8("val", vec![Some(42)]))
+        .add_prop(e_byte_delta, P::opt_i8("val", vec![Some(42)]))
         .write(w, "prop_i8_delta");
     p0().no_v1()
         .add_prop(E::rle_varint(), P::i8("val", vec![42]))
@@ -1115,48 +1147,48 @@ fn generate_properties(w: &mut SynthWriter) {
         .add_prop(E::delta_rle_varint(), P::opt_i8("val", vec![Some(42)]))
         .write(w, "prop_i8_delta_rle-rust");
     p0().no_v1()
-        .add_prop(e_int, P::i8("val", vec![-42]))
+        .add_prop(e_byte, P::i8("val", vec![-42]))
         .write(w, "prop_i8_neg_np");
     p0().no_v1()
-        .add_prop(e_int, P::opt_i8("val", vec![Some(-42)]))
+        .add_prop(e_byte, P::opt_i8("val", vec![Some(-42)]))
         .write(w, "prop_i8_neg");
     p0().no_v1()
         .add_prop(E::plain(), P::i8("val", vec![-0x12]))
         .write(w, "prop_i8_plain_np-rust");
     p0().no_v1()
-        .add_prop(e_int, P::i8("val", vec![i8::MIN]))
+        .add_prop(e_byte, P::i8("val", vec![i8::MIN]))
         .write(w, "prop_i8_min_np");
     p0().no_v1()
-        .add_prop(e_int, P::opt_i8("val", vec![Some(i8::MIN)]))
+        .add_prop(e_byte, P::opt_i8("val", vec![Some(i8::MIN)]))
         .write(w, "prop_i8_min");
     p0().no_v1()
-        .add_prop(e_int, P::i8("val", vec![i8::MAX]))
+        .add_prop(e_byte, P::i8("val", vec![i8::MAX]))
         .write(w, "prop_i8_max_np");
     p0().no_v1()
-        .add_prop(e_int, P::opt_i8("val", vec![Some(i8::MAX)]))
+        .add_prop(e_byte, P::opt_i8("val", vec![Some(i8::MAX)]))
         .write(w, "prop_i8_max");
     geo_varint_with_rle()
         .no_v1()
         .geos([P0, P0])
-        .add_prop(e_int, P::opt_i8("val", vec![Some(42), None]))
+        .add_prop(e_byte, P::opt_i8("val", vec![Some(42), None]))
         .write(w, "prop_i8_val_null");
     geo_varint_with_rle()
         .no_v1()
         .geos([P0, P0])
-        .add_prop(e_int, P::opt_i8("val", vec![None, Some(42)]))
+        .add_prop(e_byte, P::opt_i8("val", vec![None, Some(42)]))
         .write(w, "prop_i8_null_val");
 
     p0().no_v1()
-        .add_prop(e_int, P::u8("val", vec![42]))
+        .add_prop(e_byte, P::u8("val", vec![42]))
         .write(w, "prop_u8_np");
     p0().no_v1()
-        .add_prop(e_int, P::opt_u8("val", vec![Some(42)]))
+        .add_prop(e_byte, P::opt_u8("val", vec![Some(42)]))
         .write(w, "prop_u8");
     p0().no_v1()
-        .add_prop(E::delta_varint(), P::u8("val", vec![42]))
+        .add_prop(e_byte_delta, P::u8("val", vec![42]))
         .write(w, "prop_u8_delta_np");
     p0().no_v1()
-        .add_prop(E::delta_varint(), P::opt_u8("val", vec![Some(42)]))
+        .add_prop(e_byte_delta, P::opt_u8("val", vec![Some(42)]))
         .write(w, "prop_u8_delta");
     p0().no_v1()
         .add_prop(E::rle_varint(), P::u8("val", vec![42]))
@@ -1174,27 +1206,49 @@ fn generate_properties(w: &mut SynthWriter) {
         .add_prop(E::plain(), P::u8("val", vec![0x12]))
         .write(w, "prop_u8_plain_np-rust");
     p0().no_v1()
-        .add_prop(e_int, P::u8("val", vec![0]))
+        .add_prop(e_byte, P::u8("val", vec![0]))
         .write(w, "prop_u8_min_np");
     p0().no_v1()
-        .add_prop(e_int, P::opt_u8("val", vec![Some(0)]))
+        .add_prop(e_byte, P::opt_u8("val", vec![Some(0)]))
         .write(w, "prop_u8_min");
     p0().no_v1()
-        .add_prop(e_int, P::u8("val", vec![u8::MAX]))
+        .add_prop(e_byte, P::u8("val", vec![u8::MAX]))
         .write(w, "prop_u8_max_np");
     p0().no_v1()
-        .add_prop(e_int, P::opt_u8("val", vec![Some(u8::MAX)]))
+        .add_prop(e_byte, P::opt_u8("val", vec![Some(u8::MAX)]))
         .write(w, "prop_u8_max");
     geo_varint_with_rle()
         .no_v1()
         .geos([P0, P0])
-        .add_prop(e_int, P::opt_u8("val", vec![Some(42), None]))
+        .add_prop(e_byte, P::opt_u8("val", vec![Some(42), None]))
         .write(w, "prop_u8_val_null");
     geo_varint_with_rle()
         .no_v1()
         .geos([P0, P0])
-        .add_prop(e_int, P::opt_u8("val", vec![None, Some(42)]))
+        .add_prop(e_byte, P::opt_u8("val", vec![None, Some(42)]))
         .write(w, "prop_u8_null_val");
+
+    // Cases where one-byte storage differs from varints: run values of 0x80 or more,
+    // and deltas that wrap at 8 bits.
+    points(4)
+        .no_v1()
+        .add_prop(E::rle_varint(), P::u8("val", vec![200, 200, 200, 7]))
+        .write(w, "props_u8_rle_np");
+    points(4)
+        .no_v1()
+        .add_prop(E::rle_varint(), P::i8("val", vec![-100, -100, -100, 5]))
+        .write(w, "props_i8_rle_np");
+    points(3)
+        .no_v1()
+        .add_prop(e_byte_delta, P::u8("val", vec![250, 2, 5]))
+        .write(w, "props_u8_delta_np");
+    points(4)
+        .no_v1()
+        .add_prop(
+            E::delta_rle_varint(),
+            P::i8("val", vec![127, -128, -127, -126]),
+        )
+        .write(w, "props_i8_delta_rle_np");
 
     p0().add_prop(e_int, P::i32("val", vec![42]))
         .write(w, "prop_i32_np");
@@ -1272,6 +1326,11 @@ fn generate_properties(w: &mut SynthWriter) {
         .geos([P0, P0])
         .add_prop(e_int, P::opt_u32("val", vec![None, Some(42)]))
         .write(w, "prop_u32_null_val");
+    geo_varint_with_rle()
+        .geos([P0, P0])
+        .no_v1()
+        .add_prop(e_int, P::opt_u32("val", vec![None, None]))
+        .write(w, "prop_u32_all_null");
 
     p0().add_prop(e_int, P::i64("val", vec![9_876_543_210]))
         .write(w, "prop_i64_np");
@@ -1905,14 +1964,14 @@ fn generate_m_value_types(w: &mut SynthWriter) {
     m_lines()
         .no_v1()
         .add_m_value(
-            e,
+            E::plain(),
             M::new("val", None, MV::I8(vec![-128, -3, -1, 0, 1, 3, 126, 127])),
         )
         .write(w, "mvalues_i8");
     m_lines()
         .no_v1()
         .add_m_value(
-            e,
+            E::plain(),
             M::new("val", None, MV::U8(vec![0, 1, 2, 3, 128, 200, 254, 255])),
         )
         .write(w, "mvalues_u8");
@@ -2737,6 +2796,10 @@ fn generate_props_bp(w: &mut SynthWriter) {
             P::u64("val", vec![0, 1, 70_000, 131_071, 5]),
         )
         .write(w, "props_u64_bp_np");
+    points(5)
+        .no_v1()
+        .add_prop(E::bitpacked(), P::u8("val", vec![1, 5, 3, 7, 0]))
+        .write(w, "props_u8_bp_np");
 }
 
 /// `FastPFOR` over 64-bit words, v2 only: v1 has no `FastPFOR` of 64-bit values.
@@ -3465,7 +3528,7 @@ fn generate_meshes(w: &mut SynthWriter) {
     geo_varint()
         .meshes(0, [roof(), wall()])
         .add_m_value(
-            E::varint(),
+            E::plain(),
             M::new("part", None, MV::U8(vec![1, 2, 3, 4, 5, 6])).with_scope(MValueScope::Triangle),
         )
         .write(w, "mesh_mvalues_triangle");
@@ -3477,7 +3540,7 @@ fn generate_meshes(w: &mut SynthWriter) {
             M::new("shade", Some(vec![true, false]), MV::U32(vec![7, 8, 9, 10])),
         )
         .add_m_value(
-            E::varint(),
+            E::plain(),
             M::new("part", Some(vec![false, true]), MV::U8(vec![1, 2, 3, 4]))
                 .with_scope(MValueScope::Triangle),
         )

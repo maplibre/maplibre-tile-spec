@@ -327,16 +327,8 @@ impl<'a> RawMValueData<'a> {
 
         let (name, presence, values) = match self {
             Self::Bool(v) => (v.name, v.presence, M::Bool(v.data.decode_bools(dec)?)),
-            Self::I8(v) => (
-                v.name,
-                v.presence,
-                M::I8(v.data.decode_narrow::<i8, i32>(dec)?),
-            ),
-            Self::U8(v) => (
-                v.name,
-                v.presence,
-                M::U8(v.data.decode_narrow::<u8, u32>(dec)?),
-            ),
+            Self::I8(v) => (v.name, v.presence, M::I8(v.data.decode_8bit::<i8>(dec)?)),
+            Self::U8(v) => (v.name, v.presence, M::U8(v.data.decode_8bit::<u8>(dec)?)),
             Self::I32(v) => (v.name, v.presence, M::I32(v.data.decode_ints::<i32>(dec)?)),
             Self::U32(v) => (v.name, v.presence, M::U32(v.data.decode_ints::<u32>(dec)?)),
             Self::I64(v) => (v.name, v.presence, M::I64(v.data.decode_ints::<i64>(dec)?)),

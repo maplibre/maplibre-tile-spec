@@ -27,6 +27,9 @@ const FPF_V2_U32: u8 = 0x06;
 
 const IDS_FPF_V2_DATA: &str = "layer[0]/column[0]/data/data";
 
+/// The `UInt8` data stream, header included, of `0x02/prop_u8_np` and `0x02/prop_u8_rle_np`.
+const BYTE_STREAM: &str = "layer[0]/column[0]/data";
+
 impl Case {
     /// Replace the payload and value count of the `u32` column of [`FPF_V1_BASE`].
     fn fastpfor_v1(self, payload: &[u8], num_values: u64) -> Self {
@@ -110,6 +113,30 @@ pub fn cases() -> Vec<Case> {
             "5 values bit-packed at width 11 in 8 bytes, not 7",
         )
         .insert_after("layer[0]/column[0]/data/data", &[0x00]),
+        Case::new(
+            "0x02/bitpack_width_above_8",
+            "0x02/prop_u8_np",
+            "A bit-packed `UInt8` stream of width 9",
+        )
+        .set_bytes(BYTE_STREAM, &[0x40, 0x03, 0x09, 0x2a, 0x00]),
+        Case::new(
+            "0x02/uint8_stream_varint",
+            "0x02/prop_u8_np",
+            "A `UInt8` stream of physical technique `10`, VarInt",
+        )
+        .set_bytes(BYTE_STREAM, &[0x08, 0x01, 0x2a]),
+        Case::new(
+            "0x02/uint8_stream_fastpfor",
+            "0x02/prop_u8_np",
+            "A `UInt8` stream of physical technique `11`, FastPFOR",
+        )
+        .set_bytes(BYTE_STREAM, &[0x0c, 0x08, 0, 0, 0, 0, 0xaa, 0, 0, 0]),
+        Case::new(
+            "0x02/rle_byte_value_missing",
+            "0x02/prop_u8_rle_np",
+            "An RLE `UInt8` stream with a run length and no value byte",
+        )
+        .set_bytes(BYTE_STREAM, &[0x20, 0x01, 0x01]),
         Case::new(
             "0x02/alp_scale_above_189",
             "0x02/prop_f64_alp",
@@ -556,5 +583,37 @@ pub fn cases() -> Vec<Case> {
             "A layer of 2,147,483,647 features with byte-RLE shared presence runs for 200",
         )
         .set_varint("layer[0]/feature_count", 0x7fff_ffff),
+        Case::new(
+            "0x01/rle_raw_runs_sum_mismatch",
+            "0x01/props_u32_rle",
+            "An RLE stream of raw words whose one run of 3 falls short of its 4 values",
+        )
+        .set_encoding("layer[0]/column[1]/data", 0x60)
+        .set_varint("layer[0]/column[1]/data/num_values", 2)
+        .set_bytes(
+            "layer[0]/column[1]/data/data",
+            &[0x03, 0x00, 0x00, 0x00, 0x28, 0x23, 0x00, 0x00],
+        ),
+        Case::new(
+            "0x01/rle_raw_run_lengths_overflow",
+            "0x01/props_u32_rle",
+            "An RLE stream of raw words whose run lengths sum past `u32`",
+        )
+        .set_encoding("layer[0]/column[1]/data", 0x60)
+        .set_varint("layer[0]/column[1]/data/runs", 2)
+        .set_varint("layer[0]/column[1]/data/num_values", 4)
+        .set_bytes(
+            "layer[0]/column[1]/data/data",
+            &[
+                0xff, 0xff, 0xff, 0xff, 0x01, 0x00, 0x00, 0x00, 0x28, 0x23, 0x00, 0x00, 0x28, 0x23,
+                0x00, 0x00,
+            ],
+        ),
+        Case::new(
+            "0x01/byte_rle_repeat_value_missing",
+            "0x01/prop_bool",
+            "A byte-RLE repeat run without its value byte",
+        )
+        .set_bytes("layer[0]/column[1]/data/data", &[0x00]),
     ]
 }

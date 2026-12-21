@@ -50,15 +50,34 @@ pub fn decode_geometry_types(
     Ok(vector_types)
 }
 
-/// Turn one triangle count per polygon feature into offsets, starting at `0`.
-fn decode_triangle_offsets(lengths: &[u32], dec: &mut Decoder) -> MltResult<Vec<u32>> {
-    let alloc_size = lengths.len().checked_add(1).or_overflow()?;
+/// Turn the triangle lengths into one triangle run per feature, starting at `0`.
+///
+/// Each polygon or mesh feature takes the next length, and any other feature an empty run,
+/// so a layer whose lengths do not match those features is rejected.
+fn decode_triangle_offsets(
+    types: &[GeometryType],
+    lengths: &[u32],
+    dec: &mut Decoder,
+) -> MltResult<Vec<u32>> {
+    let alloc_size = types.len().checked_add(1).or_overflow()?;
     let mut offsets = dec.alloc(alloc_size)?;
     offsets.push(0);
     let mut total = 0_u32;
-    for &len in lengths {
-        total = total.checked_add(len).or_overflow()?;
+    let mut used = 0_usize;
+    for geometry_type in types {
+        if geometry_type.is_polygon() || geometry_type.is_mesh() {
+            if let Some(&len) = lengths.get(used) {
+                total = total.checked_add(len).or_overflow()?;
+            }
+            used += 1;
+        }
         offsets.push(total);
+    }
+    if used != lengths.len() {
+        return Err(MltError::TriangleLengthCount {
+            lengths: lengths.len(),
+            features: used,
+        });
     }
     Ok(offsets)
 }
@@ -391,7 +410,7 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
             rings: ring_offsets,
         } = levels;
         let triangle_offsets = triangles
-            .map(|lengths| decode_triangle_offsets(&lengths, dec))
+            .map(|lengths| decode_triangle_offsets(&vector_types, &lengths, dec))
             .transpose()?;
         if index_base == IndexBase::Feature
             && let (Some(&triangles), Some(indices)) = (

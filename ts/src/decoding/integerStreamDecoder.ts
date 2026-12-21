@@ -210,8 +210,22 @@ function decodeInt64AsFloat64(
     isSigned: boolean,
 ): Float64Array {
     if (streamMetadata.physicalLevelTechnique === PhysicalLevelTechnique.VARINT) {
+        const streamStart = offset.get();
         const values = decodeVarintFloat64(data, offset, streamMetadata.numValues);
-        return decodeFloat64Values(values, streamMetadata, isSigned);
+        if (!isSigned && streamMetadata.logicalLevelTechnique1 !== LogicalLevelTechnique.DELTA) {
+            return decodeFloat64Values(values, streamMetadata, isSigned);
+        }
+
+        // Zigzag values and delta sums are only exact as doubles while they fit in 53 bits. A larger zigzag value
+        // loses its sign bit, and an unsigned value of 2^63 or more is written as a delta that wraps around 64 bits.
+        const minValue = isSigned ? -Number.MAX_SAFE_INTEGER : 0;
+        if (isEveryValueWithin(values, 0, Number.MAX_SAFE_INTEGER)) {
+            const decodedValues = decodeFloat64Values(values, streamMetadata, isSigned);
+            if (isEveryValueWithin(decodedValues, minValue, Number.MAX_SAFE_INTEGER)) {
+                return decodedValues;
+            }
+        }
+        offset.set(streamStart);
     }
 
     const values = decodePhysicalLevelTechniqueInt64(data, offset, streamMetadata);
@@ -219,6 +233,15 @@ function decodeInt64AsFloat64(
         ? decodeSignedInt64(values, streamMetadata)
         : decodeUnsignedInt64(values, streamMetadata);
     return Float64Array.from(decodedValues, Number);
+}
+
+function isEveryValueWithin(values: Float64Array, min: number, max: number): boolean {
+    for (let i = 0; i < values.length; i++) {
+        if (values[i] < min || values[i] > max) {
+            return false;
+        }
+    }
+    return true;
 }
 
 export function decodeSignedConstInt64Stream(

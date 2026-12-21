@@ -31,7 +31,7 @@ public class OptionString16 {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             mlt_ffi_h.C_SHORT.withName("ok")
-        ).withName("$anon$91:1"),
+        ).withName("$anon$94:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok"),
         MemoryLayout.paddingLayout(1)
     ).withName("OptionString16");
@@ -43,7 +43,7 @@ public class OptionString16 {
         return $LAYOUT;
     }
 
-    private static final OfShort ok$LAYOUT = (OfShort)$LAYOUT.select(groupElement("$anon$91:1"), groupElement("ok"));
+    private static final OfShort ok$LAYOUT = (OfShort)$LAYOUT.select(groupElement("$anon$94:1"), groupElement("ok"));
 
     /**
      * Layout for field:

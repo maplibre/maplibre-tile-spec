@@ -112,6 +112,16 @@ pub fn decode_blob(
             RawStream::new(meta, data).decode_ints::<u32>(dec),
             max_values,
         ),
+        #[cfg(feature = "unstable-v2")]
+        DecodeHint::I8 => numbers(
+            RawStream::new(meta, data).decode_8bit::<i8>(dec),
+            max_values,
+        ),
+        #[cfg(feature = "unstable-v2")]
+        DecodeHint::U8 => numbers(
+            RawStream::new(meta, data).decode_8bit::<u8>(dec),
+            max_values,
+        ),
         DecodeHint::I32 => numbers(
             RawStream::new(meta, data).decode_ints::<i32>(dec),
             max_values,

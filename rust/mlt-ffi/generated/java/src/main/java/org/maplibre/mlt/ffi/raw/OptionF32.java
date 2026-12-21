@@ -31,7 +31,7 @@ public class OptionF32 {
     private static final GroupLayout $LAYOUT = MemoryLayout.structLayout(
         MemoryLayout.unionLayout(
             mlt_ffi_h.C_FLOAT.withName("ok")
-        ).withName("$anon$86:1"),
+        ).withName("$anon$89:1"),
         mlt_ffi_h.C_BOOL.withName("is_ok"),
         MemoryLayout.paddingLayout(3)
     ).withName("OptionF32");
@@ -43,7 +43,7 @@ public class OptionF32 {
         return $LAYOUT;
     }
 
-    private static final OfFloat ok$LAYOUT = (OfFloat)$LAYOUT.select(groupElement("$anon$86:1"), groupElement("ok"));
+    private static final OfFloat ok$LAYOUT = (OfFloat)$LAYOUT.select(groupElement("$anon$89:1"), groupElement("ok"));
 
     /**
      * Layout for field:

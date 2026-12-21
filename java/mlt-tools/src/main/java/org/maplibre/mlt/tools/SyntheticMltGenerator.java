@@ -327,6 +327,21 @@ public class SyntheticMltGenerator {
             idFeat(0xFFFFFFFFFFFFFFFFL));
     write(layer("ids64_minmax", ids64MinMax), cfg().ids());
     write(layer("ids64_minmax_delta", ids64MinMax), cfg(DELTA).ids());
+
+    // Deltas 0, -1, -1, -1: the step from 0 to u64::MAX wraps around 64 bits.
+    var ids64Wrap =
+        array(
+            idFeat(0L),
+            idFeat(0xFFFFFFFFFFFFFFFFL),
+            idFeat(0xFFFFFFFFFFFFFFFEL),
+            idFeat(0xFFFFFFFFFFFFFFFDL));
+    write(layer("ids64_wrap_delta_rle", ids64Wrap), cfg(DELTA_RLE).ids());
+
+    // A delta of 2^53 - 1 zigzags to 54 bits, more than a double holds exactly.
+    var ids64Wide =
+        array(
+            idFeat(0L), idFeat(9_007_199_254_740_991L), idFeat(0L), idFeat(9_007_199_254_740_991L));
+    write(layer("ids64_53bit_delta", ids64Wide), cfg(DELTA).ids());
   }
 
   @SuppressWarnings("cast")

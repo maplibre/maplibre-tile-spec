@@ -99,7 +99,11 @@ export function lineStart(geometry: MltGeometryColumns, line: number): number {
   return at(geometry.ringOffsets, at(geometry.partOffsets, line));
 }
 
-/** The levels a polygon's rings are read from: a layer storing polygons has both. */
+/**
+ * The levels a polygon's rings are read from. A layer storing a polygon has both, but a layer
+ * whose only polygon features are empty `MultiPolygon`s may have neither, so only read them
+ * for a feature with at least one polygon.
+ */
 export function polygonLevels(
   geometry: MltGeometryColumns,
 ): [parts: Uint32Array, rings: Uint32Array] {
@@ -370,25 +374,27 @@ export function featureGeometry(
     }
     case MltGeometryType.Polygon:
     case MltGeometryType.MultiPolygon: {
-      // A polygon is one geometry, its parts are its rings.
-      const [parts, rings] = polygonLevels(geometry);
+      // A polygon is one geometry, its parts are its rings. An empty MultiPolygon has none.
       const polygons: MltPolygonRings[] = [];
-      for (let polygon = g0; polygon < g1; polygon++) {
-        const [r0, r1] = [parts[polygon], parts[polygon + 1]];
-        const [a, b] = [rings[r0], rings[r1]];
-        const holeIndices: number[] = [];
-        let previous = a;
-        for (let ring = r0 + 1; ring < r1; ring++) {
-          runLength(previous, rings[ring]);
-          previous = rings[ring];
-          holeIndices.push(previous - a);
+      if (g0 < g1) {
+        const [parts, rings] = polygonLevels(geometry);
+        for (let polygon = g0; polygon < g1; polygon++) {
+          const [r0, r1] = [parts[polygon], parts[polygon + 1]];
+          const [a, b] = [rings[r0], rings[r1]];
+          const holeIndices: number[] = [];
+          let previous = a;
+          for (let ring = r0 + 1; ring < r1; ring++) {
+            runLength(previous, rings[ring]);
+            previous = rings[ring];
+            holeIndices.push(previous - a);
+          }
+          runLength(previous, b);
+          polygons.push({
+            vertices: view(geometry, a, b),
+            firstVertex: a,
+            holeIndices,
+          });
         }
-        runLength(previous, b);
-        polygons.push({
-          vertices: view(geometry, a, b),
-          firstVertex: a,
-          holeIndices,
-        });
       }
       const triangles =
         geometry.indexBuffer === undefined

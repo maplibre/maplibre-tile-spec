@@ -6,6 +6,7 @@ import {
     decodeStream02,
     decodeStrStream02,
     decodeU32Stream02,
+    decodeU8Stream02,
     Logical02,
     Physical02,
     StrLayout02,
@@ -302,5 +303,22 @@ describe("decodeU32Stream02", () => {
     it("refuses to decode a Delta payload yet", () => {
         const stream = decodeStream02(Uint8Array.of(0x18, 0x01, 0x02), new IntWrapper(0), StreamFamily02.Int32, 1);
         expect(() => decodeU32Stream02(stream)).toThrow("Decoding a Delta stream is not supported yet");
+    });
+});
+
+describe("decodeU8Stream02", () => {
+    it("rejects raw bytes of physical 01 whose byte length is not the value count", () => {
+        const stream = decodeStream02(
+            Uint8Array.of(0x04, 0x03, 0x01, 0x02, 0x03),
+            new IntWrapper(0),
+            StreamFamily02.Int8,
+            2,
+        );
+        expect(() => decodeU8Stream02(stream)).toThrow("A raw 8-bit payload with count 2 takes 2 bytes, not 3");
+    });
+
+    it("refuses to decode a Delta payload yet", () => {
+        const stream = decodeStream02(Uint8Array.of(0x14, 0x01, 0x02), new IntWrapper(0), StreamFamily02.Int8, 1);
+        expect(() => decodeU8Stream02(stream)).toThrow("Decoding a Delta stream is not supported yet");
     });
 });

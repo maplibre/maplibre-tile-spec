@@ -12,6 +12,7 @@ import IntWrapper from "../decoding/intWrapper.ts";
 export enum StreamFamily02 {
     Int32,
     Int64,
+    Int8,
     Bool,
     Float32,
     Float64,
@@ -48,6 +49,7 @@ const INT_MEMBERS = [
 export const FAMILY_MEMBERS: Record<StreamFamily02, readonly Logical02[]> = {
     [StreamFamily02.Int32]: INT_MEMBERS,
     [StreamFamily02.Int64]: INT_MEMBERS,
+    [StreamFamily02.Int8]: INT_MEMBERS,
     [StreamFamily02.Bool]: [Logical02.Bitmap, Logical02.BooleanRle],
     [StreamFamily02.Float32]: [Logical02.None, Logical02.Alp],
     [StreamFamily02.Float64]: [Logical02.None, Logical02.Alp],
@@ -143,6 +145,9 @@ const PHYSICAL_NO_LENGTH = 0b00;
 
 /** The bytes of one raw element in a `None` stream whose physical field `00` leaves its byte length out. */
 export function rawElementBytes(family: StreamFamily02): number {
+    if (family === StreamFamily02.Int8) {
+        return 1;
+    }
     return family === StreamFamily02.Int64 || family === StreamFamily02.Float64 ? 8 : 4;
 }
 
@@ -241,6 +246,11 @@ function readStream(
             );
         }
         writesByteLength = false;
+    } else if (family === StreamFamily02.Int8 && physicalBits !== Physical02.None) {
+        throw encodingByteError(
+            encodingByte,
+            `has physical field ${bits2(physicalBits)}, which an 8-bit stream does not allow`,
+        );
     } else if (
         logical === Logical02.None &&
         (family === StreamFamily02.Float32 || family === StreamFamily02.Float64) &&
@@ -349,6 +359,21 @@ export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
         );
     }
     return decodeUint32sLE(payload, new IntWrapper(0), numValues);
+}
+
+/**
+ * Decodes the payload of an 8-bit integer stream, the data stream of an `Int8` or `UInt8` column.
+ * Only logical None is supported so far.
+ */
+export function decodeU8Stream02({ header, payload }: Stream02): Uint8Array {
+    if (header.logical !== Logical02.None) {
+        throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
+    }
+    const { numValues } = header;
+    if (payload.length !== numValues) {
+        throw new Error(`A raw 8-bit payload with count ${numValues} takes ${numValues} bytes, not ${payload.length}`);
+    }
+    return payload.slice();
 }
 
 function encodingByteError(encodingByte: number, problem: string): Error {

@@ -19,6 +19,7 @@ pub fn generate_unusual(w: &mut SynthWriter) {
     generate_framing(w);
     generate_streams(w);
     generate_presence(w);
+    generate_columns(w);
     generate_geometry(w);
     generate_strings(w);
 }
@@ -214,6 +215,17 @@ fn generate_presence(w: &mut SynthWriter) {
     );
     let tile = edited(
         w,
+        "0x02/prop_u32",
+        &Edits::default().set_bytes("layer[0]/column[0]/present", &[0xff]),
+    );
+    w.write_tile(
+        V2,
+        "presence_padding_bits_set_u32",
+        &tile,
+        DecodesAs::Fixture("0x02/prop_u32"),
+    );
+    let tile = edited(
+        w,
         "0x02/props_sp",
         &Edits::default().set_bytes("layer[0]/shared_presence/present[0]", &[0xf5]),
     );
@@ -280,6 +292,24 @@ fn generate_presence(w: &mut SynthWriter) {
     );
 }
 
+fn generate_columns(w: &mut SynthWriter) {
+    // The encoder writes the id column first, but a layer may hold it between property columns.
+    let layer = p0()
+        .no_v1()
+        .ids(Id::u32(vec![7]), E::varint_with(L::None))
+        .add_prop(E::varint(), P::u32("a", vec![1]))
+        .add_prop(E::varint(), P::i32("b", vec![-2]));
+    let id_column = [0x00, 0x08, 0x01, 0x07];
+    let (base, tile) = edited_layer(
+        &layer,
+        V2,
+        &Edits::default()
+            .delete("layer[0]/column[0]")
+            .insert_after("layer[0]/column[1]", &id_column),
+    );
+    w.write_tile(V2, "id_between_props", &tile, DecodesAs::Tile(&base));
+}
+
 fn generate_geometry(w: &mut SynthWriter) {
     geo_varint()
         .geo(wkt!(LINESTRING(-20 30, 90 100)))
@@ -294,6 +324,23 @@ fn generate_geometry(w: &mut SynthWriter) {
         ),
     );
     w.write_tile(V1, "ring_winding_reversed", &tile, DecodesAs::Itself);
+
+    // A `MultiPoint` then an empty multi-geometry, which reaches no part or ring level
+    for (geom_type, name) in [
+        (0x04, "multipoint_then_empty_multiline"),
+        (0x05, "multipoint_then_empty_multipolygon"),
+    ] {
+        let tile = edited(
+            w,
+            "0x01/multipoint",
+            &Edits::default()
+                .set_varint("layer[0]/column[0]/meta/num_values", 2)
+                .set_bytes("layer[0]/column[0]/meta/data", &[0x03, geom_type])
+                .set_varint("layer[0]/column[0]/stream[0]/num_values", 2)
+                .set_bytes("layer[0]/column[0]/stream[0]/data", &[0x03, 0x00]),
+        );
+        w.write_tile(V1, name, &tile, DecodesAs::Itself);
+    }
 
     geo_varint()
         .meshes(
@@ -487,6 +534,26 @@ fn generate_strings(w: &mut SynthWriter) {
         "front_coding_on_plain_values",
         &tile,
         DecodesAs::Tile(&base),
+    );
+
+    // String lengths as raw little-endian `u32` words, without a byte length
+    let lengths: Vec<u8> = [31_u32, 30, 29, 23, 25, 31]
+        .iter()
+        .flat_map(|len| len.to_le_bytes())
+        .collect();
+    let tile = edited(
+        w,
+        "0x02/props_str_plain",
+        &Edits::default()
+            .set_encoding("layer[0]/column[0]/lengths", 0x00)
+            .delete("layer[0]/column[0]/lengths/byte_length")
+            .set_bytes("layer[0]/column[0]/lengths/data", &lengths),
+    );
+    w.write_tile(
+        V2,
+        "props_str_plain_raw_lengths",
+        &tile,
+        DecodesAs::Fixture("0x02/props_str_plain"),
     );
 
     let tile = edited(

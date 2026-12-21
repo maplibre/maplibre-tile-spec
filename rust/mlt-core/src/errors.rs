@@ -345,9 +345,9 @@ pub enum MltError {
     LogicalEncodingNotInKind(LogicalCombination, ValueKind),
     #[error("layer has zero size")]
     ZeroLayerSize,
-    #[error("bit-packed stream width {0} is outside 1..=32")]
+    #[error("bit-packed stream width {width} is outside 1..={max}")]
     #[cfg(feature = "unstable-v2")]
-    ParsingBitWidth(u32),
+    ParsingBitWidth { width: u32, max: u32 },
     #[error("The encoder used to optimise data is incompatible")]
     BadEncoderDataCombination,
     #[error("StagedLayer::encode_explicit requires Encoder.explicit to be Some(_)")]
@@ -511,6 +511,10 @@ pub enum MltError {
     UnexpectedOffsetCombination(usize, GeometryType),
     #[error("geometry: ring lengths without part lengths")]
     RingLengthsWithoutPartLengths,
+    #[error(
+        "{lengths} triangle lengths for {features} polygon or mesh features, which hold one each"
+    )]
+    TriangleLengthCount { lengths: usize, features: usize },
     #[error("geometry[{0}]: {1} requires outlines, which a triangles-only layer does not store")]
     NonPolygonWithoutOutlines(usize, GeometryType),
     #[error("triangle counts and a triangle index come as a pair")]

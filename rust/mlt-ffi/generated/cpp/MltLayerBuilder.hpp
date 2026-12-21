@@ -122,7 +122,7 @@ void MltLayerBuilder_destroy(MltLayerBuilder* self);
 inline diplomat::result<diplomat::result<std::unique_ptr<MltLayerBuilder>, std::unique_ptr<ConvertError>>,
                         diplomat::Utf8Error>
 MltLayerBuilder::new_(std::string_view name, uint32_t extent) {
-    if (!diplomat::capi::diplomat_is_str(name.data(), name.size())) {
+    if (!diplomat::capi::diplomat_is_utf8_str(name.data(), name.size())) {
         return diplomat::Err<diplomat::Utf8Error>();
     }
     auto result = diplomat::capi::MltLayerBuilder_new({name.data(), name.size()}, extent);
@@ -137,7 +137,7 @@ MltLayerBuilder::new_(std::string_view name, uint32_t extent) {
 
 inline diplomat::result<diplomat::result<std::monostate, std::unique_ptr<ConvertError>>, diplomat::Utf8Error>
 MltLayerBuilder::reset(std::string_view name, uint32_t extent) {
-    if (!diplomat::capi::diplomat_is_str(name.data(), name.size())) {
+    if (!diplomat::capi::diplomat_is_utf8_str(name.data(), name.size())) {
         return diplomat::Err<diplomat::Utf8Error>();
     }
     auto result = diplomat::capi::MltLayerBuilder_reset(this->AsFFI(), {name.data(), name.size()}, extent);
@@ -149,7 +149,7 @@ MltLayerBuilder::reset(std::string_view name, uint32_t extent) {
 }
 
 inline diplomat::result<uint32_t, diplomat::Utf8Error> MltLayerBuilder::add_property(std::string_view name) {
-    if (!diplomat::capi::diplomat_is_str(name.data(), name.size())) {
+    if (!diplomat::capi::diplomat_is_utf8_str(name.data(), name.size())) {
         return diplomat::Err<diplomat::Utf8Error>();
     }
     auto result = diplomat::capi::MltLayerBuilder_add_property(this->AsFFI(), {name.data(), name.size()});
@@ -212,7 +212,7 @@ inline diplomat::result<std::monostate, std::unique_ptr<ConvertError>> MltLayerB
 
 inline diplomat::result<diplomat::result<std::monostate, std::unique_ptr<ConvertError>>, diplomat::Utf8Error>
 MltLayerBuilder::set_str(uint32_t key, std::string_view value) {
-    if (!diplomat::capi::diplomat_is_str(value.data(), value.size())) {
+    if (!diplomat::capi::diplomat_is_utf8_str(value.data(), value.size())) {
         return diplomat::Err<diplomat::Utf8Error>();
     }
     auto result = diplomat::capi::MltLayerBuilder_set_str(this->AsFFI(), key, {value.data(), value.size()});
