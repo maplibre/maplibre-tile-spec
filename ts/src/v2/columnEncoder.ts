@@ -4,6 +4,7 @@ import { encodeZigZagInt32, encodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
 import {
+    checkStrings02,
     PRESENCE_ALL,
     PRESENCE_BITMAP,
     PRESENCE_BOOLEAN_RLE,
@@ -17,9 +18,17 @@ import {
     type ColumnPresence02,
     DataType02,
     dataStreamFamily02,
+    type StringColumn02,
+    type Strings02,
 } from "./columns.ts";
-import { Physical02, type Stream02 } from "./streamDecoder.ts";
-import { encodeBoolStream02, encodeStream02, encodeU32Stream02, encodeU8Stream02 } from "./streamEncoder.ts";
+import { Physical02, type Stream02, StreamFamily02, StrLayout02 } from "./streamDecoder.ts";
+import {
+    encodeBoolStream02,
+    encodeStream02,
+    encodeStrStream02,
+    encodeU32Stream02,
+    encodeU8Stream02,
+} from "./streamEncoder.ts";
 
 const MAX_VARINT32_BYTES = 5;
 
@@ -29,9 +38,10 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
 
 /**
  * Writes the column section of a v2 layer body without m-values.
- * `encodings[i]` is the physical encoding of column `i`'s data stream, `VarInt` if missing.
+ * `encodings[i]` is the physical encoding of column `i`'s data stream, or of a string column's lengths, `VarInt` if missing.
  * An 8-bit column ignores its encoding and writes one raw byte per value.
  * A Bool column ignores it too, and its data stream takes the smaller coding, as an inline presence field does.
+ * A string column is written in the Plain layout, its strings as a raw Values blob.
  * Value counts are always left implied, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
  * `featureCount` and `sharedPresence` are not checked against the layer header.
@@ -84,11 +94,11 @@ export function encodeColumns02(
             offset.add(name.length);
         }
         const physical = encodings[i]?.physical ?? Physical02.VarInt;
-        parts.push(
-            head.subarray(0, offset.get()),
-            presence.bytes,
-            encodeStream02(dataStreamOf(column, physical), dataStreamFamily02(column.type), presence.count),
-        );
+        const data =
+            column.type === DataType02.String
+                ? encodeStrings02(column.values, physical, presence.count, `column "${column.name}"`)
+                : encodeStream02(dataStreamOf(column, physical), dataStreamFamily02(column.type), presence.count);
+        parts.push(head.subarray(0, offset.get()), presence.bytes, data);
     }
 
     const columnCountField = new Uint8Array(MAX_VARINT32_BYTES);
@@ -101,13 +111,15 @@ function valueCount(column: Column02): number {
     switch (column.type) {
         case DataType02.Bool:
             return column.values.size();
+        case DataType02.String:
+            return column.values.lengths.length;
         default:
             return column.values.length;
     }
 }
 
-/** The column's data stream, with signed values zigzag-encoded. */
-function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
+/** The single data stream of a column that is not a string one, with signed values zigzag-encoded. */
+function dataStreamOf(column: Exclude<Column02, StringColumn02>, physical: Physical02): Stream02 {
     switch (column.type) {
         case DataType02.Id:
         case DataType02.UInt32:
@@ -121,6 +133,23 @@ function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
         case DataType02.Bool:
             return encodeBoolStream02(column.values);
     }
+}
+
+/** Writes a string stream set in the Plain layout: the lengths, then the strings as a raw Values blob. */
+function encodeStrings02(
+    { lengths, bytes }: Strings02,
+    physical: Physical02,
+    impliedCount: number,
+    what: string,
+): Uint8Array {
+    const end = checkStrings02(lengths, bytes, what);
+    if (end !== bytes.length) {
+        throw new Error(`The lengths of ${what} cover ${end} of its ${bytes.length} bytes of strings`);
+    }
+    return concatenateBuffers(
+        encodeStrStream02({ layout: StrLayout02.Plain, ...encodeU32Stream02(lengths, physical) }, impliedCount),
+        encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null),
+    );
 }
 
 function encodeColumnPresence(

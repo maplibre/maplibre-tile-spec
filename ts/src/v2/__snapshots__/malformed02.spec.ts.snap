@@ -128,6 +128,8 @@ exports[`v2 malformed tiles > rejects ring_lengths_unread.mlt 1`] = `[Error: The
 
 exports[`v2 malformed tiles > rejects ring_vertex_count_past_end.mlt 1`] = `[Error: The geometry offsets end at vertex 7, but the layer holds 6 vertices]`;
 
+exports[`v2 malformed tiles > rejects rle_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x29 has physical field 0b10, but Rle defines its own payload layout]`;
+
 exports[`v2 malformed tiles > rejects rle_value_count_overflow.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 4294967295, but its presence implies 1]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_bitmap_past_layer_end.mlt 1`] = `[Error: A bitmap of 9 bits needs 2 bytes, but only 1 are left]`;
@@ -147,6 +149,10 @@ exports[`v2 malformed tiles > rejects shared_presence_rle_feature_count_overflow
 exports[`v2 malformed tiles > rejects shared_presence_rle_literal_cut_by_layer_end.mlt 1`] = `[Error: Boolean RLE of 200 bits ends inside a literal run of 2 bytes]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_rle_overrun.mlt 1`] = `[Error: Boolean RLE has a run past the 25 bytes of its 200 bits]`;
+
+exports[`v2 malformed tiles > rejects string_invalid_utf8.mlt 1`] = `[Error: The v2 Values blob of column "val" is not valid UTF-8]`;
+
+exports[`v2 malformed tiles > rejects string_lengths_exceed_data.mlt 1`] = `[Error: String 2 of column "val" ends at byte 186, past the 169-byte Values blob]`;
 
 exports[`v2 malformed tiles > rejects two_id_columns.mlt 1`] = `[Error: The v2 Id column 1 is a second id column, after column 0]`;
 

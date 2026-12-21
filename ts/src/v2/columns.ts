@@ -81,10 +81,29 @@ export type BoolColumn02 = {
     values: BitVector;
 };
 
-export type Column02 = IntColumn02 | BoolColumn02;
+/**
+ * UTF-8 strings back to back, as the Plain layout stores them.
+ * Kept as bytes so that each string is decoded when it is read, not all of them up front.
+ */
+export type Strings02 = {
+    /** The byte length of each string. */
+    lengths: Uint32Array;
+    /** Valid UTF-8 that `lengths` split on character boundaries and cover exactly. A view into the input, not a copy. */
+    bytes: Uint8Array;
+};
+
+/** A string column in the Plain layout. `values` has one string per feature with a value, in feature order. */
+export type StringColumn02 = {
+    type: DataType02.String;
+    name: string;
+    presence: ColumnPresence02;
+    values: Strings02;
+};
+
+export type Column02 = IntColumn02 | BoolColumn02 | StringColumn02;
 
 /** The part of a column's encoding that the encoder cannot derive from its values. */
 export interface ColumnEncoding02 {
-    /** The physical encoding of the logical `None` data stream. */
+    /** The physical encoding of the logical `None` data stream, or of a string column's lengths. */
     physical: Physical02;
 }
