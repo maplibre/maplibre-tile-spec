@@ -76,38 +76,6 @@ describe("decodeColumns02", () => {
     });
 
     describe("string columns", () => {
-        it("drop the bytes past the last string", () => {
-            const lengths1 = [NONE_OVER_VARINT, 1, 1];
-            const blobAb = [RAW_BLOB, 2, 0x61, 0x62];
-            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...lengths1, ...blobAb);
-            expect(decodeColumns02(data, new IntWrapper(0), 1, []).columns).toEqual([
-                {
-                    type: DataType02.String,
-                    name: "s",
-                    presence: { kind: "all" },
-                    values: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
-                },
-            ]);
-        });
-
-        it("reject invalid UTF-8 past the last string, since the whole blob must be UTF-8", () => {
-            const lengths1 = [NONE_OVER_VARINT, 1, 1];
-            const blobAFf = [RAW_BLOB, 2, 0x61, 0xff];
-            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...lengths1, ...blobAFf);
-            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
-                'The v2 Values blob of column "s" is not valid UTF-8',
-            );
-        });
-
-        it("reject a string that ends inside a character", () => {
-            const lengths1 = [NONE_OVER_VARINT, 1, 1];
-            const blobEAcute = [RAW_BLOB, 2, 0xc3, 0xa9];
-            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...lengths1, ...blobEAcute);
-            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
-                'String 0 of column "s" ends at byte 1, inside a character',
-            );
-        });
-
         it("reject lengths with an explicit count other than the presence count, before decoding them", () => {
             const twoLengthsInOneByte = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 2, 1, 1];
             const blobA = [RAW_BLOB, 1, 0x61];

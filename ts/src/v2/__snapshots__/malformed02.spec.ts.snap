@@ -152,7 +152,13 @@ exports[`v2 malformed tiles > rejects shared_presence_rle_overrun.mlt 1`] = `[Er
 
 exports[`v2 malformed tiles > rejects string_invalid_utf8.mlt 1`] = `[Error: The v2 Values blob of column "val" is not valid UTF-8]`;
 
+exports[`v2 malformed tiles > rejects string_invalid_utf8_past_last_string.mlt 1`] = `[Error: The v2 Values blob of column "val" is not valid UTF-8]`;
+
 exports[`v2 malformed tiles > rejects string_lengths_exceed_data.mlt 1`] = `[Error: String 2 of column "val" ends at byte 186, past the 169-byte Values blob]`;
+
+exports[`v2 malformed tiles > rejects string_lengths_more_than_present.mlt 1`] = `[Error: The v2 lengths stream of column "val" has an explicit count of 2, but its presence implies 1]`;
+
+exports[`v2 malformed tiles > rejects string_splits_char.mlt 1`] = `[Error: String 0 of column "val" ends at byte 2, inside a character]`;
 
 exports[`v2 malformed tiles > rejects two_id_columns.mlt 1`] = `[Error: The v2 Id column 1 is a second id column, after column 0]`;
 
