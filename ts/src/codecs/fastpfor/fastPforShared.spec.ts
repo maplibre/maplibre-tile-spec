@@ -52,8 +52,8 @@ describe("FastPforShared", () => {
         });
 
         it("returns DEFAULT_PAGE_SIZE for non-number inputs", () => {
-            expect(normalizePageSize(undefined as any)).toBe(DEFAULT_PAGE_SIZE);
-            expect(normalizePageSize(null as any)).toBe(DEFAULT_PAGE_SIZE);
+            expect(normalizePageSize(undefined)).toBe(DEFAULT_PAGE_SIZE);
+            expect(normalizePageSize(null)).toBe(DEFAULT_PAGE_SIZE);
         });
     });
 
