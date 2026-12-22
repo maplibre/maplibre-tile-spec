@@ -893,26 +893,25 @@ It is the only encoding of a v2 vertex stream outside a [vertex dictionary](#ver
 The residuals are Rice coded with parameters per class of vertex.
 It applies to `(x, y)` pairs and to [`(x, y, z)` triples](#predicted-triples), not to a [vertex dictionary](#vertex-dictionary).
 
-The stream's physical field is `0`, and `byte_length` covers the whole payload.
+The stream's [encoding byte](specification/v2.md#vertex-encoding-byte) holds the [header](#header), and `byte_length` covers the whole payload.
 
 [View example](inspector/app/?fixture=0x02%2Fpoly_hole.mlt&at=vertices){target=_blank .inspector-example} - a polygon with a hole, its vertices stored as predicted residuals.
 
 #### Header
 
-Bit 0 is the least significant bit of the header byte.
+The header is bits 6-1 of the stream's [encoding byte](specification/v2.md#vertex-encoding-byte), where bit 0 is the least significant bit.
 
 --8<-- "diagrams/predicted-header.svg"
 
 | Bits | Field | Values |
 |---|---|---|
-| 0 | start guess | `0` or `1`, the [start guess](#guesses) |
-| 1-2 | line guess | `0` to `2`, the [line guess](#guesses), `3` reserved |
-| 3 | copies | `1` the payload holds [vertex copies](#vertex-copies) |
-| 4 | line references | `1` the payload holds [line endpoint references](#line-endpoint-references) |
-| 5 | run-aligned | `1` the bit data is [run-aligned](#run-alignment) |
-| 6-7 | reserved | `0` |
+| 1 | start guess | `0` or `1`, the [start guess](#guesses) |
+| 2-3 | line guess | `0` to `2`, the [line guess](#guesses), `3` reserved |
+| 4 | copies | `1` the payload holds [vertex copies](#vertex-copies) |
+| 5 | line references | `1` the payload holds [line endpoint references](#line-endpoint-references) |
+| 6 | run-aligned | `1` the bit data is [run-aligned](#run-alignment) |
 
-A header with a line guess of `3` or a reserved bit set MUST be rejected.
+A line guess of `3` MUST be rejected.
 
 #### Payload
 
@@ -959,13 +958,13 @@ $p_{i-1}$ is the vertex before it in the buffer, even across runs and features, 
 A guess reads decoded vertices, shared vertices included.
 Every sum, difference and product wraps at 32 bits, per component.
 
-The start guess, set by header bit 0, is the guess for a `start` vertex:
+The start guess, set by the [header](#header), is the guess for a `start` vertex:
 
 - `0`: $p_{i-1}$.
 - `1`: the first vertex of the run before this one, or the origin for the first run.
   Points between the runs do not change it.
 
-The line guess, set by header bits 1-2, is the guess for a `line` vertex:
+The line guess, set by the [header](#header), is the guess for a `line` vertex:
 
 - `0`: $p_{i-1}$.
 - `1`: $2 p_{i-1} - p_{i-2}$ in a line part of six or more vertices, and $p_{i-1}$ in a shorter part.
@@ -1088,7 +1087,7 @@ A payload MUST be rejected when:
 
 #### Run alignment {#run-alignment}
 
-With header bit 5 set, the bit data pads with zero bits to the next byte boundary before the first vertex of every run and of every point feature.
+With the run-aligned bit set, the bit data pads with zero bits to the next byte boundary before the first vertex of every run and of every point feature.
 A point feature is a feature of type `Point`, `MultiPoint` or `Mesh`, and its first vertex is the first vertex its topology names.
 In a layer without offset streams, feature `i` is vertex `i`.
 A `TessPolygons` layer names no run and no point feature, so its bit data pads only at the end.
@@ -1097,7 +1096,7 @@ The padding comes before the vertex whether or not the vertex has a codeword, so
 Padding at a byte boundary adds no bit, so the first vertex never pads, and boundaries with no codeword between them pad once.
 Every padding bit MUST be `0`.
 `byte_len`, where present, counts the padding bits.
-The counts, the parameter bytes, the copy ops and the reference bits are the same as without bit 5.
+The counts, the parameter bytes, the copy ops and the reference bits are the same as without run alignment.
 
 [View example](inspector/app/?fixture=0x02%2Fmix_line_mpt_polyh_pt_run_aligned.mlt&at=vertices){target=_blank .inspector-example} - a line, a multipoint, a polygon with a hole and a point, each starting on a byte.
 
@@ -1115,21 +1114,21 @@ A line part of three vertices, a `MultiPoint` of two points and a `Point`, every
 === "Payload"
 
     ```
-    header:       20
+    encoding:     C0                    explicit count, run-aligned
     parameters:   33 33 01 12           start, point, line second, line
     bit data:     24 49 54 02           line part: 27 bits, 5 padding bits
                   40 01 5D 09           multipoint: 28 bits, 4 padding bits
                   37                    point: 8 bits
-    payload:      20 33 33 01 12 24 49 54 02 40 01 5D 09 37
+    payload:      33 33 01 12 24 49 54 02 40 01 5D 09 37
     ```
 
-Without bit 5, the bit data of the same vertices is `24 49 54 02 0A E8 CA 1B`.
+Without run alignment, the bit data of the same vertices is `24 49 54 02 0A E8 CA 1B`.
 
 ??? note "Why run alignment"
 
     A changed residual changes its codeword length, which shifts every later bit of unaligned bit data.
     A binary diff between two versions of a tile then grows with the bytes after the edit.
-    With bit 5, the shift ends at the next run or point feature.
+    With run alignment, the shift ends at the next run or point feature.
 
 #### Example {#predicted-example}
 
@@ -1148,10 +1147,10 @@ A rectangle, then a line part of three vertices, with start guess `1` and line g
 === "Payload"
 
     ```
-    header:       05
+    encoding:     8A                    explicit count, start guess 1, line guess 2
     parameters:   76 54 00 03 10
     bit data:     88 20 04 39 08 84 57 2A C8 09
-    payload:      05 76 54 00 03 10 88 20 04 39 08 84 57 2A C8 09
+    payload:      76 54 00 03 10 88 20 04 39 08 84 57 2A C8 09
     ```
 
 #### Triples {#predicted-triples}
@@ -1189,21 +1188,21 @@ A line at 25 m on a 1 dm grid, every residual a delta:
 === "Payload"
 
     ```
-    header:       00
+    encoding:     81                                explicit count, triples
     parameters:   87 08 23 10 24 10                 start, line second, line
     start:        (200, 400, 500) with k 7, 8, 8    0 1 0001001 | 0 1 00001001 | 0 1 00101111
     line second:  (20, 10) with k 3, 2, zero flag   00 1 001 | 00 1 01
     line:         (20, 10) with k 4, 2, zero flag   0 1 0010 | 00 1 01
     line:         (30, 4) with k 4, 2, zero flag    0 1 0111 | 0 1 00
     bit data:     22 85 94 9E A4 12 D5 05
-    payload:      00 87 08 23 10 24 10 22 85 94 9E A4 12 D5 05
+    payload:      87 08 23 10 24 10 22 85 94 9E A4 12 D5 05
     ```
 
 #### Shared vertices
 
 A shared vertex is copied from, or refers to, a vertex decoded before it, and has no residual.
 
-With header bit 3 or 4 set, the counts hold one varint for each class that has a vertex, in class order.
+With copies or line references in the [header](#header), the counts hold one varint for each class that has a vertex, in class order.
 Each count is the number of shared vertices of its class.
 A class with no vertex has no count.
 
@@ -1278,16 +1277,16 @@ An index past the slots, a missing bit, a set padding bit or a byte left over MU
 
 #### Decoding
 
-1. Read the header byte.
+1. Take the header from bits 6-1 of the encoding byte.
 2. Derive the runs from the topology, then the class of every vertex and the vertex count of every class.
-3. With copies or line refs (bit 3 or 4), read the counts.
+3. With copies or line refs, read the counts.
    The residual count of a class is its vertex count less its count.
-4. With copies and line refs (bits 3 and 4), read `ops_len`.
+4. With copies and line refs, read `ops_len`.
 5. Read the parameter byte of every class that holds a residual, in class order, each followed by its z parameter byte on triples.
 6. With copies or line refs, read `byte_len`.
 7. Take the bit data, then the copy ops and the reference bits from the rest of the payload.
 8. Decode the vertices in buffer order:
-    1. With bit 5, at the first vertex of a run or a point feature, skip the bit data to the next byte boundary.
+    1. With run alignment, at the first vertex of a run or a point feature, skip the bit data to the next byte boundary.
     2. A vertex an op covers is the next vertex of its source.
     3. Otherwise, a line part endpoint with a flag of `1` is the slot its index names.
     4. Otherwise, the vertex is its guess plus the next residual in the bit data, read with the parameters of its class, with the zigzag undone.
@@ -1301,7 +1300,7 @@ vertices:    (0, 0) (100, 0) (100, 100) (0, 100)        ring A
              (200, 100) (300, 100)                      line part C
              (300, 100) (300, 200)                      line part D
 
-header:      19
+encoding:    B2                           explicit count, start guess 1, copies, line references
 counts:      02 01 00 00                  start (B0, D0), ring (B1), corner, line second
 ops_len:     03
 parameters:  06 57 00 66                  start, ring, corner, line second
@@ -1318,11 +1317,11 @@ references:  C0                           D0: flag 1, index 1 of 2 slots | D1: f
 
     Under v2, every profile writes plain vertex streams as predicted vertices, raced against a Morton dictionary when fewer than two thirds of the vertices are distinct.
     `--profile fast_encoding` writes them with start guess `1` and line guess `1`, and shares no vertex.
-    `--profile diffable` sets bit 5.
+    `--profile diffable` sets the run-aligned bit.
     The other profiles plan copies greedily: from each vertex it tries the latest 32 earlier vertices at the same position, both ways, and keeps the copy of two or more vertices that saves the most residual bytes over its op.
     A line endpoint refers to the first slot that holds its position.
     It prices each of the six guess pairs with no sharing, copies, line references and both.
-    It writes the shortest, with the lowest header byte on a tie.
+    It writes the shortest, with the lowest header on a tie.
 
 ??? note "Sources"
 
