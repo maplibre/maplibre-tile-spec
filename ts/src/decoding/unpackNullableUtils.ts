@@ -12,12 +12,7 @@ export type TypedArrayConstructor =
     | Float64ArrayConstructor;
 
 export type TypedArrayInstance =
-    | Int32Array
-    | Uint32Array
-    | BigInt64Array
-    | BigUint64Array
-    | Float32Array
-    | Float64Array;
+    Int32Array | Uint32Array | BigInt64Array | BigUint64Array | Float32Array | Float64Array;
 
 /**
  * Reconstructs the full array of a nullable column, placing each value of the compact data stream at the position of

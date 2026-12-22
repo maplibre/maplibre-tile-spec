@@ -174,7 +174,7 @@ describe("map property column - value types", () => {
         const [[decoded]] = roundTrip([[{ ["__proto__"]: "c" }]]);
 
         expect(Object.getPrototypeOf(decoded)).toBeNull();
-        expect(Object.getOwnPropertyDescriptor(decoded as object, "__proto__")?.value).toBe("c");
+        expect(Object.getOwnPropertyDescriptor(decoded, "__proto__")?.value).toBe("c");
     });
 
     it("reuses one dictionary entry for a value repeated across features", () => {
