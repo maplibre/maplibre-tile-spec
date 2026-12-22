@@ -12,7 +12,8 @@ import {
     type IntDataType02,
 } from "./columns.ts";
 import {
-    decodeStream02,
+    decodeStreamHeader02,
+    decodeStreamPayload02,
     decodeU32Stream02,
     decodeU8Stream02,
     type Physical02,
@@ -74,16 +75,8 @@ export function decodeColumns02(
 
         const presence = readPresence(data, offset, presenceBits, featureCount);
         const count = presentCount(presence, featureCount, sharedPresence);
-        const stream = decodeStream02(data, offset, dataStreamFamily02(type), count);
-        if (stream.header.numValues !== count) {
-            const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
-            throw new Error(
-                `The v2 data stream of ${label} has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
-            );
-        }
-        columns.push(intColumn(type, name, presence, stream));
-        // The stream decoders decode only logical None, whose header has a physical field.
-        const { physical } = stream.header as { physical: Physical02 };
+        const { column, physical } = scalarColumn(data, offset, type, name, presence, count);
+        columns.push(column);
         encodings.push({ physical });
     }
     return { columns, encodings };
@@ -197,6 +190,29 @@ function countPresent(bits: BitVector, featureCount: number): number {
         }
     }
     return count;
+}
+
+/** Reads the one data stream of a scalar column, checking its count against the presence before its payload. */
+function scalarColumn(
+    data: Uint8Array,
+    offset: IntWrapper,
+    type: IntDataType02,
+    name: string,
+    presence: ColumnPresence02,
+    count: number,
+): { column: Column02; physical: Physical02 } {
+    const pending = decodeStreamHeader02(data, offset, dataStreamFamily02(type), count);
+    if (pending.header.numValues !== count) {
+        const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
+        throw new Error(
+            `The v2 data stream of ${label} has an explicit count of ${pending.header.numValues}, but its presence implies ${count}`,
+        );
+    }
+    const stream = decodeStreamPayload02(data, offset, pending);
+    const column = intColumn(type, name, presence, stream);
+    // The stream decoders decode only logical None, whose header has a physical field.
+    const { physical } = stream.header as { physical: Physical02 };
+    return { column, physical };
 }
 
 /** Converts the data stream's words to the column's values, zigzag-decoding the signed types. */
