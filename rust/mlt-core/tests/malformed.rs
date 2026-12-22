@@ -1084,8 +1084,17 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/string_invalid_utf8" => {
             assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 0");
         }
+        "0x02/string_invalid_utf8_past_last_string" => {
+            assert_snapshot!(err, @"UTF-8 decode error: invalid utf-8 sequence of 1 bytes from index 2");
+        }
         "0x02/string_lengths_exceed_data" => {
             assert_snapshot!(err, @"string 2 ends at byte 186, past the 169-byte corpus");
+        }
+        "0x02/string_lengths_more_than_present" => {
+            assert_snapshot!(err, @"presence stream has 1 bits set but 2 values provided");
+        }
+        "0x02/string_splits_char" => {
+            assert_snapshot!(err, @"string 0 ends at byte 2, inside a character");
         }
         "0x02/tess_outlines_tri_lengths_count_wrong" => {
             assert_snapshot!(err, @"2 triangle lengths for 1 polygon or mesh features, which hold one each");

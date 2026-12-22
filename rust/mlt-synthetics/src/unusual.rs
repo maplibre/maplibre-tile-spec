@@ -556,6 +556,19 @@ fn generate_strings(w: &mut SynthWriter) {
         DecodesAs::Fixture("0x02/props_str_plain"),
     );
 
+    // A Values blob longer than its strings, whose valid UTF-8 tail decoders drop
+    let tile = edited(
+        w,
+        "0x02/prop_str_ascii_np",
+        &Edits::default().set_bytes("layer[0]/column[0]/values/data", b"42!"),
+    );
+    w.write_tile(
+        V2,
+        "prop_str_bytes_past_last_string",
+        &tile,
+        DecodesAs::Fixture("0x02/prop_str_ascii_np"),
+    );
+
     let tile = edited(
         w,
         "0x01/props_shared_dict",
