@@ -45857,6 +45857,45 @@
     }
   },
   {
+    "name": "prop_str_bytes_past_last_string.mlt",
+    "directory": "0x02",
+    "bytes": 32,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str!"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "plain"
+      ],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "prop_str_empty.mlt",
     "directory": "0x02",
     "bytes": 30,
@@ -49923,6 +49962,46 @@
         "varint"
       ],
       "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
+    "name": "props_str_plain_delta_lengths.mlt",
+    "directory": "0x02",
+    "bytes": 214,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [
+        "str!"
+      ],
+      "mValue": [],
+      "strLayout": [
+        "plain"
+      ],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]",
+        "length[var-binary]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "delta",
         "predicted"
       ]
     }
