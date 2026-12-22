@@ -60,6 +60,15 @@ describe("decodeColumns02", () => {
                 "The v2 type byte 0xa6 of column 0 names shared presence field 6, but the layer has only 1",
             );
         });
+
+        it("a Bool data stream whose explicit count differs from its presence, before reading its payload", () => {
+            const allPresentBool = 0x02;
+            const explicitCount9Bitmap = [0b1_000_00_00, 9];
+            const data = Uint8Array.of(1, allPresentBool, 1, 0x62, ...explicitCount9Bitmap);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'The v2 data stream of column "b" has an explicit count of 9, but its presence implies 1',
+            );
+        });
     });
 
     describe("throws not supported yet for a shared dictionary", () => {

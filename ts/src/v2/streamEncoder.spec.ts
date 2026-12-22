@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { encodeUint32sLE } from "../encoding/encodingUtils.ts";
+import BitVector from "../vector/flat/bitVector.ts";
 import {
+    decodeBoolValues02,
     decodeStream02,
+    decodeStreamHeader02,
     decodeStrStream02,
     decodeU32Stream02,
     Logical02,
@@ -12,7 +15,7 @@ import {
     StrLayout02,
     StreamFamily02,
 } from "./streamDecoder.ts";
-import { encodeStream02, encodeStrStream02, encodeU32Stream02 } from "./streamEncoder.ts";
+import { encodeBoolStream02, encodeStream02, encodeStrStream02, encodeU32Stream02 } from "./streamEncoder.ts";
 
 describe("encodeStream02", () => {
     it("round-trips VarInt values under the implied count without writing it", () => {
@@ -241,5 +244,20 @@ describe("encodeStream02", () => {
         expect(() => encodeStream02({ header, payload: new Uint8Array() }, StreamFamily02.Vertex, 0)).toThrow(
             "A z axis cannot encode the step 10^5 m: it holds -3..4",
         );
+    });
+});
+
+describe("encodeBoolStream02", () => {
+    it("round-trips values as Boolean RLE where it is smaller than the bitmap", () => {
+        // The bitmap ff ff ff 00 00 00 00 00 takes 8 bytes, and its runs take 4.
+        const values = new BitVector(Uint8Array.of(0xff, 0xff, 0xff, 0, 0, 0, 0, 0), 64);
+        const bytes = encodeStream02(encodeBoolStream02(values), StreamFamily02.Bool, 64);
+        const booleanRle = 0b0_001_00_00;
+        const threeFf = [0x00, 0xff];
+        const fiveZeros = [0x02, 0x00];
+        expect(bytes).toEqual(Uint8Array.of(booleanRle, ...threeFf, ...fiveZeros));
+        const offset = new IntWrapper(0);
+        const pending = decodeStreamHeader02(bytes, offset, StreamFamily02.Bool, 64);
+        expect(decodeBoolValues02(bytes, offset, pending)).toEqual(values);
     });
 });

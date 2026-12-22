@@ -19,7 +19,7 @@ import {
     dataStreamFamily02,
 } from "./columns.ts";
 import { Physical02, type Stream02 } from "./streamDecoder.ts";
-import { encodeStream02, encodeU32Stream02, encodeU8Stream02 } from "./streamEncoder.ts";
+import { encodeBoolStream02, encodeStream02, encodeU32Stream02, encodeU8Stream02 } from "./streamEncoder.ts";
 
 const MAX_VARINT32_BYTES = 5;
 
@@ -31,6 +31,7 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
  * Writes the column section of a v2 layer body without m-values.
  * `encodings[i]` is the physical encoding of column `i`'s data stream, `VarInt` if missing.
  * An 8-bit column ignores its encoding and writes one raw byte per value.
+ * A Bool column ignores it too, and its data stream takes the smaller coding, as an inline presence field does.
  * Value counts are always left implied, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
  * `featureCount` and `sharedPresence` are not checked against the layer header.
@@ -68,10 +69,9 @@ export function encodeColumns02(
         }
 
         const presence = encodeColumnPresence(column.presence, featureCount, sharedCounts);
-        if (column.values.length !== presence.count) {
-            throw new Error(
-                `A column holds one value per present feature, ${presence.count}, not ${column.values.length}`,
-            );
+        const count = valueCount(column);
+        if (count !== presence.count) {
+            throw new Error(`A column holds one value per present feature, ${presence.count}, not ${count}`);
         }
 
         const name = column.type === DataType02.Id ? null : textEncoder.encode(column.name);
@@ -97,6 +97,15 @@ export function encodeColumns02(
     return concatenateBuffers(columnCountField.subarray(0, offset.get()), ...parts);
 }
 
+function valueCount(column: Column02): number {
+    switch (column.type) {
+        case DataType02.Bool:
+            return column.values.size();
+        default:
+            return column.values.length;
+    }
+}
+
 /** The column's data stream, with signed values zigzag-encoded. */
 function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
     switch (column.type) {
@@ -109,6 +118,8 @@ function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
             return encodeU8Stream02(column.values);
         case DataType02.Int8:
             return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
+        case DataType02.Bool:
+            return encodeBoolStream02(column.values);
     }
 }
 

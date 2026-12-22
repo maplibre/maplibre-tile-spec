@@ -7,13 +7,16 @@ import {
     getTestCases,
     writeActualOutput,
 } from "../../../test/synthetic/synthetic-test-utils/index.ts";
+import { unpackNullable, unpackNullableBoolean } from "../decoding/unpackNullableUtils.ts";
 import FeatureTable from "../vector/featureTable.ts";
-import type BitVector from "../vector/flat/bitVector.ts";
+import BitVector from "../vector/flat/bitVector.ts";
+import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
 import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
+import type Vector from "../vector/vector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { type Column02, DataType02 } from "./columns.ts";
+import { type BoolColumn02, type ColumnPresence02, DataType02, type IntColumn02 } from "./columns.ts";
 import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
@@ -299,7 +302,18 @@ const SUPPORTED = new Set([
     "poly_self_intersect",
     "poly_self_intersect_fpf",
     "poly_shared_wall_predicted",
+    "presence_padding_bits_set",
     "presence_padding_bits_set_u32",
+    "prop_bool",
+    "prop_bool_false",
+    "prop_bool_false_np",
+    "prop_bool_false_null",
+    "prop_bool_np",
+    "prop_bool_null_false",
+    "prop_bool_null_true",
+    "prop_bool_true_null",
+    "prop_empty_name",
+    "prop_empty_name_np",
     "prop_i32",
     "prop_i32_max",
     "prop_i32_max_np",
@@ -322,6 +336,8 @@ const SUPPORTED = new Set([
     "prop_i8_null_val",
     "prop_i8_plain_np",
     "prop_i8_val_null",
+    "prop_special_name",
+    "prop_special_name_np",
     "prop_u32",
     "prop_u32_all_null",
     "prop_u32_max",
@@ -371,6 +387,7 @@ const NOT_CANONICAL = new Map([
     ["explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["id_explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["none_with_byte_length", "writes a byte length on a raw stream, which physical 0b00 leaves out"],
+    ["presence_padding_bits_set", "sets the padding bits of an inline field, which decode as nothing"],
     ["presence_padding_bits_set_u32", "sets the padding bits of an inline field, which decode as nothing"],
     ["shared_presence_flag_all_bitmap", "sets the shared encoding flag though every shared field is a bitmap"],
     ["shared_presence_padding_bits_set", "sets the padding bits of a shared field, which decode as nothing"],
@@ -463,8 +480,12 @@ async function decodeV2(mltFilePath: string) {
 function toFeatureTable({ header, sharedPresence, geometry, columns }: Layer02): FeatureTable {
     const vector = createFlatGeometryVector(Uint32Array.from(geometry.types), geometry, undefined, geometry.vertices);
     let ids: Int32FlatVector | undefined;
-    const properties: Int32FlatVector[] = [];
+    const properties: Vector[] = [];
     for (const column of columns) {
+        if (column.type === DataType02.Bool) {
+            properties.push(toBooleanFlatVector(column, header.featureCount, sharedPresence));
+            continue;
+        }
         const flat = toFlatVector(column, header.featureCount, sharedPresence);
         if (column.type === DataType02.Id) {
             ids = flat;
@@ -475,18 +496,30 @@ function toFeatureTable({ header, sharedPresence, geometry, columns }: Layer02):
     return new FeatureTable(header.name, vector, ids, properties, header.extent);
 }
 
+/** Which features have a value, or `null` when every feature has one. */
+function presentField(presence: ColumnPresence02, sharedPresence: readonly BitVector[]): BitVector | null {
+    return presence.kind === "all" ? null : presence.kind === "inline" ? presence.bits : sharedPresence[presence.index];
+}
+
 /** Expands a column to one value per feature. A feature without a value gets `0`. */
-function toFlatVector(column: Column02, featureCount: number, sharedPresence: readonly BitVector[]): Int32FlatVector {
-    const { presence } = column;
-    const present =
-        presence.kind === "all" ? null : presence.kind === "inline" ? presence.bits : sharedPresence[presence.index];
+function toFlatVector(
+    column: IntColumn02,
+    featureCount: number,
+    sharedPresence: readonly BitVector[],
+): Int32FlatVector {
+    const present = presentField(column.presence, sharedPresence);
     const signed = column.type === DataType02.Int8 || column.type === DataType02.Int32;
-    const values = signed ? new Int32Array(featureCount) : new Uint32Array(featureCount);
-    let next = 0;
-    for (let i = 0; i < featureCount; i++) {
-        if (present === null || present.get(i)) {
-            values[i] = column.values[next++];
-        }
-    }
-    return new Int32FlatVector(column.name, values, present ?? featureCount);
+    const values = signed ? Int32Array.from(column.values) : Uint32Array.from(column.values);
+    return new Int32FlatVector(column.name, unpackNullable(values, present, 0), present ?? featureCount);
+}
+
+/** Expands a bool column to one bit per feature. A feature without a value gets `false`. */
+function toBooleanFlatVector(
+    column: BoolColumn02,
+    featureCount: number,
+    sharedPresence: readonly BitVector[],
+): BooleanFlatVector {
+    const present = presentField(column.presence, sharedPresence);
+    const bits = unpackNullableBoolean(column.values.getBuffer(), column.values.size(), present);
+    return new BooleanFlatVector(column.name, new BitVector(bits, featureCount), present ?? featureCount);
 }

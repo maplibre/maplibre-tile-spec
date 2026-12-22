@@ -3,7 +3,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import IntWrapper from "../decoding/intWrapper.ts";
 import {
+    decodeBoolValues02,
     decodeStream02,
+    decodeStreamHeader02,
     decodeStrStream02,
     decodeU32Stream02,
     decodeU8Stream02,
@@ -104,29 +106,9 @@ describe("decodeStream02", () => {
         });
     });
 
-    it("reads the bitmap of prop_bool.mlt without a byte length", () => {
-        const columnDataStart = 0x19;
-        const stream = decodeStream02(
-            readSynthetic("prop_bool.mlt"),
-            new IntWrapper(columnDataStart),
-            StreamFamily02.Bool,
-            1,
-        );
-        expect(stream).toEqual({
-            header: { logical: Logical02.Bitmap, numValues: 1 },
-            payload: Uint8Array.of(0x01),
-        });
-    });
-
     it("rejects logical code 6 in the Int32 family", () => {
         expect(() => decodeStream02(Uint8Array.of(0x68, 0x00), new IntWrapper(0), StreamFamily02.Int32, 0)).toThrow(
             "Encoding byte 0x68 has logical code 6, which the Int32 family does not assign",
-        );
-    });
-
-    it("rejects logical code 2 in the Bool family", () => {
-        expect(() => decodeStream02(Uint8Array.of(0x20), new IntWrapper(0), StreamFamily02.Bool, 0)).toThrow(
-            "Encoding byte 0x20 has logical code 2, which the Bool family does not assign",
         );
     });
 
@@ -165,12 +147,6 @@ describe("decodeStream02", () => {
     it("rejects RLE with a physical field", () => {
         expect(() => decodeStream02(Uint8Array.of(0x28, 0x00), new IntWrapper(0), StreamFamily02.Int32, 0)).toThrow(
             "Encoding byte 0x28 has physical field 0b10, but Rle defines its own payload layout",
-        );
-    });
-
-    it("rejects a Bitmap with a physical field", () => {
-        expect(() => decodeStream02(Uint8Array.of(0x04), new IntWrapper(0), StreamFamily02.Bool, 0)).toThrow(
-            "Encoding byte 0x04 has physical field 0b01, but Bitmap defines its own payload layout",
         );
     });
 
@@ -320,5 +296,17 @@ describe("decodeU8Stream02", () => {
     it("refuses to decode a Delta payload yet", () => {
         const stream = decodeStream02(Uint8Array.of(0x14, 0x01, 0x02), new IntWrapper(0), StreamFamily02.Int8, 1);
         expect(() => decodeU8Stream02(stream)).toThrow("Decoding a Delta stream is not supported yet");
+    });
+});
+
+describe("decodeBoolValues02", () => {
+    it("ignores the padding bits of a bitmap", () => {
+        const bitmap = 0b0_000_00_00;
+        const values101ThenPadding = 0b1111_1101;
+        const data = Uint8Array.of(bitmap, values101ThenPadding);
+        const offset = new IntWrapper(0);
+        const pending = decodeStreamHeader02(data, offset, StreamFamily02.Bool, 3);
+        const bits = decodeBoolValues02(data, offset, pending);
+        expect(Array.from({ length: bits.size() }, (_, i) => bits.get(i))).toEqual([true, false, true]);
     });
 });

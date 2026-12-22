@@ -10,12 +10,15 @@ import {
     DataType02,
     dataStreamFamily02,
     type IntDataType02,
+    type ScalarDataType02,
 } from "./columns.ts";
 import {
-    decodeStream02,
+    decodeBoolValues02,
+    decodeStreamHeader02,
+    decodeStreamPayload02,
     decodeU32Stream02,
     decodeU8Stream02,
-    type Physical02,
+    Physical02,
     type Stream02,
 } from "./streamDecoder.ts";
 
@@ -74,16 +77,8 @@ export function decodeColumns02(
 
         const presence = readPresence(data, offset, presenceBits, featureCount);
         const count = presentCount(presence, featureCount, sharedPresence);
-        const stream = decodeStream02(data, offset, dataStreamFamily02(type), count);
-        if (stream.header.numValues !== count) {
-            const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
-            throw new Error(
-                `The v2 data stream of ${label} has an explicit count of ${stream.header.numValues}, but its presence implies ${count}`,
-            );
-        }
-        columns.push(intColumn(type, name, presence, stream));
-        // The stream decoders decode only logical None, whose header has a physical field.
-        const { physical } = stream.header as { physical: Physical02 };
+        const { column, physical } = scalarColumn(data, offset, type, name, presence, count);
+        columns.push(column);
         encodings.push({ physical });
     }
     return { columns, encodings };
@@ -99,7 +94,7 @@ function readTypeByte(
     index: number,
     sharedCount: number,
     idColumn: number | null,
-): { type: IntDataType02; presenceBits: number } {
+): { type: Column02["type"]; presenceBits: number } {
     const pos = offset.get();
     if (pos >= data.length) {
         throw new Error(`The v2 column section ends before the type byte of column ${index}`);
@@ -130,6 +125,7 @@ function readTypeByte(
 
     switch (type) {
         case DataType02.Id:
+        case DataType02.Bool:
         case DataType02.Int8:
         case DataType02.UInt8:
         case DataType02.Int32:
@@ -197,6 +193,35 @@ function countPresent(bits: BitVector, featureCount: number): number {
         }
     }
     return count;
+}
+
+/** Reads the one data stream of a scalar column, checking its count against the presence before its payload. */
+function scalarColumn(
+    data: Uint8Array,
+    offset: IntWrapper,
+    type: ScalarDataType02,
+    name: string,
+    presence: ColumnPresence02,
+    count: number,
+): { column: Column02; physical: Physical02 } {
+    const pending = decodeStreamHeader02(data, offset, dataStreamFamily02(type), count);
+    if (pending.header.numValues !== count) {
+        const label = type === DataType02.Id ? "the id column" : `column "${name}"`;
+        throw new Error(
+            `The v2 data stream of ${label} has an explicit count of ${pending.header.numValues}, but its presence implies ${count}`,
+        );
+    }
+    if (type === DataType02.Bool) {
+        // A Bool payload has no byte length, so it is decoded in the walk that finds its end.
+        // Its stream has no physical field either, and the encoder ignores a Bool column's encoding.
+        const values = decodeBoolValues02(data, offset, pending);
+        return { column: { type, name, presence, values }, physical: Physical02.None };
+    }
+    const stream = decodeStreamPayload02(data, offset, pending);
+    const column = intColumn(type, name, presence, stream);
+    // The stream decoders decode only logical None, whose header has a physical field.
+    const { physical } = stream.header as { physical: Physical02 };
+    return { column, physical };
 }
 
 /** Converts the data stream's words to the column's values, zigzag-decoding the signed types. */

@@ -1,9 +1,10 @@
 import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
-import { PresenceCoding, skipPresence } from "../codecs/presence.ts";
+import { decodePresence, PresenceCoding, skipPresence } from "../codecs/presence.ts";
 import { readBigVarint02, readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
 import { decodeUint32sLE } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
 
 /**
  * What a stream holds, known from its position before its encoding byte is read.
@@ -131,6 +132,13 @@ export interface StrStream02 extends Stream02 {
     layout: StrLayout02;
 }
 
+/** A stream whose header has been read, but not its payload. */
+export interface PendingStream02 {
+    header: StreamHeader02;
+    /** `null` for a `Bool` stream, whose payload has none: only walking it finds its end. */
+    byteLength: number | null;
+}
+
 export const EXPLICIT_COUNT_BIT = 0x80;
 export const LOGICAL_SHIFT = 4;
 export const PHYSICAL_SHIFT = 2;
@@ -178,23 +186,53 @@ export function decodeStream02(
     family: StreamFamily02,
     impliedCount: number | null,
 ): Stream02 {
-    return readStream(data, offset, family, impliedCount, false);
+    return decodeStreamPayload02(data, offset, decodeStreamHeader02(data, offset, family, impliedCount));
+}
+
+/**
+ * Reads the header of the stream {@link decodeStream02} reads and leaves `offset` at its payload,
+ * so that the caller can check the count before the payload is read.
+ */
+export function decodeStreamHeader02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    family: StreamFamily02,
+    impliedCount: number | null,
+): PendingStream02 {
+    return readHeader(data, offset, family, impliedCount, false);
+}
+
+/** Reads the payload after `pending`'s header and moves `offset` past it. */
+export function decodeStreamPayload02(data: Uint8Array, offset: IntWrapper, pending: PendingStream02): Stream02 {
+    const { header, byteLength } = pending;
+    const start = offset.get();
+    if (byteLength === null) {
+        skipPresence(data, offset, header.numValues, presenceCoding(header.logical));
+        return { header, payload: data.subarray(start, offset.get()) };
+    }
+    const end = start + byteLength;
+    if (end > data.length) {
+        throw new Error(`The ${byteLength}-byte payload of a v2 stream overruns the buffer: ${end} > ${data.length}`);
+    }
+    offset.set(end);
+    return { header, payload: data.subarray(start, end) };
 }
 
 /** Reads a string column's leading stream, an `Int32` stream whose extension bits name the column's layout. */
 export function decodeStrStream02(data: Uint8Array, offset: IntWrapper, impliedCount: number): StrStream02 {
     const start = offset.get();
-    const stream = readStream(data, offset, StreamFamily02.Int32, impliedCount, true);
-    return { layout: data[start] & EXTENSION_MASK, ...stream };
+    const pending = readHeader(data, offset, StreamFamily02.Int32, impliedCount, true);
+    return { layout: data[start] & EXTENSION_MASK, ...decodeStreamPayload02(data, offset, pending) };
 }
 
-function readStream(
+/** Reads a stream's encoding byte and the fields between it and the payload. */
+function readHeader(
     data: Uint8Array,
     offset: IntWrapper,
     family: StreamFamily02,
     impliedCount: number | null,
     hasStrLayout: boolean,
-): Stream02 {
+): PendingStream02 {
     const encodingByte = readU8(data, offset, "encoding byte");
     const code = (encodingByte >> LOGICAL_SHIFT) & 0x7;
     const physicalBits = (encodingByte >> PHYSICAL_SHIFT) & 0x3;
@@ -278,20 +316,12 @@ function readStream(
         numValues = impliedCount;
     }
 
-    let byteLength: number;
-    if (family === StreamFamily02.Bool) {
-        const start = offset.get();
-        const end = new IntWrapper(start);
-        const coding = logical === Logical02.Bitmap ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
-        skipPresence(data, end, numValues, coding);
-        byteLength = end.get() - start;
-    } else if (writesByteLength) {
-        byteLength = readVarint02(data, offset, "byte length");
-    } else {
-        byteLength = numValues * rawElementBytes(family);
-    }
-    if (family === StreamFamily02.Bytes) {
-        numValues = byteLength;
+    let byteLength: number | null = null;
+    if (family !== StreamFamily02.Bool) {
+        byteLength = writesByteLength ? readVarint02(data, offset, "byte length") : numValues * rawElementBytes(family);
+        if (family === StreamFamily02.Bytes) {
+            numValues = byteLength;
+        }
     }
 
     const physical: Physical02 = physicalBits === PHYSICAL_NO_LENGTH ? Physical02.None : physicalBits;
@@ -320,14 +350,11 @@ function readStream(
             header = { logical, numValues, zAxis: xyz ? readZAxis(data, offset) : null };
             break;
     }
+    return { header, byteLength };
+}
 
-    const start = offset.get();
-    const end = start + byteLength;
-    if (end > data.length) {
-        throw new Error(`The ${byteLength}-byte payload of a v2 stream overruns the buffer: ${end} > ${data.length}`);
-    }
-    offset.set(end);
-    return { header, payload: data.subarray(start, end) };
+function presenceCoding(logical: Logical02): PresenceCoding {
+    return logical === Logical02.Bitmap ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
 }
 
 /**
@@ -374,6 +401,15 @@ export function decodeU8Stream02({ header, payload }: Stream02): Uint8Array {
         throw new Error(`A raw 8-bit payload with count ${numValues} takes ${numValues} bytes, not ${payload.length}`);
     }
     return payload.slice();
+}
+
+/**
+ * Decodes the payload after the header of a `Bool` stream, the data stream of a `Bool` column, to one bit per value.
+ * The payload has no byte length, so this is the walk that finds its end, and it moves `offset` past it.
+ * A Bitmap payload is a view into the input, not a copy.
+ */
+export function decodeBoolValues02(data: Uint8Array, offset: IntWrapper, { header }: PendingStream02): BitVector {
+    return decodePresence(data, offset, header.numValues, presenceCoding(header.logical));
 }
 
 function encodingByteError(encodingByte: number, problem: string): Error {
