@@ -2,6 +2,12 @@
 
 exports[`v2 malformed tiles > rejects bitpacked_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x48 has physical field 0b10, but BitPacked defines its own payload layout]`;
 
+exports[`v2 malformed tiles > rejects bool_bitmap_past_layer_end.mlt 1`] = `[Error: A bitmap of 1 bits needs 1 bytes, but only 0 are left]`;
+
+exports[`v2 malformed tiles > rejects bool_family_code_unassigned.mlt 1`] = `[Error: Encoding byte 0x20 has logical code 2, which the Bool family does not assign]`;
+
+exports[`v2 malformed tiles > rejects bool_stream_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x04 has physical field 0b01, but Bitmap defines its own payload layout]`;
+
 exports[`v2 malformed tiles > rejects byte_length_past_end.mlt 1`] = `[Error: The 127-byte payload of a v2 stream overruns the buffer: 129 > 7]`;
 
 exports[`v2 malformed tiles > rejects column_count_overflow.mlt 1`] = `[Error: The v2 column count 4294967295 is more than the 0 bytes left, though each column takes at least its type byte]`;

@@ -33,8 +33,21 @@ export type ColumnPresence02 =
 /** The data types stored as one integer stream: one byte per value for 8-bit types, 32-bit words for the others. */
 export type IntDataType02 = DataType02.Id | DataType02.Int8 | DataType02.UInt8 | DataType02.Int32 | DataType02.UInt32;
 
-export function dataStreamFamily02(type: IntDataType02): StreamFamily02 {
-    return type === DataType02.Int8 || type === DataType02.UInt8 ? StreamFamily02.Int8 : StreamFamily02.Int32;
+/** The data types stored as one data stream. */
+export type ScalarDataType02 = IntDataType02 | DataType02.Bool;
+
+export function dataStreamFamily02(type: ScalarDataType02): StreamFamily02 {
+    switch (type) {
+        case DataType02.Bool:
+            return StreamFamily02.Bool;
+        case DataType02.Int8:
+        case DataType02.UInt8:
+            return StreamFamily02.Int8;
+        case DataType02.Id:
+        case DataType02.Int32:
+        case DataType02.UInt32:
+            return StreamFamily02.Int32;
+    }
 }
 
 /** The value array of each data type, as in `columns/columnTypes.ts`. */
@@ -60,7 +73,15 @@ export type IntColumn02 = {
     };
 }[IntDataType02];
 
-export type Column02 = IntColumn02;
+/** A bool property column, whose `values` hold one bit per feature with a value, in feature order. */
+export type BoolColumn02 = {
+    type: DataType02.Bool;
+    name: string;
+    presence: ColumnPresence02;
+    values: BitVector;
+};
+
+export type Column02 = IntColumn02 | BoolColumn02;
 
 /** The part of a column's encoding that the encoder cannot derive from its values. */
 export interface ColumnEncoding02 {

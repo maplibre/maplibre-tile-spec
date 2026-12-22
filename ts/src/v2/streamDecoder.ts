@@ -1,9 +1,10 @@
 import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
-import { PresenceCoding, skipPresence } from "../codecs/presence.ts";
+import { decodePresence, PresenceCoding, skipPresence } from "../codecs/presence.ts";
 import { readBigVarint02, readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
 import { decodeUint32sLE } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
 
 /**
  * What a stream holds, known from its position before its encoding byte is read.
@@ -206,8 +207,7 @@ export function decodeStreamPayload02(data: Uint8Array, offset: IntWrapper, pend
     const { header, byteLength } = pending;
     const start = offset.get();
     if (byteLength === null) {
-        const coding = header.logical === Logical02.Bitmap ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
-        skipPresence(data, offset, header.numValues, coding);
+        skipPresence(data, offset, header.numValues, presenceCoding(header.logical));
         return { header, payload: data.subarray(start, offset.get()) };
     }
     const end = start + byteLength;
@@ -353,6 +353,10 @@ function readHeader(
     return { header, byteLength };
 }
 
+function presenceCoding(logical: Logical02): PresenceCoding {
+    return logical === Logical02.Bitmap ? PresenceCoding.Bitmap : PresenceCoding.ByteRle;
+}
+
 /**
  * Decodes the payload of a 32-bit integer stream, an `Int32` one or a string column's leading stream.
  * Only logical None is supported so far.
@@ -397,6 +401,15 @@ export function decodeU8Stream02({ header, payload }: Stream02): Uint8Array {
         throw new Error(`A raw 8-bit payload with count ${numValues} takes ${numValues} bytes, not ${payload.length}`);
     }
     return payload.slice();
+}
+
+/**
+ * Decodes the payload after the header of a `Bool` stream, the data stream of a `Bool` column, to one bit per value.
+ * The payload has no byte length, so this is the walk that finds its end, and it moves `offset` past it.
+ * A Bitmap payload is a view into the input, not a copy.
+ */
+export function decodeBoolValues02(data: Uint8Array, offset: IntWrapper, { header }: PendingStream02): BitVector {
+    return decodePresence(data, offset, header.numValues, presenceCoding(header.logical));
 }
 
 function encodingByteError(encodingByte: number, problem: string): Error {

@@ -10,13 +10,15 @@ import {
     DataType02,
     dataStreamFamily02,
     type IntDataType02,
+    type ScalarDataType02,
 } from "./columns.ts";
 import {
+    decodeBoolValues02,
     decodeStreamHeader02,
     decodeStreamPayload02,
     decodeU32Stream02,
     decodeU8Stream02,
-    type Physical02,
+    Physical02,
     type Stream02,
 } from "./streamDecoder.ts";
 
@@ -92,7 +94,7 @@ function readTypeByte(
     index: number,
     sharedCount: number,
     idColumn: number | null,
-): { type: IntDataType02; presenceBits: number } {
+): { type: Column02["type"]; presenceBits: number } {
     const pos = offset.get();
     if (pos >= data.length) {
         throw new Error(`The v2 column section ends before the type byte of column ${index}`);
@@ -123,6 +125,7 @@ function readTypeByte(
 
     switch (type) {
         case DataType02.Id:
+        case DataType02.Bool:
         case DataType02.Int8:
         case DataType02.UInt8:
         case DataType02.Int32:
@@ -196,7 +199,7 @@ function countPresent(bits: BitVector, featureCount: number): number {
 function scalarColumn(
     data: Uint8Array,
     offset: IntWrapper,
-    type: IntDataType02,
+    type: ScalarDataType02,
     name: string,
     presence: ColumnPresence02,
     count: number,
@@ -207,6 +210,12 @@ function scalarColumn(
         throw new Error(
             `The v2 data stream of ${label} has an explicit count of ${pending.header.numValues}, but its presence implies ${count}`,
         );
+    }
+    if (type === DataType02.Bool) {
+        // A Bool payload has no byte length, so it is decoded in the walk that finds its end.
+        // Its stream has no physical field either, and the encoder ignores a Bool column's encoding.
+        const values = decodeBoolValues02(data, offset, pending);
+        return { column: { type, name, presence, values }, physical: Physical02.None };
     }
     const stream = decodeStreamPayload02(data, offset, pending);
     const column = intColumn(type, name, presence, stream);

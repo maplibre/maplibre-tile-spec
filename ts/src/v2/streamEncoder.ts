@@ -1,7 +1,9 @@
 import { encodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
+import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
 import { encodeZigZagInt64Value } from "../codecs/zigZag.ts";
 import { assertUint, concatenateBuffers, encodeUint32sLE } from "../encoding/encodingUtils.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
 import {
     EXPLICIT_COUNT_BIT,
     FAMILY_MEMBERS,
@@ -65,6 +67,17 @@ export function encodeU8Stream02(values: Uint8Array): Stream02 {
         header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
         payload: values.slice(),
     };
+}
+
+/**
+ * Writes `values` as a `Bool` stream in the coding that takes fewer bytes, a tie going to Bitmap.
+ * The inverse of `decodeStreamHeader02` followed by `decodeBoolValues02`.
+ */
+export function encodeBoolStream02(values: BitVector): Stream02 {
+    const bits = Array.from({ length: values.size() }, (_, i) => values.get(i));
+    const { coding, bytes } = encodeSmallestPresence(bits);
+    const logical = coding === PresenceCoding.Bitmap ? Logical02.Bitmap : Logical02.BooleanRle;
+    return { header: { logical, numValues: values.size() }, payload: bytes };
 }
 
 function writeStream(
