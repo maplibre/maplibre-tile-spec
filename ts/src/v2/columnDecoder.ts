@@ -11,15 +11,21 @@ import {
     dataStreamFamily02,
     type IntDataType02,
     type ScalarDataType02,
+    type Strings02,
 } from "./columns.ts";
 import {
     decodeBoolValues02,
+    decodeStream02,
     decodeStreamHeader02,
     decodeStreamPayload02,
+    decodeStrStream02,
     decodeU32Stream02,
     decodeU8Stream02,
+    Logical02,
     Physical02,
     type Stream02,
+    StreamFamily02,
+    StrLayout02,
 } from "./streamDecoder.ts";
 
 // The presence constants are the type byte's high nibble in place, as `typeByte & 0xf0` gives it.
@@ -77,7 +83,10 @@ export function decodeColumns02(
 
         const presence = readPresence(data, offset, presenceBits, featureCount);
         const count = presentCount(presence, featureCount, sharedPresence);
-        const { column, physical } = scalarColumn(data, offset, type, name, presence, count);
+        const { column, physical } =
+            type === DataType02.String
+                ? stringColumn(data, offset, name, presence, count)
+                : scalarColumn(data, offset, type, name, presence, count);
         columns.push(column);
         encodings.push({ physical });
     }
@@ -130,6 +139,7 @@ function readTypeByte(
         case DataType02.UInt8:
         case DataType02.Int32:
         case DataType02.UInt32:
+        case DataType02.String:
             return { type, presenceBits };
         default:
             throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);
@@ -155,6 +165,68 @@ export function decodeName02(bytes: Uint8Array, what: string): string {
     } catch {
         throw new Error(`The v2 ${what} is not valid UTF-8`);
     }
+}
+
+/**
+ * Reads a string stream set and moves `offset` past it.
+ * `impliedCount` is `null` where the position implies no count, so the leading stream must carry one.
+ * Otherwise the lengths must number `impliedCount`.
+ * Only the Plain layout over a raw Values blob is supported so far.
+ */
+function decodeStrings02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    impliedCount: number | null,
+    what: string,
+): { strings: Strings02; physical: Physical02 } {
+    const leading = decodeStrStream02(data, offset, impliedCount);
+    if (leading.layout !== StrLayout02.Plain) {
+        throw new Error(`The v2 ${StrLayout02[leading.layout]} string layout is not supported yet`);
+    }
+    // Front coding stores two lengths per string, so it must be ruled out before the count is checked.
+    const blob = decodeStream02(data, offset, StreamFamily02.Bytes, null);
+    if (blob.header.logical !== Logical02.None) {
+        throw new Error(`A ${Logical02[blob.header.logical]} v2 Values blob is not supported yet`);
+    }
+    const { header } = leading;
+    if (header.logical !== Logical02.None) {
+        throw new Error(`${Logical02[header.logical]} v2 string lengths are not supported yet`);
+    }
+    // Checked before decoding, since a decoder allocates for the count the tile claims.
+    if (impliedCount !== null && header.numValues !== impliedCount) {
+        throw new Error(
+            `The v2 lengths stream of ${what} has an explicit count of ${header.numValues}, but its presence implies ${impliedCount}`,
+        );
+    }
+    const lengths = decodeU32Stream02(leading);
+    // Bytes past the last string are allowed, so they are dropped here, after being checked as UTF-8.
+    const end = checkStrings02(lengths, blob.payload, what);
+    return { strings: { lengths, bytes: blob.payload.subarray(0, end) }, physical: header.physical };
+}
+
+/**
+ * Throws unless `bytes` is valid UTF-8 and every string of `lengths` ends inside it on a character boundary.
+ * Returns where the last string ends.
+ */
+export function checkStrings02(lengths: Uint32Array, bytes: Uint8Array, what: string): number {
+    // Browsers validate UTF-8 only by decoding it, and native decoding beats a JS validator, dropped string and all.
+    try {
+        strictUtf8.decode(bytes);
+    } catch {
+        throw new Error(`The v2 Values blob of ${what} is not valid UTF-8`);
+    }
+    let end = 0;
+    for (let i = 0; i < lengths.length; i++) {
+        end += lengths[i];
+        if (end > bytes.length) {
+            throw new Error(`String ${i} of ${what} ends at byte ${end}, past the ${bytes.length}-byte Values blob`);
+        }
+        // A continuation byte follows the last byte of a character only inside a multi-byte one.
+        if (end < bytes.length && (bytes[end] & 0xc0) === 0x80) {
+            throw new Error(`String ${i} of ${what} ends at byte ${end}, inside a character`);
+        }
+    }
+    return end;
 }
 
 function readPresence(
@@ -239,4 +311,17 @@ function intColumn(type: IntDataType02, name: string, presence: ColumnPresence02
             // A byte zigzag-decodes to -128..=127, so every value fits.
             return { type, name, presence, values: Int8Array.from(decodeU8Stream02(stream), decodeZigZagInt32Value) };
     }
+}
+
+/** Reads the stream set of a string column, whose lengths number one per feature with a value. */
+function stringColumn(
+    data: Uint8Array,
+    offset: IntWrapper,
+    name: string,
+    presence: ColumnPresence02,
+    count: number,
+): { column: Column02; physical: Physical02 } {
+    const what = `column "${name}"`;
+    const { strings, physical } = decodeStrings02(data, offset, count, what);
+    return { column: { type: DataType02.String, name, presence, values: strings }, physical };
 }

@@ -219,7 +219,7 @@ export function decodeStreamPayload02(data: Uint8Array, offset: IntWrapper, pend
 }
 
 /** Reads a string column's leading stream, an `Int32` stream whose extension bits name the column's layout. */
-export function decodeStrStream02(data: Uint8Array, offset: IntWrapper, impliedCount: number): StrStream02 {
+export function decodeStrStream02(data: Uint8Array, offset: IntWrapper, impliedCount: number | null): StrStream02 {
     const start = offset.get();
     const pending = readHeader(data, offset, StreamFamily02.Int32, impliedCount, true);
     return { layout: data[start] & EXTENSION_MASK, ...decodeStreamPayload02(data, offset, pending) };

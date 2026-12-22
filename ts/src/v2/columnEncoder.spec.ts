@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import IntWrapper from "../decoding/intWrapper.ts";
 import BitVector from "../vector/flat/bitVector.ts";
+import { decodeColumns02 } from "./columnDecoder.ts";
 import { encodeColumns02 } from "./columnEncoder.ts";
 import { type Column02, DataType02 } from "./columns.ts";
 import { Physical02 } from "./streamDecoder.ts";
@@ -120,6 +122,20 @@ describe("encodeColumns02 physical encodings", () => {
     });
 });
 
+describe("encodeColumns02 strings", () => {
+    it("writes FastPFOR lengths, which no tile has, that decode back to the same column", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: { lengths: Uint32Array.of(1, 0, 2), bytes: Uint8Array.of(0x61, 0x62, 0x63) },
+        };
+        const encodings = [{ physical: Physical02.FastPfor128 }];
+        const bytes = encodeColumns02([column], encodings, 3);
+        expect(decodeColumns02(bytes, new IntWrapper(0), 3, [])).toEqual({ columns: [column], encodings });
+    });
+});
+
 describe("encodeColumns02 names", () => {
     it("writes a surrogate pair as the 4 UTF-8 bytes of its one code point", () => {
         const emoji: Column02 = {
@@ -218,6 +234,64 @@ describe("encodeColumns02 refuses", () => {
     it("fewer values than features", () => {
         const oneId: Column02 = { type: DataType02.Id, name: "", presence: { kind: "all" }, values: Uint32Array.of(1) };
         expect(() => encodeColumns02([oneId], [], 2)).toThrow("A column holds one value per present feature, 2, not 1");
+    });
+
+    it("fewer strings than features", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
+        };
+        expect(() => encodeColumns02([column], [], 2)).toThrow(
+            "A column holds one value per present feature, 2, not 1",
+        );
+    });
+
+    it("strings that are not valid UTF-8", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0xff) },
+        };
+        expect(() => encodeColumns02([column], [], 1)).toThrow('The v2 Values blob of column "s" is not valid UTF-8');
+    });
+
+    it("a string length that ends inside a character", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: { lengths: Uint32Array.of(1, 1), bytes: Uint8Array.of(0xc3, 0xa9) },
+        };
+        expect(() => encodeColumns02([column], [], 2)).toThrow(
+            'String 0 of column "s" ends at byte 1, inside a character',
+        );
+    });
+
+    it("string lengths past the end of the bytes", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: { lengths: Uint32Array.of(3), bytes: Uint8Array.of(0x61, 0x62) },
+        };
+        expect(() => encodeColumns02([column], [], 1)).toThrow(
+            'String 0 of column "s" ends at byte 3, past the 2-byte Values blob',
+        );
+    });
+
+    it("bytes past the last string, which the decoder drops", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61, 0x62) },
+        };
+        expect(() => encodeColumns02([column], [], 1)).toThrow(
+            'The lengths of column "s" cover 1 of its 2 bytes of strings',
+        );
     });
 
     it("more values than an inline field has present", () => {

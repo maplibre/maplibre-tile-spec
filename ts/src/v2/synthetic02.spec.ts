@@ -12,11 +12,18 @@ import FeatureTable from "../vector/featureTable.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
 import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
+import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
 import type Vector from "../vector/vector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { type BoolColumn02, type ColumnPresence02, DataType02, type IntColumn02 } from "./columns.ts";
+import {
+    type BoolColumn02,
+    type ColumnPresence02,
+    DataType02,
+    type IntColumn02,
+    type StringColumn02,
+} from "./columns.ts";
 import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
@@ -337,21 +344,6 @@ const NOT_SUPPORTED_YET = new Set([
     "prop_i8_delta_rle_np",
     "prop_i8_rle",
     "prop_i8_rle_np",
-    "prop_str_ascii",
-    "prop_str_ascii_np",
-    "prop_str_bytes_past_last_string",
-    "prop_str_empty",
-    "prop_str_empty_np",
-    "prop_str_empty_val",
-    "prop_str_escape",
-    "prop_str_escape_np",
-    "prop_str_null_val",
-    "prop_str_special",
-    "prop_str_special_np",
-    "prop_str_unicode",
-    "prop_str_unicode_np",
-    "prop_str_val_empty",
-    "prop_str_val_null",
     "prop_u32_delta",
     "prop_u32_delta_np",
     "prop_u32_delta_rle",
@@ -421,11 +413,7 @@ const NOT_SUPPORTED_YET = new Set([
     "props_str_fsst_front_dict_nulls",
     "props_str_fsst_np",
     "props_str_fsst_nulls",
-    "props_str_plain",
     "props_str_plain_delta_lengths",
-    "props_str_plain_np",
-    "props_str_plain_nulls",
-    "props_str_plain_raw_lengths",
     "props_u32_delta",
     "props_u32_delta2_np",
     "props_u32_delta_np",
@@ -493,6 +481,7 @@ const NOT_CANONICAL = new Map([
     ["none_with_byte_length", "writes a byte length on a raw stream, which physical 0b00 leaves out"],
     ["presence_padding_bits_set", "sets the padding bits of an inline field, which decode as nothing"],
     ["presence_padding_bits_set_u32", "sets the padding bits of an inline field, which decode as nothing"],
+    ["prop_str_bytes_past_last_string", "stores bytes past the last string, which decode as nothing"],
     ["shared_presence_flag_all_bitmap", "sets the shared encoding flag though every shared field is a bitmap"],
     ["shared_presence_padding_bits_set", "sets the padding bits of a shared field, which decode as nothing"],
     ["shared_presence_rle_where_bitmap_smaller", "stores a shared field as Boolean RLE where the bitmap is smaller"],
@@ -588,13 +577,12 @@ function toFeatureTable({ header, sharedPresence, geometry, columns }: Layer02):
     for (const column of columns) {
         if (column.type === DataType02.Bool) {
             properties.push(toBooleanFlatVector(column, header.featureCount, sharedPresence));
-            continue;
-        }
-        const flat = toFlatVector(column, header.featureCount, sharedPresence);
-        if (column.type === DataType02.Id) {
-            ids = flat;
+        } else if (column.type === DataType02.String) {
+            properties.push(toStringFlatVector(column, header.featureCount, sharedPresence));
+        } else if (column.type === DataType02.Id) {
+            ids = toFlatVector(column, header.featureCount, sharedPresence);
         } else {
-            properties.push(flat);
+            properties.push(toFlatVector(column, header.featureCount, sharedPresence));
         }
     }
     return new FeatureTable(header.name, vector, ids, properties, header.extent);
@@ -603,6 +591,21 @@ function toFeatureTable({ header, sharedPresence, geometry, columns }: Layer02):
 /** Which features have a value, or `null` when every feature has one. */
 function presentField(presence: ColumnPresence02, sharedPresence: readonly BitVector[]): BitVector | null {
     return presence.kind === "all" ? null : presence.kind === "inline" ? presence.bits : sharedPresence[presence.index];
+}
+
+/** Expands a string column to one string per feature. A feature without a value gets an empty one, hidden by its presence bit. */
+function toStringFlatVector(
+    column: StringColumn02,
+    featureCount: number,
+    sharedPresence: readonly BitVector[],
+): StringFlatVector {
+    const present = presentField(column.presence, sharedPresence);
+    const lengths = unpackNullable(column.values.lengths, present, 0);
+    const offsets = new Uint32Array(featureCount + 1);
+    for (let i = 0; i < featureCount; i++) {
+        offsets[i + 1] = offsets[i] + lengths[i];
+    }
+    return new StringFlatVector(column.name, offsets, column.values.bytes, present ?? undefined);
 }
 
 /** Expands a column to one value per feature. A feature without a value gets `0`. */
