@@ -3009,6 +3009,10 @@ fn generate_props_str(w: &mut SynthWriter) {
     six_points()
         .add_prop(E::varint(), P::opt_str("val", str_vals.map(Some)))
         .write_per_version(w, "props_str", "props_str_plain");
+    six_points()
+        .add_prop(E::delta_varint(), P::str("val", str_vals))
+        .no_v1()
+        .write(w, "props_str_plain_delta_lengths");
     // FSST variants - same split.
     // v1 has no FSST layout without offsets, so these six distinct values take the 5-stream
     // layout with identity offsets [0, 1, ..., 5]. Keep the offsets: decoders reject the

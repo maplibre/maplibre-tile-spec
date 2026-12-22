@@ -474,7 +474,10 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/string_dict_entry_invalid_utf8.mlt` | 67 | A dictionary string with a `0xff` byte |
 | `0x02/string_dict_entry_past_corpus.mlt` | 67 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
 | `0x02/string_invalid_utf8.mlt` | 214 | A plain string with a `0xff` byte |
+| `0x02/string_invalid_utf8_past_last_string.mlt` | 32 | A `0xff` byte after the last plain string |
 | `0x02/string_lengths_exceed_data.mlt` | 214 | 6 strings of 265 bytes in all in 169 bytes of string data |
+| `0x02/string_lengths_more_than_present.mlt` | 36 | 2 string lengths for 1 present bit |
+| `0x02/string_splits_char.mlt` | 49 | A string that ends inside a 2-byte character |
 | `0x02/tess_outlines_tri_lengths_count_wrong.mlt` | 61 | 2 triangle lengths for 1 `Polygon` and 1 `LineString` feature |
 | `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
 | `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
