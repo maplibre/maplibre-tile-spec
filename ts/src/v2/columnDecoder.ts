@@ -170,7 +170,7 @@ export function decodeName02(bytes: Uint8Array, what: string): string {
 /**
  * Reads a string stream set and moves `offset` past it.
  * `impliedCount` is `null` where the position implies no count, so the leading stream must carry one.
- * The caller checks the count, since only a column's must equal the implied one.
+ * Otherwise the lengths must number `impliedCount`.
  * Only the Plain layout over a raw Values blob is supported so far.
  */
 function decodeStrings02(
@@ -183,7 +183,7 @@ function decodeStrings02(
     if (leading.layout !== StrLayout02.Plain) {
         throw new Error(`The v2 ${StrLayout02[leading.layout]} string layout is not supported yet`);
     }
-    // Front coding stores two lengths per string, so it must be ruled out before the caller checks the count.
+    // Front coding stores two lengths per string, so it must be ruled out before the count is checked.
     const blob = decodeStream02(data, offset, StreamFamily02.Bytes, null);
     if (blob.header.logical !== Logical02.None) {
         throw new Error(`A ${Logical02[blob.header.logical]} v2 Values blob is not supported yet`);
@@ -191,6 +191,12 @@ function decodeStrings02(
     const { header } = leading;
     if (header.logical !== Logical02.None) {
         throw new Error(`${Logical02[header.logical]} v2 string lengths are not supported yet`);
+    }
+    // Checked before decoding, since a decoder allocates for the count the tile claims.
+    if (impliedCount !== null && header.numValues !== impliedCount) {
+        throw new Error(
+            `The v2 lengths stream of ${what} has an explicit count of ${header.numValues}, but its presence implies ${impliedCount}`,
+        );
     }
     const lengths = decodeU32Stream02(leading);
     // Bytes past the last string are allowed, so they are dropped here, after being checked as UTF-8.
@@ -317,10 +323,5 @@ function stringColumn(
 ): { column: Column02; physical: Physical02 } {
     const what = `column "${name}"`;
     const { strings, physical } = decodeStrings02(data, offset, count, what);
-    if (strings.lengths.length !== count) {
-        throw new Error(
-            `The v2 lengths stream of ${what} has an explicit count of ${strings.lengths.length}, but its presence implies ${count}`,
-        );
-    }
     return { column: { type: DataType02.String, name, presence, values: strings }, physical };
 }

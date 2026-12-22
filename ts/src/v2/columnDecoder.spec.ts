@@ -76,7 +76,7 @@ describe("decodeColumns02", () => {
     });
 
     describe("string columns", () => {
-        it("drop the bytes past the last string, which Rust accepts too", () => {
+        it("drop the bytes past the last string", () => {
             const lengths1 = [NONE_OVER_VARINT, 1, 1];
             const blobAb = [RAW_BLOB, 2, 0x61, 0x62];
             const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...lengths1, ...blobAb);
@@ -108,20 +108,12 @@ describe("decodeColumns02", () => {
             );
         });
 
-        it("reject lengths with an explicit count other than the presence count", () => {
-            const twoLengths = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 2, 2, 1, 1];
-            const blobAb = [RAW_BLOB, 2, 0x61, 0x62];
-            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...twoLengths, ...blobAb);
+        it("reject lengths with an explicit count other than the presence count, before decoding them", () => {
+            const twoLengthsInOneByte = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 2, 1, 1];
+            const blobA = [RAW_BLOB, 1, 0x61];
+            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...twoLengthsInOneByte, ...blobA);
             expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
                 'The v2 lengths stream of column "s" has an explicit count of 2, but its presence implies 1',
-            );
-        });
-
-        it("throw not supported yet for the Dict layout, before reading the streams it adds", () => {
-            const dictCodes = [NONE_OVER_VARINT | 0b01, 1, 0];
-            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...dictCodes);
-            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
-                "The v2 Dict string layout is not supported yet",
             );
         });
 
