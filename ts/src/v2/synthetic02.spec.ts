@@ -8,6 +8,7 @@ import {
     writeActualOutput,
 } from "../../../test/synthetic/synthetic-test-utils/index.ts";
 import FeatureTable from "../vector/featureTable.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
 import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
@@ -344,9 +345,15 @@ const SUPPORTED = new Set([
     "props_bom_name",
     "props_i32",
     "props_i32_np",
+    "props_sp",
+    "props_sp_id",
     "props_u32",
     "props_u32_np",
+    "shared_presence_flag_all_bitmap",
     "shared_presence_no_user",
+    "shared_presence_one_user",
+    "shared_presence_padding_bits_set",
+    "shared_presence_rle_where_bitmap_smaller",
     "vertex_delta_wraps",
 ]);
 
@@ -365,6 +372,9 @@ const NOT_CANONICAL = new Map([
     ["id_explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["none_with_byte_length", "writes a byte length on a raw stream, which physical 0b00 leaves out"],
     ["presence_padding_bits_set_u32", "sets the padding bits of an inline field, which decode as nothing"],
+    ["shared_presence_flag_all_bitmap", "sets the shared encoding flag though every shared field is a bitmap"],
+    ["shared_presence_padding_bits_set", "sets the padding bits of a shared field, which decode as nothing"],
+    ["shared_presence_rle_where_bitmap_smaller", "stores a shared field as Boolean RLE where the bitmap is smaller"],
 ]);
 
 const UNSUPPORTED = [
@@ -450,12 +460,12 @@ async function decodeV2(mltFilePath: string) {
     return toFeatures(v2LayerBodies(tile)) as unknown as Record<string, unknown>;
 }
 
-function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
+function toFeatureTable({ header, sharedPresence, geometry, columns }: Layer02): FeatureTable {
     const vector = createFlatGeometryVector(Uint32Array.from(geometry.types), geometry, undefined, geometry.vertices);
     let ids: Int32FlatVector | undefined;
     const properties: Int32FlatVector[] = [];
     for (const column of columns) {
-        const flat = toFlatVector(column, header.featureCount);
+        const flat = toFlatVector(column, header.featureCount, sharedPresence);
         if (column.type === DataType02.Id) {
             ids = flat;
         } else {
@@ -466,9 +476,10 @@ function toFeatureTable({ header, geometry, columns }: Layer02): FeatureTable {
 }
 
 /** Expands a column to one value per feature. A feature without a value gets `0`. */
-function toFlatVector(column: Column02, featureCount: number): Int32FlatVector {
+function toFlatVector(column: Column02, featureCount: number, sharedPresence: readonly BitVector[]): Int32FlatVector {
     const { presence } = column;
-    const present = presence.kind === "all" ? null : presence.bits;
+    const present =
+        presence.kind === "all" ? null : presence.kind === "inline" ? presence.bits : sharedPresence[presence.index];
     const signed = column.type === DataType02.Int8 || column.type === DataType02.Int32;
     const values = signed ? new Int32Array(featureCount) : new Uint32Array(featureCount);
     let next = 0;

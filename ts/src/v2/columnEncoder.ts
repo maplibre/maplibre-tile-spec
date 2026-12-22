@@ -2,8 +2,15 @@ import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import { encodeZigZagInt32, encodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { concatenateBuffers } from "../encoding/encodingUtils.ts";
-import { PRESENCE_ALL, PRESENCE_BITMAP, PRESENCE_BOOLEAN_RLE } from "./columnDecoder.ts";
+import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
+import {
+    PRESENCE_ALL,
+    PRESENCE_BITMAP,
+    PRESENCE_BOOLEAN_RLE,
+    PRESENCE_FIRST_SHARED,
+    PRESENCE_LAST_SHARED,
+    PRESENCE_STEP,
+} from "./columnDecoder.ts";
 import {
     type Column02,
     type ColumnEncoding02,
@@ -26,12 +33,17 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
  * An 8-bit column ignores its encoding and writes one raw byte per value.
  * Value counts are always left implied, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
+ * `featureCount` and `sharedPresence` are not checked against the layer header.
  */
 export function encodeColumns02(
     columns: readonly Column02[],
     encodings: readonly ColumnEncoding02[],
     featureCount: number,
+    sharedPresence: readonly (readonly boolean[])[] = [],
 ): Uint8Array {
+    checkSharedPresence02(sharedPresence, featureCount);
+    const sharedCounts = sharedPresence.map(countPresent);
+
     const names = new Set<string>();
     let hasId = false;
     const parts: Uint8Array[] = [];
@@ -55,7 +67,7 @@ export function encodeColumns02(
             names.add(column.name);
         }
 
-        const presence = encodeColumnPresence(column.presence, featureCount);
+        const presence = encodeColumnPresence(column.presence, featureCount, sharedCounts);
         if (column.values.length !== presence.count) {
             throw new Error(
                 `A column holds one value per present feature, ${presence.count}, not ${column.values.length}`,
@@ -103,18 +115,43 @@ function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
 function encodeColumnPresence(
     presence: ColumnPresence02,
     featureCount: number,
+    sharedCounts: readonly number[],
 ): { presenceBits: number; bytes: Uint8Array; count: number } {
     if (presence.kind === "all") {
         return { presenceBits: PRESENCE_ALL, bytes: new Uint8Array(), count: featureCount };
     }
-    const { bits } = presence;
-    if (bits.size() !== featureCount) {
-        throw new Error(`An inline presence field holds one bit per feature, ${featureCount}, not ${bits.size()}`);
+    if (presence.kind === "inline") {
+        const { bits } = presence;
+        if (bits.size() !== featureCount) {
+            throw new Error(`An inline presence field holds one bit per feature, ${featureCount}, not ${bits.size()}`);
+        }
+        const field = Array.from({ length: featureCount }, (_, i) => bits.get(i));
+        const { coding, bytes } = encodeSmallestPresence(field);
+        const presenceBits = coding === PresenceCoding.Bitmap ? PRESENCE_BITMAP : PRESENCE_BOOLEAN_RLE;
+        return { presenceBits, bytes, count: countPresent(field) };
     }
-    const field = Array.from({ length: featureCount }, (_, i) => bits.get(i));
-    const { coding, bytes } = encodeSmallestPresence(field);
-    const presenceBits = coding === PresenceCoding.Bitmap ? PRESENCE_BITMAP : PRESENCE_BOOLEAN_RLE;
-    return { presenceBits, bytes, count: countPresent(field) };
+    const { index } = presence;
+    assertUint("Shared presence index", index, (PRESENCE_LAST_SHARED - PRESENCE_FIRST_SHARED) / PRESENCE_STEP);
+    if (index >= sharedCounts.length) {
+        throw new Error(`Shared presence index ${index} is past the layer's ${sharedCounts.length} shared fields`);
+    }
+    return {
+        presenceBits: PRESENCE_FIRST_SHARED + index * PRESENCE_STEP,
+        bytes: new Uint8Array(),
+        count: sharedCounts[index],
+    };
+}
+
+/**
+ * Throws unless each shared presence field has one bit per feature.
+ * Both the layer header and the column section need this.
+ */
+export function checkSharedPresence02(sharedPresence: readonly (readonly boolean[])[], featureCount: number): void {
+    for (const field of sharedPresence) {
+        if (field.length !== featureCount) {
+            throw new Error(`A shared presence field holds one bit per feature, ${featureCount}, not ${field.length}`);
+        }
+    }
 }
 
 function countPresent(field: readonly boolean[]): number {

@@ -39,6 +39,37 @@ describe("encodeColumns02 presence", () => {
             Uint8Array.of(1, bitmapUInt32, 1, 0x70, threePresent, NONE_OVER_VARINT, 3, 1, 2, 3),
         );
     });
+
+    it("refers to a shared field by its index and counts its present values", () => {
+        const column: Column02 = {
+            type: DataType02.Int32,
+            name: "q",
+            presence: { kind: "shared", index: 1 },
+            values: Int32Array.of(-1, 5),
+        };
+        const sharedField1Int32 = 0x55;
+        const shared = [
+            [true, true, true],
+            [true, false, true],
+        ];
+        expect(encodeColumns02([column], [], 3, shared)).toEqual(
+            Uint8Array.of(1, sharedField1Int32, 1, 0x71, NONE_OVER_VARINT, 2, 0x01, 0x0a),
+        );
+    });
+
+    it("names the seventh shared field with nibble 10", () => {
+        const column: Column02 = {
+            type: DataType02.UInt32,
+            name: "z",
+            presence: { kind: "shared", index: 6 },
+            values: Uint32Array.of(4),
+        };
+        const sharedField6UInt32 = 0xa6;
+        const shared = Array.from({ length: 7 }, () => [true]);
+        expect(encodeColumns02([column], [], 1, shared)).toEqual(
+            Uint8Array.of(1, sharedField6UInt32, 1, 0x7a, NONE_OVER_VARINT, 1, 4),
+        );
+    });
 });
 
 describe("encodeColumns02 physical encodings", () => {
@@ -201,6 +232,19 @@ describe("encodeColumns02 refuses", () => {
         );
     });
 
+    it("fewer values than a shared field has present", () => {
+        const column: Column02 = {
+            type: DataType02.UInt8,
+            name: "a",
+            presence: { kind: "shared", index: 0 },
+            values: Uint8Array.of(1),
+        };
+        const shared = [[true, false, true]];
+        expect(() => encodeColumns02([column], [], 3, shared)).toThrow(
+            "A column holds one value per present feature, 2, not 1",
+        );
+    });
+
     it("an inline field without one bit per feature", () => {
         const column: Column02 = {
             type: DataType02.UInt8,
@@ -210,6 +254,45 @@ describe("encodeColumns02 refuses", () => {
         };
         expect(() => encodeColumns02([column], [], 4)).toThrow(
             "An inline presence field holds one bit per feature, 4, not 3",
+        );
+    });
+
+    it("a shared index at the layer's shared field count", () => {
+        const column: Column02 = {
+            type: DataType02.UInt8,
+            name: "a",
+            presence: { kind: "shared", index: 1 },
+            values: Uint8Array.of(1),
+        };
+        const shared = [[true]];
+        expect(() => encodeColumns02([column], [], 1, shared)).toThrow(
+            "Shared presence index 1 is past the layer's 1 shared fields",
+        );
+    });
+
+    it("a shared index past the seven fields the nibble can name", () => {
+        const column: Column02 = {
+            type: DataType02.UInt8,
+            name: "a",
+            presence: { kind: "shared", index: 7 },
+            values: Uint8Array.of(1),
+        };
+        const shared = Array.from({ length: 8 }, () => [true]);
+        expect(() => encodeColumns02([column], [], 1, shared)).toThrow(
+            "Shared presence index 7 is not an integer in 0..6",
+        );
+    });
+
+    it("a shared field without one bit per feature", () => {
+        const column: Column02 = {
+            type: DataType02.UInt8,
+            name: "a",
+            presence: { kind: "shared", index: 0 },
+            values: Uint8Array.of(1, 2),
+        };
+        const shared = [[true, true]];
+        expect(() => encodeColumns02([column], [], 3, shared)).toThrow(
+            "A shared presence field holds one bit per feature, 3, not 2",
         );
     });
 });
