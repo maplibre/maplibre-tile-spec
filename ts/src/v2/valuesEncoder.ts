@@ -29,7 +29,7 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
 /** Hands out the physical encodings of a column's `Int32` streams in stored order, and `VarInt` past the last one. */
 export type NextPhysical02 = () => Physical02;
 
-export function physicalsOf02(encoding: ColumnEncoding02 = []): NextPhysical02 {
+export function createNextPhysical02(encoding: ColumnEncoding02 = []): NextPhysical02 {
     let next = 0;
     return () => encoding[next++] ?? Physical02.VarInt;
 }
@@ -47,7 +47,7 @@ export function encodeValues02(
     }
     return column.type === DataType02.String
         ? encodeStrings(column.values, nextPhysical, impliedCount, what)
-        : encodeStream02(dataStreamOf(column, nextPhysical), dataStreamFamily02(column.type), impliedCount);
+        : encodeStream02(encodeScalarStream(column, nextPhysical), dataStreamFamily02(column.type), impliedCount);
 }
 
 function valueCount(column: Values02): number {
@@ -61,8 +61,8 @@ function valueCount(column: Values02): number {
     }
 }
 
-/** The single data stream of scalar values, with signed ones zigzag-encoded. */
-function dataStreamOf(column: Values02<ScalarDataType02>, nextPhysical: NextPhysical02): Stream02 {
+/** Encodes scalar values as their single data stream, with signed ones zigzag-encoded. */
+function encodeScalarStream(column: Values02<ScalarDataType02>, nextPhysical: NextPhysical02): Stream02 {
     switch (column.type) {
         case DataType02.Id:
         case DataType02.UInt32:
