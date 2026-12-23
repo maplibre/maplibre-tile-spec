@@ -859,6 +859,17 @@ mod tests {
         insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(PredictedXyz(ZAxis { step: ZStep(0), mode: Absolute })) for v1, whose vertices are (x, y) pairs");
     }
 
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn write_rejects_a_morton_grid_without_bits() {
+        let morton = crate::decoder::Morton02::new(0).unwrap();
+        let logical = LogicalEncoding::Vertex(VertexLogical::MortonDelta02(morton));
+        let morton_dict = StreamType::Data(DictionaryType::Morton);
+        let meta = meta(morton_dict, logical, PhysicalEncoding::VarInt, 1);
+        let err = write_stream_meta(&meta, &mut Vec::new(), false, 1).unwrap_err();
+        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(MortonDelta02(Morton02 { shift: 0 })) for v1, whose Morton dictionary stores its bits");
+    }
+
     #[rstest]
     #[case::cw_delta_rle(LogicalTechnique::ComponentwiseDelta, LogicalTechnique::Rle)]
     #[case::plain_morton(LogicalTechnique::Morton, LogicalTechnique::None)]
