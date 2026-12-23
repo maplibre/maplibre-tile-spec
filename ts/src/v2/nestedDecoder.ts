@@ -235,13 +235,14 @@ function toJsValues(body: Values02): unknown[] {
     }
 }
 
-function toStringArray({ lengths, bytes }: Strings02): string[] {
+function toStringArray({ codes, lengths, bytes }: Strings02): string[] {
     let end = 0;
-    return Array.from(lengths, (length) => {
+    const strings = Array.from(lengths, (length) => {
         const start = end;
         end += length;
         return decodeString(bytes, start, end);
     });
+    return codes === undefined ? strings : Array.from(codes, (code) => strings[code]);
 }
 
 function toObjects(fields: StructField02[]): Record<string, unknown>[] {

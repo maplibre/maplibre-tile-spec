@@ -22,7 +22,7 @@ import {
     encodeU64Stream02,
     encodeU8Stream02,
 } from "./streamEncoder.ts";
-import { checkStrings02 } from "./valuesDecoder.ts";
+import { checkCodes02, checkStrings02 } from "./valuesDecoder.ts";
 
 const MAX_VARINT32_BYTES = 5;
 
@@ -64,7 +64,7 @@ function countValues(column: Values02<LeafDataType02>): number {
         case DataType02.Bool:
             return column.values.size();
         case DataType02.String:
-            return column.values.lengths.length;
+            return (column.values.codes ?? column.values.lengths).length;
         default:
             return column.values.length;
     }
@@ -96,20 +96,30 @@ function encodeScalarStream(column: Values02<ScalarDataType02>, nextPhysical: Ne
     }
 }
 
-/** Writes a string stream set in the Plain layout: the lengths, then the strings as a raw Values blob. */
+/** Writes a string stream set over a raw blob, in the Dict layout if the strings have codes and the Plain one otherwise. */
 function encodeStrings(
-    { lengths, bytes }: Strings02,
+    { codes, lengths, bytes }: Strings02,
     nextPhysical: NextPhysical02,
     impliedCount: number | null,
     what: string,
 ): Uint8Array {
-    const end = checkStrings02(lengths, bytes, what);
+    const holder = codes === undefined ? what : `the dictionary of ${what}`;
+    const end = checkStrings02(lengths, bytes, holder);
     if (end !== bytes.length) {
-        throw new Error(`The lengths of ${what} cover ${end} of its ${bytes.length} bytes of strings`);
+        throw new Error(`The lengths of ${holder} cover ${end} of its ${bytes.length} bytes of strings`);
     }
+    const blob = encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null);
+    if (codes === undefined) {
+        const leading = { layout: StrLayout02.Plain, ...encodeU32Stream02(lengths, nextPhysical()) };
+        return concatenateBuffers(encodeStrStream02(leading, impliedCount), blob);
+    }
+    checkCodes02(codes, lengths.length, what);
+    const leading = { layout: StrLayout02.Dict, ...encodeU32Stream02(codes, nextPhysical()) };
     return concatenateBuffers(
-        encodeStrStream02({ layout: StrLayout02.Plain, ...encodeU32Stream02(lengths, nextPhysical()) }, impliedCount),
-        encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null),
+        encodeStrStream02(leading, impliedCount),
+        // The dictionary's size is not implied, so its count is always written, as the Rust encoder does.
+        encodeStream02(encodeU32Stream02(lengths, nextPhysical()), StreamFamily02.Int32, null),
+        blob,
     );
 }
 

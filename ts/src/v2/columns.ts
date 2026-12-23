@@ -71,10 +71,12 @@ export function dataStreamFamily02(type: ScalarDataType02): StreamFamily02 {
 }
 
 /**
- * UTF-8 strings back to back, as the Plain layout stores them.
+ * UTF-8 strings back to back, as the Plain and Dict layouts store them.
  * Kept as bytes so that each string is decoded when it is read, not all of them up front.
  */
 export type Strings02 = {
+    /** The dictionary entry of each value, or `undefined` when string `i` is value `i`. */
+    codes: Uint32Array | undefined;
     /** The byte length of each string. */
     lengths: Uint32Array;
     /** Valid UTF-8 that `lengths` split on character boundaries and cover exactly. A view into the input, not a copy. */

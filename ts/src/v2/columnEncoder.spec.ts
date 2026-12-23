@@ -128,9 +128,25 @@ describe("encodeColumns02 strings", () => {
             type: DataType02.String,
             name: "s",
             presence: { kind: "all" },
-            values: { lengths: Uint32Array.of(1, 0, 2), bytes: Uint8Array.of(0x61, 0x62, 0x63) },
+            values: { codes: undefined, lengths: Uint32Array.of(1, 0, 2), bytes: Uint8Array.of(0x61, 0x62, 0x63) },
         };
         const encodings = [[Physical02.FastPfor128]];
+        const bytes = encodeColumns02([column], encodings, 3);
+        expect(decodeColumns02(bytes, new IntWrapper(0), 3, [])).toEqual({ columns: [column], encodings });
+    });
+
+    it("writes codes and dictionary lengths in different physical encodings that decode back to the same column", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: {
+                codes: Uint32Array.of(1, 0, 1),
+                lengths: Uint32Array.of(1, 2),
+                bytes: Uint8Array.of(0x61, 0x62, 0x63),
+            },
+        };
+        const encodings = [[Physical02.FastPfor128, Physical02.None]];
         const bytes = encodeColumns02([column], encodings, 3);
         expect(decodeColumns02(bytes, new IntWrapper(0), 3, [])).toEqual({ columns: [column], encodings });
     });
@@ -243,7 +259,7 @@ describe("encodeColumns02 refuses", () => {
             type: DataType02.String,
             name: "s",
             presence: { kind: "all" },
-            values: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
+            values: { codes: undefined, lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
         };
         expect(() => encodeColumns02([column], [], 2)).toThrow(
             'The values of column "s" number 1, but its presence implies 2',
@@ -255,7 +271,7 @@ describe("encodeColumns02 refuses", () => {
             type: DataType02.String,
             name: "s",
             presence: { kind: "all" },
-            values: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0xff) },
+            values: { codes: undefined, lengths: Uint32Array.of(1), bytes: Uint8Array.of(0xff) },
         };
         expect(() => encodeColumns02([column], [], 1)).toThrow('The v2 Values blob of column "s" is not valid UTF-8');
     });
@@ -265,7 +281,7 @@ describe("encodeColumns02 refuses", () => {
             type: DataType02.String,
             name: "s",
             presence: { kind: "all" },
-            values: { lengths: Uint32Array.of(1, 1), bytes: Uint8Array.of(0xc3, 0xa9) },
+            values: { codes: undefined, lengths: Uint32Array.of(1, 1), bytes: Uint8Array.of(0xc3, 0xa9) },
         };
         expect(() => encodeColumns02([column], [], 2)).toThrow(
             'String 0 of column "s" ends at byte 1, inside a character',
@@ -277,7 +293,7 @@ describe("encodeColumns02 refuses", () => {
             type: DataType02.String,
             name: "s",
             presence: { kind: "all" },
-            values: { lengths: Uint32Array.of(3), bytes: Uint8Array.of(0x61, 0x62) },
+            values: { codes: undefined, lengths: Uint32Array.of(3), bytes: Uint8Array.of(0x61, 0x62) },
         };
         expect(() => encodeColumns02([column], [], 1)).toThrow(
             'String 0 of column "s" ends at byte 3, past the 2-byte Values blob',
@@ -289,10 +305,34 @@ describe("encodeColumns02 refuses", () => {
             type: DataType02.String,
             name: "s",
             presence: { kind: "all" },
-            values: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61, 0x62) },
+            values: { codes: undefined, lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61, 0x62) },
         };
         expect(() => encodeColumns02([column], [], 1)).toThrow(
             'The lengths of column "s" cover 1 of its 2 bytes of strings',
+        );
+    });
+
+    it("fewer codes than features, though the dictionary has an entry for each", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: { codes: Uint32Array.of(0), lengths: Uint32Array.of(1, 1), bytes: Uint8Array.of(0x61, 0x62) },
+        };
+        expect(() => encodeColumns02([column], [], 2)).toThrow(
+            'The values of column "s" number 1, but its presence implies 2',
+        );
+    });
+
+    it("a code past the end of the dictionary", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: { codes: Uint32Array.of(0, 1), lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
+        };
+        expect(() => encodeColumns02([column], [], 2)).toThrow(
+            'Code 1 of column "s" is 1, but its dictionary has 1 entries',
         );
     });
 
