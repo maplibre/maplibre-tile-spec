@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.11.0...rust-mlt-v0.12.0) - 2026-12-23
+
+### Added
+
+- [**breaking**] the v2 Morton dictionary no longer stores bits ([#2386](https://github.com/maplibre/maplibre-tile-spec/pull/2386))
+
+### Other
+
+- *(spec)* [**breaking**] merge v2 vertex encoding byte and predicted header ([#2385](https://github.com/maplibre/maplibre-tile-spec/pull/2385))
+
 ## [0.11.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-v0.10.2...rust-mlt-v0.11.0) - 2026-12-18
 
 ### Fixed

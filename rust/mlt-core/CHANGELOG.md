@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.29.0...rust-mlt-core-v0.30.0) - 2026-12-23
+
+### Added
+
+- [**breaking**] the v2 Morton dictionary no longer stores bits ([#2386](https://github.com/maplibre/maplibre-tile-spec/pull/2386))
+- [**breaking**] v2 Int8 and UInt8 columns store one byte per value ([#2371](https://github.com/maplibre/maplibre-tile-spec/pull/2371))
+
+### Other
+
+- *(spec)* [**breaking**] merge v2 vertex encoding byte and predicted header ([#2385](https://github.com/maplibre/maplibre-tile-spec/pull/2385))
+- add v2 tiles for plain string edge cases ([#2384](https://github.com/maplibre/maplibre-tile-spec/pull/2384))
+- *(rust)* delta-decoded integer streams allocate their output once ([#2373](https://github.com/maplibre/maplibre-tile-spec/pull/2373))
+- add v2 malformed tiles for integer column ranges, counts and ids ([#2366](https://github.com/maplibre/maplibre-tile-spec/pull/2366))
+
 ## [0.29.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.28.1...rust-mlt-core-v0.29.0) - 2026-12-18
 
 ### Fixed
