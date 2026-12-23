@@ -81,6 +81,7 @@ type ValuesByType02 = {
     /** At least one field, each name once. */
     [DataType02.Struct]: StructField02[];
     [DataType02.List]: List02;
+    [DataType02.Map]: Map02;
 };
 
 export type ColumnType02 = keyof ValuesByType02;
@@ -108,6 +109,15 @@ export type List02 = {
     element: Node02;
 };
 
+export type Map02 = {
+    /** The number of entries of each map, `0` for an empty one. A null map has none. */
+    lengths: Uint32Array;
+    /** One key per entry, the entries of all maps back to back. */
+    keys: Strings02;
+    /** Holds one value per entry. */
+    value: Node02;
+};
+
 /** An id or property column. `name` is `""` for an id column, which has no name field. */
 export type Column02<T extends ColumnType02 = ColumnType02> = Values02<T> & {
     name: string;
@@ -117,6 +127,6 @@ export type Column02<T extends ColumnType02 = ColumnType02> = Values02<T> & {
 /**
  * The part of a column's encoding that the encoder cannot derive from its values:
  * the physical encoding of each of its `Int32` streams, in stored order, depth first for a nested column.
- * Such a stream holds the values of a 32-bit integer type, or the lengths of strings or lists.
+ * Such a stream holds the values of a 32-bit integer type, or the lengths of strings, lists or maps.
  */
 export type ColumnEncoding02 = Physical02[];
