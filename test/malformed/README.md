@@ -387,6 +387,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/multipoint_point_count_overflow.mlt` | 30 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x02/multipolygon_ring_lengths_unread.mlt` | 43 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
 | `0x02/nested_leaf_below_list_without_count.mlt` | 62 | A leaf below a list without `num_values` |
+| `0x02/nested_leaf_count_above_present.mlt` | 61 | A leaf of 3 values for 2 present bits |
 | `0x02/nested_leaf_presence_overcount.mlt` | 379 | A leaf present in 9 list entries with 8 values |
 | `0x02/nested_list_length_overflow.mlt` | 67 | A list of 4,294,967,295 elements and only 3 in the tile |
 | `0x02/nested_list_lengths_disagree.mlt` | 63 | List lengths that sum to 4 for 3 elements |

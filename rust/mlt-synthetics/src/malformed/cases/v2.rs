@@ -77,6 +77,14 @@ pub fn cases() -> Vec<Case> {
         .set_encoding("layer[0]/column[0]/field[1]/present", 0x80)
         .insert_after("layer[0]/column[0]/field[1]/present/encoding", &[4]),
         Case::new(
+            "0x02/nested_leaf_count_above_present",
+            "0x02/nested_struct",
+            "A leaf of 3 values for 2 present bits",
+        )
+        .set_encoding("layer[0]/column[0]/field[1]/data", 0x88)
+        .insert_after("layer[0]/column[0]/field[1]/data/encoding", &[3])
+        .set_bytes("layer[0]/column[0]/field[1]/data/data", &[14, 18, 22]),
+        Case::new(
             "0x02/nested_list_lengths_disagree",
             "0x02/nested_list_struct",
             "List lengths that sum to 4 for 3 elements",
