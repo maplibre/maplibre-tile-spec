@@ -363,6 +363,13 @@ pub(crate) fn write_stream_meta<W: io::Write>(
                 "v1, whose vertices are (x, y) pairs",
             ));
         }
+        #[cfg(feature = "unstable-v2")]
+        LE::Vertex(VL::MortonDelta02(_)) => {
+            return Err(UnsupportedLogicalEncoding(
+                meta.encoding.logical,
+                "v1, whose Morton dictionary stores its bits",
+            ));
+        }
         LE::Int(IL::Delta2) => {
             return Err(UnsupportedLogicalEncoding(
                 meta.encoding.logical,
@@ -428,7 +435,7 @@ pub(crate) fn write_stream_meta<W: io::Write>(
         | LE::Vertex(VL::None | VL::Delta | VL::ComponentwiseDelta) => {}
         // Rejected before the header is written.
         #[cfg(feature = "unstable-v2")]
-        LE::Vertex(VL::PredictedXyz(_)) => {}
+        LE::Vertex(VL::PredictedXyz(_) | VL::MortonDelta02(_)) => {}
         LE::Int(IL::Delta2) | LE::Vertex(VL::Predicted) => {}
         LE::Bool(BL::SelfDelimitedByteRle) => {}
     }
@@ -850,6 +857,17 @@ mod tests {
         let meta = meta(VERTEX, logical, PhysicalEncoding::None, 3);
         let err = write_stream_meta(&meta, &mut Vec::new(), false, 4).unwrap_err();
         insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(PredictedXyz(ZAxis { step: ZStep(0), mode: Absolute })) for v1, whose vertices are (x, y) pairs");
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn write_rejects_a_morton_grid_without_bits() {
+        let morton = crate::decoder::Morton02::new(0).unwrap();
+        let logical = LogicalEncoding::Vertex(VertexLogical::MortonDelta02(morton));
+        let morton_dict = StreamType::Data(DictionaryType::Morton);
+        let meta = meta(morton_dict, logical, PhysicalEncoding::VarInt, 1);
+        let err = write_stream_meta(&meta, &mut Vec::new(), false, 1).unwrap_err();
+        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(MortonDelta02(Morton02 { shift: 0 })) for v1, whose Morton dictionary stores its bits");
     }
 
     #[rstest]

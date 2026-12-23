@@ -127,7 +127,7 @@ pub(crate) fn check_vertex_layout(
     if layout.is_dict()
         && !matches!(
             logical,
-            LogicalEncoding::Vertex(VertexLogical::MortonDelta(_))
+            LogicalEncoding::Vertex(VertexLogical::MortonDelta02(_))
         )
     {
         return Err(MltError::VertexDictionaryNotMorton(layout.into()));

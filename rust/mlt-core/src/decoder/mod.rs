@@ -124,6 +124,11 @@ pub(crate) use crate::decoder::stream::model::AlpScale;
 pub(crate) use crate::decoder::stream::model::IntEncoding;
 #[cfg(feature = "decoding")]
 pub(crate) use crate::decoder::stream::model::LogicalValue;
+#[cfg(all(
+    feature = "unstable-v2",
+    any(feature = "decoding", feature = "simple-encoding")
+))]
+pub(crate) use crate::decoder::stream::model::Morton02;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) use crate::decoder::stream::model::OffsetType;
 #[cfg(feature = "simple-encoding")]

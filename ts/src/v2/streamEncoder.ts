@@ -148,10 +148,9 @@ function encodeParameters(header: StreamHeader02): Uint8Array {
         );
     }
     if (header.logical === Logical02.Morton) {
-        const { bits, shift } = header.morton;
-        assertUint("Morton bits", bits, MAX_UINT32);
+        const { shift } = header.morton;
         assertUint("Morton shift", shift, MAX_UINT32);
-        return encodeVarintInt32(Uint32Array.of(bits, shift));
+        return encodeVarintInt32(Uint32Array.of(shift));
     }
     if (header.logical === Logical02.Predicted && header.zAxis !== null) {
         const { zStep, ground } = header.zAxis;

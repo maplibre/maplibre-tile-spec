@@ -130,7 +130,6 @@ const BY_LABEL: Record<string, Partial<Record<"v1" | "v2", string>>> = {
   vertices: { v2: "v2#the-vertex-sequence" },
   vertex_dict: same("encodings#vertex-dictionary"),
   vertex_offsets: same("encodings#vertex-dictionary"),
-  morton_bits: same("encodings#morton"),
   morton_shift: same("encodings#morton"),
   alp_base: same("encodings#alp"),
   alp_scale: same("encodings#alp"),
@@ -160,7 +159,6 @@ const BY_LABEL: Record<string, Partial<Record<"v1" | "v2", string>>> = {
 
 /** A codec's parameters in a stream header, whose bytes the payload's encodings do not pack. */
 const CODEC_PARAMETERS = new Set([
-  "morton_bits",
   "morton_shift",
   "alp_base",
   "alp_scale",

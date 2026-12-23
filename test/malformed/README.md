@@ -301,7 +301,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/column_name_invalid_utf8.mlt` | 27 | A column name with a `0xFF` byte |
 | `0x02/column_name_length_past_end.mlt` | 28 | A column name of 16,383 bytes in a 27-byte layer |
 | `0x02/data_count_mismatch_present.mlt` | 40 | 3 values for 2 present bits in a shared-presence column |
-| `0x02/dict_layout_vertices_not_morton.mlt` | 39 | A `Predicted` vertex dictionary in a `PointsDict` layout |
+| `0x02/dict_layout_vertices_not_morton.mlt` | 38 | A `Predicted` vertex dictionary in a `PointsDict` layout |
 | `0x02/duplicate_layer_name.mlt` | 38 | 2 layers named `layer1` |
 | `0x02/duplicate_m_value_name.mlt` | 162 | 2 m-value columns named `m0` |
 | `0x02/duplicate_property_name.mlt` | 35 | 2 property columns named `a`, with an id column between them |
@@ -382,7 +382,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/mesh_vertices_without_z.mlt` | 42 | Mesh vertices as `(x, y)` pairs, without `z` |
 | `0x02/meshes_layout_with_other_uniform_type.mlt` | 43 | A uniform `Polygon` type on the `Meshes` layout |
 | `0x02/meshes_layout_with_types_stream.mlt` | 43 | A types stream on the `Meshes` layout |
-| `0x02/morton_bits_above_16.mlt` | 39 | A Morton vertex dictionary of 17 bits per coordinate |
+| `0x02/morton_shift_overflow.mlt` | 42 | A Morton vertex dictionary of `shift` 2,147,483,648 |
 | `0x02/multiline_part_lengths_unread.mlt` | 40 | 3 part lengths for 1 `MultiLineString` of 2 lines |
 | `0x02/multipoint_point_count_overflow.mlt` | 31 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x02/multipolygon_ring_lengths_unread.mlt` | 44 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
@@ -403,7 +403,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/nested_struct_field_count_past_end.mlt` | 60 | A struct of 100 fields with 31 bytes left |
 | `0x02/nested_struct_without_fields.mlt` | 29 | A struct column of 0 fields |
 | `0x02/nested_too_deep.mlt` | 88 | A leaf 9 levels deep, below 8 single-field structs |
-| `0x02/plain_layout_vertices_not_predicted.mlt` | 18 | A Morton vertex stream in a `Points` layout |
+| `0x02/plain_layout_vertices_not_predicted.mlt` | 17 | A Morton vertex stream in a `Points` layout |
 | `0x02/polygon_without_rings.mlt` | 23 | A `Polygon` of 0 rings |
 | `0x02/predicted_bit_data_ends_in_codeword.mlt` | 28 | Rice codewords for 3 vertices, cut inside the last codeword |
 | `0x02/predicted_bit_data_missing.mlt` | 21 | 3 point residuals with a rice parameter and no bit data |
@@ -490,8 +490,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/triangles_only_layout_with_point_type.mlt` | 36 | A `TessPolygons` layout of only `Point` features |
 | `0x02/two_id_columns.mlt` | 27 | A layer of 2 `Id` columns |
 | `0x02/types_stream_holds_mesh.mlt` | 36 | A `Mesh` feature in a types stream |
-| `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 47 | A `MultiLineString` in a `MultiPointsDict` layout |
-| `0x02/types_stream_type_outside_layout.mlt` | 47 | A `Polygon` feature in a `LinesDict` layout |
+| `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 46 | A `MultiLineString` in a `MultiPointsDict` layout |
+| `0x02/types_stream_type_outside_layout.mlt` | 46 | A `Polygon` feature in a `LinesDict` layout |
 | `0x02/uint8_stream_fastpfor.mlt` | 34 | A `UInt8` stream of physical technique `11`, FastPFOR |
 | `0x02/uint8_stream_varint.mlt` | 27 | A `UInt8` stream of physical technique `10`, VarInt |
 | `0x02/uniform_mesh_outside_meshes_layout.mlt` | 19 | A uniform `Mesh` type on the `Points` layout |
@@ -503,8 +503,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/vertex_count_overflow.mlt` | 42 | A vertex stream of 4,294,967,295 vertices in a tile of 6 vertices |
 | `0x02/vertex_extension_bit_1.mlt` | 19 | A vertex stream with extension bit 1, reserved in v2 |
 | `0x02/vertex_family_code_unassigned.mlt` | 19 | A vertex stream of logical code 2, unassigned for vertices |
-| `0x02/vertex_offset_past_dictionary.mlt` | 39 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
+| `0x02/vertex_offset_past_dictionary.mlt` | 38 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
 | `0x02/xyz_vertex_count_overflow.mlt` | 47 | 2,147,483,647 `(x, y, z)` vertices in a tile of 3 |
 | `0x02/z_axis_reserved_bits.mlt` | 22 | A z axis byte with bit 4 set, reserved in v2 |
-| `0x02/z_with_morton.mlt` | 39 | A Morton vertex dictionary of `(x, y, z)` triples |
+| `0x02/z_with_morton.mlt` | 38 | A Morton vertex dictionary of `(x, y, z)` triples |
 <!-- cases:end -->

@@ -105,6 +105,8 @@ pub use crate::utils::{PresenceOptIter, PresentValues};
 /// MLT tile. Normal tile consumers (parse -> iterate features) do not need this
 /// module; it is intended for tools that inspect or report encoding statistics.
 pub mod wire {
+    #[cfg(feature = "unstable-v2")]
+    pub use crate::decoder::stream::model::Morton02;
     pub use crate::decoder::stream::model::{
         Alp, BoolLogical, DictionaryType, FastPForKind, FloatLogical, IntEncoding, IntLogical,
         LengthType, LogicalEncoding, LogicalTechnique, Morton, OffsetType, PhysicalEncoding,

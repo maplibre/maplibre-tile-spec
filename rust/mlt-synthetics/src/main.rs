@@ -356,6 +356,15 @@ fn generate_geometry(w: &mut SynthWriter) {
         .vertex_offsets(E::delta_rle_varint())
         .geos(morton_curve().into_iter().map(Point))
         .write(w, "point_morton_dictionary-rust");
+    // v2 stores no `bits`, so a decoder reads all 16 bits of each axis: `max + shift` is 2^16 - 1 here.
+    geo_varint()
+        .vertex_buffer_type(VertexBufferType::Morton)
+        .vertex_offsets(E::delta_rle_varint())
+        .no_v1()
+        .geos(
+            [(-1, -1), (65_534, -1), (-1, 65_534), (65_534, 65_534)].map(|(x, y)| Point::new(x, y)),
+        )
+        .write(w, "point_morton_dictionary_16_bits");
     // Split the Morton curve at a different place so that the rings are different lengths,
     // use one as the shell and one as the hole of a single and multi-polygon.
     let quarter = mc.len() / 4;

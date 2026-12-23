@@ -786,18 +786,22 @@ Only a `VertexDict` stream uses it.
 
 [View example](inspector/app/?fixture=0x02%2Fpoint_morton_dictionary.mlt&at=vertex_dict){target=_blank .inspector-example} - vertices as Morton codes, delta-encoded.
 
-The parameters are two varints in the stream header:
+The parameters are varints in the stream header:
 
 | Parameter | Meaning |
 |---|---|
-| `bits` | Bits per axis, at most `16` |
+| `bits` | Bits per axis, at most `16`. Only v1 stores it. |
 | `shift` | Added to `x` and to `y` before interleaving, so that both are non-negative |
 
 `bits > 16` MUST be rejected, and so MUST `shift > 2^31 - 1`.
 
+A v2 stream stores only `shift`.
+A v2 decoder decodes all 16 bits of each axis, as with `bits = 16`.
+
 Encoders derive both from the whole layer's vertices.
 `shift` is `-min` when the smallest coordinate `min` on either axis is negative, else `0`.
 `bits` is the bit width of `max + shift`, the largest shifted coordinate.
+A v2 encoder MUST NOT write a Morton dictionary when `max + shift` is `2^16` or more.
 
 Encoding takes two steps.
 Shift both coordinates, then interleave them: bit `i` of `sx` goes to bit `2i` of the code, and bit `i` of `sy` to bit `2i + 1`.
