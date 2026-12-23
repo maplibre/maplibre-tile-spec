@@ -1,0 +1,110 @@
+import { encodeVarintInt32Value } from "../codecs/varint.ts";
+import { encodeZigZagInt32, encodeZigZagInt32Value } from "../codecs/zigZag.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import { concatenateBuffers } from "../encoding/encodingUtils.ts";
+import {
+    type ColumnEncoding02,
+    DataType02,
+    dataStreamFamily02,
+    type ScalarDataType02,
+    type Strings02,
+    type Values02,
+} from "./columns.ts";
+import { Physical02, type Stream02, StreamFamily02, StrLayout02 } from "./streamDecoder.ts";
+import {
+    encodeBoolStream02,
+    encodeStream02,
+    encodeStrStream02,
+    encodeU32Stream02,
+    encodeU8Stream02,
+} from "./streamEncoder.ts";
+import { checkStrings02 } from "./valuesDecoder.ts";
+
+const MAX_VARINT32_BYTES = 5;
+
+const textEncoder = new TextEncoder();
+/** Matches only a lone surrogate, since the `u` flag reads a surrogate pair as one code point. */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
+
+/** Hands out the physical encodings of a column's `Int32` streams in stored order, and `VarInt` past the last one. */
+export type NextPhysical02 = () => Physical02;
+
+export function physicalsOf02(encoding: ColumnEncoding02 = []): NextPhysical02 {
+    let next = 0;
+    return () => encoding[next++] ?? Physical02.VarInt;
+}
+
+/** Writes the streams that hold `column`'s values. The inverse of `decodeValues02`. */
+export function encodeValues02(
+    column: Values02,
+    nextPhysical: NextPhysical02,
+    impliedCount: number,
+    what: string,
+): Uint8Array {
+    const count = valueCount(column);
+    if (count !== impliedCount) {
+        throw new Error(`The values of ${what} number ${count}, but its presence implies ${impliedCount}`);
+    }
+    return column.type === DataType02.String
+        ? encodeStrings(column.values, nextPhysical, impliedCount, what)
+        : encodeStream02(dataStreamOf(column, nextPhysical), dataStreamFamily02(column.type), impliedCount);
+}
+
+function valueCount(column: Values02): number {
+    switch (column.type) {
+        case DataType02.Bool:
+            return column.values.size();
+        case DataType02.String:
+            return column.values.lengths.length;
+        default:
+            return column.values.length;
+    }
+}
+
+/** The single data stream of scalar values, with signed ones zigzag-encoded. */
+function dataStreamOf(column: Values02<ScalarDataType02>, nextPhysical: NextPhysical02): Stream02 {
+    switch (column.type) {
+        case DataType02.Id:
+        case DataType02.UInt32:
+            return encodeU32Stream02(column.values, nextPhysical());
+        case DataType02.Int32:
+            return encodeU32Stream02(encodeZigZagInt32(column.values), nextPhysical());
+        case DataType02.UInt8:
+            return encodeU8Stream02(column.values);
+        case DataType02.Int8:
+            return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
+        case DataType02.Bool:
+            return encodeBoolStream02(column.values);
+    }
+}
+
+/** Writes a string stream set in the Plain layout: the lengths, then the strings as a raw Values blob. */
+function encodeStrings(
+    { lengths, bytes }: Strings02,
+    nextPhysical: NextPhysical02,
+    impliedCount: number,
+    what: string,
+): Uint8Array {
+    const end = checkStrings02(lengths, bytes, what);
+    if (end !== bytes.length) {
+        throw new Error(`The lengths of ${what} cover ${end} of its ${bytes.length} bytes of strings`);
+    }
+    return concatenateBuffers(
+        encodeStrStream02({ layout: StrLayout02.Plain, ...encodeU32Stream02(lengths, nextPhysical()) }, impliedCount),
+        encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null),
+    );
+}
+
+/** Writes a name field: a varint byte length, then the name as UTF-8. The inverse of `readName02`. */
+export function encodeName02(name: string): Uint8Array {
+    // TextEncoder writes lone surrogates as U+FFFD, so two different names could end up the same in the tile.
+    if (LONE_SURROGATE.test(name)) {
+        throw new Error(`Column name "${name}" is not well-formed Unicode, so it has no UTF-8 form`);
+    }
+    const bytes = textEncoder.encode(name);
+    const field = new Uint8Array(MAX_VARINT32_BYTES + bytes.length);
+    const offset = new IntWrapper(0);
+    encodeVarintInt32Value(bytes.length, field, offset);
+    field.set(bytes, offset.get());
+    return field.subarray(0, offset.get() + bytes.length);
+}

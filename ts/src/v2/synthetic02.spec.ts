@@ -17,13 +17,7 @@ import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJs
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
 import type Vector from "../vector/vector.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import {
-    type BoolColumn02,
-    type ColumnPresence02,
-    DataType02,
-    type IntColumn02,
-    type StringColumn02,
-} from "./columns.ts";
+import { type Column02, type ColumnPresence02, DataType02, type ScalarDataType02 } from "./columns.ts";
 import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
@@ -599,7 +593,7 @@ function presentField(presence: ColumnPresence02, sharedPresence: readonly BitVe
 
 /** Expands a string column to one string per feature. A feature without a value gets an empty one, hidden by its presence bit. */
 function toStringFlatVector(
-    column: StringColumn02,
+    column: Column02<DataType02.String>,
     featureCount: number,
     sharedPresence: readonly BitVector[],
 ): StringFlatVector {
@@ -614,7 +608,7 @@ function toStringFlatVector(
 
 /** Expands a column to one value per feature. A feature without a value gets `0`. */
 function toFlatVector(
-    column: IntColumn02,
+    column: Column02<Exclude<ScalarDataType02, DataType02.Bool>>,
     featureCount: number,
     sharedPresence: readonly BitVector[],
 ): Int32FlatVector {
@@ -626,7 +620,7 @@ function toFlatVector(
 
 /** Expands a bool column to one bit per feature. A feature without a value gets `false`. */
 function toBooleanFlatVector(
-    column: BoolColumn02,
+    column: Column02<DataType02.Bool>,
     featureCount: number,
     sharedPresence: readonly BitVector[],
 ): BooleanFlatVector {

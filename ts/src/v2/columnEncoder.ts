@@ -1,10 +1,8 @@
 import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
-import { encodeZigZagInt32, encodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
 import {
-    checkStrings02,
     PRESENCE_ALL,
     PRESENCE_BITMAP,
     PRESENCE_BOOLEAN_RLE,
@@ -12,35 +10,16 @@ import {
     PRESENCE_LAST_SHARED,
     PRESENCE_STEP,
 } from "./columnDecoder.ts";
-import {
-    type Column02,
-    type ColumnEncoding02,
-    type ColumnPresence02,
-    DataType02,
-    dataStreamFamily02,
-    type StringColumn02,
-    type Strings02,
-} from "./columns.ts";
-import { Physical02, type Stream02, StreamFamily02, StrLayout02 } from "./streamDecoder.ts";
-import {
-    encodeBoolStream02,
-    encodeStream02,
-    encodeStrStream02,
-    encodeU32Stream02,
-    encodeU8Stream02,
-} from "./streamEncoder.ts";
+import { type Column02, type ColumnEncoding02, type ColumnPresence02, DataType02 } from "./columns.ts";
+import { encodeName02, encodeValues02, physicalsOf02 } from "./valuesEncoder.ts";
 
 const MAX_VARINT32_BYTES = 5;
 
-const textEncoder = new TextEncoder();
-/** Matches only a lone surrogate, since the `u` flag reads a surrogate pair as one code point. */
-const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
-
 /**
  * Writes the column section of a v2 layer body without m-values.
- * `encodings[i]` is the physical encoding of column `i`'s data stream, or of a string column's lengths, `VarInt` if missing.
- * An 8-bit column ignores its encoding and writes one raw byte per value.
- * A Bool column ignores it too, and its data stream takes the smaller coding, as an inline presence field does.
+ * `encodings[i]` holds the physical encodings of column `i`'s `Int32` streams, each `VarInt` if missing.
+ * An 8-bit column has no such stream and writes one raw byte per value.
+ * A Bool column has none either, and its data stream takes the smaller coding, as an inline presence field does.
  * A string column is written in the Plain layout, its strings as a raw Values blob.
  * Value counts are always left implied, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
@@ -68,10 +47,6 @@ export function encodeColumns02(
             }
             hasId = true;
         } else {
-            // TextEncoder writes lone surrogates as U+FFFD, so two different names could end up the same in the tile.
-            if (LONE_SURROGATE.test(column.name)) {
-                throw new Error(`Column name "${column.name}" is not well-formed Unicode, so it has no UTF-8 form`);
-            }
             if (names.has(column.name)) {
                 throw new Error(`Column name "${column.name}" is already used by an earlier column`);
             }
@@ -79,77 +54,20 @@ export function encodeColumns02(
         }
 
         const presence = encodeColumnPresence(column.presence, featureCount, sharedCounts);
-        const count = valueCount(column);
-        if (count !== presence.count) {
-            throw new Error(`A column holds one value per present feature, ${presence.count}, not ${count}`);
-        }
-
-        const name = column.type === DataType02.Id ? null : textEncoder.encode(column.name);
-        const head = new Uint8Array(1 + MAX_VARINT32_BYTES + (name?.length ?? 0));
-        const offset = new IntWrapper(0);
-        head[offset.increment()] = presence.presenceBits | column.type;
-        if (name !== null) {
-            encodeVarintInt32Value(name.length, head, offset);
-            head.set(name, offset.get());
-            offset.add(name.length);
-        }
-        const physical = encodings[i]?.physical ?? Physical02.VarInt;
-        const data =
-            column.type === DataType02.String
-                ? encodeStrings02(column.values, physical, presence.count, `column "${column.name}"`)
-                : encodeStream02(dataStreamOf(column, physical), dataStreamFamily02(column.type), presence.count);
-        parts.push(head.subarray(0, offset.get()), presence.bytes, data);
+        const isId = column.type === DataType02.Id;
+        const what = isId ? "the id column" : `column "${column.name}"`;
+        parts.push(
+            Uint8Array.of(presence.presenceBits | column.type),
+            isId ? new Uint8Array() : encodeName02(column.name),
+            presence.bytes,
+            encodeValues02(column, physicalsOf02(encodings[i]), presence.count, what),
+        );
     }
 
     const columnCountField = new Uint8Array(MAX_VARINT32_BYTES);
     const offset = new IntWrapper(0);
     encodeVarintInt32Value(columns.length, columnCountField, offset);
     return concatenateBuffers(columnCountField.subarray(0, offset.get()), ...parts);
-}
-
-function valueCount(column: Column02): number {
-    switch (column.type) {
-        case DataType02.Bool:
-            return column.values.size();
-        case DataType02.String:
-            return column.values.lengths.length;
-        default:
-            return column.values.length;
-    }
-}
-
-/** The single data stream of a column that is not a string one, with signed values zigzag-encoded. */
-function dataStreamOf(column: Exclude<Column02, StringColumn02>, physical: Physical02): Stream02 {
-    switch (column.type) {
-        case DataType02.Id:
-        case DataType02.UInt32:
-            return encodeU32Stream02(column.values, physical);
-        case DataType02.Int32:
-            return encodeU32Stream02(encodeZigZagInt32(column.values), physical);
-        case DataType02.UInt8:
-            return encodeU8Stream02(column.values);
-        case DataType02.Int8:
-            return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
-        case DataType02.Bool:
-            return encodeBoolStream02(column.values);
-    }
-}
-
-/** Writes a string stream set in the Plain layout: the lengths, then the strings as a raw Values blob. */
-function encodeStrings02(
-    { lengths, bytes }: Strings02,
-    physical: Physical02,
-    impliedCount: number,
-    what: string,
-): Uint8Array {
-    const end = checkStrings02(lengths, bytes, what);
-    if (end !== bytes.length) {
-        throw new Error(`The lengths of ${what} cover ${end} of its ${bytes.length} bytes of strings`);
-    }
-    return concatenateBuffers(
-        encodeStrStream02({ layout: StrLayout02.Plain, ...encodeU32Stream02(lengths, physical) }, impliedCount),
-        encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null),
-    );
 }
 
 function encodeColumnPresence(

@@ -1,0 +1,170 @@
+import { readVarint02 } from "../codecs/varint.ts";
+import { decodeZigZagInt32, decodeZigZagInt32Value } from "../codecs/zigZag.ts";
+import type IntWrapper from "../decoding/intWrapper.ts";
+import {
+    type ColumnEncoding02,
+    DataType02,
+    dataStreamFamily02,
+    type ScalarDataType02,
+    type Strings02,
+    type Values02,
+} from "./columns.ts";
+import {
+    decodeBoolValues02,
+    decodeStream02,
+    decodeStreamHeader02,
+    decodeStreamPayload02,
+    decodeStrStream02,
+    decodeU32Stream02,
+    decodeU8Stream02,
+    Logical02,
+    type Stream02,
+    StreamFamily02,
+    StrLayout02,
+} from "./streamDecoder.ts";
+
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/**
+ * Reads the streams that hold `count` values of `type` and moves `offset` past them.
+ * `what` names the holder of the values in errors, and `encoding` gets the physical encoding of each `Int32` stream.
+ */
+export function decodeValues02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    type: ScalarDataType02 | DataType02.String,
+    count: number,
+    what: string,
+    encoding: ColumnEncoding02,
+): Values02 {
+    return type === DataType02.String
+        ? { type, values: decodeStrings(data, offset, count, what, encoding) }
+        : decodeScalars(data, offset, type, count, what, encoding);
+}
+
+/** Reads one data stream, checking its count before its payload and zigzag-decoding the signed types. */
+function decodeScalars(
+    data: Uint8Array,
+    offset: IntWrapper,
+    type: ScalarDataType02,
+    count: number,
+    what: string,
+    encoding: ColumnEncoding02,
+): Values02<ScalarDataType02> {
+    const pending = decodeStreamHeader02(data, offset, dataStreamFamily02(type), count);
+    const { numValues } = pending.header;
+    if (numValues !== count) {
+        throw new Error(
+            `The v2 data stream of ${what} has an explicit count of ${numValues}, but its presence implies ${count}`,
+        );
+    }
+    if (type === DataType02.Bool) {
+        // A Bool payload has no byte length, so it is decoded in the walk that finds its end.
+        return { type, values: decodeBoolValues02(data, offset, pending) };
+    }
+    const stream = decodeStreamPayload02(data, offset, pending);
+    switch (type) {
+        case DataType02.Id:
+        case DataType02.UInt32:
+            return { type, values: decodeWords(stream, encoding) };
+        case DataType02.Int32:
+            return { type, values: decodeZigZagInt32(decodeWords(stream, encoding)) };
+        case DataType02.UInt8:
+            return { type, values: decodeU8Stream02(stream) };
+        case DataType02.Int8:
+            // A byte zigzag-decodes to -128..=127, so every value fits.
+            return { type, values: Int8Array.from(decodeU8Stream02(stream), decodeZigZagInt32Value) };
+    }
+}
+
+/** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
+function decodeWords(stream: Stream02, encoding: ColumnEncoding02): Uint32Array {
+    const words = decodeU32Stream02(stream);
+    // Always true, since only logical None decodes so far, and its header has the field.
+    if ("physical" in stream.header) {
+        encoding.push(stream.header.physical);
+    }
+    return words;
+}
+
+/**
+ * Reads the stream set of `count` strings.
+ * Only the Plain layout over a raw Values blob is supported so far.
+ */
+function decodeStrings(
+    data: Uint8Array,
+    offset: IntWrapper,
+    count: number,
+    what: string,
+    encoding: ColumnEncoding02,
+): Strings02 {
+    const leading = decodeStrStream02(data, offset, count);
+    if (leading.layout !== StrLayout02.Plain) {
+        throw new Error(`The v2 ${StrLayout02[leading.layout]} string layout is not supported yet`);
+    }
+    // Front coding stores two lengths per string, so it must be ruled out before the count is checked.
+    const blob = decodeStream02(data, offset, StreamFamily02.Bytes, null);
+    if (blob.header.logical !== Logical02.None) {
+        throw new Error(`A ${Logical02[blob.header.logical]} v2 Values blob is not supported yet`);
+    }
+    const { header } = leading;
+    if (header.logical !== Logical02.None) {
+        throw new Error(`${Logical02[header.logical]} v2 string lengths are not supported yet`);
+    }
+    // Checked before decoding, since a decoder allocates for the count the tile claims.
+    if (header.numValues !== count) {
+        throw new Error(
+            `The v2 lengths stream of ${what} has an explicit count of ${header.numValues}, but its presence implies ${count}`,
+        );
+    }
+    const lengths = decodeWords(leading, encoding);
+    // Bytes past the last string are allowed, so they are dropped here, after being checked as UTF-8.
+    const end = checkStrings02(lengths, blob.payload, what);
+    return { lengths, bytes: blob.payload.subarray(0, end) };
+}
+
+/**
+ * Throws unless `bytes` is valid UTF-8 and every string of `lengths` ends inside it on a character boundary.
+ * Returns where the last string ends.
+ */
+export function checkStrings02(lengths: Uint32Array, bytes: Uint8Array, what: string): number {
+    // Browsers validate UTF-8 only by decoding it, and native decoding beats a JS validator, dropped string and all.
+    try {
+        strictUtf8.decode(bytes);
+    } catch {
+        throw new Error(`The v2 Values blob of ${what} is not valid UTF-8`);
+    }
+    let end = 0;
+    for (let i = 0; i < lengths.length; i++) {
+        end += lengths[i];
+        if (end > bytes.length) {
+            throw new Error(`String ${i} of ${what} ends at byte ${end}, past the ${bytes.length}-byte Values blob`);
+        }
+        // A continuation byte follows the last byte of a character only inside a multi-byte one.
+        if (end < bytes.length && (bytes[end] & 0xc0) === 0x80) {
+            throw new Error(`String ${i} of ${what} ends at byte ${end}, inside a character`);
+        }
+    }
+    return end;
+}
+
+/** Reads the name field of `owner`: a varint byte length, then that many bytes of UTF-8. */
+export function readName02(data: Uint8Array, offset: IntWrapper, owner: string): string {
+    const length = readVarint02(data, offset, `${owner} name length`);
+    const start = offset.get();
+    const end = start + length;
+    if (end > data.length) {
+        throw new Error(`The v2 name of ${owner} overruns the data: ${end} > ${data.length}`);
+    }
+    offset.set(end);
+    return decodeName02(data.subarray(start, end), `name of ${owner}`);
+}
+
+/** Decodes the bytes of a layer or column name, which must be valid UTF-8. */
+export function decodeName02(bytes: Uint8Array, what: string): string {
+    try {
+        return strictUtf8.decode(bytes);
+    } catch {
+        throw new Error(`The v2 ${what} is not valid UTF-8`);
+    }
+}

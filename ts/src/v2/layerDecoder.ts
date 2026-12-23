@@ -1,10 +1,11 @@
 import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { decodeColumns02, decodeName02 } from "./columnDecoder.ts";
+import { decodeColumns02 } from "./columnDecoder.ts";
 import type { Column02, ColumnEncoding02 } from "./columns.ts";
 import { decodeGeometry02, type Geometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02, LAYOUT_LEVELS, TopologyLevel02 } from "./geometryLayout.ts";
+import { decodeName02 } from "./valuesDecoder.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 

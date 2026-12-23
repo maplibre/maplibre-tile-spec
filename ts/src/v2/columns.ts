@@ -30,11 +30,18 @@ export type ColumnPresence02 =
     /** Nibbles 4 to 10: the layer's shared presence field at `index`. */
     | { kind: "shared"; index: number };
 
-/** The data types stored as one integer stream: one byte per value for 8-bit types, 32-bit words for the others. */
-export type IntDataType02 = DataType02.Id | DataType02.Int8 | DataType02.UInt8 | DataType02.Int32 | DataType02.UInt32;
+/** The data types whose values are streams of the column itself. */
+type LeafDataType02 =
+    | DataType02.Id
+    | DataType02.Bool
+    | DataType02.Int8
+    | DataType02.UInt8
+    | DataType02.Int32
+    | DataType02.UInt32
+    | DataType02.String;
 
 /** The data types stored as one data stream. */
-export type ScalarDataType02 = IntDataType02 | DataType02.Bool;
+export type ScalarDataType02 = Exclude<LeafDataType02, DataType02.String>;
 
 export function dataStreamFamily02(type: ScalarDataType02): StreamFamily02 {
     switch (type) {
@@ -50,37 +57,6 @@ export function dataStreamFamily02(type: ScalarDataType02): StreamFamily02 {
     }
 }
 
-/** The value array of each data type, as in `columns/columnTypes.ts`. */
-type IntValues02 = {
-    [DataType02.Id]: Uint32Array;
-    [DataType02.Int8]: Int8Array;
-    [DataType02.UInt8]: Uint8Array;
-    [DataType02.Int32]: Int32Array;
-    [DataType02.UInt32]: Uint32Array;
-};
-
-/**
- * An id column or an integer property column.
- * `values` has one entry per feature with a value, in feature order.
- * `name` is `""` for an id column, which has no name field.
- */
-export type IntColumn02 = {
-    [T in IntDataType02]: {
-        type: T;
-        name: string;
-        presence: ColumnPresence02;
-        values: IntValues02[T];
-    };
-}[IntDataType02];
-
-/** A bool property column, whose `values` hold one bit per feature with a value, in feature order. */
-export type BoolColumn02 = {
-    type: DataType02.Bool;
-    name: string;
-    presence: ColumnPresence02;
-    values: BitVector;
-};
-
 /**
  * UTF-8 strings back to back, as the Plain layout stores them.
  * Kept as bytes so that each string is decoded when it is read, not all of them up front.
@@ -92,18 +68,32 @@ export type Strings02 = {
     bytes: Uint8Array;
 };
 
-/** A string column in the Plain layout. `values` has one string per feature with a value, in feature order. */
-export type StringColumn02 = {
-    type: DataType02.String;
-    name: string;
-    presence: ColumnPresence02;
-    values: Strings02;
+/** How the values of each data type are kept, one per present feature and in feature order. */
+type ValuesByType02 = {
+    [DataType02.Id]: Uint32Array;
+    /** One bit per value. */
+    [DataType02.Bool]: BitVector;
+    [DataType02.Int8]: Int8Array;
+    [DataType02.UInt8]: Uint8Array;
+    [DataType02.Int32]: Int32Array;
+    [DataType02.UInt32]: Uint32Array;
+    [DataType02.String]: Strings02;
 };
 
-export type Column02 = IntColumn02 | BoolColumn02 | StringColumn02;
+/** Values with their data type, which says how they are kept. */
+export type Values02<T extends keyof ValuesByType02 = keyof ValuesByType02> = {
+    [K in T]: { type: K; values: ValuesByType02[K] };
+}[T];
 
-/** The part of a column's encoding that the encoder cannot derive from its values. */
-export interface ColumnEncoding02 {
-    /** The physical encoding of the logical `None` data stream, or of a string column's lengths. */
-    physical: Physical02;
-}
+/** An id or property column. `name` is `""` for an id column, which has no name field. */
+export type Column02<T extends keyof ValuesByType02 = keyof ValuesByType02> = Values02<T> & {
+    name: string;
+    presence: ColumnPresence02;
+};
+
+/**
+ * The part of a column's encoding that the encoder cannot derive from its values:
+ * the physical encoding of each of its `Int32` streams, in stored order.
+ * Such a stream holds the values of a 32-bit integer type, or the lengths of strings.
+ */
+export type ColumnEncoding02 = Physical02[];
