@@ -186,6 +186,8 @@ function readNodeTypeByte(data: Uint8Array, offset: IntWrapper, what: string): N
         case DataType02.UInt8:
         case DataType02.Int32:
         case DataType02.UInt32:
+        case DataType02.Float:
+        case DataType02.Double:
         case DataType02.String:
         case DataType02.Struct:
         case DataType02.List:

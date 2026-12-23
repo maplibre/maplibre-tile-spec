@@ -5,6 +5,7 @@ import IntWrapper from "../decoding/intWrapper.ts";
 import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import {
     decodeBoolValues02,
+    decodeF64Stream02,
     decodeStream02,
     decodeStreamHeader02,
     decodeStrStream02,
@@ -319,6 +320,13 @@ describe("decodeU8Stream02", () => {
     it("refuses to decode a Delta payload yet", () => {
         const stream = decodeStream02(Uint8Array.of(0x14, 0x01, 0x02), new IntWrapper(0), StreamFamily02.Int8, 1);
         expect(() => decodeU8Stream02(stream)).toThrow("Decoding a Delta stream is not supported yet");
+    });
+});
+
+describe("decodeF64Stream02", () => {
+    it("rejects a raw stream whose byte length is not 8 per value", () => {
+        const stream = decodeStream02(Uint8Array.of(0x04, 0x01, 0x02), new IntWrapper(0), StreamFamily02.Float64, 1);
+        expect(() => decodeF64Stream02(stream)).toThrow("A raw 64-bit payload with count 1 takes 8 bytes, not 1");
     });
 });
 
