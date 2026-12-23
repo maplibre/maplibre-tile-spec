@@ -2845,7 +2845,7 @@ dependencies = [
 
 [[package]]
 name = "mlt"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "anyhow",
  "bytes",
@@ -2894,7 +2894,7 @@ dependencies = [
 
 [[package]]
 name = "mlt-core"
-version = "0.30.0"
+version = "0.30.1"
 dependencies = [
  "arbitrary",
  "bitvec",
@@ -2939,7 +2939,7 @@ dependencies = [
 
 [[package]]
 name = "mlt-ffi"
-version = "0.4.7"
+version = "0.4.8"
 dependencies = [
  "diplomat",
  "diplomat-runtime",
@@ -2949,7 +2949,7 @@ dependencies = [
 
 [[package]]
 name = "mlt-py"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "mlt-core",
  "pyo3",
@@ -2973,7 +2973,7 @@ dependencies = [
 
 [[package]]
 name = "mlt-wasm"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "js-sys",
  "minicov",

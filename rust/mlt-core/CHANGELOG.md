@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.30.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.30.0...rust-mlt-core-v0.30.1) - 2026-12-23
+
+### Fixed
+
+- *(rust)* reject a nested node whose data does not match its presence ([#2390](https://github.com/maplibre/maplibre-tile-spec/pull/2390))
+
+### Other
+
+- add v2 tiles for nested column edge cases ([#2389](https://github.com/maplibre/maplibre-tile-spec/pull/2389))
+
 ## [0.30.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.29.0...rust-mlt-core-v0.30.0) - 2026-12-23
 
 ### Added
