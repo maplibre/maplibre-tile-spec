@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.6.0...rust-mlt-wasm-v0.7.0) - 2026-12-23
+
+### Added
+
+- [**breaking**] v2 Int8 and UInt8 columns store one byte per value ([#2371](https://github.com/maplibre/maplibre-tile-spec/pull/2371))
+
+### Other
+
+- *(spec)* [**breaking**] merge v2 vertex encoding byte and predicted header ([#2385](https://github.com/maplibre/maplibre-tile-spec/pull/2385))
+
 ## [0.6.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-wasm-v0.5.2...rust-mlt-wasm-v0.6.0) - 2026-12-18
 
 ### Fixed
