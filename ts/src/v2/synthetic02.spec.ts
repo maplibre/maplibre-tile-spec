@@ -28,8 +28,7 @@ import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
 import { encodeLayer02 } from "./layerEncoder.ts";
-import { decodePredictedHeader02 } from "./predictedDecoder.ts";
-import { decodeStream02, Physical02, StreamFamily02 } from "./streamDecoder.ts";
+import { decodeStream02, Logical02, Physical02, StreamFamily02 } from "./streamDecoder.ts";
 import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 /** Tiles with a part of v2 the TypeScript decoder does not support yet. */
@@ -557,10 +556,13 @@ function geometryEncodingOf(body: Uint8Array): GeometryEncoding02 {
     const lengthStreams = LAYOUT_LEVELS[header.geometryLayout].map(
         () => decodeStream02(rest, offset, StreamFamily02.Int32, header.featureCount).header,
     );
-    const { payload } = decodeStream02(rest, offset, StreamFamily02.Vertex, header.featureCount);
+    const vertices = decodeStream02(rest, offset, StreamFamily02.Predicted, header.featureCount).header;
+    if (vertices.logical !== Logical02.Predicted) {
+        throw new Error(`A plain layout's vertex stream read as ${Logical02[vertices.logical]}`);
+    }
     const first = lengthStreams[0];
     return {
-        predicted: decodePredictedHeader02(payload[0]),
+        predicted: vertices.predicted,
         types: typesStream !== undefined && "physical" in typesStream ? typesStream.physical : Physical02.VarInt,
         lengths: first !== undefined && "physical" in first ? first.physical : Physical02.VarInt,
     };

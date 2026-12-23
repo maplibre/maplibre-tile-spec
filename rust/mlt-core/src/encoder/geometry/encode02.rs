@@ -510,7 +510,6 @@ fn write_vertices(
     codecs: &mut Codecs,
 ) -> MltResult<VertexStorage> {
     seed_curve_caches(enc, vertices);
-    enc.family_context = Family::Vertex;
 
     match (enc.override_vertex_buffer_type(), tessellated) {
         (_, true) | (Some(VertexBufferType::Plain), false) => {
@@ -558,6 +557,7 @@ fn write_predicted_vertices(
         runs,
         point_features,
     } = runs()?;
+    enc.family_context = Family::Predicted;
     encode_predicted_vertex_stream02(vertices, &runs, &point_features, enc)
 }
 
@@ -579,7 +579,6 @@ fn keep_shortest(
     for &(storage, write) in candidates {
         alt.with(|enc| {
             let (data, meta) = (enc.data().len(), enc.meta().len());
-            enc.family_context = Family::Vertex;
             write(enc, codecs)?;
             let size = (enc.data().len() - data) + (enc.meta().len() - meta);
             if size < winner_size {
@@ -600,7 +599,7 @@ fn write_xyz_vertices(
     axis: ZAxis,
     enc: &mut Encoder,
 ) -> MltResult<()> {
-    enc.family_context = Family::Vertex;
+    enc.family_context = Family::Predicted;
     match enc.override_vertex_buffer_type() {
         None | Some(VertexBufferType::Plain) => {
             let VertexRuns {

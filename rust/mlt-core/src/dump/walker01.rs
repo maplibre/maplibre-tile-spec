@@ -416,15 +416,14 @@ impl<'a> Walker<'a> {
             | LogicalEncoding::Bool(_)
             | LogicalEncoding::Float(_)
             | LogicalEncoding::Vertex(
-                VertexLogical::None
-                | VertexLogical::Delta
-                | VertexLogical::ComponentwiseDelta
-                | VertexLogical::Predicted,
+                VertexLogical::None | VertexLogical::Delta | VertexLogical::ComponentwiseDelta,
             ) => {}
             // A v1 header never parses into one.
             #[cfg(feature = "unstable-v2")]
             LogicalEncoding::Vertex(
-                VertexLogical::PredictedXyz(_) | VertexLogical::MortonDelta02(_),
+                VertexLogical::Predicted(_)
+                | VertexLogical::PredictedXyz(..)
+                | VertexLogical::MortonDelta02(_),
             ) => {}
         }
 

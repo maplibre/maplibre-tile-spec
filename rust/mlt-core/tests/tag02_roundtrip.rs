@@ -936,7 +936,7 @@ mod geometry_layouts {
             .encode(cfg_tessellated().with_wire_version(WireVersion::V02))
             .unwrap();
         let triangles_only = l.encode(cfg_triangles_only()).unwrap();
-        assert_eq!((with_outlines.len(), triangles_only.len()), (75, 62));
+        assert_eq!((with_outlines.len(), triangles_only.len()), (74, 61));
     }
 
     #[rstest]
@@ -1957,12 +1957,16 @@ mod delta2 {
 
 mod predicted_vertices {
     use mlt_core::test_helpers::stream_logicals;
-    use mlt_core::wire::{DictionaryType, LogicalEncoding, StreamType, VertexLogical};
+    use mlt_core::wire::{DictionaryType, StreamType};
 
     use super::*;
 
-    fn vertex_logicals(bytes: &[u8]) -> Vec<LogicalEncoding> {
+    /// The logical encoding of every vertex stream, named without its parameters.
+    fn vertex_logicals(bytes: &[u8]) -> Vec<String> {
         stream_logicals(bytes, StreamType::Data(DictionaryType::Vertex))
+            .iter()
+            .map(ToString::to_string)
+            .collect()
     }
 
     /// A deterministic walk of `n` vertices starting at `(x, y)`.
@@ -2036,10 +2040,7 @@ mod predicted_vertices {
         let l = layer(geoms, None, &[]);
         let v2 = l.encode(cfg_v2().with_predicted_vertices(mode)).unwrap();
         let v1 = l.encode(cfg_v1()).unwrap();
-        assert_eq!(
-            vertex_logicals(&v2),
-            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
-        );
+        assert_eq!(vertex_logicals(&v2), ["vertex/predicted"]);
         assert_eq!(decode(&v2).1, decode(&v1).1);
         assert_dump_covers(&v2);
     }
@@ -2104,10 +2105,7 @@ mod predicted_vertices {
         let fast = l
             .encode(tessellated.with_predicted_vertices(PredictedVertices::Fast))
             .unwrap();
-        assert_eq!(
-            vertex_logicals(&predicted),
-            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
-        );
+        assert_eq!(vertex_logicals(&predicted), ["vertex/predicted"]);
         assert_eq!(decode(&predicted).1, decode(&fast).1);
     }
 
@@ -2116,10 +2114,7 @@ mod predicted_vertices {
         let predicted = layer(vec![pt(1, 2), pt(3, 4)], None, &[])
             .encode(cfg_v2())
             .unwrap();
-        assert_eq!(
-            vertex_logicals(&predicted),
-            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
-        );
+        assert_eq!(vertex_logicals(&predicted), ["vertex/predicted"]);
     }
 
     #[rstest]
@@ -2133,10 +2128,7 @@ mod predicted_vertices {
         let fast =
             EncoderConfig::from_profile(Profile::FastEncoding).with_wire_version(WireVersion::V02);
         let predicted = l.encode(fast).unwrap();
-        assert_eq!(
-            vertex_logicals(&predicted),
-            [LogicalEncoding::Vertex(VertexLogical::Predicted)]
-        );
+        assert_eq!(vertex_logicals(&predicted), ["vertex/predicted"]);
         assert_eq!(decode(&predicted).1, decode(&l.encode(cfg_v2()).unwrap()).1);
     }
 

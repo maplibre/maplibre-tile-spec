@@ -5,6 +5,7 @@ import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
 import { decodeUint32sLE } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
+import { decodePredictedHeader02, type PredictedHeader02 } from "./predictedDecoder.ts";
 
 /**
  * What a stream holds, known from its position before its encoding byte is read.
@@ -17,9 +18,12 @@ export enum StreamFamily02 {
     Bool,
     Float32,
     Float64,
+    /** A vertex dictionary, which only Morton codes. */
     Vertex,
     /** A byte blob, whose value count is its byte length. */
     Bytes,
+    /** A vertex stream outside a dictionary layout, whose encoding byte holds a predicted header in bits 6-1. */
+    Predicted,
 }
 
 export enum Logical02 {
@@ -37,7 +41,10 @@ export enum Logical02 {
     FrontCoded,
 }
 
-const INT_MEMBERS = [
+/** The logical encodings an encoding byte numbers in bits 6-4, which a predicted vertex stream does not have. */
+type NumberedLogical02 = Exclude<Logical02, Logical02.Predicted>;
+
+const INT_MEMBERS: readonly NumberedLogical02[] = [
     Logical02.None,
     Logical02.Delta,
     Logical02.Rle,
@@ -47,15 +54,16 @@ const INT_MEMBERS = [
 ];
 
 /** The logical encodings of each family, indexed by their code in bits 6-4 of the encoding byte. */
-export const FAMILY_MEMBERS: Record<StreamFamily02, readonly Logical02[]> = {
+export const FAMILY_MEMBERS: Record<StreamFamily02, readonly NumberedLogical02[]> = {
     [StreamFamily02.Int32]: INT_MEMBERS,
     [StreamFamily02.Int64]: INT_MEMBERS,
     [StreamFamily02.Int8]: INT_MEMBERS,
     [StreamFamily02.Bool]: [Logical02.Bitmap, Logical02.BooleanRle],
     [StreamFamily02.Float32]: [Logical02.None, Logical02.Alp],
     [StreamFamily02.Float64]: [Logical02.None, Logical02.Alp],
-    [StreamFamily02.Vertex]: [Logical02.Morton, Logical02.Predicted],
+    [StreamFamily02.Vertex]: [Logical02.Morton],
     [StreamFamily02.Bytes]: [Logical02.None, Logical02.FrontCoded],
+    [StreamFamily02.Predicted]: [],
 };
 
 /**
@@ -117,7 +125,7 @@ export type StreamHeader02 =
     | { logical: Logical02.Alp; physical: Physical02; numValues: number; alp: Alp02 }
     | { logical: Logical02.Morton; physical: Physical02; numValues: number; morton: Morton02 }
     /** `zAxis` is `null` for `(x, y)` pairs. */
-    | { logical: Logical02.Predicted; numValues: number; zAxis: ZAxis02 | null };
+    | { logical: Logical02.Predicted; numValues: number; predicted: PredictedHeader02; zAxis: ZAxis02 | null };
 
 export interface Stream02 {
     header: StreamHeader02;
@@ -142,6 +150,8 @@ export const LOGICAL_SHIFT = 4;
 export const PHYSICAL_SHIFT = 2;
 const EXTENSION_MASK = 0x3;
 export const XYZ_BIT = 0x1;
+export const PREDICTED_HEADER_SHIFT = 1;
+export const PREDICTED_HEADER_MASK = 0x3f;
 export const MAX_ALP_EXPONENT = 18;
 export const MIN_Z_STEP = -3;
 export const MAX_Z_STEP = 4;
@@ -162,7 +172,6 @@ function ownsPayloadLayout(logical: Logical02): boolean {
         case Logical02.Rle:
         case Logical02.DeltaRle:
         case Logical02.BitPacked:
-        case Logical02.Predicted:
         case Logical02.Bitmap:
         case Logical02.BooleanRle:
             return true;
@@ -231,6 +240,13 @@ function readHeader(
     hasStrLayout: boolean,
 ): PendingStream02 {
     const encodingByte = readU8(data, offset, "encoding byte");
+    if (family === StreamFamily02.Predicted) {
+        const predicted = decodePredictedHeader02((encodingByte >> PREDICTED_HEADER_SHIFT) & PREDICTED_HEADER_MASK);
+        const numValues = readCount(data, offset, encodingByte, impliedCount);
+        const byteLength = readVarint02(data, offset, "byte length");
+        const zAxis = (encodingByte & XYZ_BIT) !== 0 ? readZAxis(data, offset) : null;
+        return { header: { logical: Logical02.Predicted, numValues, predicted, zAxis }, byteLength };
+    }
     const code = (encodingByte >> LOGICAL_SHIFT) & 0x7;
     const physicalBits = (encodingByte >> PHYSICAL_SHIFT) & 0x3;
     const extension = encodingByte & EXTENSION_MASK;
@@ -243,14 +259,13 @@ function readHeader(
             `has logical code ${code}, which the ${StreamFamily02[family]} family does not assign`,
         );
     }
-    const xyz = family === StreamFamily02.Vertex && extension === XYZ_BIT;
-    if (xyz && logical === Logical02.Morton) {
+    if (family === StreamFamily02.Vertex && extension === XYZ_BIT) {
         throw encodingByteError(
             encodingByte,
             "marks Morton vertices as (x, y, z) triples, but a Morton code spans only x and y",
         );
     }
-    if (extension !== 0 && !hasStrLayout && !xyz) {
+    if (extension !== 0 && !hasStrLayout) {
         throw encodingByteError(
             encodingByte,
             `has extension bits ${bits2(extension)}, which the ${StreamFamily02[family]} family does not assign`,
@@ -298,19 +313,13 @@ function readHeader(
     }
 
     let numValues = 0;
-    if (explicitCount) {
-        if (family === StreamFamily02.Bytes) {
-            throw encodingByteError(
-                encodingByte,
-                "sets the explicit count bit on a byte blob, whose count is its byte length",
-            );
-        }
-        numValues = readVarint02(data, offset, "value count");
-    } else if (family !== StreamFamily02.Bytes) {
-        if (impliedCount === null) {
-            throw encodingByteError(encodingByte, "has no explicit count, and the stream's position implies none");
-        }
-        numValues = impliedCount;
+    if (family !== StreamFamily02.Bytes) {
+        numValues = readCount(data, offset, encodingByte, impliedCount);
+    } else if (explicitCount) {
+        throw encodingByteError(
+            encodingByte,
+            "sets the explicit count bit on a byte blob, whose count is its byte length",
+        );
     }
 
     let byteLength: number | null = null;
@@ -343,11 +352,19 @@ function readHeader(
         case Logical02.Morton:
             header = { logical, physical, numValues, morton: readMorton(data, offset) };
             break;
-        case Logical02.Predicted:
-            header = { logical, numValues, zAxis: xyz ? readZAxis(data, offset) : null };
-            break;
     }
     return { header, byteLength };
+}
+
+/** Reads the count after `encodingByte`, or takes `impliedCount` where the byte has no explicit count. */
+function readCount(data: Uint8Array, offset: IntWrapper, encodingByte: number, impliedCount: number | null): number {
+    if ((encodingByte & EXPLICIT_COUNT_BIT) !== 0) {
+        return readVarint02(data, offset, "value count");
+    }
+    if (impliedCount === null) {
+        throw encodingByteError(encodingByte, "has no explicit count, and the stream's position implies none");
+    }
+    return impliedCount;
 }
 
 function presenceCoding(logical: Logical02): PresenceCoding {

@@ -8,7 +8,7 @@
 //!      bits 6-4: logical, numbered densely within the stream's family
 //!      bits 3-2: physical, interpreted per logical encoding
 //!      bits 1-0: logical metadata extension, holding a string column's StrLayout,
-//!                a vertex stream's XYZ bit, otherwise reserved (must be 0)
+//!                otherwise reserved (must be 0)
 //! [varint num_values]   only when has_explicit_count = 1; otherwise the count
 //!                       comes from context (feature_count, or the presence
 //!                       popcount for optional column data)
@@ -21,6 +21,16 @@
 //!
 //! What the fields mean is per [`Family`], which is fixed by context read before the encoding byte.
 //! Each family numbers the encodings it has densely from `0b000`, in the canonical order [`Logical`] fixes.
+//!
+//! The vertex stream of a layout without a vertex dictionary is always predicted, so its
+//! encoding byte has no logical or physical field ([`Family::Predicted`]):
+//!
+//! ```text
+//! [u8 encoding_byte]
+//!      bit  7:   has_explicit_count
+//!      bits 6-1: the predicted header
+//!      bit  0:   xyz (1 = (x, y, z) triples, a z axis byte follows the byte length)
+//! ```
 //!
 //! Compared to v1 ([`super::header01`]), the `stream_type` byte is gone (the
 //! role is implied by stream position), `num_values` is omitted when derivable
@@ -48,6 +58,8 @@ use crate::MltRefResult;
 use crate::MltResult;
 #[cfg(feature = "decoding")]
 use crate::Parser;
+#[cfg(feature = "decoding")]
+use crate::codecs::predicted::Header as PredictedHeader;
 #[cfg(feature = "decoding")]
 use crate::codecs::presence_coding;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
@@ -105,9 +117,17 @@ const PHYSICAL_SHIFT: u32 = 2;
 #[cfg(feature = "decoding")]
 pub(crate) const EXTENSION_MASK: u8 = 0b0000_0011;
 
-/// Extension bit of a vertex stream whose vertices are `(x, y, z)` triples, a z axis byte then following the byte length.
+/// Bit of a predicted vertex stream's encoding byte whose vertices are `(x, y, z)` triples, a z axis byte then following the byte length.
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) const XYZ: u8 = 0b0000_0001;
+
+/// Mask of a predicted vertex stream's encoding byte holding the predicted header.
+#[cfg(feature = "decoding")]
+pub(crate) const PREDICTED_HEADER_MASK: u8 = 0b0111_1110;
+
+/// Bit position of the predicted header's low bit.
+#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+pub(crate) const PREDICTED_HEADER_SHIFT: u32 = 1;
 
 /// Physical field of a raw stream that leaves its byte length unwritten, the same pattern in every family.
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
@@ -127,7 +147,6 @@ pub(crate) enum Logical {
     FrontCoded,
     BitPacked,
     Delta2,
-    Predicted,
 }
 
 /// How a string column lays its streams out, named by the extension bits of its leading stream.
@@ -204,8 +223,13 @@ pub(crate) enum Family {
     Bool,
     #[strum(serialize = "float column")]
     Float(WordWidth),
-    #[strum(serialize = "vertex stream")]
+    /// The vertex stream of a dictionary layout, whose one member is Morton.
+    #[strum(serialize = "vertex dictionary")]
     Vertex,
+    /// The vertex stream of every other layout, always predicted.
+    /// Its encoding byte holds the predicted header where other families have a logical and a physical field.
+    #[strum(serialize = "predicted vertex stream")]
+    Predicted,
     /// A string column's leading stream.
     /// Is an integer stream whose extension bits carry [`StrLayout`].
     #[strum(serialize = "string column")]
@@ -237,7 +261,8 @@ impl Family {
             ],
             Self::Bool => &[L::None, L::Rle],
             Self::Float(_) => &[L::None, L::Alp],
-            Self::Vertex => &[L::Morton, L::Predicted],
+            Self::Vertex => &[L::Morton],
+            Self::Predicted => &[],
             Self::Bytes => &[L::None, L::FrontCoded],
         }
     }
@@ -255,8 +280,8 @@ impl Family {
         u8::try_from(index).ok()
     }
 
-    /// The byte length of `count` untransformed elements, which every family but a blob's fixes.
-    /// A blob's count is its byte length, so nothing else could give it.
+    /// The byte length of `count` untransformed elements, which every family but a blob's and a predicted stream's fixes.
+    /// A blob's count is its byte length, so nothing else could give it, and a predicted stream holds no untransformed elements.
     #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
     fn raw_byte_length(self, count: u32) -> MltResult<Option<u32>> {
         let words = |width: WordWidth| count.checked_mul(width.bytes()).or_overflow().map(Some);
@@ -264,7 +289,7 @@ impl Family {
             Self::Int(width) | Self::Float(width) => words(width),
             Self::Str(_) | Self::Vertex => words(WordWidth::W32),
             Self::Bool => Ok(Some(count.div_ceil(8))),
-            Self::Bytes => Ok(None),
+            Self::Bytes | Self::Predicted => Ok(None),
         }
     }
 }
@@ -308,8 +333,10 @@ pub(crate) enum StreamCtx02 {
     /// One of a string column's byte blobs, named by the dictionary role it fills.
     StrBlob(DictionaryType),
     GeomTypes,
-    /// The vertices themselves, or the distinct ones a dictionary layout stores once.
+    /// The vertices of a layout without a vertex dictionary, always predicted.
     GeomVertices,
+    /// The distinct vertices a dictionary layout stores once.
+    GeomVertexDict,
     /// One index per vertex into the dictionary the preceding stream holds.
     GeomVertexOffsets,
     /// One triangle tree symbol per triangle of a tessellated layer.
@@ -351,7 +378,8 @@ impl StreamCtx02 {
             | Self::GeomTreeCycles
             | Self::GeomOffsets(_)
             | Self::NestedLengths => Family::Int(WordWidth::W32),
-            Self::GeomVertices => Family::Vertex,
+            Self::GeomVertices => Family::Predicted,
+            Self::GeomVertexDict => Family::Vertex,
         }
     }
 
@@ -371,7 +399,7 @@ impl StreamCtx02 {
             }
             Self::StrSymbolLengths => StreamType::Length(LengthType::Symbol),
             Self::StrBlob(dictionary) => StreamType::Data(dictionary),
-            Self::GeomVertices => StreamType::Data(DictionaryType::Vertex),
+            Self::GeomVertices | Self::GeomVertexDict => StreamType::Data(DictionaryType::Vertex),
             Self::GeomVertexOffsets => StreamType::Offset(OffsetType::Vertex),
             Self::GeomTreeSymbols => StreamType::Offset(OffsetType::TreeSymbols),
             Self::GeomTreeCycles => StreamType::Offset(OffsetType::TreeCycles),
@@ -504,28 +532,21 @@ pub(crate) enum LogicalBytes {
     FrontCoded,
 }
 
-/// Logical encoding of a geometry vertex stream.
-#[cfg(feature = "decoding")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LogicalVertex {
-    /// Deltas between the Morton codes of a sorted vertex dictionary.
-    /// The grid the codes are laid on follows the byte length as two varints.
-    Morton(PhysicalInt),
-    /// Residuals against a guess from the decoded vertices, so the physical field is reserved.
-    Predicted,
-}
-
-/// One encoding byte's logical and physical fields, read in its family's terms.
+/// One encoding byte's fields, read in its family's terms.
 #[cfg(feature = "decoding")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Encoding02 {
     Int(LogicalInt),
     Bool(LogicalBool),
     Float(LogicalFloat),
-    Vertex(LogicalVertex),
-    /// Predicted `(x, y, z)` triples, which the XYZ extension bit names.
-    /// A Morton code spans only `x` and `y`, so no other member reads triples.
-    PredictedXyz,
+    /// Deltas between the Morton codes of a sorted vertex dictionary.
+    /// The grid's shift follows the byte length as a varint.
+    Morton(PhysicalInt),
+    /// Predicted `(x, y)` pairs, residuals against a guess from the decoded vertices.
+    /// The byte holds the header in place of a logical and a physical field.
+    Predicted(PredictedHeader),
+    /// Predicted `(x, y, z)` triples, which the XYZ bit names.
+    PredictedXyz(PredictedHeader),
     /// A string column's leading stream, coded as an integer one, plus the layout its extension bits name.
     Str(LogicalInt, StrLayout),
     Bytes(LogicalBytes),
@@ -611,7 +632,7 @@ fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<Logi
             LI::BitPacked
         }
         L::Delta2 => LI::Delta2(physical_int(enc_byte)?),
-        L::Morton | L::Alp | L::FrontCoded | L::Predicted => unreachable_member(family, logical),
+        L::Morton | L::Alp | L::FrontCoded => unreachable_member(family, logical),
     };
     // An 8-bit stream stores raw bytes, so VarInt and FastPFOR are rejected.
     if family == Family::Int(WordWidth::W8)
@@ -634,9 +655,18 @@ fn logical_int(family: Family, enc_byte: u8, logical: Logical) -> MltResult<Logi
 
 #[cfg(feature = "decoding")]
 impl Encoding02 {
-    /// Read the logical, physical and extension fields in `family`'s terms.
+    /// Read the logical, physical and extension fields in `family`'s terms, or a predicted stream's header.
     #[cfg(feature = "decoding")]
     fn parse(family: Family, enc_byte: u8) -> MltResult<Self> {
+        if family == Family::Predicted {
+            let bits = (enc_byte & PREDICTED_HEADER_MASK) >> PREDICTED_HEADER_SHIFT;
+            let header = PredictedHeader::from_bits(bits)?;
+            return Ok(if enc_byte & XYZ == 0 {
+                Self::Predicted(header)
+            } else {
+                Self::PredictedXyz(header)
+            });
+        }
         let code = (enc_byte & LOGICAL_MASK) >> LOGICAL_SHIFT;
         #[expect(
             clippy::unnecessary_lazy_evaluations,
@@ -645,8 +675,9 @@ impl Encoding02 {
         let logical = family
             .logical(code)
             .ok_or_else(|| MltError::ParsingEncodingByte(enc_byte))?;
-        // Only a string column's leading stream and a vertex stream assign anything to the extension field.
-        if !matches!(family, Family::Str(_) | Family::Vertex) {
+        // Only a string column's leading stream assigns anything to the extension field.
+        // On a vertex dictionary it would name triples, which a Morton code cannot hold.
+        if !matches!(family, Family::Str(_)) {
             no_extension(enc_byte)?;
         }
         Ok(match family {
@@ -670,8 +701,7 @@ impl Encoding02 {
                     | Logical::Morton
                     | Logical::Alp
                     | Logical::BitPacked
-                    | Logical::Delta2
-                    | Logical::Predicted => unreachable_member(family, logical),
+                    | Logical::Delta2 => unreachable_member(family, logical),
                 })
             }
             Family::Bool => Self::Bool(match logical {
@@ -683,8 +713,7 @@ impl Encoding02 {
                 | Logical::Alp
                 | Logical::FrontCoded
                 | Logical::BitPacked
-                | Logical::Delta2
-                | Logical::Predicted => unreachable_member(family, logical),
+                | Logical::Delta2 => unreachable_member(family, logical),
             }),
             Family::Float(_) => Self::Float(match logical {
                 Logical::None => LogicalFloat::None(physical_bits(enc_byte)?),
@@ -695,18 +724,10 @@ impl Encoding02 {
                 | Logical::Morton
                 | Logical::FrontCoded
                 | Logical::BitPacked
-                | Logical::Delta2
-                | Logical::Predicted => unreachable_member(family, logical),
+                | Logical::Delta2 => unreachable_member(family, logical),
             }),
-            Family::Vertex if enc_byte & EXTENSION_MASK == XYZ => match logical {
-                Logical::Predicted => {
-                    no_physical(enc_byte)?;
-                    Self::PredictedXyz
-                }
-                // A Morton code spans only x and y.
-                Logical::Morton => {
-                    return Err(MltError::ParsingEncodingByte(enc_byte));
-                }
+            Family::Vertex => match logical {
+                Logical::Morton => Self::Morton(physical_int(enc_byte)?),
                 Logical::None
                 | Logical::Delta
                 | Logical::Rle
@@ -716,32 +737,16 @@ impl Encoding02 {
                 | Logical::BitPacked
                 | Logical::Delta2 => unreachable_member(family, logical),
             },
-            Family::Vertex => Self::Vertex(match logical {
-                _ if enc_byte & EXTENSION_MASK != 0 => {
-                    return Err(MltError::ParsingEncodingByte(enc_byte));
-                }
-                Logical::Morton => LogicalVertex::Morton(physical_int(enc_byte)?),
-                Logical::Predicted => {
-                    no_physical(enc_byte)?;
-                    LogicalVertex::Predicted
-                }
-                Logical::None
-                | Logical::Delta
-                | Logical::Rle
-                | Logical::DeltaRle
-                | Logical::Alp
-                | Logical::FrontCoded
-                | Logical::BitPacked
-                | Logical::Delta2 => unreachable_member(family, logical),
-            }),
+            // Lists no member, so the lookup above has already failed.
+            Family::Predicted => unreachable_member(family, logical),
         })
     }
 
-    /// The canonical encoding this byte named.
+    /// The canonical encoding this byte named, or [`None`] for a predicted stream's byte, which names none.
     #[cfg(feature = "decoding")]
-    fn logical(self) -> Logical {
-        match self {
-            Self::Str(logical, _) => Self::Int(logical).logical(),
+    fn logical(self) -> Option<Logical> {
+        Some(match self {
+            Self::Str(logical, _) => return Self::Int(logical).logical(),
             Self::Bytes(LogicalBytes::None)
             | Self::Int(LogicalInt::None(_))
             | Self::Bool(LogicalBool(PresenceCoding::Bitmap))
@@ -753,11 +758,11 @@ impl Encoding02 {
             }
             Self::Int(LogicalInt::DeltaRle) => Logical::DeltaRle,
             Self::Int(LogicalInt::BitPacked) => Logical::BitPacked,
-            Self::Vertex(LogicalVertex::Morton(_)) => Logical::Morton,
-            Self::Vertex(LogicalVertex::Predicted) | Self::PredictedXyz => Logical::Predicted,
+            Self::Morton(_) => Logical::Morton,
+            Self::Predicted(_) | Self::PredictedXyz(_) => return None,
             Self::Float(LogicalFloat::Alp(_)) => Logical::Alp,
             Self::Bytes(LogicalBytes::FrontCoded) => Logical::FrontCoded,
-        }
+        })
     }
 
     /// What the physical field said, named for tooling.
@@ -768,16 +773,14 @@ impl Encoding02 {
             Self::Int(LogicalInt::None(raw)) => raw.label(),
             Self::Int(LogicalInt::Delta(p) | LogicalInt::Delta2(p))
             | Self::Float(LogicalFloat::Alp(p))
-            | Self::Vertex(LogicalVertex::Morton(p)) => p.into(),
+            | Self::Morton(p) => p.into(),
             Self::Float(LogicalFloat::None(p)) => p.into(),
             Self::Bytes(LogicalBytes::None | LogicalBytes::FrontCoded) => {
                 PhysicalBits::WithLen.into()
             }
             Self::Int(LogicalInt::BitPacked) => "BitPacked",
-            Self::Int(LogicalInt::Rle | LogicalInt::DeltaRle)
-            | Self::Bool(_)
-            | Self::Vertex(LogicalVertex::Predicted)
-            | Self::PredictedXyz => "implied",
+            Self::Int(LogicalInt::Rle | LogicalInt::DeltaRle) | Self::Bool(_) => "implied",
+            Self::Predicted(_) | Self::PredictedXyz(_) => "none",
         }
     }
 
@@ -785,12 +788,12 @@ impl Encoding02 {
     #[cfg(feature = "decoding")]
     fn words_per_value(self) -> u32 {
         match self {
-            Self::PredictedXyz => 3,
-            Self::Vertex(LogicalVertex::Predicted) => 2,
+            Self::PredictedXyz(_) => 3,
+            Self::Predicted(_) => 2,
             Self::Int(_)
             | Self::Bool(_)
             | Self::Float(_)
-            | Self::Vertex(LogicalVertex::Morton(_))
+            | Self::Morton(_)
             | Self::Str(..)
             | Self::Bytes(_) => 1,
         }
@@ -807,8 +810,9 @@ impl Encoding02 {
             Self::Bool(_) => true,
             Self::Int(_)
             | Self::Float(_)
-            | Self::Vertex(_)
-            | Self::PredictedXyz
+            | Self::Morton(_)
+            | Self::Predicted(_)
+            | Self::PredictedXyz(_)
             | Self::Bytes(_) => false,
         }
     }
@@ -841,8 +845,8 @@ impl Encoding02 {
             Self::Int(LogicalInt::Delta2(p)) => {
                 IntEncoding::new(LogicalEncoding::Int(IntLogical::Delta2), flat_int(p))
             }
-            Self::Vertex(LogicalVertex::Predicted) => IntEncoding::new(
-                LogicalEncoding::Vertex(VertexLogical::Predicted),
+            Self::Predicted(header) => IntEncoding::new(
+                LogicalEncoding::Vertex(VertexLogical::Predicted(header)),
                 PhysicalEncoding::None,
             ),
             Self::Int(LogicalInt::Rle) => IntEncoding::new(
@@ -876,15 +880,16 @@ impl Encoding02 {
                     flat_int(p),
                 )
             }
-            Self::PredictedXyz => {
+            Self::PredictedXyz(header) => {
                 let (after, step) = parse_u8(input)?;
                 rest = after;
+                let axis = ZAxis::from_code(step)?;
                 IntEncoding::new(
-                    LogicalEncoding::Vertex(VertexLogical::PredictedXyz(ZAxis::from_code(step)?)),
+                    LogicalEncoding::Vertex(VertexLogical::PredictedXyz(axis, header)),
                     PhysicalEncoding::None,
                 )
             }
-            Self::Vertex(LogicalVertex::Morton(p)) => {
+            Self::Morton(p) => {
                 let (after, shift) = parse_varint::<u32>(input)?;
                 rest = after;
                 IntEncoding::new(
@@ -1037,13 +1042,12 @@ fn wire_fields(
         }
         LE::Int(IL::Delta) => with_length(Logical::Delta, physical(encoding)?),
         LE::Int(IL::Delta2) => with_length(Logical::Delta2, physical(encoding)?),
-        LE::Vertex(VL::Predicted | VL::PredictedXyz(_)) => {
-            if encoding.physical != PhysicalEncoding::None {
-                return Err(MltError::UnsupportedPhysicalEncoding(
-                    "v2 predicted vertices, which define their own payload",
-                ));
-            }
-            with_length(Logical::Predicted, 0)
+        // A predicted stream's byte has no logical field, so only its own family writes it.
+        LE::Vertex(VL::Predicted(_) | VL::PredictedXyz(..)) => {
+            return Err(MltError::UnsupportedLogicalEncoding(
+                encoding.logical,
+                family.into(),
+            ));
         }
         LE::Int(IL::Rle(rle) | IL::DeltaRle(rle)) => {
             if !matches!(rle, RleMeta::Interleaved { .. }) {
@@ -1232,6 +1236,11 @@ pub(crate) fn write_stream_meta<W: io::Write>(
         | LE::Float(_)
         | LE::Vertex(_) => meta.num_values,
     };
+    // A blob's count is its byte length, which its length varint already carries.
+    let explicit = family != Family::Bytes && count != Count02::Implied(num_values);
+    if family == Family::Predicted {
+        return write_predicted_meta(meta, writer, byte_length, explicit);
+    }
     let num_words = num_values
         .checked_mul(meta.encoding.logical.words_per_value())
         .or_overflow()?;
@@ -1239,12 +1248,14 @@ pub(crate) fn write_stream_meta<W: io::Write>(
     let code = family.code(fields.logical).ok_or_else(|| {
         MltError::UnsupportedLogicalEncoding(meta.encoding.logical, family.into())
     })?;
-    // A blob's count is its byte length, which its length varint already carries.
-    let explicit = family != Family::Bytes && count != Count02::Implied(num_values);
-    let extension = match (family, meta.encoding.logical) {
-        (Family::Str(layout), _) => layout as u8,
-        (Family::Vertex, LE::Vertex(VertexLogical::PredictedXyz(_))) => XYZ,
-        (Family::Int(_) | Family::Bool | Family::Float(_) | Family::Vertex | Family::Bytes, _) => 0,
+    let extension = match family {
+        Family::Str(layout) => layout as u8,
+        Family::Int(_)
+        | Family::Bool
+        | Family::Float(_)
+        | Family::Vertex
+        | Family::Predicted
+        | Family::Bytes => 0,
     };
     let enc_byte = if explicit { HAS_EXPLICIT_COUNT } else { 0 }
         | (code << LOGICAL_SHIFT)
@@ -1261,11 +1272,58 @@ pub(crate) fn write_stream_meta<W: io::Write>(
         writer.write_u8(alp.scale.to_byte())?;
         writer.write_varint(alp.base)?;
     }
-    if let LE::Vertex(VertexLogical::PredictedXyz(step)) = meta.encoding.logical {
-        writer.write_u8(step.code())?;
-    }
     if let LE::Vertex(VertexLogical::MortonDelta02(morton)) = meta.encoding.logical {
         writer.write_varint(morton.shift)?;
+    }
+    Ok(())
+}
+
+/// Serialize a predicted vertex stream's header, whose encoding byte holds the predicted header and the xyz bit.
+/// Its byte length is always written.
+#[cfg(feature = "simple-encoding")]
+fn write_predicted_meta<W: io::Write>(
+    meta: &StreamMeta,
+    writer: &mut W,
+    byte_length: u32,
+    explicit: bool,
+) -> MltResult<()> {
+    use LogicalEncoding as LE;
+    use VertexLogical as VL;
+
+    let (header, axis) = match meta.encoding.logical {
+        LE::Vertex(VL::Predicted(header)) => (header, None),
+        LE::Vertex(VL::PredictedXyz(axis, header)) => (header, Some(axis)),
+        LE::Int(_)
+        | LE::Bool(_)
+        | LE::Float(_)
+        | LE::Vertex(
+            VL::None
+            | VL::Delta
+            | VL::ComponentwiseDelta
+            | VL::MortonDelta(_)
+            | VL::MortonDelta02(_),
+        ) => {
+            return Err(MltError::UnsupportedLogicalEncoding(
+                meta.encoding.logical,
+                Family::Predicted.into(),
+            ));
+        }
+    };
+    if meta.encoding.physical != PhysicalEncoding::None {
+        return Err(MltError::UnsupportedPhysicalEncoding(
+            "v2 predicted vertices, which define their own payload",
+        ));
+    }
+    let enc_byte = if explicit { HAS_EXPLICIT_COUNT } else { 0 }
+        | (header.bits() << PREDICTED_HEADER_SHIFT)
+        | if axis.is_some() { XYZ } else { 0 };
+    writer.write_u8(enc_byte)?;
+    if explicit {
+        writer.write_varint(meta.num_values)?;
+    }
+    writer.write_varint(byte_length)?;
+    if let Some(axis) = axis {
+        writer.write_u8(axis.code())?;
     }
     Ok(())
 }
@@ -1303,6 +1361,7 @@ pub(crate) fn bool_coding(enc_byte: u8) -> Option<PresenceCoding> {
 
 /// Name an encoding byte's logical and physical fields in `family`'s terms, for tooling that annotates a byte.
 /// The extension field is masked off, since whether those bits are set says nothing about what the other two name.
+/// A predicted stream's byte has neither field, so both read `none`.
 #[cfg(feature = "decoding")]
 pub(crate) fn describe_encoding(family: Family, byte: u8) -> (String, String) {
     let code = (byte & LOGICAL_MASK) >> LOGICAL_SHIFT;
@@ -1315,7 +1374,9 @@ pub(crate) fn describe_encoding(family: Family, byte: u8) -> (String, String) {
     };
     match Encoding02::parse(family, masked) {
         Ok(encoding) => (
-            encoding.logical().to_string(),
+            encoding
+                .logical()
+                .map_or_else(|| "none".to_string(), |l| l.to_string()),
             encoding.physical_label().to_string(),
         ),
         Err(_) => (
@@ -1341,7 +1402,8 @@ mod tests {
     const LONG: StreamCtx02 = StreamCtx02::Property(DataType02::U64);
     const BOOL: StreamCtx02 = StreamCtx02::Property(DataType02::Bool);
     const FLOAT: StreamCtx02 = StreamCtx02::Property(DataType02::F64);
-    const VERTEX: StreamCtx02 = StreamCtx02::GeomVertices;
+    const PREDICTED: StreamCtx02 = StreamCtx02::GeomVertices;
+    const VERTEX_DICT: StreamCtx02 = StreamCtx02::GeomVertexDict;
     const STR_PLAIN: StreamCtx02 = StreamCtx02::StrData(StrLayout::Plain);
     const STR_FSST_DICT: StreamCtx02 = StreamCtx02::StrData(StrLayout::FsstDict);
     const BLOB: StreamCtx02 = StreamCtx02::StrBlob(DictionaryType::None);
@@ -1374,9 +1436,19 @@ mod tests {
         meta(LogicalEncoding::Vertex(logical), physical, num)
     }
 
-    /// Predicted triples on a 10^-2 m grid, whose z axis code is `1`.
+    /// The predicted header that six header `bits` name.
+    fn header(bits: u8) -> PredictedHeader {
+        PredictedHeader::from_bits(bits).unwrap()
+    }
+
+    /// Predicted pairs, every header field `0`.
+    fn pairs() -> VertexLogical {
+        VertexLogical::Predicted(header(0))
+    }
+
+    /// Predicted triples on a 10^-2 m grid, whose z axis code is `1`, every header field `0`.
     fn xyz() -> VertexLogical {
-        VertexLogical::PredictedXyz(ZStep::new(-2).unwrap().into())
+        VertexLogical::PredictedXyz(ZStep::new(-2).unwrap().into(), header(0))
     }
 
     fn rle(num: u32) -> RleMeta {
@@ -1395,7 +1467,6 @@ mod tests {
     #[case::float_none(FLOAT_FAMILY, Logical::None, 0b000)]
     #[case::float_alp(FLOAT_FAMILY, Logical::Alp, 0b001)]
     #[case::vertex_morton(Family::Vertex, Logical::Morton, 0b000)]
-    #[case::vertex_predicted(Family::Vertex, Logical::Predicted, 0b001)]
     #[case::str_none(Family::Str(StrLayout::Dict), Logical::None, 0b000)]
     #[case::str_delta_rle(Family::Str(StrLayout::Dict), Logical::DeltaRle, 0b011)]
     #[case::bytes_none(Family::Bytes, Logical::None, 0b000)]
@@ -1463,7 +1534,8 @@ mod tests {
     #[rstest]
     #[case::types(StreamCtx02::GeomTypes, INT_FAMILY)]
     #[case::lengths(StreamCtx02::GeomOffsets(LengthType::Parts), INT_FAMILY)]
-    #[case::vertices(StreamCtx02::GeomVertices, Family::Vertex)]
+    #[case::vertices(PREDICTED, Family::Predicted)]
+    #[case::vertex_dict(VERTEX_DICT, Family::Vertex)]
     #[case::vertex_offsets(StreamCtx02::GeomVertexOffsets, INT_FAMILY)]
     #[case::tree_symbols(StreamCtx02::GeomTreeSymbols, INT_FAMILY)]
     #[case::tree_cycles(StreamCtx02::GeomTreeCycles, INT_FAMILY)]
@@ -1538,7 +1610,7 @@ mod tests {
     )]
     #[case::raw_float(float(FloatLogical::None, PE::None, 5), 5, FLOAT_FAMILY, 0b0000_0000)]
     #[case::raw_bool(boolean(BoolLogical::None, PE::None, 5), 5, Family::Bool, 0b0000_0000)]
-    #[case::xyz_predicted_vertices(vertex(xyz(), PE::None, 6), 6, Family::Vertex, 0b0001_0001)]
+    #[case::xyz_predicted_vertices(vertex(xyz(), PE::None, 6), 6, Family::Predicted, 0b0000_0001)]
     #[case::float_alp_integers(
         float(FloatLogical::Alp(Alp::new(3, 1, 0).unwrap()), PE::VarInt, 5),
         5,
@@ -1551,12 +1623,26 @@ mod tests {
         FLOAT_FAMILY,
         0b0001_0100
     )]
-    #[case::predicted_vertices_explicit(
-        vertex(VertexLogical::Predicted, PE::None, 8),
-        5,
-        Family::Vertex,
-        0b1001_0000
+    #[case::predicted_vertices_explicit(vertex(pairs(), PE::None, 8), 5, Family::Predicted, 0x80)]
+    #[case::predicted_start_and_line_guess(
+        vertex(VertexLogical::Predicted(header(0x05)), PE::None, 7),
+        2,
+        Family::Predicted,
+        0x8A
     )]
+    #[case::predicted_copies_and_line_references(
+        vertex(VertexLogical::Predicted(header(0x19)), PE::None, 12),
+        4,
+        Family::Predicted,
+        0xB2
+    )]
+    #[case::predicted_run_aligned(
+        vertex(VertexLogical::Predicted(header(0x20)), PE::None, 6),
+        3,
+        Family::Predicted,
+        0xC0
+    )]
+    #[case::predicted_triples_explicit(vertex(xyz(), PE::None, 3), 1, Family::Predicted, 0x81)]
     #[case::morton_dict_varint(
         vertex(VertexLogical::MortonDelta02(Morton02::new(3).unwrap()), PE::VarInt, 5),
         5,
@@ -1644,43 +1730,53 @@ mod tests {
         5,
         FLOAT
     )]
-    #[case::predicted_vertices(vertex(VertexLogical::Predicted, PE::None, 10), 5, VERTEX)]
+    #[case::predicted_vertices(vertex(pairs(), PE::None, 10), 5, PREDICTED)]
+    #[case::predicted_every_header_bit(
+        vertex(VertexLogical::Predicted(header(0x3D)), PE::None, 10),
+        5,
+        PREDICTED
+    )]
     #[case::morton_dict(
         vertex(VertexLogical::MortonDelta02(Morton02::new(4096).unwrap()), PE::VarInt, 10),
         5,
-        VERTEX
+        VERTEX_DICT
     )]
     #[case::morton_dict_fastpfor128(
         vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap()), FPF128, 5),
         5,
-        VERTEX
+        VERTEX_DICT
     )]
-    #[case::xyz_predicted(vertex(xyz(), PE::None, 9), 9, VERTEX)]
-    #[case::xyz_predicted_explicit(vertex(xyz(), PE::None, 9), 5, VERTEX)]
+    #[case::xyz_predicted(vertex(xyz(), PE::None, 9), 9, PREDICTED)]
+    #[case::xyz_predicted_explicit(vertex(xyz(), PE::None, 9), 5, PREDICTED)]
+    #[case::xyz_with_a_header(
+        vertex(VertexLogical::PredictedXyz(ZStep::new(-2).unwrap().into(), header(0x3D)), PE::None, 9),
+        5,
+        PREDICTED
+    )]
     #[case::xyz_finest_step(
-        vertex(VertexLogical::PredictedXyz(ZStep::new(-3).unwrap().into()), PE::None, 3),
+        vertex(VertexLogical::PredictedXyz(ZStep::new(-3).unwrap().into(), header(0)), PE::None, 3),
         3,
-        VERTEX
+        PREDICTED
     )]
     #[case::xyz_coarsest_step(
-        vertex(VertexLogical::PredictedXyz(ZStep::new(4).unwrap().into()), PE::None, 3),
+        vertex(VertexLogical::PredictedXyz(ZStep::new(4).unwrap().into(), header(0)), PE::None, 3),
         3,
-        VERTEX
+        PREDICTED
     )]
     #[case::xyz_ground(
-        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(-1).unwrap(), mode: HeightMode::Ground }), PE::None, 3),
+        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(-1).unwrap(), mode: HeightMode::Ground }, header(0)), PE::None, 3),
         3,
-        VERTEX
+        PREDICTED
     )]
     #[case::xyz_finest_height(
-        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(-3).unwrap(), mode: HeightMode::Ground }), PE::None, 3),
+        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(-3).unwrap(), mode: HeightMode::Ground }, header(0)), PE::None, 3),
         3,
-        VERTEX
+        PREDICTED
     )]
     #[case::xyz_coarsest_height(
-        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(4).unwrap(), mode: HeightMode::Ground }), PE::None, 3),
+        vertex(VertexLogical::PredictedXyz(ZAxis { step: ZStep::new(4).unwrap(), mode: HeightMode::Ground }, header(0)), PE::None, 3),
         3,
-        VERTEX
+        PREDICTED
     )]
     #[case::str_plain_lengths(int(IntLogical::None, PE::VarInt, 5), 5, STR_PLAIN)]
     #[case::str_fsst_dict_codes(int(IntLogical::DeltaRle(rle(5)), PE::VarInt, 5), 5, STR_FSST_DICT)]
@@ -1789,25 +1885,67 @@ mod tests {
     }
 
     #[rstest]
-    #[case::pairs(vertex(VertexLogical::Predicted, PE::None, 3), 3)]
-    #[case::triples(vertex(xyz(), PE::None, 3), 3)]
-    #[case::morton_codes(vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap()), PE::VarInt, 5), 5)]
-    fn a_vertex_stream_count_on_the_wire(#[case] meta: StreamMeta, #[case] count: u8) {
+    #[case::pairs(vertex(pairs(), PE::None, 3), PREDICTED, 3)]
+    #[case::triples(vertex(xyz(), PE::None, 3), PREDICTED, 3)]
+    #[case::morton_codes(vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap()), PE::VarInt, 5), VERTEX_DICT, 5)]
+    fn a_vertex_stream_count_on_the_wire(
+        #[case] meta: StreamMeta,
+        #[case] ctx: StreamCtx02,
+        #[case] count: u8,
+    ) {
         let mut buf = Vec::new();
-        write_stream_meta(&meta, &mut buf, 16, Count02::Explicit, Family::Vertex).unwrap();
+        write_stream_meta(&meta, &mut buf, 16, Count02::Explicit, ctx.family()).unwrap();
         buf.extend_from_slice(&[1; 16]);
         assert_eq!(buf[1], count);
 
-        let (_, parsed) = parse_stream(&buf, VERTEX, Count02::Explicit, &mut parser()).unwrap();
+        let (_, parsed) = parse_stream(&buf, ctx, Count02::Explicit, &mut parser()).unwrap();
         assert_eq!(parsed.meta.num_values, meta.num_values);
     }
 
     #[test]
+    fn a_predicted_stream_header_is_its_encoding_byte_count_and_byte_length() {
+        let meta = vertex(VertexLogical::Predicted(header(0x05)), PE::None, 7);
+        let mut buf = Vec::new();
+        write_stream_meta(&meta, &mut buf, 15, Count02::Implied(2), Family::Predicted).unwrap();
+        assert_eq!(buf, [0x8A, 7, 15]);
+    }
+
+    #[test]
+    fn a_predicted_triple_stream_header_ends_in_its_z_axis_byte() {
+        let meta = vertex(xyz(), PE::None, 3);
+        let mut buf = Vec::new();
+        write_stream_meta(&meta, &mut buf, 14, Count02::Implied(1), Family::Predicted).unwrap();
+        assert_eq!(buf, [0x81, 3, 14, 1]);
+    }
+
+    #[test]
+    fn a_predicted_encoding_byte_reads_the_header_from_bits_6_to_1() {
+        let buf = [0x8A, 7, 2, 0, 0];
+        let (_, parsed) =
+            parse_stream(&buf, PREDICTED, Count02::Implied(2), &mut parser()).unwrap();
+        assert_eq!(
+            parsed.meta.encoding.logical,
+            LogicalEncoding::Vertex(VertexLogical::Predicted(header(0x05)))
+        );
+        let mut written = Vec::new();
+        write_stream_meta(
+            &parsed.meta,
+            &mut written,
+            2,
+            Count02::Implied(2),
+            Family::Predicted,
+        )
+        .unwrap();
+        written.extend_from_slice(parsed.data);
+        assert_eq!(written, buf);
+    }
+
+    #[test]
     fn a_vertex_count_whose_word_count_overflows_is_rejected() {
-        let mut buf = vec![0b1001_0001];
+        let mut buf = vec![0b1000_0001];
         buf.write_varint(u32::MAX / 2).unwrap();
         buf.push(0);
-        let err = parse_stream(&buf, VERTEX, Count02::Explicit, &mut parser()).unwrap_err();
+        let err = parse_stream(&buf, PREDICTED, Count02::Explicit, &mut parser()).unwrap_err();
         assert!(matches!(err, MltError::IntegerOverflow), "{err:?}");
     }
 
@@ -1882,7 +2020,7 @@ mod tests {
     #[case::bool_logical_past_table(BOOL, 0b0010_0100)]
     #[case::float_logical_past_table(FLOAT, 0b0010_0100)]
     #[case::float_alp_with_extension(FLOAT, 0b0001_1001)]
-    #[case::vertex_logical_past_table(VERTEX, 0b0101_1000)]
+    #[case::vertex_logical_past_table(VERTEX_DICT, 0b0101_1000)]
     #[case::float_physical_varint(FLOAT, 0b0000_1000)]
     #[case::float_physical_fastpfor(FLOAT, 0b0000_1100)]
     #[case::bool_physical_varint(BOOL, 0b0000_1000)]
@@ -1897,14 +2035,12 @@ mod tests {
     #[case::delta_no_len(INT, 0b0001_0000)]
     #[case::str_delta_no_len(STR_PLAIN, 0b0001_0000)]
     #[case::float_alp_no_len(FLOAT, 0b0001_0000)]
-    #[case::vertex_code_two(VERTEX, 0b0010_1000)]
-    #[case::xyz_code_two(VERTEX, 0b0010_1001)]
-    #[case::morton_no_len(VERTEX, 0b0000_0000)]
-    #[case::predicted_with_a_physical_codec(VERTEX, 0b0001_1000)]
-    #[case::xyz_morton(VERTEX, 0b0000_1001)]
-    #[case::xyz_predicted_with_a_physical_codec(VERTEX, 0b0001_0101)]
-    #[case::vertex_extension_bit1(VERTEX, 0b0000_1010)]
-    #[case::vertex_both_extension_bits(VERTEX, 0b0000_1011)]
+    #[case::vertex_code_two(VERTEX_DICT, 0b0010_1000)]
+    #[case::xyz_code_two(VERTEX_DICT, 0b0010_1001)]
+    #[case::morton_no_len(VERTEX_DICT, 0b0000_0000)]
+    #[case::xyz_morton(VERTEX_DICT, 0b0000_1001)]
+    #[case::vertex_extension_bit1(VERTEX_DICT, 0b0000_1010)]
+    #[case::vertex_both_extension_bits(VERTEX_DICT, 0b0000_1011)]
     #[case::byte_varint(BYTE, 0b0000_1000)]
     #[case::byte_fastpfor(BYTE, 0b0000_1100)]
     #[case::byte_delta_varint(BYTE, 0b0001_1000)]
@@ -1926,8 +2062,8 @@ mod tests {
     #[case::high_bit(0x80)]
     #[case::high_bit_ground(0x88)]
     fn parse_rejects_a_z_byte_with_a_reserved_bit(#[case] code: u8) {
-        let buf = [0b0001_0001, 0, code];
-        let err = parse_stream(&buf, VERTEX, Count02::Implied(0), &mut parser()).unwrap_err();
+        let buf = [0b0000_0001, 0, code];
+        let err = parse_stream(&buf, PREDICTED, Count02::Implied(0), &mut parser()).unwrap_err();
         assert!(
             matches!(err, MltError::InvalidZCode(c) if c == code),
             "{err:?}"
@@ -2019,8 +2155,8 @@ mod tests {
         boolean(BoolLogical::SelfDelimitedByteRle, PE::VarInt, 5),
         Family::Bool
     )]
-    #[case::varint_predicted(vertex(VertexLogical::Predicted, PE::VarInt, 5), Family::Vertex)]
-    #[case::varint_xyz_predicted(vertex(xyz(), PE::VarInt, 9), Family::Vertex)]
+    #[case::varint_predicted(vertex(pairs(), PE::VarInt, 5), Family::Predicted)]
+    #[case::varint_xyz_predicted(vertex(xyz(), PE::VarInt, 9), Family::Predicted)]
     #[case::rle_without_varint(int(IntLogical::Rle(rle(5)), PE::None, 5), INT_FAMILY)]
     #[case::varint_bytes(int(IntLogical::None, PE::VarInt, 5), BYTE.family())]
     #[case::fastpfor_bytes(
@@ -2145,14 +2281,17 @@ mod tests {
     }
 
     #[rstest]
-    #[case::predicted_on_a_property_column(
-        LogicalEncoding::Vertex(VertexLogical::Predicted),
-        INT_FAMILY
-    )]
+    #[case::predicted_on_a_property_column(LogicalEncoding::Vertex(pairs()), INT_FAMILY)]
+    #[case::predicted_on_a_vertex_dictionary(LogicalEncoding::Vertex(pairs()), Family::Vertex)]
     #[case::morton_on_a_property_column(
         LogicalEncoding::Vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap())),
         INT_FAMILY
     )]
+    #[case::morton_on_a_predicted_stream(
+        LogicalEncoding::Vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap())),
+        Family::Predicted
+    )]
+    #[case::ints_on_a_predicted_stream(LogicalEncoding::Int(IntLogical::None), Family::Predicted)]
     #[case::byte_rle_on_a_bool_column(
         LogicalEncoding::Bool(BoolLogical::ByteRle(RleMeta::Split {
             runs: 1,

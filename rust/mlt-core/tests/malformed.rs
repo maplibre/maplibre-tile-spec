@@ -584,7 +584,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"presence stream has 2 bits set but 3 values provided");
         }
         "0x02/dict_layout_vertices_not_morton" => {
-            assert_snapshot!(err, @"the vertex stream of a PointsDict layout must be Morton coded");
+            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x10");
         }
         "0x02/duplicate_layer_name" => assert_snapshot!(err, @"two v2 layers are named layer1"),
         "0x02/duplicate_m_value_name" => {
@@ -645,7 +645,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"feature count 2147483648 is above the 2^31 - 1 features a layer can hold");
         }
         "0x02/feature_count_overflow" => {
-            assert_snapshot!(err, @"a 4-byte stream cannot hold 2000000000 values");
+            assert_snapshot!(err, @"a 3-byte stream cannot hold 2000000000 values");
         }
         "0x02/float_alp_without_physical" => {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x10");
@@ -654,7 +654,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x28");
         }
         "0x02/frame_size_past_end" => {
-            assert_snapshot!(err, @"unexpected end of input (unable to take 17 bytes)");
+            assert_snapshot!(err, @"unexpected end of input (unable to take 16 bytes)");
         }
         "0x02/frame_size_varint_overlong" => {
             assert_snapshot!(err, @"varint uses more bytes than necessary (non-canonical encoding)");
@@ -873,9 +873,6 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/nested_too_deep" => {
             assert_snapshot!(err, @"a nested column is 9 levels deep, more than the 8 the format allows");
         }
-        "0x02/plain_layout_vertices_not_predicted" => {
-            assert_snapshot!(err, @"the vertex stream of a Points layout must be Predicted");
-        }
         "0x02/polygon_without_rings" => assert_snapshot!(err, @"geometry[0]: polygon has no rings"),
         "0x02/predicted_bit_data_ends_in_codeword" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice bits are cut short");
@@ -928,9 +925,6 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/predicted_escape_width_above_32" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice escape wider than 32 bits");
         }
-        "0x02/predicted_header_reserved_bits" => {
-            assert_snapshot!(err, @"predicted vertex stream is malformed: reserved header bit set");
-        }
         "0x02/predicted_line_guess_3" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: unknown line guess");
         }
@@ -954,9 +948,6 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/predicted_parameter_byte_missing" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice parameters are cut short");
-        }
-        "0x02/predicted_physical_nonzero" => {
-            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x14");
         }
         "0x02/predicted_run_alignment_padding_set" => {
             assert_snapshot!(err, @"predicted vertex stream is malformed: rice padding bit is set");
@@ -1064,7 +1055,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"buffer underflow: needed 1 bytes, but only 0 remain");
         }
         "0x02/shared_presence_rle_feature_count_overflow" => {
-            assert_snapshot!(err, @"2147483647 byte-RLE presence bits need more than the 278 bytes left");
+            assert_snapshot!(err, @"2147483647 byte-RLE presence bits need more than the 277 bytes left");
         }
         "0x02/shared_presence_rle_literal_cut_by_layer_end" => {
             assert_snapshot!(err, @"buffer underflow: needed 2 bytes, but only 1 remain");
@@ -1164,10 +1155,7 @@ fn is_rejected([path]: [&Path; 1]) {
         }
         "0x02/vertex_count_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x02/vertex_extension_bit_1" => {
-            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x12");
-        }
-        "0x02/vertex_family_code_unassigned" => {
-            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x20");
+            assert_snapshot!(err, @"error parsing v2 stream encoding byte: 0x0A");
         }
         "0x02/vertex_offset_past_dictionary" => {
             assert_snapshot!(err, @"dictionary index 63 out of bounds (len=16)");

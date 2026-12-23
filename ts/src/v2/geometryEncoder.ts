@@ -83,8 +83,8 @@ export function encodeGeometry02(
         predicted,
     );
     const vertexStream = encodeStream02(
-        { header: { logical: Logical02.Predicted, numValues: vertexCount, zAxis: null }, payload },
-        StreamFamily02.Vertex,
+        { header: { logical: Logical02.Predicted, numValues: vertexCount, predicted, zAxis: null }, payload },
+        StreamFamily02.Predicted,
         featureCount,
     );
     return concatenateBuffers(...typesStream, ...lengthStreams, vertexStream);

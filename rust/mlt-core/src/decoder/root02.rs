@@ -115,32 +115,24 @@ pub(crate) fn check_vertex_layout(
 ) -> MltResult<()> {
     use crate::decoder::{LogicalEncoding, VertexLogical};
 
-    let logical = meta.encoding.logical;
     if layout == GeoLayout::Meshes
         && !matches!(
-            logical,
-            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_))
+            meta.encoding.logical,
+            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(..))
         )
     {
         return Err(MltError::MeshWithoutZ);
     }
-    if layout.is_dict()
-        && !matches!(
-            logical,
-            LogicalEncoding::Vertex(VertexLogical::MortonDelta02(_))
-        )
-    {
-        return Err(MltError::VertexDictionaryNotMorton(layout.into()));
-    }
-    if !layout.is_dict()
-        && !matches!(
-            logical,
-            LogicalEncoding::Vertex(VertexLogical::Predicted | VertexLogical::PredictedXyz(_))
-        )
-    {
-        return Err(MltError::VerticesNotPredicted(layout.into()));
-    }
     Ok(())
+}
+
+/// The context of the vertex stream `layout` declares: a Morton dictionary or predicted vertices.
+pub(crate) fn vertex_ctx(layout: GeoLayout) -> StreamCtx02 {
+    if layout.is_dict() {
+        StreamCtx02::GeomVertexDict
+    } else {
+        StreamCtx02::GeomVertices
+    }
 }
 
 /// Parse a v2 layer body (the bytes after the `tag = 2` byte).
@@ -790,7 +782,7 @@ fn parse_geometry<'a>(
 
     // Vertex stream, holding the whole vertex sequence or a dictionary of the distinct
     // ones (explicit count in practice; context falls back to feature_count).
-    input = stream(input, StreamCtx02::GeomVertices, &mut items)?;
+    input = stream(input, vertex_ctx(layout), &mut items)?;
     if let Some(vertices) = items.last() {
         check_vertex_layout(layout, vertices.meta)?;
     }

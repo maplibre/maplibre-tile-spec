@@ -258,7 +258,7 @@ describe("Meshes edge cases", () => {
 
   it("reads an empty Meshes layer as one", () => {
     const [layer] = decodeTileColumns(
-      hex("2002096c616e646d61726b73f6000e000000001101090002050104666163658000"),
+      hex("1f02096c616e646d61726b73f6000e0000000001000902050104666163658000"),
     ).layers;
     expect([layer.featureCount, layer.geometry.layout]).toEqual([0, "meshes"]);
     expect(layer.triangleValues.map((c) => c.name)).toEqual(["face"]);
@@ -269,7 +269,7 @@ describe("Meshes edge cases", () => {
 
   it("reads a mesh without vertices and one without triangles", () => {
     const data = hex(
-      "2902096c616e646d61726b7376020e180200043002020080008000110609000002a4920a010018020002",
+      "2802096c616e646d61726b7376020e1802000430020200800080000105090002a4920a010018020002",
     );
     const [layer] = decodeTileColumns(data).layers;
     const meshes = [0, 1].map((f) => featureGeometry(layer, f));

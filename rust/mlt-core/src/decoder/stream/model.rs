@@ -3,6 +3,8 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 use derive_debug::Dbg;
 use num_enum::TryFromPrimitive;
 
+#[cfg(feature = "unstable-v2")]
+use crate::codecs::predicted::Header as PredictedHeader;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::errors::AsMltError as _;
 #[cfg(feature = "unstable-v2")]
@@ -294,10 +296,12 @@ pub enum VertexLogical {
     #[cfg(feature = "unstable-v2")]
     MortonDelta02(Morton02),
     /// Residuals against a guess from the decoded vertices, coded over the runs of the layer's topology.
-    Predicted,
+    /// Only the tag `0x02` codec reads it, from the header its encoding byte holds.
+    #[cfg(feature = "unstable-v2")]
+    Predicted(PredictedHeader),
     /// Predicted interleaved `(x, y, z)` triples, whose z lie on the grid of the step.
     #[cfg(feature = "unstable-v2")]
-    PredictedXyz(ZAxis),
+    PredictedXyz(ZAxis, PredictedHeader),
 }
 
 impl VertexLogical {
@@ -305,12 +309,14 @@ impl VertexLogical {
     #[must_use]
     pub fn words_per_vertex(self) -> u32 {
         match self {
-            Self::None | Self::Delta | Self::ComponentwiseDelta | Self::Predicted => 2,
+            Self::None | Self::Delta | Self::ComponentwiseDelta => 2,
             Self::MortonDelta(_) => 1,
             #[cfg(feature = "unstable-v2")]
             Self::MortonDelta02(_) => 1,
             #[cfg(feature = "unstable-v2")]
-            Self::PredictedXyz(_) => 3,
+            Self::Predicted(_) => 2,
+            #[cfg(feature = "unstable-v2")]
+            Self::PredictedXyz(..) => 3,
         }
     }
 }
@@ -538,12 +544,13 @@ impl IntEncoding {
                 LogicalEncoding::Bool(BoolLogical::ByteRle(_) | BoolLogical::SelfDelimitedByteRle),
                 _,
             ) => bytes * 65 * 8,
-            (LogicalEncoding::Vertex(VertexLogical::Predicted), _) => {
-                predicted_max_words(payload, bytes, 2)
+            #[cfg(feature = "unstable-v2")]
+            (LogicalEncoding::Vertex(VertexLogical::Predicted(header)), _) => {
+                predicted_max_words(header, bytes, 2)
             }
             #[cfg(feature = "unstable-v2")]
-            (LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_)), _) => {
-                predicted_max_words(payload, bytes, 3)
+            (LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_, header)), _) => {
+                predicted_max_words(header, bytes, 3)
             }
             // A string blob counts its strings, and an empty string takes no byte.
             (LogicalEncoding::Int(_), PhysicalEncoding::None) => return Ok(()),
@@ -564,18 +571,13 @@ impl IntEncoding {
 }
 
 /// A predicted vertex without copies takes at least one bit, a codeword or a reference flag.
-#[cfg(feature = "decoding")]
-fn predicted_max_words(payload: &[u8], bytes: u64, components: u64) -> u64 {
-    #[cfg(feature = "unstable-v2")]
-    if payload
-        .first()
-        .is_some_and(|header| header & crate::codecs::predicted::COPIES != 0)
-    {
-        return u64::MAX;
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
+fn predicted_max_words(header: PredictedHeader, bytes: u64, components: u64) -> u64 {
+    if header.sharing.copies {
+        u64::MAX
+    } else {
+        bytes * 8 * components
     }
-    #[cfg(not(feature = "unstable-v2"))]
-    let _ = payload;
-    bytes * 8 * components
 }
 
 /// Metadata about an encoded stream
@@ -743,9 +745,10 @@ impl Display for LogicalEncoding {
                     VertexLogical::MortonDelta(_) => "morton-delta",
                     #[cfg(feature = "unstable-v2")]
                     VertexLogical::MortonDelta02(_) => "morton-delta",
-                    VertexLogical::Predicted => "predicted",
                     #[cfg(feature = "unstable-v2")]
-                    VertexLogical::PredictedXyz(_) => "xyz-predicted",
+                    VertexLogical::Predicted(_) => "predicted",
+                    #[cfg(feature = "unstable-v2")]
+                    VertexLogical::PredictedXyz(..) => "xyz-predicted",
                 },
             ),
         };
@@ -861,7 +864,6 @@ mod tests {
         LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta),
         "vertex/componentwise-delta"
     )]
-    #[case::vertex_predicted(LogicalEncoding::Vertex(VertexLogical::Predicted), "vertex/predicted")]
     #[case::vertex_morton_delta(
         LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton())),
         "vertex/morton-delta"
@@ -875,10 +877,21 @@ mod tests {
 
     #[cfg(feature = "unstable-v2")]
     #[test]
+    fn predicted_renders_kind_then_encoding() {
+        let header = PredictedHeader::from_bits(0).unwrap();
+        assert_eq!(
+            LogicalEncoding::Vertex(VertexLogical::Predicted(header)).to_string(),
+            "vertex/predicted"
+        );
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
     fn predicted_xyz_renders_kind_then_encoding() {
         let step = ZStep::new(0).unwrap().into();
+        let header = PredictedHeader::from_bits(0).unwrap();
         assert_eq!(
-            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step)).to_string(),
+            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step, header)).to_string(),
             "vertex/xyz-predicted"
         );
     }
@@ -916,7 +929,7 @@ mod tests {
     #[case::pairs(LogicalEncoding::Vertex(VertexLogical::ComponentwiseDelta), 6, 3)]
     #[case::morton_codes(LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton())), 6, 6)]
     #[cfg_attr(feature = "unstable-v2", case::triples(
-        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(ZStep::new(0).unwrap().into())),
+        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(ZStep::new(0).unwrap().into(), PredictedHeader::from_bits(0).unwrap())),
         6,
         2
     ))]
@@ -939,7 +952,7 @@ mod tests {
     #[rstest]
     #[case::pairs(LogicalEncoding::Vertex(VertexLogical::Delta), 5, 2)]
     #[cfg_attr(feature = "unstable-v2", case::triples(
-        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(ZStep::new(0).unwrap().into())),
+        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(ZStep::new(0).unwrap().into(), PredictedHeader::from_bits(0).unwrap())),
         4,
         3
     ))]

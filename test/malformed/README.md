@@ -282,229 +282,225 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x01/vertex_offset_stream_longer_than_topology.mlt` | 55 | A `LineString` of 15 vertices with 16 vertex offsets |
 | `0x01/vertex_offset_stream_shorter_than_topology.mlt` | 55 | A `LineString` of 16 vertices with 15 vertex offsets |
 | `0x01/vertex_stream_odd_word_count.mlt` | 25 | A vertex stream of 3 values, the last an `x` without its `y` |
-| `0x02/alp_base_above_64_bits.mlt` | 50 | A 10-byte ALP base varint with bit 64 set |
-| `0x02/alp_scale_above_189.mlt` | 42 | An ALP scale byte of 190 |
-| `0x02/bitpack_payload_length_mismatch.mlt` | 40 | 5 values bit-packed at width 11 in 8 bytes, not 7 |
-| `0x02/bitpack_width_above_32.mlt` | 39 | A bit-packed `i32` stream of width 33 |
-| `0x02/bitpack_width_above_8.mlt` | 29 | A bit-packed `UInt8` stream of width 9 |
-| `0x02/bitpack_width_zero.mlt` | 39 | A bit-packed stream of width 0 |
-| `0x02/bitpacked_physical_nonzero.mlt` | 39 | A `BitPacked` stream of physical technique `10` |
-| `0x02/bool_bitmap_past_layer_end.mlt` | 25 | A `Bool` column of 1 value without a bitmap byte |
-| `0x02/bool_family_code_unassigned.mlt` | 26 | A `bool` stream of logical code 2, unassigned for booleans |
-| `0x02/bool_stream_physical_nonzero.mlt` | 26 | A `Bitmap` stream of physical technique `01` |
-| `0x02/byte_blob_explicit_count.mlt` | 68 | A byte blob with an explicit value count |
-| `0x02/byte_blob_physical_not_01.mlt` | 66 | A byte blob of physical technique `00`, without a `byte_length` |
-| `0x02/byte_length_past_end.mlt` | 19 | A vertex stream of 127 bytes with 5 bytes left in the layer |
-| `0x02/bytes_family_code_unassigned.mlt` | 67 | A byte blob of logical code 2, unassigned for byte blobs |
-| `0x02/column_count_overflow.mlt` | 23 | A column count of 4,294,967,295 and no columns |
-| `0x02/column_count_past_columns.mlt` | 23 | A column count of 2 with 1 column in the layer |
-| `0x02/column_name_invalid_utf8.mlt` | 27 | A column name with a `0xFF` byte |
-| `0x02/column_name_length_past_end.mlt` | 28 | A column name of 16,383 bytes in a 27-byte layer |
-| `0x02/data_count_mismatch_present.mlt` | 40 | 3 values for 2 present bits in a shared-presence column |
-| `0x02/dict_layout_vertices_not_morton.mlt` | 38 | A `Predicted` vertex dictionary in a `PointsDict` layout |
-| `0x02/duplicate_layer_name.mlt` | 38 | 2 layers named `layer1` |
-| `0x02/duplicate_m_value_name.mlt` | 162 | 2 m-value columns named `m0` |
-| `0x02/duplicate_property_name.mlt` | 35 | 2 property columns named `a`, with an id column between them |
-| `0x02/explicit_count_above_implied.mlt` | 29 | A `u32` column of 2 values in a layer of 1 feature |
-| `0x02/extension_bits_on_plain_stream.mlt` | 23 | Extension bits `01` on a plain integer stream |
-| `0x02/fastpfor_block_byte_count_overflow.mlt` | 48 | A `FastPFOR` block metadata of 4,294,967,295 bytes in a 16-byte payload |
-| `0x02/fastpfor_block_values_not_multiple.mlt` | 34 | A `FastPFOR` page of 5 block values, not a multiple of 128 |
-| `0x02/fastpfor_block_width_above_32.mlt` | 582 | A `FastPFOR` block of `u32` values at bit width 33 |
-| `0x02/fastpfor_byte_length_past_layer_end.mlt` | 145 | A `FastPFOR` stream of 116 bytes with 112 bytes left in the layer |
-| `0x02/fastpfor_exception_array_short.mlt` | 162 | A `FastPFOR` exception array too short for its block's exceptions |
-| `0x02/fastpfor_exception_array_too_long.mlt` | 16448 | A `FastPFOR` exception array of more values than a page has |
-| `0x02/fastpfor_exception_position_outside_block.mlt` | 162 | A `FastPFOR` exception at position 128 or more in a 128-value block |
-| `0x02/fastpfor_max_width_not_above_width.mlt` | 162 | A `FastPFOR` block with exceptions and a `max_width` no wider than its `width` |
-| `0x02/fastpfor_meta_offset_past_payload.mlt` | 162 | A `FastPFOR` page metadata offset past the end of the payload |
-| `0x02/fastpfor_more_values_than_1024_per_word.mlt` | 38 | A `FastPFOR` stream of 1152 values in a 4-byte payload |
-| `0x02/fastpfor_payload_not_word_aligned.mlt` | 35 | A `FastPFOR` stream of 9 bytes, not whole 4-byte words |
-| `0x02/fastpfor_payload_truncated.mlt` | 56 | A `FastPFOR` payload that ends inside a page of one 128-value block |
-| `0x02/fastpfor_value_count_mismatch.mlt` | 34 | A `FastPFOR` id stream of 4 values with a tail of 3 |
-| `0x02/fastpfor_zero_values_with_payload.mlt` | 31 | A `FastPFOR` stream of 0 values with a 4-byte payload |
-| `0x02/feature_count_above_i32_max.mlt` | 23 | A layer of 2,147,483,648 features and 1 vertex |
-| `0x02/feature_count_overflow.mlt` | 23 | A `Points` layer of 2,000,000,000 features and 1 vertex |
-| `0x02/float_alp_without_physical.mlt` | 34 | An `Alp` stream of physical technique `00` |
-| `0x02/float_family_code_unassigned.mlt` | 42 | A float stream of logical code 2, unassigned for floats |
-| `0x02/frame_size_past_end.mlt` | 18 | A layer `size` 1 byte past the end of the tile |
-| `0x02/frame_size_varint_overlong.mlt` | 20 | A layer `size` of 18 written in 2 bytes, `92 00` |
-| `0x02/frame_size_varint_truncated.mlt` | 20 | A second frame `size` varint cut after `80` by the end of the tile |
-| `0x02/frame_size_zero.mlt` | 21 | A second frame of `size` 0, followed by a tag byte |
-| `0x02/front_coded_entry_invalid_utf8.mlt` | 84 | A front-coded dictionary string with a `0xff` byte |
-| `0x02/front_coding_first_prefix_nonzero.mlt` | 84 | A prefix of 1 byte on the first front-coded entry |
-| `0x02/front_coding_leftover_suffix.mlt` | 85 | Front-coded suffixes of 32 bytes in a 33-byte blob |
-| `0x02/front_coding_odd_length_count.mlt` | 84 | 5 front-coded lengths, not a prefix and a suffix per entry |
-| `0x02/front_coding_prefix_too_long.mlt` | 84 | A front-coded prefix of 32 bytes after an entry of 31 bytes |
-| `0x02/front_coding_suffix_past_blob.mlt` | 85 | Front-coded suffixes of 34 bytes in a 33-byte blob |
-| `0x02/fsst_corpus_ends_on_escape.mlt` | 228 | An FSST corpus that ends on the escape byte `0xff` |
-| `0x02/fsst_decoded_length_mismatch.mlt` | 229 | 6 FSST strings of 265 bytes in all from a corpus that expands to 169 bytes |
-| `0x02/fsst_invalid_utf8.mlt` | 230 | An FSST string with a symbol of byte `0xff` |
-| `0x02/fsst_symbol_code_missing.mlt` | 229 | FSST symbol code 254 with a symbol table of 21 symbols |
-| `0x02/fsst_symbol_length_out_of_range.mlt` | 230 | An FSST symbol length of 9 bytes |
-| `0x02/fsst_symbol_lengths_exceed_table.mlt` | 229 | FSST symbols of 47 bytes in all in a symbol table of 46 bytes |
-| `0x02/fsst_too_many_symbols.mlt` | 702 | An FSST symbol table of 256 symbols |
-| `0x02/geometry_layout_unassigned.mlt` | 19 | Geometry layout `0xF`, unassigned in v2 |
-| `0x02/geometry_lengths_unread.mlt` | 41 | 2 geometry lengths for 1 `MultiLineString` |
-| `0x02/geometry_type_unassigned.mlt` | 36 | A feature of geometry type 7, unassigned in v2 |
-| `0x02/id_and_long_id_columns.mlt` | 27 | A layer of an `Id` column, then a `LongId` column |
-| `0x02/id_explicit_count_above_implied.mlt` | 25 | An id column of 2 values in a layer of 1 feature |
-| `0x02/implicit_length_on_delta.mlt` | 23 | A `Delta` stream of physical technique `00`, without a `byte_length` |
-| `0x02/int_encoding_unassigned.mlt` | 23 | An integer stream of logical code 6, unassigned for integers |
-| `0x02/layer_body_truncated.mlt` | 18 | A column count 1 byte past the end of its layer and the tile |
+| `0x02/alp_base_above_64_bits.mlt` | 49 | A 10-byte ALP base varint with bit 64 set |
+| `0x02/alp_scale_above_189.mlt` | 41 | An ALP scale byte of 190 |
+| `0x02/bitpack_payload_length_mismatch.mlt` | 39 | 5 values bit-packed at width 11 in 8 bytes, not 7 |
+| `0x02/bitpack_width_above_32.mlt` | 38 | A bit-packed `i32` stream of width 33 |
+| `0x02/bitpack_width_above_8.mlt` | 28 | A bit-packed `UInt8` stream of width 9 |
+| `0x02/bitpack_width_zero.mlt` | 38 | A bit-packed stream of width 0 |
+| `0x02/bitpacked_physical_nonzero.mlt` | 38 | A `BitPacked` stream of physical technique `10` |
+| `0x02/bool_bitmap_past_layer_end.mlt` | 24 | A `Bool` column of 1 value without a bitmap byte |
+| `0x02/bool_family_code_unassigned.mlt` | 25 | A `bool` stream of logical code 2, unassigned for booleans |
+| `0x02/bool_stream_physical_nonzero.mlt` | 25 | A `Bitmap` stream of physical technique `01` |
+| `0x02/byte_blob_explicit_count.mlt` | 67 | A byte blob with an explicit value count |
+| `0x02/byte_blob_physical_not_01.mlt` | 65 | A byte blob of physical technique `00`, without a `byte_length` |
+| `0x02/byte_length_past_end.mlt` | 18 | A vertex stream of 127 bytes with 4 bytes left in the layer |
+| `0x02/bytes_family_code_unassigned.mlt` | 66 | A byte blob of logical code 2, unassigned for byte blobs |
+| `0x02/column_count_overflow.mlt` | 22 | A column count of 4,294,967,295 and no columns |
+| `0x02/column_count_past_columns.mlt` | 22 | A column count of 2 with 1 column in the layer |
+| `0x02/column_name_invalid_utf8.mlt` | 26 | A column name with a `0xFF` byte |
+| `0x02/column_name_length_past_end.mlt` | 27 | A column name of 16,383 bytes in a 26-byte layer |
+| `0x02/data_count_mismatch_present.mlt` | 39 | 3 values for 2 present bits in a shared-presence column |
+| `0x02/dict_layout_vertices_not_morton.mlt` | 38 | A vertex dictionary of logical code 1, unassigned for vertex dictionaries |
+| `0x02/duplicate_layer_name.mlt` | 36 | 2 layers named `layer1` |
+| `0x02/duplicate_m_value_name.mlt` | 161 | 2 m-value columns named `m0` |
+| `0x02/duplicate_property_name.mlt` | 34 | 2 property columns named `a`, with an id column between them |
+| `0x02/explicit_count_above_implied.mlt` | 28 | A `u32` column of 2 values in a layer of 1 feature |
+| `0x02/extension_bits_on_plain_stream.mlt` | 22 | Extension bits `01` on a plain integer stream |
+| `0x02/fastpfor_block_byte_count_overflow.mlt` | 47 | A `FastPFOR` block metadata of 4,294,967,295 bytes in a 16-byte payload |
+| `0x02/fastpfor_block_values_not_multiple.mlt` | 33 | A `FastPFOR` page of 5 block values, not a multiple of 128 |
+| `0x02/fastpfor_block_width_above_32.mlt` | 581 | A `FastPFOR` block of `u32` values at bit width 33 |
+| `0x02/fastpfor_byte_length_past_layer_end.mlt` | 144 | A `FastPFOR` stream of 116 bytes with 112 bytes left in the layer |
+| `0x02/fastpfor_exception_array_short.mlt` | 161 | A `FastPFOR` exception array too short for its block's exceptions |
+| `0x02/fastpfor_exception_array_too_long.mlt` | 16447 | A `FastPFOR` exception array of more values than a page has |
+| `0x02/fastpfor_exception_position_outside_block.mlt` | 161 | A `FastPFOR` exception at position 128 or more in a 128-value block |
+| `0x02/fastpfor_max_width_not_above_width.mlt` | 161 | A `FastPFOR` block with exceptions and a `max_width` no wider than its `width` |
+| `0x02/fastpfor_meta_offset_past_payload.mlt` | 161 | A `FastPFOR` page metadata offset past the end of the payload |
+| `0x02/fastpfor_more_values_than_1024_per_word.mlt` | 37 | A `FastPFOR` stream of 1152 values in a 4-byte payload |
+| `0x02/fastpfor_payload_not_word_aligned.mlt` | 34 | A `FastPFOR` stream of 9 bytes, not whole 4-byte words |
+| `0x02/fastpfor_payload_truncated.mlt` | 55 | A `FastPFOR` payload that ends inside a page of one 128-value block |
+| `0x02/fastpfor_value_count_mismatch.mlt` | 33 | A `FastPFOR` id stream of 4 values with a tail of 3 |
+| `0x02/fastpfor_zero_values_with_payload.mlt` | 30 | A `FastPFOR` stream of 0 values with a 4-byte payload |
+| `0x02/feature_count_above_i32_max.mlt` | 22 | A layer of 2,147,483,648 features and 1 vertex |
+| `0x02/feature_count_overflow.mlt` | 22 | A `Points` layer of 2,000,000,000 features and 1 vertex |
+| `0x02/float_alp_without_physical.mlt` | 33 | An `Alp` stream of physical technique `00` |
+| `0x02/float_family_code_unassigned.mlt` | 41 | A float stream of logical code 2, unassigned for floats |
+| `0x02/frame_size_past_end.mlt` | 17 | A layer `size` 1 byte past the end of the tile |
+| `0x02/frame_size_varint_overlong.mlt` | 19 | A layer `size` of 17 written in 2 bytes, `91 00` |
+| `0x02/frame_size_varint_truncated.mlt` | 19 | A second frame `size` varint cut after `80` by the end of the tile |
+| `0x02/frame_size_zero.mlt` | 20 | A second frame of `size` 0, followed by a tag byte |
+| `0x02/front_coded_entry_invalid_utf8.mlt` | 83 | A front-coded dictionary string with a `0xff` byte |
+| `0x02/front_coding_first_prefix_nonzero.mlt` | 83 | A prefix of 1 byte on the first front-coded entry |
+| `0x02/front_coding_leftover_suffix.mlt` | 84 | Front-coded suffixes of 32 bytes in a 33-byte blob |
+| `0x02/front_coding_odd_length_count.mlt` | 83 | 5 front-coded lengths, not a prefix and a suffix per entry |
+| `0x02/front_coding_prefix_too_long.mlt` | 83 | A front-coded prefix of 32 bytes after an entry of 31 bytes |
+| `0x02/front_coding_suffix_past_blob.mlt` | 84 | Front-coded suffixes of 34 bytes in a 33-byte blob |
+| `0x02/fsst_corpus_ends_on_escape.mlt` | 227 | An FSST corpus that ends on the escape byte `0xff` |
+| `0x02/fsst_decoded_length_mismatch.mlt` | 228 | 6 FSST strings of 265 bytes in all from a corpus that expands to 169 bytes |
+| `0x02/fsst_invalid_utf8.mlt` | 229 | An FSST string with a symbol of byte `0xff` |
+| `0x02/fsst_symbol_code_missing.mlt` | 228 | FSST symbol code 254 with a symbol table of 21 symbols |
+| `0x02/fsst_symbol_length_out_of_range.mlt` | 229 | An FSST symbol length of 9 bytes |
+| `0x02/fsst_symbol_lengths_exceed_table.mlt` | 228 | FSST symbols of 47 bytes in all in a symbol table of 46 bytes |
+| `0x02/fsst_too_many_symbols.mlt` | 701 | An FSST symbol table of 256 symbols |
+| `0x02/geometry_layout_unassigned.mlt` | 18 | Geometry layout `0xF`, unassigned in v2 |
+| `0x02/geometry_lengths_unread.mlt` | 40 | 2 geometry lengths for 1 `MultiLineString` |
+| `0x02/geometry_type_unassigned.mlt` | 35 | A feature of geometry type 7, unassigned in v2 |
+| `0x02/id_and_long_id_columns.mlt` | 26 | A layer of an `Id` column, then a `LongId` column |
+| `0x02/id_explicit_count_above_implied.mlt` | 24 | An id column of 2 values in a layer of 1 feature |
+| `0x02/implicit_length_on_delta.mlt` | 22 | A `Delta` stream of physical technique `00`, without a `byte_length` |
+| `0x02/int_encoding_unassigned.mlt` | 22 | An integer stream of logical code 6, unassigned for integers |
+| `0x02/layer_body_truncated.mlt` | 17 | A column count 1 byte past the end of its layer and the tile |
 | `0x02/layer_ends_before_shared_presence_byte.mlt` | 12 | 1 RLE shared presence field in a layer that ends after the layout byte |
-| `0x02/layer_ends_before_stream.mlt` | 24 | A layer that ends after the name of its `u32` column |
-| `0x02/layer_ends_inside_value_count.mlt` | 25 | A layer that ends after a stream's encoding byte, before its explicit value count |
-| `0x02/layer_name_empty.mlt` | 13 | An empty layer name |
-| `0x02/layer_name_invalid_utf8.mlt` | 19 | A layer name with a `0xFF` byte |
-| `0x02/layer_name_length_past_end.mlt` | 19 | A layer name of 127 bytes in an 18-byte layer |
-| `0x02/layer_trailing_bytes.mlt` | 20 | A `00` byte after the last column, inside the layer `size` |
-| `0x02/linestring_vertex_count_overflow.mlt` | 33 | A `LineString` of 4,294,967,295 vertices in a tile of 3 vertices |
-| `0x02/m_value_count_mismatch_geometry.mlt` | 63 | 7 m-values for 8 vertices |
-| `0x02/m_value_count_overflow.mlt` | 77 | 4,294,967,295 m-value columns |
-| `0x02/m_value_name_repeats_property.mlt` | 65 | An m-value column named `prop`, like a property column |
-| `0x02/m_value_scope_reserved.mlt` | 84 | An m-value column of scope 2, reserved in v2 |
-| `0x02/m_value_section_empty.mlt` | 40 | The m-value header bit with 0 m-value columns |
-| `0x02/m_value_shared_presence_out_of_range.mlt` | 74 | An m-value column on shared presence field 0, with no shared fields in the layer |
-| `0x02/m_value_stream_without_count.mlt` | 67 | An m-value data stream without `num_values` |
-| `0x02/m_value_type_id.mlt` | 68 | An m-value column of type `Id` |
-| `0x02/m_value_type_shared_dict.mlt` | 68 | An m-value column of type `SharedDict` |
-| `0x02/m_value_type_struct.mlt` | 68 | An m-value column of type `Struct` |
-| `0x02/m_value_varint_truncated.mlt` | 68 | An m-value varint without an end byte |
-| `0x02/m_values_on_points_layout.mlt` | 68 | M-values on the `Points` layout |
-| `0x02/m_values_on_tess_polygons_layout.mlt` | 68 | M-values on the `TessPolygons` layout |
-| `0x02/mesh_corner_outside_feature_run.mlt` | 101 | A triangle of feature 0 on vertex 5, outside its vertices 0 to 3 |
-| `0x02/mesh_geo_lengths_fewer_than_features.mlt` | 69 | 1 geo length for 2 meshes |
-| `0x02/mesh_geo_lengths_sum_mismatch.mlt` | 43 | Mesh vertex counts that sum to 4 for 3 vertices |
-| `0x02/mesh_geo_lengths_sum_overflow.mlt` | 105 | Mesh vertex counts 4,294,967,295 and 10 for 9 vertices |
-| `0x02/mesh_index_past_vertex_count.mlt` | 43 | A triangle on vertex 3 of a mesh of 3 vertices |
-| `0x02/mesh_tri_lengths_sum_mismatch.mlt` | 43 | A mesh of 2 triangles with a triangle tree of 1 |
-| `0x02/mesh_triangle_lengths_fewer_than_features.mlt` | 69 | 1 triangle length, of the right sum, for 2 meshes |
-| `0x02/mesh_triangles_without_vertices.mlt` | 101 | A mesh of 0 vertices and 2 triangles |
-| `0x02/mesh_vertices_without_z.mlt` | 42 | Mesh vertices as `(x, y)` pairs, without `z` |
-| `0x02/meshes_layout_with_other_uniform_type.mlt` | 43 | A uniform `Polygon` type on the `Meshes` layout |
-| `0x02/meshes_layout_with_types_stream.mlt` | 43 | A types stream on the `Meshes` layout |
+| `0x02/layer_ends_before_stream.mlt` | 23 | A layer that ends after the name of its `u32` column |
+| `0x02/layer_ends_inside_value_count.mlt` | 24 | A layer that ends after a stream's encoding byte, before its explicit value count |
+| `0x02/layer_name_empty.mlt` | 12 | An empty layer name |
+| `0x02/layer_name_invalid_utf8.mlt` | 18 | A layer name with a `0xFF` byte |
+| `0x02/layer_name_length_past_end.mlt` | 18 | A layer name of 127 bytes in a 17-byte layer |
+| `0x02/layer_trailing_bytes.mlt` | 19 | A `00` byte after the last column, inside the layer `size` |
+| `0x02/linestring_vertex_count_overflow.mlt` | 32 | A `LineString` of 4,294,967,295 vertices in a tile of 3 vertices |
+| `0x02/m_value_count_mismatch_geometry.mlt` | 62 | 7 m-values for 8 vertices |
+| `0x02/m_value_count_overflow.mlt` | 76 | 4,294,967,295 m-value columns |
+| `0x02/m_value_name_repeats_property.mlt` | 64 | An m-value column named `prop`, like a property column |
+| `0x02/m_value_scope_reserved.mlt` | 83 | An m-value column of scope 2, reserved in v2 |
+| `0x02/m_value_section_empty.mlt` | 39 | The m-value header bit with 0 m-value columns |
+| `0x02/m_value_shared_presence_out_of_range.mlt` | 73 | An m-value column on shared presence field 0, with no shared fields in the layer |
+| `0x02/m_value_stream_without_count.mlt` | 66 | An m-value data stream without `num_values` |
+| `0x02/m_value_type_id.mlt` | 67 | An m-value column of type `Id` |
+| `0x02/m_value_type_shared_dict.mlt` | 67 | An m-value column of type `SharedDict` |
+| `0x02/m_value_type_struct.mlt` | 67 | An m-value column of type `Struct` |
+| `0x02/m_value_varint_truncated.mlt` | 67 | An m-value varint without an end byte |
+| `0x02/m_values_on_points_layout.mlt` | 67 | M-values on the `Points` layout |
+| `0x02/m_values_on_tess_polygons_layout.mlt` | 67 | M-values on the `TessPolygons` layout |
+| `0x02/mesh_corner_outside_feature_run.mlt` | 100 | A triangle of feature 0 on vertex 5, outside its vertices 0 to 3 |
+| `0x02/mesh_geo_lengths_fewer_than_features.mlt` | 68 | 1 geo length for 2 meshes |
+| `0x02/mesh_geo_lengths_sum_mismatch.mlt` | 42 | Mesh vertex counts that sum to 4 for 3 vertices |
+| `0x02/mesh_geo_lengths_sum_overflow.mlt` | 104 | Mesh vertex counts 4,294,967,295 and 10 for 9 vertices |
+| `0x02/mesh_index_past_vertex_count.mlt` | 42 | A triangle on vertex 3 of a mesh of 3 vertices |
+| `0x02/mesh_tri_lengths_sum_mismatch.mlt` | 42 | A mesh of 2 triangles with a triangle tree of 1 |
+| `0x02/mesh_triangle_lengths_fewer_than_features.mlt` | 68 | 1 triangle length, of the right sum, for 2 meshes |
+| `0x02/mesh_triangles_without_vertices.mlt` | 100 | A mesh of 0 vertices and 2 triangles |
+| `0x02/mesh_vertices_without_z.mlt` | 41 | Mesh vertices as `(x, y)` pairs, without `z` |
+| `0x02/meshes_layout_with_other_uniform_type.mlt` | 42 | A uniform `Polygon` type on the `Meshes` layout |
+| `0x02/meshes_layout_with_types_stream.mlt` | 42 | A types stream on the `Meshes` layout |
 | `0x02/morton_shift_overflow.mlt` | 42 | A Morton vertex dictionary of `shift` 2,147,483,648 |
-| `0x02/multiline_part_lengths_unread.mlt` | 40 | 3 part lengths for 1 `MultiLineString` of 2 lines |
-| `0x02/multipoint_point_count_overflow.mlt` | 31 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
-| `0x02/multipolygon_ring_lengths_unread.mlt` | 44 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
-| `0x02/nested_leaf_below_list_without_count.mlt` | 63 | A leaf below a list without `num_values` |
-| `0x02/nested_leaf_presence_overcount.mlt` | 380 | A leaf present in 9 list entries with 8 values |
-| `0x02/nested_list_length_overflow.mlt` | 68 | A list of 4,294,967,295 elements and only 3 in the tile |
-| `0x02/nested_list_lengths_disagree.mlt` | 64 | List lengths that sum to 4 for 3 elements |
-| `0x02/nested_list_lengths_without_count.mlt` | 63 | A list lengths stream without `num_values` |
-| `0x02/nested_map_keys_without_count.mlt` | 74 | A map key stream without `num_values` |
-| `0x02/nested_map_lengths_disagree.mlt` | 75 | Map lengths that sum to 5 for 4 entries |
-| `0x02/nested_map_presence_overcount.mlt` | 82 | A map node present in 4 list entries with map lengths for 3 |
-| `0x02/nested_name_repeats_property.mlt` | 67 | A `Bool` property column named `obj`, like a nested column |
-| `0x02/nested_node_presence_reserved.mlt` | 60 | A struct field of presence nibble 2, reserved in v2 |
-| `0x02/nested_node_type_id.mlt` | 60 | A struct field of type `Id` |
-| `0x02/nested_node_type_shared_dict.mlt` | 60 | A struct field of type `SharedDict` |
-| `0x02/nested_root_presence_overcount.mlt` | 82 | A list column present in 4 rows with list lengths for 3 |
-| `0x02/nested_struct_duplicate_field_name.mlt` | 60 | A struct of 2 fields named `name` |
-| `0x02/nested_struct_field_count_past_end.mlt` | 60 | A struct of 100 fields with 31 bytes left |
-| `0x02/nested_struct_without_fields.mlt` | 29 | A struct column of 0 fields |
-| `0x02/nested_too_deep.mlt` | 88 | A leaf 9 levels deep, below 8 single-field structs |
-| `0x02/plain_layout_vertices_not_predicted.mlt` | 17 | A Morton vertex stream in a `Points` layout |
-| `0x02/polygon_without_rings.mlt` | 23 | A `Polygon` of 0 rings |
-| `0x02/predicted_bit_data_ends_in_codeword.mlt` | 28 | Rice codewords for 3 vertices, cut inside the last codeword |
-| `0x02/predicted_bit_data_missing.mlt` | 21 | 3 point residuals with a rice parameter and no bit data |
-| `0x02/predicted_bit_data_trailing_byte.mlt` | 30 | A whole `00` byte after the last codeword, at the end of the payload |
-| `0x02/predicted_byte_len_not_minimal.mlt` | 78 | Bit data of `byte_len` 40: 39 bytes of codewords and a `00` byte |
-| `0x02/predicted_byte_len_past_payload.mlt` | 77 | Bit data of `byte_len` 127 in a payload of 54 bytes |
-| `0x02/predicted_copy_backward_past_vertex_0.mlt` | 77 | A backward copy of 6 vertices whose source steps before vertex 0 |
-| `0x02/predicted_copy_dist_past_start.mlt` | 77 | A copy op to vertex 12 of `dist` 13, from before vertex 0 |
-| `0x02/predicted_copy_dist_zero.mlt` | 77 | A copy op of `dist` 0, copying vertex 12 onto itself |
-| `0x02/predicted_copy_op_truncated.mlt` | 59 | 3 copy ops, the last cut after its second varint |
-| `0x02/predicted_copy_past_last_vertex.mlt` | 77 | A copy of 128 vertices from vertex 12 of 27 |
-| `0x02/predicted_copy_single_backward.mlt` | 77 | A copy of 1 vertex with the backward bit set |
-| `0x02/predicted_copy_source_not_decoded.mlt` | 60 | A backward copy from vertex 0 to vertex 1, with a source that wraps to vertex 3 |
-| `0x02/predicted_count_varint_not_minimal.mlt` | 78 | A shared count of 3 written as `83 00` |
-| `0x02/predicted_empty_payload.mlt` | 15 | A predicted vertex stream of 0 bytes, without a header byte |
-| `0x02/predicted_escape_bits_cut_short.mlt` | 23 | A rice escape of width 32 with 26 bits left |
-| `0x02/predicted_escape_value_above_u32.mlt` | 28 | A rice escape with `k` 15 and `e` 4,294,967,295, a value past `2^32 - 1` |
-| `0x02/predicted_escape_width_above_32.mlt` | 28 | A rice escape of 33 bits |
-| `0x02/predicted_header_reserved_bits.mlt` | 29 | A predicted header with bit 6 set, reserved in v2 |
-| `0x02/predicted_line_guess_3.mlt` | 29 | A predicted header of line guess 3, reserved in v2 |
-| `0x02/predicted_line_ref_byte_left_over.mlt` | 76 | A whole `00` byte after 17 bits of line endpoint references |
-| `0x02/predicted_line_ref_index_past_slots.mlt` | 75 | A line endpoint reference to slot 7 of 5 |
-| `0x02/predicted_line_ref_missing_bit.mlt` | 74 | 17 bits of line endpoint references in 16 bits |
-| `0x02/predicted_line_ref_padding_bit_set.mlt` | 75 | A padding bit set after the line endpoint references |
-| `0x02/predicted_ops_len_past_payload.mlt` | 77 | Copy ops of 127 bytes in a payload of 3 |
-| `0x02/predicted_padding_bit_set.mlt` | 19 | A padding bit set in the last byte of bit data |
-| `0x02/predicted_parameter_byte_missing.mlt` | 16 | A point class with a residual and no rice parameter byte |
-| `0x02/predicted_physical_nonzero.mlt` | 19 | A `Predicted` vertex stream of physical technique `01` |
-| `0x02/predicted_run_alignment_padding_set.mlt` | 25 | A padding bit set before the second point of run-aligned bit data |
-| `0x02/predicted_shared_count_above_class.mlt` | 77 | 127 shared `start` vertices of 5 |
-| `0x02/predicted_shared_count_below_copies.mlt` | 77 | 2 shared `start` vertices where 3 are shared |
-| `0x02/predicted_shared_count_without_copy.mlt` | 18 | 1 shared `point` vertex without a copy op |
-| `0x02/predicted_shared_start_without_copy.mlt` | 32 | 1 shared `start` vertex and no copy op to fill it |
-| `0x02/predicted_z_escape_width_above_32.mlt` | 24 | A z rice escape of width 33 after a fast (x, y) pair |
-| `0x02/predicted_z_param_reserved_bits.mlt` | 35 | A z parameter byte with bit 5 set, reserved in v2 |
-| `0x02/predicted_z_zero_flag_with_k.mlt` | 35 | A z parameter byte with the zero flag and `k_z` 1 |
-| `0x02/presence_nibble_above_shared_range.mlt` | 38 | A column of presence code 11, unassigned in v2 |
-| `0x02/presence_nibble_reserved.mlt` | 38 | A column of presence code 3, unassigned in v2 |
-| `0x02/presence_rle_overrun.mlt` | 3620 | A Boolean RLE run of 130 bytes in 250 presence bytes for 2,000 features |
-| `0x02/raw_float_physical_varint.mlt` | 34 | A raw `f64` stream of physical technique `VarInt` |
-| `0x02/raw_u32_byte_length_not_4n.mlt` | 29 | A raw `u32` stream of 3 bytes |
-| `0x02/ring_lengths_unread.mlt` | 33 | 2 ring lengths for 1 `Polygon` of 1 ring |
-| `0x02/ring_vertex_count_past_end.mlt` | 38 | Rings of 3 and 4 vertices in a tile of 6 vertices |
-| `0x02/rle_byte_value_missing.mlt` | 27 | An RLE `UInt8` stream with a run length and no value byte |
-| `0x02/rle_odd_varint_count.mlt` | 68 | An RLE stream of 3 varints, an odd count for (run, value) pairs |
-| `0x02/rle_physical_nonzero.mlt` | 67 | An `Rle` stream of physical technique `10` |
-| `0x02/rle_run_length_overflow.mlt` | 33 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
-| `0x02/rle_runs_sum_mismatch.mlt` | 67 | An RLE stream of 2 values with one run of 1 |
-| `0x02/rle_value_count_overflow.mlt` | 34 | An RLE `u32` stream with an explicit count of 4,294,967,295 and 1 run of 1 value |
-| `0x02/shared_dict_child_count_past_layer_end.mlt` | 104 | A shared dictionary of 18,800,635 children and only 2 in the tile |
-| `0x02/shared_dict_child_names_duplicate.mlt` | 101 | A shared dictionary of 2 children named `de` |
-| `0x02/shared_dict_child_nested.mlt` | 101 | A shared dictionary child of type `Struct` |
-| `0x02/shared_dict_child_not_string.mlt` | 101 | A shared dictionary child of type `I32` |
-| `0x02/shared_dict_code_past_end.mlt` | 101 | Dictionary code 3 into a shared dictionary of 3 entries |
-| `0x02/shared_dict_corpus_without_count.mlt` | 100 | A shared dictionary lengths stream without `num_values` |
-| `0x02/shared_dict_entry_past_corpus.mlt` | 71 | A shared dictionary entry of 7 bytes in a corpus of 6 bytes |
-| `0x02/shared_dict_kind_reserved.mlt` | 101 | A shared dictionary column with high nibble 2, reserved in v2 |
+| `0x02/multiline_part_lengths_unread.mlt` | 39 | 3 part lengths for 1 `MultiLineString` of 2 lines |
+| `0x02/multipoint_point_count_overflow.mlt` | 30 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
+| `0x02/multipolygon_ring_lengths_unread.mlt` | 43 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
+| `0x02/nested_leaf_below_list_without_count.mlt` | 62 | A leaf below a list without `num_values` |
+| `0x02/nested_leaf_presence_overcount.mlt` | 379 | A leaf present in 9 list entries with 8 values |
+| `0x02/nested_list_length_overflow.mlt` | 67 | A list of 4,294,967,295 elements and only 3 in the tile |
+| `0x02/nested_list_lengths_disagree.mlt` | 63 | List lengths that sum to 4 for 3 elements |
+| `0x02/nested_list_lengths_without_count.mlt` | 62 | A list lengths stream without `num_values` |
+| `0x02/nested_map_keys_without_count.mlt` | 73 | A map key stream without `num_values` |
+| `0x02/nested_map_lengths_disagree.mlt` | 74 | Map lengths that sum to 5 for 4 entries |
+| `0x02/nested_map_presence_overcount.mlt` | 81 | A map node present in 4 list entries with map lengths for 3 |
+| `0x02/nested_name_repeats_property.mlt` | 66 | A `Bool` property column named `obj`, like a nested column |
+| `0x02/nested_node_presence_reserved.mlt` | 59 | A struct field of presence nibble 2, reserved in v2 |
+| `0x02/nested_node_type_id.mlt` | 59 | A struct field of type `Id` |
+| `0x02/nested_node_type_shared_dict.mlt` | 59 | A struct field of type `SharedDict` |
+| `0x02/nested_root_presence_overcount.mlt` | 81 | A list column present in 4 rows with list lengths for 3 |
+| `0x02/nested_struct_duplicate_field_name.mlt` | 59 | A struct of 2 fields named `name` |
+| `0x02/nested_struct_field_count_past_end.mlt` | 59 | A struct of 100 fields with 31 bytes left |
+| `0x02/nested_struct_without_fields.mlt` | 28 | A struct column of 0 fields |
+| `0x02/nested_too_deep.mlt` | 87 | A leaf 9 levels deep, below 8 single-field structs |
+| `0x02/polygon_without_rings.mlt` | 22 | A `Polygon` of 0 rings |
+| `0x02/predicted_bit_data_ends_in_codeword.mlt` | 27 | Rice codewords for 3 vertices, cut inside the last codeword |
+| `0x02/predicted_bit_data_missing.mlt` | 20 | 3 point residuals with a rice parameter and no bit data |
+| `0x02/predicted_bit_data_trailing_byte.mlt` | 29 | A whole `00` byte after the last codeword, at the end of the payload |
+| `0x02/predicted_byte_len_not_minimal.mlt` | 77 | Bit data of `byte_len` 40: 39 bytes of codewords and a `00` byte |
+| `0x02/predicted_byte_len_past_payload.mlt` | 76 | Bit data of `byte_len` 127 in a payload of 53 bytes |
+| `0x02/predicted_copy_backward_past_vertex_0.mlt` | 76 | A backward copy of 6 vertices whose source steps before vertex 0 |
+| `0x02/predicted_copy_dist_past_start.mlt` | 76 | A copy op to vertex 12 of `dist` 13, from before vertex 0 |
+| `0x02/predicted_copy_dist_zero.mlt` | 76 | A copy op of `dist` 0, copying vertex 12 onto itself |
+| `0x02/predicted_copy_op_truncated.mlt` | 58 | 3 copy ops, the last cut after its second varint |
+| `0x02/predicted_copy_past_last_vertex.mlt` | 76 | A copy of 128 vertices from vertex 12 of 27 |
+| `0x02/predicted_copy_single_backward.mlt` | 76 | A copy of 1 vertex with the backward bit set |
+| `0x02/predicted_copy_source_not_decoded.mlt` | 59 | A backward copy from vertex 0 to vertex 1, with a source that wraps to vertex 3 |
+| `0x02/predicted_count_varint_not_minimal.mlt` | 77 | A shared count of 3 written as `83 00` |
+| `0x02/predicted_empty_payload.mlt` | 15 | A predicted vertex stream of 0 bytes for 1 vertex |
+| `0x02/predicted_escape_bits_cut_short.mlt` | 22 | A rice escape of width 32 with 26 bits left |
+| `0x02/predicted_escape_value_above_u32.mlt` | 27 | A rice escape with `k` 15 and `e` 4,294,967,295, a value past `2^32 - 1` |
+| `0x02/predicted_escape_width_above_32.mlt` | 27 | A rice escape of 33 bits |
+| `0x02/predicted_line_guess_3.mlt` | 28 | A predicted vertex stream of line guess 3, reserved in v2 |
+| `0x02/predicted_line_ref_byte_left_over.mlt` | 75 | A whole `00` byte after 17 bits of line endpoint references |
+| `0x02/predicted_line_ref_index_past_slots.mlt` | 74 | A line endpoint reference to slot 7 of 5 |
+| `0x02/predicted_line_ref_missing_bit.mlt` | 73 | 17 bits of line endpoint references in 16 bits |
+| `0x02/predicted_line_ref_padding_bit_set.mlt` | 74 | A padding bit set after the line endpoint references |
+| `0x02/predicted_ops_len_past_payload.mlt` | 76 | Copy ops of 127 bytes in a payload of 3 |
+| `0x02/predicted_padding_bit_set.mlt` | 18 | A padding bit set in the last byte of bit data |
+| `0x02/predicted_parameter_byte_missing.mlt` | 20 | A line class with a residual and no rice parameter byte |
+| `0x02/predicted_run_alignment_padding_set.mlt` | 24 | A padding bit set before the second point of run-aligned bit data |
+| `0x02/predicted_shared_count_above_class.mlt` | 76 | 127 shared `start` vertices of 5 |
+| `0x02/predicted_shared_count_below_copies.mlt` | 76 | 2 shared `start` vertices where 3 are shared |
+| `0x02/predicted_shared_count_without_copy.mlt` | 17 | 1 shared `point` vertex without a copy op |
+| `0x02/predicted_shared_start_without_copy.mlt` | 31 | 1 shared `start` vertex and no copy op to fill it |
+| `0x02/predicted_z_escape_width_above_32.mlt` | 23 | A z rice escape of width 33 after a fast (x, y) pair |
+| `0x02/predicted_z_param_reserved_bits.mlt` | 34 | A z parameter byte with bit 5 set, reserved in v2 |
+| `0x02/predicted_z_zero_flag_with_k.mlt` | 34 | A z parameter byte with the zero flag and `k_z` 1 |
+| `0x02/presence_nibble_above_shared_range.mlt` | 37 | A column of presence code 11, unassigned in v2 |
+| `0x02/presence_nibble_reserved.mlt` | 37 | A column of presence code 3, unassigned in v2 |
+| `0x02/presence_rle_overrun.mlt` | 3619 | A Boolean RLE run of 130 bytes in 250 presence bytes for 2,000 features |
+| `0x02/raw_float_physical_varint.mlt` | 33 | A raw `f64` stream of physical technique `VarInt` |
+| `0x02/raw_u32_byte_length_not_4n.mlt` | 28 | A raw `u32` stream of 3 bytes |
+| `0x02/ring_lengths_unread.mlt` | 32 | 2 ring lengths for 1 `Polygon` of 1 ring |
+| `0x02/ring_vertex_count_past_end.mlt` | 37 | Rings of 3 and 4 vertices in a tile of 6 vertices |
+| `0x02/rle_byte_value_missing.mlt` | 26 | An RLE `UInt8` stream with a run length and no value byte |
+| `0x02/rle_odd_varint_count.mlt` | 67 | An RLE stream of 3 varints, an odd count for (run, value) pairs |
+| `0x02/rle_physical_nonzero.mlt` | 66 | An `Rle` stream of physical technique `10` |
+| `0x02/rle_run_length_overflow.mlt` | 32 | An RLE `u32` stream of 1 value with one run of 4,294,967,295 |
+| `0x02/rle_runs_sum_mismatch.mlt` | 66 | An RLE stream of 2 values with one run of 1 |
+| `0x02/rle_value_count_overflow.mlt` | 33 | An RLE `u32` stream with an explicit count of 4,294,967,295 and 1 run of 1 value |
+| `0x02/shared_dict_child_count_past_layer_end.mlt` | 103 | A shared dictionary of 18,800,635 children and only 2 in the tile |
+| `0x02/shared_dict_child_names_duplicate.mlt` | 100 | A shared dictionary of 2 children named `de` |
+| `0x02/shared_dict_child_nested.mlt` | 100 | A shared dictionary child of type `Struct` |
+| `0x02/shared_dict_child_not_string.mlt` | 100 | A shared dictionary child of type `I32` |
+| `0x02/shared_dict_code_past_end.mlt` | 100 | Dictionary code 3 into a shared dictionary of 3 entries |
+| `0x02/shared_dict_corpus_without_count.mlt` | 99 | A shared dictionary lengths stream without `num_values` |
+| `0x02/shared_dict_entry_past_corpus.mlt` | 70 | A shared dictionary entry of 7 bytes in a corpus of 6 bytes |
+| `0x02/shared_dict_kind_reserved.mlt` | 100 | A shared dictionary column with high nibble 2, reserved in v2 |
 | `0x02/shared_presence_bitmap_past_layer_end.mlt` | 13 | A shared presence bitmap of 9 features with 1 byte left in the layer |
-| `0x02/shared_presence_coding_explicit_count.mlt` | 293 | A shared presence coding byte with the explicit-count bit set |
-| `0x02/shared_presence_encoding_byte_reserved.mlt` | 293 | A shared presence coding byte of `0x11` |
-| `0x02/shared_presence_flag_without_fields.mlt` | 19 | The shared presence flag with 0 shared fields |
-| `0x02/shared_presence_ref_past_count.mlt` | 38 | A column on shared presence field 1, with only field 0 in the layer |
+| `0x02/shared_presence_coding_explicit_count.mlt` | 292 | A shared presence coding byte with the explicit-count bit set |
+| `0x02/shared_presence_encoding_byte_reserved.mlt` | 292 | A shared presence coding byte of `0x11` |
+| `0x02/shared_presence_flag_without_fields.mlt` | 18 | The shared presence flag with 0 shared fields |
+| `0x02/shared_presence_ref_past_count.mlt` | 37 | A column on shared presence field 1, with only field 0 in the layer |
 | `0x02/shared_presence_rle_cut_by_layer_end.mlt` | 15 | A shared Boolean RLE run cut by the layer end before its value byte |
-| `0x02/shared_presence_rle_feature_count_overflow.mlt` | 296 | A layer of 2,147,483,647 features with byte-RLE shared presence runs for 200 |
+| `0x02/shared_presence_rle_feature_count_overflow.mlt` | 295 | A layer of 2,147,483,647 features with byte-RLE shared presence runs for 200 |
 | `0x02/shared_presence_rle_literal_cut_by_layer_end.mlt` | 18 | A shared Boolean RLE literal of 2 bytes cut by the layer end after 1 |
-| `0x02/shared_presence_rle_overrun.mlt` | 293 | A shared Boolean RLE run of 130 bytes in 25 presence bytes for 200 features |
-| `0x02/string_dict_code_past_end.mlt` | 84 | Dictionary code 3 into a dictionary of 3 entries |
-| `0x02/string_dict_entry_invalid_utf8.mlt` | 67 | A dictionary string with a `0xff` byte |
-| `0x02/string_dict_entry_past_corpus.mlt` | 67 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
-| `0x02/string_invalid_utf8.mlt` | 214 | A plain string with a `0xff` byte |
-| `0x02/string_invalid_utf8_past_last_string.mlt` | 32 | A `0xff` byte after the last plain string |
-| `0x02/string_lengths_exceed_data.mlt` | 214 | 6 strings of 265 bytes in all in 169 bytes of string data |
-| `0x02/string_lengths_more_than_present.mlt` | 36 | 2 string lengths for 1 present bit |
-| `0x02/string_splits_char.mlt` | 49 | A string that ends inside a 2-byte character |
-| `0x02/tess_outlines_tri_lengths_count_wrong.mlt` | 61 | 2 triangle lengths for 1 `Polygon` and 1 `LineString` feature |
-| `0x02/tess_polygons_non_polygon_feature.mlt` | 74 | A `LineString` feature in a `TessPolygons` layout |
-| `0x02/tree_cycles_count_mismatch.mlt` | 75 | 15 triangle cycle entries for trees that take 14 |
-| `0x02/tree_cycles_end_inside_tree.mlt` | 73 | 13 triangle cycle entries for trees that take 14 |
-| `0x02/tree_symbol_above_3.mlt` | 74 | A triangle tree with symbol 4 |
-| `0x02/tree_symbols_end_inside_tree.mlt` | 74 | A symbol stream that ends while the last triangle tree expects a child |
-| `0x02/tri_index_past_layer_vertices.mlt` | 74 | A triangle cycle through vertex 12 in a layer of 12 vertices |
-| `0x02/tri_lengths_sum_not_symbol_count.mlt` | 74 | 9 triangles in all with tree symbols for 8 |
-| `0x02/triangle_counts_fewer_than_features.mlt` | 73 | 0 triangle counts for 1 polygon feature |
-| `0x02/triangles_only_layout_with_point_type.mlt` | 36 | A `TessPolygons` layout of only `Point` features |
-| `0x02/two_id_columns.mlt` | 27 | A layer of 2 `Id` columns |
-| `0x02/types_stream_holds_mesh.mlt` | 36 | A `Mesh` feature in a types stream |
+| `0x02/shared_presence_rle_overrun.mlt` | 292 | A shared Boolean RLE run of 130 bytes in 25 presence bytes for 200 features |
+| `0x02/string_dict_code_past_end.mlt` | 83 | Dictionary code 3 into a dictionary of 3 entries |
+| `0x02/string_dict_entry_invalid_utf8.mlt` | 66 | A dictionary string with a `0xff` byte |
+| `0x02/string_dict_entry_past_corpus.mlt` | 66 | A dictionary entry of 31 bytes in a corpus of 30 bytes |
+| `0x02/string_invalid_utf8.mlt` | 213 | A plain string with a `0xff` byte |
+| `0x02/string_invalid_utf8_past_last_string.mlt` | 31 | A `0xff` byte after the last plain string |
+| `0x02/string_lengths_exceed_data.mlt` | 213 | 6 strings of 265 bytes in all in 169 bytes of string data |
+| `0x02/string_lengths_more_than_present.mlt` | 35 | 2 string lengths for 1 present bit |
+| `0x02/string_splits_char.mlt` | 48 | A string that ends inside a 2-byte character |
+| `0x02/tess_outlines_tri_lengths_count_wrong.mlt` | 60 | 2 triangle lengths for 1 `Polygon` and 1 `LineString` feature |
+| `0x02/tess_polygons_non_polygon_feature.mlt` | 73 | A `LineString` feature in a `TessPolygons` layout |
+| `0x02/tree_cycles_count_mismatch.mlt` | 74 | 15 triangle cycle entries for trees that take 14 |
+| `0x02/tree_cycles_end_inside_tree.mlt` | 72 | 13 triangle cycle entries for trees that take 14 |
+| `0x02/tree_symbol_above_3.mlt` | 73 | A triangle tree with symbol 4 |
+| `0x02/tree_symbols_end_inside_tree.mlt` | 73 | A symbol stream that ends while the last triangle tree expects a child |
+| `0x02/tri_index_past_layer_vertices.mlt` | 73 | A triangle cycle through vertex 12 in a layer of 12 vertices |
+| `0x02/tri_lengths_sum_not_symbol_count.mlt` | 73 | 9 triangles in all with tree symbols for 8 |
+| `0x02/triangle_counts_fewer_than_features.mlt` | 72 | 0 triangle counts for 1 polygon feature |
+| `0x02/triangles_only_layout_with_point_type.mlt` | 35 | A `TessPolygons` layout of only `Point` features |
+| `0x02/two_id_columns.mlt` | 26 | A layer of 2 `Id` columns |
+| `0x02/types_stream_holds_mesh.mlt` | 35 | A `Mesh` feature in a types stream |
 | `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 46 | A `MultiLineString` in a `MultiPointsDict` layout |
 | `0x02/types_stream_type_outside_layout.mlt` | 46 | A `Polygon` feature in a `LinesDict` layout |
-| `0x02/uint8_stream_fastpfor.mlt` | 34 | A `UInt8` stream of physical technique `11`, FastPFOR |
-| `0x02/uint8_stream_varint.mlt` | 27 | A `UInt8` stream of physical technique `10`, VarInt |
-| `0x02/uniform_mesh_outside_meshes_layout.mlt` | 19 | A uniform `Mesh` type on the `Points` layout |
-| `0x02/uniform_type_disagrees_with_layout.mlt` | 19 | A uniform `Polygon` type on the `Points` layout |
-| `0x02/value_count_above_32_bits.mlt` | 32 | A `u32` value count of 4,563,402,751 |
-| `0x02/varint_not_canonical.mlt` | 28 | A stream `byte_length` of 1 written in 2 bytes, `81 00` |
-| `0x02/varint_payload_truncated.mlt` | 23 | A 1-byte `VarInt` stream with its continuation bit set |
-| `0x02/varint_stream_value_count_overflow.mlt` | 32 | A `VarInt` stream with an explicit count of 4,294,967,295 values in 1 byte |
-| `0x02/vertex_count_overflow.mlt` | 42 | A vertex stream of 4,294,967,295 vertices in a tile of 6 vertices |
-| `0x02/vertex_extension_bit_1.mlt` | 19 | A vertex stream with extension bit 1, reserved in v2 |
-| `0x02/vertex_family_code_unassigned.mlt` | 19 | A vertex stream of logical code 2, unassigned for vertices |
+| `0x02/uint8_stream_fastpfor.mlt` | 33 | A `UInt8` stream of physical technique `11`, FastPFOR |
+| `0x02/uint8_stream_varint.mlt` | 26 | A `UInt8` stream of physical technique `10`, VarInt |
+| `0x02/uniform_mesh_outside_meshes_layout.mlt` | 18 | A uniform `Mesh` type on the `Points` layout |
+| `0x02/uniform_type_disagrees_with_layout.mlt` | 18 | A uniform `Polygon` type on the `Points` layout |
+| `0x02/value_count_above_32_bits.mlt` | 31 | A `u32` value count of 4,563,402,751 |
+| `0x02/varint_not_canonical.mlt` | 27 | A stream `byte_length` of 1 written in 2 bytes, `81 00` |
+| `0x02/varint_payload_truncated.mlt` | 22 | A 1-byte `VarInt` stream with its continuation bit set |
+| `0x02/varint_stream_value_count_overflow.mlt` | 31 | A `VarInt` stream with an explicit count of 4,294,967,295 values in 1 byte |
+| `0x02/vertex_count_overflow.mlt` | 41 | A vertex stream of 4,294,967,295 vertices in a tile of 6 vertices |
+| `0x02/vertex_extension_bit_1.mlt` | 38 | A Morton vertex dictionary with extension bit 1, reserved in v2 |
 | `0x02/vertex_offset_past_dictionary.mlt` | 38 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
-| `0x02/xyz_vertex_count_overflow.mlt` | 47 | 2,147,483,647 `(x, y, z)` vertices in a tile of 3 |
-| `0x02/z_axis_reserved_bits.mlt` | 22 | A z axis byte with bit 4 set, reserved in v2 |
+| `0x02/xyz_vertex_count_overflow.mlt` | 46 | 2,147,483,647 `(x, y, z)` vertices in a tile of 3 |
+| `0x02/z_axis_reserved_bits.mlt` | 21 | A z axis byte with bit 4 set, reserved in v2 |
 | `0x02/z_with_morton.mlt` | 38 | A Morton vertex dictionary of `(x, y, z)` triples |
 <!-- cases:end -->

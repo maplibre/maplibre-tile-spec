@@ -3,6 +3,7 @@ import path from "node:path";
 import { decodeVarintInt32 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
+import { LineGuess02, type PredictedHeader02, StartGuess02 } from "./predictedDecoder.ts";
 
 export const V2_SYNTHETICS = path.resolve(__dirname, "../../../test/synthetic/0x02");
 
@@ -24,6 +25,15 @@ export function v2LayerBodies(tile: Uint8Array): Uint8Array[] {
     }
     return bodies;
 }
+
+/** A predicted header of the previous-vertex guesses, without copies, line references or run alignment. */
+export const FIXED_GUESSES: PredictedHeader02 = {
+    startGuess: StartGuess02.Previous,
+    lineGuess: LineGuess02.Previous,
+    copies: false,
+    lineReferences: false,
+    runAligned: false,
+};
 
 export function bitsOf(vector: BitVector): boolean[] {
     return Array.from({ length: vector.size() }, (_, i) => vector.get(i));

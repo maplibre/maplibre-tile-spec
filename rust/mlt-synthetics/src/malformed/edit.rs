@@ -413,7 +413,7 @@ mod tests {
     const POINT_V1: &str = "1701066c6179657231400104023002010100134202021a54";
     const PROP_F32_V1: &str =
         "2a01066c6179657231400204190376616c023002010100134202021a5400600102ff0110000104c3f54840";
-    const ID_V2: &str = "1602066c6179657231100100100400542a290100080164";
+    const ID_V2: &str = "1502066c61796572311001000003542a290100080164";
 
     fn run(base: &str, edits: &Edits) -> Result<String, String> {
         let tile = hex::decode(base).unwrap();
@@ -434,7 +434,7 @@ mod tests {
                 ID_V2,
                 &Edits::default().set_varint("layer[0]/feature_count", 300)
             ),
-            "1702066c617965723110ac0200100400542a290100080164"
+            "1602066c617965723110ac02000003542a290100080164"
         );
     }
 
@@ -445,7 +445,7 @@ mod tests {
                 ID_V2,
                 &Edits::default().set_varint("layer[0]/column[0]/data/byte_length", 200)
             ),
-            "1702066c6179657231100100100400542a29010008c80164"
+            "1602066c61796572311001000003542a29010008c80164"
         );
     }
 
@@ -475,7 +475,7 @@ mod tests {
                 ID_V2,
                 &Edits::default().set_bytes_at("layer[0]/name", 2, &[0x41, 0x42])
             ),
-            "1602066c4142657231100100100400542a290100080164"
+            "1502066c41426572311001000003542a290100080164"
         );
     }
 
@@ -497,7 +497,7 @@ mod tests {
                 ID_V2,
                 &Edits::default().set_bits("layer[0]/layout", 0x0f, 0x0f)
             ),
-            "1602066c617965723110010f100400542a290100080164"
+            "1502066c617965723110010f0003542a290100080164"
         );
     }
 
@@ -508,7 +508,7 @@ mod tests {
                 ID_V2,
                 &Edits::default().set_encoding("layer[0]/column[0]/data", 0x68)
             ),
-            "1602066c6179657231100100100400542a290100680164"
+            "1502066c61796572311001000003542a290100680164"
         );
     }
 
@@ -554,7 +554,7 @@ mod tests {
                     .set_varint("layer[0]/column_count", 0)
                     .delete("layer[0]/column[0]")
             ),
-            "1202066c6179657231100100100400542a2900"
+            "1102066c61796572311001000003542a2900"
         );
     }
 
@@ -565,7 +565,7 @@ mod tests {
                 ID_V2,
                 &Edits::default().insert_after("layer[0]/column[0]", &[0xaa])
             ),
-            "1702066c6179657231100100100400542a290100080164aa"
+            "1602066c61796572311001000003542a290100080164aa"
         );
     }
 
@@ -573,7 +573,7 @@ mod tests {
     fn insert_after_a_layer_appends_outside_it() {
         assert_eq!(
             fixed(ID_V2, &Edits::default().insert_after("layer[0]", &[0xaa])),
-            "1602066c6179657231100100100400542a290100080164aa"
+            "1502066c61796572311001000003542a290100080164aa"
         );
     }
 
@@ -586,7 +586,7 @@ mod tests {
                     .set_varint("layer[0]/column_count", 2)
                     .duplicate("layer[0]/column[0]")
             ),
-            "1a02066c6179657231100100100400542a29020008016400080164"
+            "1902066c61796572311001000003542a29020008016400080164"
         );
     }
 
@@ -597,7 +597,7 @@ mod tests {
                 ID_V2,
                 &Edits::default().duplicate("layer[0]/column[0]/data/data")
             ),
-            "1702066c6179657231100100100400542a29010008026464"
+            "1602066c61796572311001000003542a29010008026464"
         );
     }
 
@@ -610,7 +610,7 @@ mod tests {
                     .insert_after("layer[0]/column[0]", &[0xaa])
                     .keep_lengths()
             ),
-            Ok("1602066c6179657231100100100400542a290100080164aa".to_string())
+            Ok("1502066c61796572311001000003542a290100080164aa".to_string())
         );
     }
 
@@ -631,7 +631,7 @@ mod tests {
                     .delete("layer[0]/column[0]")
                     .set_byte("layer[0]/column[0]/type", 1)
             ),
-            Err("edits overlap at offset 19".to_string())
+            Err("edits overlap at offset 18".to_string())
         );
     }
 

@@ -3,6 +3,7 @@ import { encodePresence, PresenceCoding } from "../codecs/presence.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { encodeUint32sLE } from "../encoding/encodingUtils.ts";
 import BitVector from "../vector/flat/bitVector.ts";
+import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import {
     decodeBoolValues02,
     decodeStream02,
@@ -16,6 +17,7 @@ import {
     StreamFamily02,
 } from "./streamDecoder.ts";
 import { encodeBoolStream02, encodeStream02, encodeStrStream02, encodeU32Stream02 } from "./streamEncoder.ts";
+import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 describe("encodeStream02", () => {
     it("round-trips VarInt values under the implied count without writing it", () => {
@@ -92,18 +94,23 @@ describe("encodeStream02", () => {
         expect(decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Bool, 3)).toEqual({ header, payload });
     });
 
-    it("round-trips Predicted vertices with a ground z axis", () => {
+    it("round-trips a predicted header in bits 6-1 and a ground z axis", () => {
         const header: StreamHeader02 = {
             logical: Logical02.Predicted,
             numValues: 2,
+            predicted: {
+                ...FIXED_GUESSES,
+                startGuess: StartGuess02.RunStart,
+                lineGuess: LineGuess02.ContinuedFromThree,
+            },
             zAxis: { zStep: 4, ground: true },
         };
         const payload = Uint8Array.of(0xaa, 0xbb, 0xcc);
-        const bytes = encodeStream02({ header, payload }, StreamFamily02.Vertex, 2);
-        const noCountPredictedXyz = 0b0_001_00_01;
+        const bytes = encodeStream02({ header, payload }, StreamFamily02.Predicted, 2);
+        const noCountHeader05Xyz = 0b0_000101_1;
         const groundAtStep4 = 0b1_111;
-        expect(bytes).toEqual(Uint8Array.of(noCountPredictedXyz, payload.length, groundAtStep4, ...payload));
-        expect(decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Vertex, 2)).toEqual({ header, payload });
+        expect(bytes).toEqual(Uint8Array.of(noCountHeader05Xyz, payload.length, groundAtStep4, ...payload));
+        expect(decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Predicted, 2)).toEqual({ header, payload });
     });
 
     it("round-trips Morton vertices through FastPFOR", () => {
@@ -157,6 +164,18 @@ describe("encodeStream02", () => {
         const frontCodedBlob = 0b0_001_01_00;
         expect(bytes).toEqual(Uint8Array.of(frontCodedBlob, payload.length, ...payload));
         expect(decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Bytes, null)).toEqual({ header, payload });
+    });
+
+    it("refuses to write Predicted vertices as a vertex dictionary", () => {
+        const header: StreamHeader02 = {
+            logical: Logical02.Predicted,
+            numValues: 0,
+            predicted: FIXED_GUESSES,
+            zAxis: null,
+        };
+        expect(() => encodeStream02({ header, payload: new Uint8Array() }, StreamFamily02.Vertex, 0)).toThrow(
+            "The Vertex family has no Predicted encoding",
+        );
     });
 
     it("refuses to write an encoding the family does not have", () => {
@@ -239,9 +258,10 @@ describe("encodeStream02", () => {
         const header: StreamHeader02 = {
             logical: Logical02.Predicted,
             numValues: 0,
+            predicted: FIXED_GUESSES,
             zAxis: { zStep: 5, ground: false },
         };
-        expect(() => encodeStream02({ header, payload: new Uint8Array() }, StreamFamily02.Vertex, 0)).toThrow(
+        expect(() => encodeStream02({ header, payload: new Uint8Array() }, StreamFamily02.Predicted, 0)).toThrow(
             "A z axis cannot encode the step 10^5 m: it holds -3..4",
         );
     });
