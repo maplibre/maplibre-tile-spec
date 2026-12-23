@@ -40076,6 +40076,40 @@
     }
   },
   {
+    "name": "nested_max_depth.mlt",
+    "directory": "0x02",
+    "bytes": 55,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data",
+        "data[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "predicted"
+      ]
+    }
+  },
+  {
     "name": "nested_struct.mlt",
     "directory": "0x02",
     "bytes": 59,
