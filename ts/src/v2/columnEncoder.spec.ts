@@ -88,7 +88,7 @@ describe("encodeColumns02 physical encodings", () => {
             presence: { kind: "all" },
             values: Uint32Array.of(2),
         };
-        expect(encodeColumns02([a, b], [{ physical: Physical02.None }], 1)).toEqual(
+        expect(encodeColumns02([a, b], [[Physical02.None]], 1)).toEqual(
             Uint8Array.of(
                 2,
                 ...[0x06, 1, 0x61, NONE_WITHOUT_LENGTH, 0x01, 0x00, 0x00, 0x00],
@@ -110,7 +110,7 @@ describe("encodeColumns02 physical encodings", () => {
             presence: { kind: "all" },
             values: Uint8Array.of(200, 0),
         };
-        const encodings = [{ physical: Physical02.VarInt }, { physical: Physical02.FastPfor128 }];
+        const encodings = [[Physical02.VarInt], [Physical02.FastPfor128]];
         const zigzagged = [0x01, 0xfe];
         expect(encodeColumns02([int8, uint8], encodings, 2)).toEqual(
             Uint8Array.of(
@@ -130,7 +130,7 @@ describe("encodeColumns02 strings", () => {
             presence: { kind: "all" },
             values: { lengths: Uint32Array.of(1, 0, 2), bytes: Uint8Array.of(0x61, 0x62, 0x63) },
         };
-        const encodings = [{ physical: Physical02.FastPfor128 }];
+        const encodings = [[Physical02.FastPfor128]];
         const bytes = encodeColumns02([column], encodings, 3);
         expect(decodeColumns02(bytes, new IntWrapper(0), 3, [])).toEqual({ columns: [column], encodings });
     });
@@ -233,7 +233,9 @@ describe("encodeColumns02 refuses", () => {
 
     it("fewer values than features", () => {
         const oneId: Column02 = { type: DataType02.Id, name: "", presence: { kind: "all" }, values: Uint32Array.of(1) };
-        expect(() => encodeColumns02([oneId], [], 2)).toThrow("A column holds one value per present feature, 2, not 1");
+        expect(() => encodeColumns02([oneId], [], 2)).toThrow(
+            "The values of the id column number 1, but its presence implies 2",
+        );
     });
 
     it("fewer strings than features", () => {
@@ -244,7 +246,7 @@ describe("encodeColumns02 refuses", () => {
             values: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
         };
         expect(() => encodeColumns02([column], [], 2)).toThrow(
-            "A column holds one value per present feature, 2, not 1",
+            'The values of column "s" number 1, but its presence implies 2',
         );
     });
 
@@ -302,7 +304,7 @@ describe("encodeColumns02 refuses", () => {
             values: Uint8Array.of(1, 2, 3),
         };
         expect(() => encodeColumns02([column], [], 3)).toThrow(
-            "A column holds one value per present feature, 2, not 3",
+            'The values of column "a" number 3, but its presence implies 2',
         );
     });
 
@@ -315,7 +317,7 @@ describe("encodeColumns02 refuses", () => {
         };
         const shared = [[true, false, true]];
         expect(() => encodeColumns02([column], [], 3, shared)).toThrow(
-            "A column holds one value per present feature, 2, not 1",
+            'The values of column "a" number 1, but its presence implies 2',
         );
     });
 
