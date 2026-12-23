@@ -159,12 +159,6 @@ pub fn cases() -> Vec<Case> {
         )
         .set_byte("layer[0]/column[0]/stream[1]/bits", 0x11),
         Case::new(
-            "0x02/morton_bits_above_16",
-            "0x02/point_morton_dictionary",
-            "A Morton vertex dictionary of 17 bits per coordinate",
-        )
-        .set_byte("layer[0]/geometry/vertex_dict/morton_bits", 0x11),
-        Case::new(
             "0x01/morton_stream_not_morton_delta",
             "0x01-rust/point_morton_dictionary",
             "A `Data/Morton` vertex dictionary of `ComponentwiseDelta` vertices",
@@ -511,6 +505,12 @@ pub fn cases() -> Vec<Case> {
             "A Morton vertex dictionary of `shift` 2,147,483,648",
         )
         .set_varint("layer[0]/column[0]/stream[2]/shift", 0x8000_0000),
+        Case::new(
+            "0x02/morton_shift_overflow",
+            "0x02/point_morton_dictionary",
+            "A Morton vertex dictionary of `shift` 2,147,483,648",
+        )
+        .set_varint("layer[0]/geometry/vertex_dict/morton_shift", 0x8000_0000),
         Case::new(
             "0x01/fastpfor_unused_packed_words",
             FPF_V1_BASE,

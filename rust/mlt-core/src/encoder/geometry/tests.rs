@@ -650,6 +650,18 @@ mod v2 {
         assert_snapshot!(err, @"Morton stream shifts by 2147483648, but the shift is at most 2^31 - 1");
     }
 
+    /// A v2 Morton code spans 16 bits of each axis, so `max + shift` of `2^16` cannot be written.
+    #[rstest]
+    #[case::past_the_grid(Point::new(65_536, 0))]
+    #[case::pushed_past_the_grid_by_the_shift(Point::new(-1, 65_535))]
+    fn a_forced_morton_layout_rejects_vertices_past_16_bits(#[case] corner: Point<i32>) {
+        let mut decoded = GeometryValues::default();
+        decoded.push_geom(&MultiPoint::new(vec![Point::new(0, 0), corner]).into());
+        let err =
+            forced_layer_bytes(&decoded, VertexBufferType::Morton, WireVersion::V02).unwrap_err();
+        assert_snapshot!(err, @"Extent 65536 cannot be encoded to morton due to morton allowing max. 16 bits, but 17 would be required");
+    }
+
     #[test]
     fn an_auto_layer_without_vertices_survives_a_v2_roundtrip() {
         let geoms = empty_multi_polygon();

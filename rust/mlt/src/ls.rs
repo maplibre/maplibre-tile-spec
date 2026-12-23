@@ -983,7 +983,9 @@ impl From<LogicalEncoding> for StatLogicalCodec {
             LE::Vertex(VertexLogical::ComponentwiseDelta) => Self::ComponentwiseDelta,
             LE::Int(IntLogical::Rle(_))
             | LE::Bool(BoolLogical::ByteRle(_) | BoolLogical::SelfDelimitedByteRle) => Self::Rle,
-            LE::Vertex(VertexLogical::MortonDelta(_)) => Self::MortonDelta,
+            LE::Vertex(VertexLogical::MortonDelta(_) | VertexLogical::MortonDelta02(_)) => {
+                Self::MortonDelta
+            }
             LE::Float(FloatLogical::Alp(_)) => Self::Alp,
             LE::Int(IntLogical::Delta2) => Self::Delta2,
             // z is the extension bit, not a codec: the step is the `zStep` facet.

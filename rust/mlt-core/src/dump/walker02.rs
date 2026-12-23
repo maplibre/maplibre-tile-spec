@@ -813,15 +813,17 @@ impl<'a> Walker<'a> {
                 |v| ZAxis::from_code(*v).ok().map(|a| a.to_string()),
             )?;
         }
-        // So do the Morton grid's, for a vertex dictionary keyed by Morton code.
+        // So does the Morton grid's shift, for a vertex dictionary keyed by Morton code.
         if matches!(
             stream.meta.encoding.logical,
-            LogicalEncoding::Vertex(VertexLogical::MortonDelta(_))
+            LogicalEncoding::Vertex(VertexLogical::MortonDelta02(_))
         ) {
-            for name in ["morton_bits", "morton_shift"] {
-                (c, _) =
-                    self.field(c, name, |i| parse_varint::<u32>(i), |v| Some(v.to_string()))?;
-            }
+            (c, _) = self.field(
+                c,
+                "morton_shift",
+                |i| parse_varint::<u32>(i),
+                |v| Some(v.to_string()),
+            )?;
         }
         let (after_payload, payload) = take(c, byte_length)?;
         // Consistency guard: the hand re-walk must land exactly on the authoritative tail.

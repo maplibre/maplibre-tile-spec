@@ -103,6 +103,26 @@ impl Morton {
     }
 }
 
+/// The grid of a v2 Morton vertex dictionary, whose codes span all 16 bits of each axis.
+/// v2 stores no `bits`, so no code can carry a bit its grid drops.
+#[cfg(feature = "unstable-v2")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Morton02 {
+    /// Coordinate shift
+    pub(crate) shift: u32,
+}
+
+#[cfg(feature = "unstable-v2")]
+impl Morton02 {
+    pub fn new(shift: u32) -> MltResult<Self> {
+        if i32::try_from(shift).is_err() {
+            Err(MltError::InvalidMortonShift(shift))
+        } else {
+            Ok(Self { shift })
+        }
+    }
+}
+
 /// The decimal scaling a Framed, Exception-Free ALP column uses: `i = round(v * 10^e / 10^f)`.
 /// Chosen before any value is seen, so it carries no frame of reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -267,7 +287,12 @@ pub enum VertexLogical {
     Delta,
     /// Only the tag `0x01` codec reads it.
     ComponentwiseDelta,
+    /// Only the tag `0x01` codec reads it.
     MortonDelta(Morton),
+    /// Deltas between the sorted Morton codes of a vertex dictionary.
+    /// Only the tag `0x02` codec reads it.
+    #[cfg(feature = "unstable-v2")]
+    MortonDelta02(Morton02),
     /// Residuals against a guess from the decoded vertices, coded over the runs of the layer's topology.
     Predicted,
     /// Predicted interleaved `(x, y, z)` triples, whose z lie on the grid of the step.
@@ -282,6 +307,8 @@ impl VertexLogical {
         match self {
             Self::None | Self::Delta | Self::ComponentwiseDelta | Self::Predicted => 2,
             Self::MortonDelta(_) => 1,
+            #[cfg(feature = "unstable-v2")]
+            Self::MortonDelta02(_) => 1,
             #[cfg(feature = "unstable-v2")]
             Self::PredictedXyz(_) => 3,
         }
@@ -714,6 +741,8 @@ impl Display for LogicalEncoding {
                     VertexLogical::Delta => "delta",
                     VertexLogical::ComponentwiseDelta => "componentwise-delta",
                     VertexLogical::MortonDelta(_) => "morton-delta",
+                    #[cfg(feature = "unstable-v2")]
+                    VertexLogical::MortonDelta02(_) => "morton-delta",
                     VertexLogical::Predicted => "predicted",
                     #[cfg(feature = "unstable-v2")]
                     VertexLogical::PredictedXyz(_) => "xyz-predicted",

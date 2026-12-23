@@ -246,7 +246,7 @@ pub fn cases() -> Vec<Case> {
             "A Morton vertex stream in a `Points` layout",
         )
         .set_encoding("layer[0]/geometry/vertices", 0x08)
-        .insert_after("layer[0]/geometry/vertices/byte_length", &[0x05, 0x00])
+        .insert_after("layer[0]/geometry/vertices/byte_length", &[0x00])
         .set_bytes("layer[0]/geometry/vertices/data", &[0x40]),
         Case::new(
             "0x01/tessellation_triangles_without_index",

@@ -14,6 +14,8 @@ use crate::codecs::predicted::{self, Run};
 use crate::codecs::zigzag::encode_componentwise_delta_vec2s;
 use crate::decoder::GeometryType::Point;
 #[cfg(feature = "unstable-v2")]
+use crate::decoder::Morton02;
+#[cfg(feature = "unstable-v2")]
 use crate::decoder::stream::header02::{Family, WordWidth};
 use crate::decoder::{
     DictionaryType, GeometryType, LogicalEncoding, Morton, OffsetType, PhysicalEncoding,
@@ -34,12 +36,15 @@ use crate::tile::ZAxis;
 ///
 /// Returns `(sorted_unique_codes, per_vertex_offsets)`.
 #[hotpath::measure]
-fn build_morton_dict(vertices: &[i32], meta: Morton) -> MltResult<(Vec<u32>, Vec<u32>)> {
+fn build_morton_dict(
+    vertices: &[i32],
+    encode: impl Fn(i32, i32) -> MltResult<u32>,
+) -> MltResult<(Vec<u32>, Vec<u32>)> {
     let codes: Vec<u32> = vertices
         .as_chunks::<2>()
         .0
         .iter()
-        .map(|&[x, y]| meta.encode_morton(x, y))
+        .map(|&[x, y]| encode(x, y))
         .collect::<Result<_, _>>()?;
 
     let mut dict = codes.clone();
@@ -522,7 +527,7 @@ pub(super) fn encode_morton_vertex_streams(
     codecs: &mut Codecs,
 ) -> MltResult<u8> {
     let morton = get_morton(enc)?;
-    let (dict, offsets) = build_morton_dict(vertices, morton)?;
+    let (dict, offsets) = build_morton_dict(vertices, |x, y| morton.encode_morton(x, y))?;
     let mut n: u8 = 0;
 
     let ctx = StreamCtx::geom(StreamType::Offset(OffsetType::Vertex), "vertex_offsets");
@@ -581,15 +586,16 @@ pub(super) fn encode_morton_vertex_streams02(
     enc: &mut Encoder,
     codecs: &mut Codecs,
 ) -> MltResult<()> {
-    let morton = get_morton(enc)?;
-    let (dict, offsets) = build_morton_dict(vertices, morton)?;
+    // Each code spans all 16 bits of each axis, so a vertex past them is an error, not a lost bit.
+    let morton = Morton02::new(get_hilbert_params(enc).shift)?;
+    let (dict, offsets) = build_morton_dict(vertices, |x, y| morton.encode_morton(x, y))?;
 
     // Take the scratch buffer out: the dictionary write below borrows it while
     // `codecs.physical` is passed on, and the offsets write wants all of `codecs`.
     let mut delta = mem::take(&mut codecs.logical.u32_tmp);
     encode_morton_deltas(&dict, &mut delta);
     let ctx = StreamCtx::geom(StreamType::Data(DictionaryType::Morton), "vertex");
-    let logical = LogicalEncoding::Vertex(VertexLogical::MortonDelta(morton));
+    let logical = LogicalEncoding::Vertex(VertexLogical::MortonDelta02(morton));
     enc.family_context = Family::Vertex;
     write_geo_precomputed_stream(&delta, ctx, logical, enc, &mut codecs.physical)?;
     codecs.logical.u32_tmp = delta;
@@ -682,7 +688,8 @@ mod tests {
         let meta = Morton { bits: 4, shift: 0 };
         // vertices: [x0,y0, x1,y1, x2,y2, x3,y3] - repeat (1,2) to test dedup
         let vertices = [1, 2, 3, 4, 1, 2, 0, 0];
-        let (dict, offsets) = build_morton_dict(&vertices, meta).unwrap();
+        let (dict, offsets) =
+            build_morton_dict(&vertices, |x, y| meta.encode_morton(x, y)).unwrap();
 
         assert!(
             dict.windows(2).all(|w| w[0] < w[1]),
