@@ -69,7 +69,7 @@ const NOT_SUPPORTED_YET = new Set([
     "mesh_triangle_lengths_fewer_than_features.mlt",
     "mesh_triangles_without_vertices.mlt",
     "mesh_vertices_without_z.mlt",
-    "morton_bits_above_16.mlt",
+    "morton_shift_overflow.mlt",
     "nested_leaf_below_list_without_count.mlt",
     "nested_leaf_presence_overcount.mlt",
     "nested_list_length_overflow.mlt",

@@ -712,6 +712,26 @@ mod geometry_layouts {
         assert_differential(&l);
     }
 
+    /// A Morton code spans 16 bits of each axis, so one corner past them keeps the vertices plain.
+    #[rstest]
+    #[case::sixteen_bits(pt(65_535, 0), "PointsDict\n")]
+    #[case::seventeen_bits(pt(65_536, 0), "Points\n")]
+    #[case::seventeen_bits_after_the_shift(pt(-1, 65_535), "Points\n")]
+    fn repeated_vertices_pick_a_dictionary_layout_only_within_16_bits(
+        #[case] corner: Geometry<i32>,
+        #[case] layout: &str,
+    ) {
+        let mut points = repeated_points(200);
+        points.push(corner);
+        let l = layer(points, None, &[]);
+        let dump = dump_text(&l.encode(cfg_v2()).unwrap());
+        assert!(
+            dump.contains(&format!("geometry layout = {layout}")),
+            "{dump}"
+        );
+        assert_differential(&l);
+    }
+
     #[test]
     fn distinct_vertices_stay_plain() {
         let l = layer((0..64).map(|i| pt(i * 7, i * 13)).collect(), None, &[]);

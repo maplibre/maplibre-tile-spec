@@ -118,14 +118,14 @@ describe("encodeStream02", () => {
             logical: Logical02.Morton,
             physical: Physical02.FastPfor128,
             numValues: 1,
-            morton: { bits: 16, shift: 300 },
+            morton: { shift: 300 },
         };
         const payload = Uint8Array.of(0x01, 0x02, 0x03, 0x04);
         const bytes = encodeStream02({ header, payload }, StreamFamily02.Vertex, 1);
         const noCountMortonOverFastPfor = 0b0_000_11_00;
         const shift300AsVarint = [0xac, 0x02];
         expect(bytes).toEqual(
-            Uint8Array.of(noCountMortonOverFastPfor, payload.length, 16, ...shift300AsVarint, ...payload),
+            Uint8Array.of(noCountMortonOverFastPfor, payload.length, ...shift300AsVarint, ...payload),
         );
         expect(decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Vertex, 1)).toEqual({ header, payload });
     });
@@ -240,7 +240,7 @@ describe("encodeStream02", () => {
             logical: Logical02.Morton,
             physical: Physical02.VarInt,
             numValues: 0,
-            morton: { bits: 16, shift: 2 ** 32 },
+            morton: { shift: 2 ** 32 },
         };
         expect(() => encodeStream02({ header, payload: new Uint8Array() }, StreamFamily02.Vertex, 0)).toThrow(
             "Morton shift 4294967296 is not an integer in 0..4294967295",

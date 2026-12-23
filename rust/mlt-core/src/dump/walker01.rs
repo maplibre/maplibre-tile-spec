@@ -421,7 +421,9 @@ impl<'a> Walker<'a> {
             // A v1 header never parses into one.
             #[cfg(feature = "unstable-v2")]
             LogicalEncoding::Vertex(
-                VertexLogical::Predicted(_) | VertexLogical::PredictedXyz(..),
+                VertexLogical::Predicted(_)
+                | VertexLogical::PredictedXyz(..)
+                | VertexLogical::MortonDelta02(_),
             ) => {}
         }
 

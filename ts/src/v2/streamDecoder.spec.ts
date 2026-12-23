@@ -80,7 +80,7 @@ describe("decodeStream02", () => {
                 logical: Logical02.Morton,
                 physical: Physical02.VarInt,
                 numValues: 16,
-                morton: { bits: 5, shift: 0 },
+                morton: { shift: 0 },
             },
             payload: Uint8Array.of(0x00, ...new Array(15).fill(0x40)),
         });
@@ -191,12 +191,6 @@ describe("decodeStream02", () => {
         expect(() =>
             decodeStream02(Uint8Array.of(0x18, 0x00, 190, 0x00), new IntWrapper(0), StreamFamily02.Float32, 0),
         ).toThrow("ALP scale byte 190 is above 189");
-    });
-
-    it("rejects Morton codes of 17 bits per axis", () => {
-        expect(() =>
-            decodeStream02(Uint8Array.of(0x08, 0x00, 17, 0x00), new IntWrapper(0), StreamFamily02.Vertex, 0),
-        ).toThrow("Morton codes of 17 bits per axis exceed the 16 allowed");
     });
 
     it("rejects a byte length with a redundant zero byte", () => {

@@ -71,7 +71,7 @@ use crate::codecs::varint::parse_varint;
 #[cfg(feature = "decoding")]
 use crate::decoder::RawStream;
 #[cfg(feature = "decoding")]
-use crate::decoder::{Alp, AlpScale, Morton};
+use crate::decoder::{Alp, AlpScale, Morton02};
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::decoder::{
     BoolLogical, FastPForKind, FloatLogical, IntEncoding, IntLogical, LogicalEncoding,
@@ -540,7 +540,7 @@ pub(crate) enum Encoding02 {
     Bool(LogicalBool),
     Float(LogicalFloat),
     /// Deltas between the Morton codes of a sorted vertex dictionary.
-    /// The grid the codes are laid on follows the byte length as two varints.
+    /// The grid's shift follows the byte length as a varint.
     Morton(PhysicalInt),
     /// Predicted `(x, y)` pairs, residuals against a guess from the decoded vertices.
     /// The byte holds the header in place of a logical and a physical field.
@@ -890,11 +890,10 @@ impl Encoding02 {
                 )
             }
             Self::Morton(p) => {
-                let (after, bits) = parse_varint::<u32>(input)?;
-                let (after, shift) = parse_varint::<u32>(after)?;
+                let (after, shift) = parse_varint::<u32>(input)?;
                 rest = after;
                 IntEncoding::new(
-                    LogicalEncoding::Vertex(VertexLogical::MortonDelta(Morton::new(bits, shift)?)),
+                    LogicalEncoding::Vertex(VertexLogical::MortonDelta02(Morton02::new(shift)?)),
                     flat_int(p),
                 )
             }
@@ -1022,6 +1021,12 @@ fn wire_fields(
                 "v2, which has no vertex None, Delta or Componentwise Delta",
             ));
         }
+        LE::Vertex(VL::MortonDelta(_)) => {
+            return Err(MltError::UnsupportedLogicalEncoding(
+                encoding.logical,
+                "v2, whose Morton dictionary stores no bits",
+            ));
+        }
         LE::Int(IL::None) | LE::Float(FL::None) => {
             match (encoding.physical, family.raw_byte_length(num_words)?) {
                 (PhysicalEncoding::None, Some(expected)) => {
@@ -1088,7 +1093,7 @@ fn wire_fields(
             ));
         }
         // v2 stores Morton codes only as a sorted dictionary, whose deltas are always the shorter form.
-        LE::Vertex(VL::MortonDelta(_)) => {
+        LE::Vertex(VL::MortonDelta02(_)) => {
             with_length(Logical::Morton, physical_int_field(encoding.physical)?)
         }
     })
@@ -1267,8 +1272,7 @@ pub(crate) fn write_stream_meta<W: io::Write>(
         writer.write_u8(alp.scale.to_byte())?;
         writer.write_varint(alp.base)?;
     }
-    if let LE::Vertex(VertexLogical::MortonDelta(morton)) = meta.encoding.logical {
-        writer.write_varint(morton.bits)?;
+    if let LE::Vertex(VertexLogical::MortonDelta02(morton)) = meta.encoding.logical {
         writer.write_varint(morton.shift)?;
     }
     Ok(())
@@ -1292,7 +1296,13 @@ fn write_predicted_meta<W: io::Write>(
         LE::Int(_)
         | LE::Bool(_)
         | LE::Float(_)
-        | LE::Vertex(VL::None | VL::Delta | VL::ComponentwiseDelta | VL::MortonDelta(_)) => {
+        | LE::Vertex(
+            VL::None
+            | VL::Delta
+            | VL::ComponentwiseDelta
+            | VL::MortonDelta(_)
+            | VL::MortonDelta02(_),
+        ) => {
             return Err(MltError::UnsupportedLogicalEncoding(
                 meta.encoding.logical,
                 Family::Predicted.into(),
@@ -1383,6 +1393,7 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+    use crate::decoder::Morton;
     use crate::test_helpers::{dec, parser};
     use crate::tile::{HeightMode, ZStep};
 
@@ -1633,7 +1644,7 @@ mod tests {
     )]
     #[case::predicted_triples_explicit(vertex(xyz(), PE::None, 3), 1, Family::Predicted, 0x81)]
     #[case::morton_dict_varint(
-        vertex(VertexLogical::MortonDelta(Morton::new(12, 3).unwrap()), PE::VarInt, 5),
+        vertex(VertexLogical::MortonDelta02(Morton02::new(3).unwrap()), PE::VarInt, 5),
         5,
         Family::Vertex,
         0b0000_1000
@@ -1726,12 +1737,12 @@ mod tests {
         PREDICTED
     )]
     #[case::morton_dict(
-        vertex(VertexLogical::MortonDelta(Morton::new(16, 4096).unwrap()), PE::VarInt, 10),
+        vertex(VertexLogical::MortonDelta02(Morton02::new(4096).unwrap()), PE::VarInt, 10),
         5,
         VERTEX_DICT
     )]
     #[case::morton_dict_fastpfor128(
-        vertex(VertexLogical::MortonDelta(Morton::new(0, 0).unwrap()), FPF128, 5),
+        vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap()), FPF128, 5),
         5,
         VERTEX_DICT
     )]
@@ -1876,7 +1887,7 @@ mod tests {
     #[rstest]
     #[case::pairs(vertex(pairs(), PE::None, 3), PREDICTED, 3)]
     #[case::triples(vertex(xyz(), PE::None, 3), PREDICTED, 3)]
-    #[case::morton_codes(vertex(VertexLogical::MortonDelta(Morton::new(0, 0).unwrap()), PE::VarInt, 5), VERTEX_DICT, 5)]
+    #[case::morton_codes(vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap()), PE::VarInt, 5), VERTEX_DICT, 5)]
     fn a_vertex_stream_count_on_the_wire(
         #[case] meta: StreamMeta,
         #[case] ctx: StreamCtx02,
@@ -2245,15 +2256,28 @@ mod tests {
         assert!(matches!(err, MltError::UnsupportedLogicalEncoding(_, _)));
     }
 
+    #[test]
+    fn write_rejects_a_morton_grid_with_bits() {
+        let morton = Morton::new(16, 0).unwrap();
+        let meta = vertex(VertexLogical::MortonDelta(morton), PE::VarInt, 5);
+        let mut buf = Vec::new();
+        let err =
+            write_stream_meta(&meta, &mut buf, 0, Count02::Implied(5), Family::Vertex).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "unsupported logical encoding Vertex(MortonDelta(Morton { bits: 16, shift: 0 })) for v2, whose Morton dictionary stores no bits"
+        );
+    }
+
     #[rstest]
     #[case::predicted_on_a_property_column(LogicalEncoding::Vertex(pairs()), INT_FAMILY)]
     #[case::predicted_on_a_vertex_dictionary(LogicalEncoding::Vertex(pairs()), Family::Vertex)]
     #[case::morton_on_a_property_column(
-        LogicalEncoding::Vertex(VertexLogical::MortonDelta(Morton::new(4, 0).unwrap())),
+        LogicalEncoding::Vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap())),
         INT_FAMILY
     )]
     #[case::morton_on_a_predicted_stream(
-        LogicalEncoding::Vertex(VertexLogical::MortonDelta(Morton::new(4, 0).unwrap())),
+        LogicalEncoding::Vertex(VertexLogical::MortonDelta02(Morton02::new(0).unwrap())),
         Family::Predicted
     )]
     #[case::ints_on_a_predicted_stream(LogicalEncoding::Int(IntLogical::None), Family::Predicted)]

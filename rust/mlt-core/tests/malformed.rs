@@ -814,8 +814,8 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/meshes_layout_with_types_stream" => {
             assert_snapshot!(err, @"uniform geometry type None cannot go with geometry layout Meshes: a Mesh needs the Meshes layout, which holds nothing else");
         }
-        "0x02/morton_bits_above_16" => {
-            assert_snapshot!(err, @"Morton stream uses 17 bits, but at most 16 bits are supported");
+        "0x02/morton_shift_overflow" => {
+            assert_snapshot!(err, @"Morton stream shifts by 2147483648, but the shift is at most 2^31 - 1");
         }
         "0x02/multiline_part_lengths_unread" => {
             assert_snapshot!(err, @"a length stream holds 3 lengths, but the geometry reads 2 of them");

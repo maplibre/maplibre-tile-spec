@@ -301,7 +301,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/column_name_invalid_utf8.mlt` | 26 | A column name with a `0xFF` byte |
 | `0x02/column_name_length_past_end.mlt` | 27 | A column name of 16,383 bytes in a 26-byte layer |
 | `0x02/data_count_mismatch_present.mlt` | 39 | 3 values for 2 present bits in a shared-presence column |
-| `0x02/dict_layout_vertices_not_morton.mlt` | 39 | A vertex dictionary of logical code 1, unassigned for vertex dictionaries |
+| `0x02/dict_layout_vertices_not_morton.mlt` | 38 | A vertex dictionary of logical code 1, unassigned for vertex dictionaries |
 | `0x02/duplicate_layer_name.mlt` | 36 | 2 layers named `layer1` |
 | `0x02/duplicate_m_value_name.mlt` | 161 | 2 m-value columns named `m0` |
 | `0x02/duplicate_property_name.mlt` | 34 | 2 property columns named `a`, with an id column between them |
@@ -382,7 +382,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/mesh_vertices_without_z.mlt` | 41 | Mesh vertices as `(x, y)` pairs, without `z` |
 | `0x02/meshes_layout_with_other_uniform_type.mlt` | 42 | A uniform `Polygon` type on the `Meshes` layout |
 | `0x02/meshes_layout_with_types_stream.mlt` | 42 | A types stream on the `Meshes` layout |
-| `0x02/morton_bits_above_16.mlt` | 39 | A Morton vertex dictionary of 17 bits per coordinate |
+| `0x02/morton_shift_overflow.mlt` | 42 | A Morton vertex dictionary of `shift` 2,147,483,648 |
 | `0x02/multiline_part_lengths_unread.mlt` | 39 | 3 part lengths for 1 `MultiLineString` of 2 lines |
 | `0x02/multipoint_point_count_overflow.mlt` | 30 | A `MultiPoint` of 4,294,967,295 points in a tile of 3 vertices |
 | `0x02/multipolygon_ring_lengths_unread.mlt` | 43 | 3 ring lengths for 1 `MultiPolygon` of 2 rings |
@@ -487,8 +487,8 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/triangles_only_layout_with_point_type.mlt` | 35 | A `TessPolygons` layout of only `Point` features |
 | `0x02/two_id_columns.mlt` | 26 | A layer of 2 `Id` columns |
 | `0x02/types_stream_holds_mesh.mlt` | 35 | A `Mesh` feature in a types stream |
-| `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 47 | A `MultiLineString` in a `MultiPointsDict` layout |
-| `0x02/types_stream_type_outside_layout.mlt` | 47 | A `Polygon` feature in a `LinesDict` layout |
+| `0x02/types_stream_multiline_in_multipoints_dict.mlt` | 46 | A `MultiLineString` in a `MultiPointsDict` layout |
+| `0x02/types_stream_type_outside_layout.mlt` | 46 | A `Polygon` feature in a `LinesDict` layout |
 | `0x02/uint8_stream_fastpfor.mlt` | 33 | A `UInt8` stream of physical technique `11`, FastPFOR |
 | `0x02/uint8_stream_varint.mlt` | 26 | A `UInt8` stream of physical technique `10`, VarInt |
 | `0x02/uniform_mesh_outside_meshes_layout.mlt` | 18 | A uniform `Mesh` type on the `Points` layout |
@@ -498,9 +498,9 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/varint_payload_truncated.mlt` | 22 | A 1-byte `VarInt` stream with its continuation bit set |
 | `0x02/varint_stream_value_count_overflow.mlt` | 31 | A `VarInt` stream with an explicit count of 4,294,967,295 values in 1 byte |
 | `0x02/vertex_count_overflow.mlt` | 41 | A vertex stream of 4,294,967,295 vertices in a tile of 6 vertices |
-| `0x02/vertex_extension_bit_1.mlt` | 39 | A Morton vertex dictionary with extension bit 1, reserved in v2 |
-| `0x02/vertex_offset_past_dictionary.mlt` | 39 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
+| `0x02/vertex_extension_bit_1.mlt` | 38 | A Morton vertex dictionary with extension bit 1, reserved in v2 |
+| `0x02/vertex_offset_past_dictionary.mlt` | 38 | Vertex offsets up to 945 into a Morton dictionary of 16 vertices |
 | `0x02/xyz_vertex_count_overflow.mlt` | 46 | 2,147,483,647 `(x, y, z)` vertices in a tile of 3 |
 | `0x02/z_axis_reserved_bits.mlt` | 21 | A z axis byte with bit 4 set, reserved in v2 |
-| `0x02/z_with_morton.mlt` | 39 | A Morton vertex dictionary of `(x, y, z)` triples |
+| `0x02/z_with_morton.mlt` | 38 | A Morton vertex dictionary of `(x, y, z)` triples |
 <!-- cases:end -->

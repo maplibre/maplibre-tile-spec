@@ -6,7 +6,7 @@ const index = indexFixtures(join(import.meta.dirname, "..", "fixtures"));
 
 describe("indexFixtures", () => {
   it("indexes every synthetic tile", () => {
-    expect(index.length).toMatchInlineSnapshot(`1727`);
+    expect(index.length).toMatchInlineSnapshot(`1728`);
   });
 
   it("indexes each directory", () => {
@@ -26,7 +26,7 @@ describe("indexFixtures", () => {
         "0x01-osm": 1,
         "0x01-rust": 236,
         "0x01-simple": 6,
-        "0x02": 790,
+        "0x02": 791,
         "0x02-amazon": 11,
         "0x02-amazon_here": 5,
         "0x02-bing": 17,

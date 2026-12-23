@@ -237,6 +237,7 @@ const NOT_SUPPORTED_YET = new Set([
     "nested_struct_presence_rle",
     "nested_struct_types",
     "point_morton_dictionary",
+    "point_morton_dictionary_16_bits",
     "poly_fpf_tes",
     "poly_hole_fpf_tes",
     "poly_hole_tes",

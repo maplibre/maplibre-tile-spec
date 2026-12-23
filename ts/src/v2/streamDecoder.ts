@@ -101,13 +101,11 @@ export interface Alp02 {
     base: bigint;
 }
 
-/** The grid Morton codes are laid on. */
-export interface Morton02 {
-    /** Bits per axis, at most 16. */
-    bits: number;
+/** The grid Morton codes are laid on, which spans all 16 bits of each axis. */
+export type Morton02 = {
     /** Added to `x` and `y` before interleaving. */
     shift: number;
-}
+};
 
 /**
  * A stream header, with the fields its logical encoding has.
@@ -155,7 +153,6 @@ export const XYZ_BIT = 0x1;
 export const PREDICTED_HEADER_SHIFT = 1;
 export const PREDICTED_HEADER_MASK = 0x3f;
 export const MAX_ALP_EXPONENT = 18;
-const MAX_MORTON_BITS = 16;
 export const MIN_Z_STEP = -3;
 export const MAX_Z_STEP = 4;
 export const Z_GROUND_BIT = 0x8;
@@ -450,12 +447,7 @@ function readAlp(data: Uint8Array, offset: IntWrapper): Alp02 {
 }
 
 function readMorton(data: Uint8Array, offset: IntWrapper): Morton02 {
-    const bits = readVarint02(data, offset, "Morton bits");
-    if (bits > MAX_MORTON_BITS) {
-        throw new Error(`Morton codes of ${bits} bits per axis exceed the ${MAX_MORTON_BITS} allowed`);
-    }
-    const shift = readVarint02(data, offset, "Morton shift");
-    return { bits, shift };
+    return { shift: readVarint02(data, offset, "Morton shift") };
 }
 
 function readZAxis(data: Uint8Array, offset: IntWrapper): ZAxis02 {
