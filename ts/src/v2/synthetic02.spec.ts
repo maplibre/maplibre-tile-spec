@@ -29,7 +29,7 @@ import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
 import { encodeLayer02 } from "./layerEncoder.ts";
 import { decodeStream02, Logical02, Physical02, StreamFamily02 } from "./streamDecoder.ts";
-import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
+import { readSynthetic, toBooleans, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 /** Tiles with a part of v2 the TypeScript decoder does not support yet. */
 const NOT_SUPPORTED_YET = new Set([
@@ -540,14 +540,14 @@ function reencode(body: Uint8Array): Uint8Array {
     return encodeLayer02(
         header,
         geometry,
-        geometryEncodingOf(body),
-        sharedPresence.map(bitsOf),
+        readGeometryEncoding(body),
+        sharedPresence.map(toBooleans),
         columns,
         columnEncodings,
     );
 }
 
-function geometryEncodingOf(body: Uint8Array): GeometryEncoding02 {
+function readGeometryEncoding(body: Uint8Array): GeometryEncoding02 {
     const { header, rest } = decodeLayerHeader02(body);
     const offset = new IntWrapper(0);
     const typesStream =

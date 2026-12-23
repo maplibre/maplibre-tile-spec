@@ -244,7 +244,7 @@ function encodeLayer(layer: ColumnLayer, options: EncodeOptions): Uint8Array {
         }
 
         const nullable = values.some((value) => value === null);
-        metadata.push(encodeTypeCode(scalarTypeCode(scalarTypeOf(type), nullable)), encodeFieldName(name));
+        metadata.push(encodeTypeCode(scalarTypeCode(toScalarType(type), nullable)), encodeFieldName(name));
         const stringEncoding = typeof stringEncodings === "string" ? stringEncodings : stringEncodings?.[name];
         columns.push(encodePropertyColumn(type, values, nullable, stringEncoding));
     }
@@ -296,7 +296,7 @@ function inferPropertyType(values: PropertyValue[]): PropertyType {
     return allInt32 ? "int32" : "int64";
 }
 
-function scalarTypeOf(type: Exclude<PropertyType, "map">): number {
+function toScalarType(type: Exclude<PropertyType, "map">): number {
     switch (type) {
         case "boolean":
             return ScalarType.BOOLEAN;
@@ -474,7 +474,7 @@ function lengthStream(lengthType: LengthType, values: number[]): Uint8Array {
     });
 }
 
-function geometryTypeOf(geometry: FeatureGeometry): number {
+function toGeometryType(geometry: FeatureGeometry): number {
     switch (geometry.type) {
         case "Point":
             return GEOMETRY_TYPE.POINT;
@@ -493,7 +493,7 @@ function geometryTypeOf(geometry: FeatureGeometry): number {
 
 function toColumnGeometry(geometry: FeatureGeometry): ColumnGeometry {
     if (geometry.type === "Point") return { type: GEOMETRY_TYPE.POINT, point: geometry.coordinates, polygons: [] };
-    return { type: geometryTypeOf(geometry), polygons: toPolygons(geometry) };
+    return { type: toGeometryType(geometry), polygons: toPolygons(geometry) };
 }
 
 /**

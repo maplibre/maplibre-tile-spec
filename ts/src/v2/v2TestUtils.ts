@@ -35,6 +35,6 @@ export const FIXED_GUESSES: PredictedHeader02 = {
     runAligned: false,
 };
 
-export function bitsOf(vector: BitVector): boolean[] {
+export function toBooleans(vector: BitVector): boolean[] {
     return Array.from({ length: vector.size() }, (_, i) => vector.get(i));
 }
