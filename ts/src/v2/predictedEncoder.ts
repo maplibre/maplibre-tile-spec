@@ -16,6 +16,7 @@ import {
     VertexClass02,
 } from "./predictedDecoder.ts";
 
+/** The six bits of `header`, which a predicted vertex stream's encoding byte holds in bits 6-1. */
 export function encodePredictedHeader02(header: PredictedHeader02): number {
     return (
         header.startGuess |
@@ -26,7 +27,7 @@ export function encodePredictedHeader02(header: PredictedHeader02): number {
     );
 }
 
-/** Each class takes the parameters that write its residuals in the fewest bits. */
+/** Each class takes the parameters that write its residuals in the fewest bits. The stream header carries `header`. */
 export function encodePredicted02(
     vertices: Int32Array,
     runs: readonly Run02[],
@@ -56,7 +57,7 @@ export function encodePredicted02(
         }
     }
 
-    const out = [encodePredictedHeader02(header)];
+    const out: number[] = [];
     const kx = xs.map(bestRiceParameter);
     const ky = ys.map(bestRiceParameter);
     for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {

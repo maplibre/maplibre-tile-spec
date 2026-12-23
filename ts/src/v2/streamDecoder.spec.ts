@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import IntWrapper from "../decoding/intWrapper.ts";
+import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import {
     decodeBoolValues02,
     decodeStream02,
@@ -14,6 +15,7 @@ import {
     StrLayout02,
     StreamFamily02,
 } from "./streamDecoder.ts";
+import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 const V2_SYNTHETICS = path.resolve(__dirname, "../../../test/synthetic/0x02");
 
@@ -24,7 +26,7 @@ function readSynthetic(name: string): Uint8Array {
 describe("decodeStream02", () => {
     it("reads the five streams of the props_str_fsst_dict.mlt string column", () => {
         const data = readSynthetic("props_str_fsst_dict.mlt");
-        const codesStreamStart = 0x1b;
+        const codesStreamStart = 0x1a;
         const offset = new IntWrapper(codesStreamStart);
         expect(decodeStrStream02(data, offset, 2)).toEqual({
             layout: StrLayout02.FsstDict,
@@ -51,7 +53,7 @@ describe("decodeStream02", () => {
     });
 
     it("reads the ALP scale and base of prop_f32_alp.mlt", () => {
-        const columnDataStart = 0x1e;
+        const columnDataStart = 0x1d;
         const stream = decodeStream02(
             readSynthetic("prop_f32_alp.mlt"),
             new IntWrapper(columnDataStart),
@@ -93,17 +95,46 @@ describe("decodeStream02", () => {
         const stream = decodeStream02(
             readSynthetic("z_point.mlt"),
             new IntWrapper(geometryStart),
-            StreamFamily02.Vertex,
+            StreamFamily02.Predicted,
             1,
         );
         expect(stream).toEqual({
             header: {
                 logical: Logical02.Predicted,
                 numValues: 1,
+                predicted: FIXED_GUESSES,
                 zAxis: { zStep: -1, ground: false },
             },
-            payload: Uint8Array.of(0x00, 0x54, 0x07, 0x2a, 0xa9, 0x70),
+            payload: Uint8Array.of(0x54, 0x07, 0x2a, 0xa9, 0x70),
         });
+    });
+
+    it("reads the predicted header of the spec's example from bits 6-1 of the encoding byte 0x8a", () => {
+        const stream = decodeStream02(
+            Uint8Array.of(0x8a, 7, 2, 0xaa, 0xbb),
+            new IntWrapper(0),
+            StreamFamily02.Predicted,
+            2,
+        );
+        expect(stream).toEqual({
+            header: {
+                logical: Logical02.Predicted,
+                numValues: 7,
+                predicted: {
+                    ...FIXED_GUESSES,
+                    startGuess: StartGuess02.RunStart,
+                    lineGuess: LineGuess02.ContinuedFromThree,
+                },
+                zAxis: null,
+            },
+            payload: Uint8Array.of(0xaa, 0xbb),
+        });
+    });
+
+    it("rejects logical code 1 in the Vertex family, which holds only Morton", () => {
+        expect(() => decodeStream02(Uint8Array.of(0x10, 0x00), new IntWrapper(0), StreamFamily02.Vertex, 0)).toThrow(
+            "Encoding byte 0x10 has logical code 1, which the Vertex family does not assign",
+        );
     });
 
     it("rejects logical code 6 in the Int32 family", () => {
@@ -236,7 +267,7 @@ describe("decodeU32Stream02", () => {
     });
 
     it("reads the raw u32 column of prop_u32_plain_np.mlt", () => {
-        const columnDataStart = 0x18;
+        const columnDataStart = 0x17;
         const stream = decodeStream02(
             readSynthetic("prop_u32_plain_np.mlt"),
             new IntWrapper(columnDataStart),

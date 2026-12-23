@@ -215,12 +215,15 @@ fn vertex_header_fields(bytes: &[u8]) -> String {
 fn the_vertex_stream_header_names_its_axis() {
     let bytes = z_layer(vec![pt(1, 2)]).encode(cfg_v2()).unwrap();
     assert_snapshot!(vertex_header_fields(&bytes), @"
-    encoding = 0x11 logical=Predicted physical=implied
+    encoding = 0x01 predicted
       has_explicit_count = false -> 1 values from context
-      logical = Predicted, numbered for vertex stream
-      physical = implied
+      run-aligned = false
+      line references = false
+      copies = false
+      line guess = the previous vertex
+      start guess = the previous vertex
       xyz = true -> (x, y, z) triples, a z axis byte follows
-    byte_length = 5
+    byte_length = 4
     z_axis = 1 dm, absolute
     ");
 }
@@ -241,12 +244,15 @@ fn a_ground_layer_sets_bit_3_of_the_z_axis_byte() {
     let bytes = assert_round_trips(&layer, cfg_v2());
     assert_eq!(decode(&bytes).z_axis(), Some(axis));
     assert_snapshot!(vertex_header_fields(&bytes), @"
-    encoding = 0x11 logical=Predicted physical=implied
+    encoding = 0x01 predicted
       has_explicit_count = false -> 1 values from context
-      logical = Predicted, numbered for vertex stream
-      physical = implied
+      run-aligned = false
+      line references = false
+      copies = false
+      line guess = the previous vertex
+      start guess = the previous vertex
       xyz = true -> (x, y, z) triples, a z axis byte follows
-    byte_length = 5
+    byte_length = 4
     z_axis = 1 dm, ground
     ");
 }
@@ -315,7 +321,8 @@ fn every_predicted_vertices_mode_round_trips_a_z_layer(
     mode: PredictedVertices,
 ) {
     let predicted = assert_round_trips(&layer, cfg_v2().with_predicted_vertices(mode));
-    assert_snapshot!(vertex_encoding(&predicted), @"0x91 logical=Predicted physical=implied");
+    let encoding = vertex_encoding(&predicted);
+    assert!(encoding.ends_with(" predicted"), "{encoding}");
 }
 
 #[test]
@@ -326,7 +333,7 @@ fn a_tessellated_z_layer_predicts_its_vertices() {
         &layer,
         tessellated.with_predicted_vertices(PredictedVertices::Smallest),
     );
-    assert_snapshot!(vertex_encoding(&predicted), @"0x91 logical=Predicted physical=implied");
+    assert_snapshot!(vertex_encoding(&predicted), @"0x83 predicted");
 }
 
 #[test]
@@ -335,13 +342,16 @@ fn a_predicted_vertex_stream_header_names_its_axis() {
         .encode(cfg_v2().with_predicted_vertices(PredictedVertices::Smallest))
         .unwrap();
     assert_snapshot!(vertex_header_fields(&bytes), @"
-    encoding = 0x91 logical=Predicted physical=implied
+    encoding = 0x87 predicted
       has_explicit_count = true -> a num_values varint follows
-      logical = Predicted, numbered for vertex stream
-      physical = implied
+      run-aligned = false
+      line references = false
+      copies = false
+      line guess = the last edge continued, in line parts of six or more
+      start guess = the first vertex of the previous run
       xyz = true -> (x, y, z) triples, a z axis byte follows
     num_values = 600
-    byte_length = 754
+    byte_length = 753
     z_axis = 1 dm, absolute
     ");
 }
@@ -473,13 +483,4 @@ fn an_elevation_lands_on_its_nearest_grid_value(
     #[case] z: Option<i32>,
 ) {
     assert_eq!(ZStep::new(exponent).unwrap().z(metres), z);
-}
-
-#[test]
-fn a_dictionary_layout_over_predicted_triples_is_rejected() {
-    let bytes =
-        hex::decode("2302066c617965723110050191040c021a54640314140000147828140805000100020300")
-            .unwrap();
-    let err = Parser::default().parse_layers(&bytes).unwrap_err();
-    assert_snapshot!(err, @"the vertex stream of a PointsDict layout must be Morton coded");
 }

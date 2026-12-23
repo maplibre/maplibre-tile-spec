@@ -416,14 +416,13 @@ impl<'a> Walker<'a> {
             | LogicalEncoding::Bool(_)
             | LogicalEncoding::Float(_)
             | LogicalEncoding::Vertex(
-                VertexLogical::None
-                | VertexLogical::Delta
-                | VertexLogical::ComponentwiseDelta
-                | VertexLogical::Predicted,
+                VertexLogical::None | VertexLogical::Delta | VertexLogical::ComponentwiseDelta,
             ) => {}
             // A v1 header never parses into one.
             #[cfg(feature = "unstable-v2")]
-            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_)) => {}
+            LogicalEncoding::Vertex(
+                VertexLogical::Predicted(_) | VertexLogical::PredictedXyz(..),
+            ) => {}
         }
 
         // Consistency guard: the hand re-walk must land exactly on the authoritative tail.

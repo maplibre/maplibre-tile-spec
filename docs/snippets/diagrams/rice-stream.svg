@@ -1,41 +1,37 @@
-<svg class="mlt-diagram" viewBox="0 0 710 268" role="img" aria-label="The payload of the example: the header 05, the parameter bytes 76 for start, 54 for ring, 00 for corner, 03 for line second and 10 for line, each with k_x in the low nibble and k_y in the high nibble, then the bit data 88 20 04 39 08 and five more bytes. The first five bytes are unpacked bit 0 first: the codewords of the start vertex 200 and 400 with k 6 and 7, then the first ring vertex 60 and 0 with k 4 and 5, then the x of the second ring vertex, 0, run across the byte boundaries in vertex order" xmlns="http://www.w3.org/2000/svg">
+<svg class="mlt-diagram" viewBox="0 0 710 268" role="img" aria-label="The payload of the example: the parameter bytes 76 for start, 54 for ring, 00 for corner, 03 for line second and 10 for line, each with k_x in the low nibble and k_y in the high nibble, then the bit data 88 20 04 39 08 and five more bytes. The first five bytes are unpacked bit 0 first: the codewords of the start vertex 200 and 400 with k 6 and 7, then the first ring vertex 60 and 0 with k 4 and 5, then the x of the second ring vertex, 0, run across the byte boundaries in vertex order" xmlns="http://www.w3.org/2000/svg">
 <defs><marker id="rs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker></defs>
 <text class="row" x="0" y="54">payload</text>
 <text class="row" x="0" y="170">bits</text>
 <rect class="plain" x="130" y="40" width="34" height="28" rx="3"/>
-<text class="cell" x="147" y="54">05</text>
-<text class="muted small mid" x="147" y="14">header</text>
-<path class="bracket" d="M130 34V28H164V34"/>
-<rect class="plain" x="176" y="40" width="34" height="28" rx="3"/>
-<text class="cell" x="193" y="54">76</text>
-<rect class="plain" x="214" y="40" width="34" height="28" rx="3"/>
-<text class="cell" x="231" y="54">54</text>
-<rect class="plain" x="252" y="40" width="34" height="28" rx="3"/>
-<text class="cell" x="269" y="54">00</text>
-<rect class="plain" x="290" y="40" width="34" height="28" rx="3"/>
-<text class="cell" x="307" y="54">03</text>
-<rect class="plain" x="328" y="40" width="34" height="28" rx="3"/>
-<text class="cell" x="345" y="54">10</text>
-<text class="muted small mid" x="269" y="14">parameters</text>
-<path class="bracket" d="M176 34V28H362V34"/>
-<rect class="plain" x="378" y="40" width="44" height="28" rx="3"/>
-<text class="cell" x="400" y="54">88</text>
-<path class="link" d="M400 68C400 104 181 108 181 152" marker-end="url(#rs)"/>
-<rect class="plain" x="426" y="40" width="44" height="28" rx="3"/>
-<text class="cell" x="448" y="54">20</text>
-<path class="link" d="M448 68C448 104 293 108 293 152" marker-end="url(#rs)"/>
-<rect class="plain" x="474" y="40" width="44" height="28" rx="3"/>
-<text class="cell" x="496" y="54">04</text>
-<path class="link" d="M496 68C496 104 405 108 405 152" marker-end="url(#rs)"/>
-<rect class="plain" x="522" y="40" width="44" height="28" rx="3"/>
-<text class="cell" x="544" y="54">39</text>
-<path class="link" d="M544 68C544 104 517 108 517 152" marker-end="url(#rs)"/>
-<rect class="plain" x="570" y="40" width="44" height="28" rx="3"/>
-<text class="cell" x="592" y="54">08</text>
-<path class="link" d="M592 68C592 104 629 108 629 152" marker-end="url(#rs)"/>
-<text class="muted cell" x="632" y="54">...</text>
-<text class="muted small mid" x="512" y="14">bit data</text>
-<path class="bracket" d="M378 34V28H646V34"/>
+<text class="cell" x="147" y="54">76</text>
+<rect class="plain" x="168" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="185" y="54">54</text>
+<rect class="plain" x="206" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="223" y="54">00</text>
+<rect class="plain" x="244" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="261" y="54">03</text>
+<rect class="plain" x="282" y="40" width="34" height="28" rx="3"/>
+<text class="cell" x="299" y="54">10</text>
+<text class="muted small mid" x="223" y="14">parameters</text>
+<path class="bracket" d="M130 34V28H316V34"/>
+<rect class="plain" x="332" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="354" y="54">88</text>
+<path class="link" d="M354 68C354 104 181 108 181 152" marker-end="url(#rs)"/>
+<rect class="plain" x="380" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="402" y="54">20</text>
+<path class="link" d="M402 68C402 104 293 108 293 152" marker-end="url(#rs)"/>
+<rect class="plain" x="428" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="450" y="54">04</text>
+<path class="link" d="M450 68C450 104 405 108 405 152" marker-end="url(#rs)"/>
+<rect class="plain" x="476" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="498" y="54">39</text>
+<path class="link" d="M498 68C498 104 517 108 517 152" marker-end="url(#rs)"/>
+<rect class="plain" x="524" y="40" width="44" height="28" rx="3"/>
+<text class="cell" x="546" y="54">08</text>
+<path class="link" d="M546 68C546 104 629 108 629 152" marker-end="url(#rs)"/>
+<text class="muted cell" x="586" y="54">...</text>
+<text class="muted small mid" x="466" y="14">bit data</text>
+<path class="bracket" d="M332 34V28H600V34"/>
 <text class="muted small mid" x="136" y="142">b0</text>
 <text class="muted small mid" x="227" y="142">b7</text>
 <rect class="f0" x="130" y="156" width="12" height="28" rx="3"/>

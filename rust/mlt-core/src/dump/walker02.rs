@@ -8,14 +8,15 @@ use bitvec::vec::BitVec;
 use usize_cast::IntoUsize as _;
 
 use super::walker::Walker;
+use crate::codecs::predicted::{COPIES, LINE_GUESS, LINE_REFERENCES, RUN_ALIGNED, START_GUESS};
 use crate::codecs::presence_coding::{self, PresenceCoding};
 use crate::codecs::varint::parse_varint;
 use crate::decoder::nested::presence_popcount;
-use crate::decoder::root02::{check_header_layout, check_vertex_layout};
+use crate::decoder::root02::{check_header_layout, check_vertex_layout, vertex_ctx};
 use crate::decoder::stream::header02;
 use crate::decoder::stream::header02::{
-    Count02, EXTENSION_MASK, Family, HAS_EXPLICIT_COUNT, LOGICAL_MASK, PHYSICAL_MASK, StrLayout,
-    StreamCtx02, XYZ, describe_encoding, shared_coding,
+    Count02, EXTENSION_MASK, Family, HAS_EXPLICIT_COUNT, LOGICAL_MASK, PHYSICAL_MASK,
+    PREDICTED_HEADER_SHIFT, StrLayout, StreamCtx02, XYZ, describe_encoding, shared_coding,
 };
 use crate::decoder::{
     AlpScale, Column02, ColumnCounts, ColumnType02, DataType02, DictionaryType, Extent02,
@@ -196,13 +197,8 @@ impl<'a> Walker<'a> {
             "vertices"
         };
         let vertex_meta;
-        (input, vertex_meta) = self.walk_stream02(
-            input,
-            StreamCtx02::GeomVertices,
-            count,
-            label,
-            DecodeHint::I32,
-        )?;
+        (input, vertex_meta) =
+            self.walk_stream02(input, vertex_ctx(layout), count, label, DecodeHint::I32)?;
         check_vertex_layout(layout, vertex_meta)?;
         if layout.is_dict() {
             (input, _) = self.walk_stream02(
@@ -748,15 +744,24 @@ impl<'a> Walker<'a> {
 
         // Re-walk the consumed header bytes to annotate each field.
         let family = ctx.family();
-        let (mut c, enc_byte) = self.byte_field(
-            input,
-            "encoding",
-            |b| {
-                let (logical, physical) = describe_encoding(family, b);
-                format!("0x{b:02X} logical={logical} physical={physical}")
-            },
-            move |b| encoding_bits02(b, count, family),
-        )?;
+        let (mut c, enc_byte) = if family == Family::Predicted {
+            self.byte_field(
+                input,
+                "encoding",
+                |b| format!("0x{b:02X} predicted"),
+                move |b| predicted_bits02(b, count),
+            )?
+        } else {
+            self.byte_field(
+                input,
+                "encoding",
+                |b| {
+                    let (logical, physical) = describe_encoding(family, b);
+                    format!("0x{b:02X} logical={logical} physical={physical}")
+                },
+                move |b| encoding_bits02(b, count, family),
+            )?
+        };
 
         if enc_byte & HAS_EXPLICIT_COUNT != 0 {
             (c, _) = self.field(
@@ -804,7 +809,7 @@ impl<'a> Walker<'a> {
         // So does the z grid of (x, y, z) vertices.
         if matches!(
             stream.meta.encoding.logical,
-            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_))
+            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(..))
         ) {
             (c, _) = self.field(
                 c,
@@ -832,9 +837,9 @@ impl<'a> Walker<'a> {
         // A predicted payload needs the topology to decode, so the dump shows its composition.
         let hint = match stream.meta.encoding.logical {
             LogicalEncoding::Float(FloatLogical::Alp(params)) => DecodeHint::Alp(params),
-            LogicalEncoding::Vertex(VertexLogical::Predicted | VertexLogical::PredictedXyz(_)) => {
-                DecodeHint::Predicted
-            }
+            LogicalEncoding::Vertex(
+                VertexLogical::Predicted(_) | VertexLogical::PredictedXyz(..),
+            ) => DecodeHint::Predicted,
             LogicalEncoding::Float(FloatLogical::None)
             | LogicalEncoding::Int(_)
             | LogicalEncoding::Bool(_)
@@ -1042,11 +1047,88 @@ fn column_type_bits02(byte: u8, shared_count: u8) -> Vec<BitField> {
 /// Bit breakdown of the v2 encoding byte: explicit-count flag (7), logical (6-4),
 /// physical (3-2), extension (1-0).
 fn encoding_bits02(byte: u8, count: Count02, family: Family) -> Vec<BitField> {
-    let explicit = byte & HAS_EXPLICIT_COUNT != 0;
     let extension = byte & EXTENSION_MASK;
     let (name_lo, name_ph) = describe_encoding(family, byte);
     let family_name: &'static str = family.into();
-    let count = if family == Family::Bytes {
+    vec![
+        BitField::mask(HAS_EXPLICIT_COUNT, byte, count_bit02(byte, count, family)),
+        BitField::mask(
+            LOGICAL_MASK,
+            byte,
+            format!("logical = {name_lo}, numbered for {family_name}"),
+        ),
+        BitField::mask(PHYSICAL_MASK, byte, format!("physical = {name_ph}")),
+        BitField::mask(
+            EXTENSION_MASK,
+            byte,
+            match family {
+                Family::Str(layout) => format!("string layout = {layout:?}"),
+                Family::Int(_)
+                | Family::Bool
+                | Family::Float(_)
+                | Family::Vertex
+                | Family::Predicted
+                | Family::Bytes => {
+                    format!("extension = {extension}")
+                }
+            },
+        ),
+    ]
+}
+
+/// Bit breakdown of a predicted vertex stream's encoding byte, whose bits 6-1 hold the predicted header.
+fn predicted_bits02(byte: u8, count: Count02) -> Vec<BitField> {
+    let field = |mask: u8| mask << PREDICTED_HEADER_SHIFT;
+    let line_guess = match (byte & field(LINE_GUESS)) >> field(LINE_GUESS).trailing_zeros() {
+        0 => "line guess = the previous vertex",
+        1 => "line guess = the last edge continued, in line parts of six or more",
+        2 => "line guess = the last edge continued, in line parts of three or more",
+        _ => "line guess = reserved",
+    };
+    vec![
+        BitField::mask(
+            HAS_EXPLICIT_COUNT,
+            byte,
+            count_bit02(byte, count, Family::Predicted),
+        ),
+        BitField::flag(
+            field(RUN_ALIGNED),
+            byte,
+            "run-aligned = true -> the bit data pads to a byte before every run and point feature",
+            "run-aligned = false",
+        ),
+        BitField::flag(
+            field(LINE_REFERENCES),
+            byte,
+            "line references = true -> the payload holds line endpoint references",
+            "line references = false",
+        ),
+        BitField::flag(
+            field(COPIES),
+            byte,
+            "copies = true -> the payload holds vertex copies",
+            "copies = false",
+        ),
+        BitField::mask(field(LINE_GUESS), byte, line_guess),
+        BitField::flag(
+            field(START_GUESS),
+            byte,
+            "start guess = the first vertex of the previous run",
+            "start guess = the previous vertex",
+        ),
+        BitField::flag(
+            XYZ,
+            byte,
+            "xyz = true -> (x, y, z) triples, a z axis byte follows",
+            "xyz = false -> (x, y) pairs",
+        ),
+    ]
+}
+
+/// What bit 7 of an encoding byte says about the stream's count.
+fn count_bit02(byte: u8, count: Count02, family: Family) -> String {
+    let explicit = byte & HAS_EXPLICIT_COUNT != 0;
+    if family == Family::Bytes {
         "has_explicit_count = false -> a blob's byte length is its value count".to_string()
     } else if explicit {
         "has_explicit_count = true -> a num_values varint follows".to_string()
@@ -1060,31 +1142,5 @@ fn encoding_bits02(byte: u8, count: Count02, family: Family) -> Vec<BitField> {
                 "has_explicit_count = false -> nothing implies a count".to_string()
             }
         }
-    };
-    vec![
-        BitField::mask(HAS_EXPLICIT_COUNT, byte, count),
-        BitField::mask(
-            LOGICAL_MASK,
-            byte,
-            format!("logical = {name_lo}, numbered for {family_name}"),
-        ),
-        BitField::mask(PHYSICAL_MASK, byte, format!("physical = {name_ph}")),
-        BitField::mask(
-            EXTENSION_MASK,
-            byte,
-            match family {
-                Family::Str(layout) => format!("string layout = {layout:?}"),
-                Family::Vertex if extension == XYZ => {
-                    "xyz = true -> (x, y, z) triples, a z axis byte follows".to_string()
-                }
-                Family::Int(_)
-                | Family::Bool
-                | Family::Float(_)
-                | Family::Vertex
-                | Family::Bytes => {
-                    format!("extension = {extension}")
-                }
-            },
-        ),
-    ]
+    }
 }

@@ -2,7 +2,7 @@ import type IntWrapper from "../decoding/intWrapper.ts";
 import type { TopologyVector } from "../vector/geometry/topologyVector.ts";
 import { GeoLayout02, isPlainLayout, LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
-import { decodePredicted02, readPredictedHeader02 } from "./predictedDecoder.ts";
+import { checkPredictedPayload02, decodePredicted02 } from "./predictedDecoder.ts";
 import { decodeStream02, decodeU32Stream02, Logical02, StreamFamily02 } from "./streamDecoder.ts";
 import { decodeTopology02, type Lengths02, maxTopologyItems02, pointFeatures02, vertexRuns02 } from "./topology.ts";
 
@@ -29,12 +29,10 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
         stream: decodeStream02(data, offset, StreamFamily02.Int32, featureCount),
     }));
 
-    const stream = decodeStream02(data, offset, StreamFamily02.Vertex, featureCount);
+    const stream = decodeStream02(data, offset, StreamFamily02.Predicted, featureCount);
     const vertexHeader = stream.header;
     if (vertexHeader.logical !== Logical02.Predicted) {
-        throw new Error(
-            `The vertex stream of the ${GeoLayout02[geometryLayout]} layout must be Predicted, not ${Logical02[vertexHeader.logical]}`,
-        );
+        throw new Error(`A predicted vertex stream read as ${Logical02[vertexHeader.logical]}`);
     }
     if (vertexHeader.zAxis !== null) {
         throw new Error("Predicted (x, y, z) vertices are not supported yet");
@@ -45,7 +43,8 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
             `The Points layout needs one vertex per feature, but its vertex stream holds ${vertexCount} for ${featureCount} features`,
         );
     }
-    const { runAligned } = readPredictedHeader02(stream.payload, vertexCount);
+    const { predicted } = vertexHeader;
+    checkPredictedPayload02(stream.payload, predicted, vertexCount);
 
     const lengths: Lengths02 = {};
     for (const { level, stream } of lengthStreams) {
@@ -59,8 +58,9 @@ export function decodeGeometry02(data: Uint8Array, offset: IntWrapper, header: L
     const topology = decodeTopology02(types, lengths, vertexCount);
     const vertices = decodePredicted02(
         stream.payload,
+        predicted,
         vertexRuns02(types, topology),
-        runAligned ? pointFeatures02(types, topology) : [],
+        predicted.runAligned ? pointFeatures02(types, topology) : [],
         vertexCount,
     );
     return { types, ...topology, vertices };

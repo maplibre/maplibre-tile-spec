@@ -3,7 +3,7 @@ source: mlt-core/tests/dump_serde.rs
 expression: json(region)
 ---
 {
-  "offset": 35,
+  "offset": 34,
   "len": 7,
   "depth": 3,
   "label": "data",

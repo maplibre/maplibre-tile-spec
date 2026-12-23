@@ -149,15 +149,15 @@ fn decode_vertex_stream(
     {
         use crate::codecs::predicted;
 
-        let components = match stream.meta.encoding.logical {
-            LogicalEncoding::Vertex(VertexLogical::Predicted) => Some(2_u32),
-            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_)) => Some(3),
+        let predicted = match stream.meta.encoding.logical {
+            LogicalEncoding::Vertex(VertexLogical::Predicted(header)) => Some((2_u32, header)),
+            LogicalEncoding::Vertex(VertexLogical::PredictedXyz(_, header)) => Some((3, header)),
             LogicalEncoding::Int(_)
             | LogicalEncoding::Bool(_)
             | LogicalEncoding::Float(_)
             | LogicalEncoding::Vertex(_) => None,
         };
-        if let Some(components) = components {
+        if let Some((components, header)) = predicted {
             if dictionary {
                 return Err(MltError::UnsupportedLogicalEncoding(
                     stream.meta.encoding.logical,
@@ -173,16 +173,16 @@ fn decode_vertex_stream(
                 }));
             }
             let runs = vertex_runs(types, levels, dec)?;
-            let point_features = if predicted::header(stream.data)?.run_aligned {
+            let point_features = if header.run_aligned {
                 point_features(types, levels, dec)?
             } else {
                 Vec::new()
             };
             let count = words / components;
             return if components == 2 {
-                predicted::decode::<2>(stream.data, &runs, &point_features, count, dec)
+                predicted::decode::<2>(stream.data, header, &runs, &point_features, count, dec)
             } else {
-                predicted::decode::<3>(stream.data, &runs, &point_features, count, dec)
+                predicted::decode::<3>(stream.data, header, &runs, &point_features, count, dec)
             };
         }
     }
@@ -269,7 +269,7 @@ impl Decode<GeometryValues> for RawGeometry<'_> {
                 StreamType::Data(v) => match v {
                     DictionaryType::Vertex | DictionaryType::Morton => {
                         #[cfg(feature = "unstable-v2")]
-                        if let LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step)) =
+                        if let LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step, _)) =
                             stream.meta.encoding.logical
                         {
                             z_axis = Some(step);

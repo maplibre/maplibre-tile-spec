@@ -458,10 +458,10 @@ pub(super) fn encode_predicted_vertex_stream02(
     point_features: &[u32],
     enc: &mut Encoder,
 ) -> MltResult<()> {
-    let payload = predicted_payload::<2>(vertices, runs, point_features, enc)?;
+    let (header, payload) = predicted_payload::<2>(vertices, runs, point_features, enc)?;
     let meta = StreamMeta::new2(
         StreamType::Data(DictionaryType::Vertex),
-        LogicalEncoding::Vertex(VertexLogical::Predicted),
+        LogicalEncoding::Vertex(VertexLogical::Predicted(header)),
         PhysicalEncoding::None,
         vertices.len(),
     )?;
@@ -477,17 +477,17 @@ pub(super) fn encode_predicted_xyz_vertex_stream02(
     axis: ZAxis,
     enc: &mut Encoder,
 ) -> MltResult<()> {
-    let payload = predicted_payload::<3>(vertices, runs, point_features, enc)?;
+    let (header, payload) = predicted_payload::<3>(vertices, runs, point_features, enc)?;
     let meta = StreamMeta::new2(
         StreamType::Data(DictionaryType::Vertex),
-        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(axis)),
+        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(axis, header)),
         PhysicalEncoding::None,
         vertices.len(),
     )?;
     write_stream_payload(enc, meta, false, &payload)
 }
 
-/// The predicted payload of `D`-component `vertices`, written the way the config's [`PredictedVertices`] says.
+/// The predicted payload of `D`-component `vertices` and its header, written the way the config's [`PredictedVertices`] says.
 #[cfg(feature = "unstable-v2")]
 #[cfg_attr(
     not(feature = "full-encoding"),
@@ -501,7 +501,7 @@ fn predicted_payload<const D: usize>(
     runs: &[Run],
     point_features: &[u32],
     enc: &Encoder,
-) -> MltResult<Vec<u8>> {
+) -> MltResult<(predicted::Header, Vec<u8>)> {
     match enc.config().predicted_vertices() {
         PredictedVertices::Fast => predicted::encode_fast::<D>(vertices, runs),
         #[cfg(feature = "full-encoding")]

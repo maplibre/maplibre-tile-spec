@@ -449,11 +449,10 @@ pub fn cases() -> Vec<Case> {
             "A `FastPFOR` stream of 1152 values in a 4-byte payload",
         )
         .set_varint("layer[0]/feature_count", 1152)
+        .set_bits("layer[0]/geometry/vertices/encoding", 0x7e, 0x08)
         .set_bytes(
             "layer[0]/geometry/vertices/data",
-            &[
-                0x08, 0xff, 0x08, 0x54, 0x02, 0x2a, 0x29, 0x01, 0x02, 0xfe, 0x08,
-            ],
+            &[0xff, 0x08, 0x54, 0x02, 0x2a, 0x29, 0x01, 0x02, 0xfe, 0x08],
         )
         .set_byte(FPF_V2_TYPE, FPF_V2_U32)
         .set_bytes(
