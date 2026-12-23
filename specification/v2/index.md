@@ -209,7 +209,7 @@ Every layout leads with the types stream, unless the header byte names a [unifor
 
 There is no layout with ring lengths but without part lengths. A tessellated layer either has no outline topology (`0xC`) or all three outline streams (`0xD`). A tessellated layer that needs only some of the outline streams uses `0xD` and writes the others as empty streams.
 
-The meaning of the topology streams, the length threshold rules and Morton codes are unchanged from [v1](<https://maplibre.org/maplibre-tile-spec/specification/v1/index.md#geometry-column>). A vertex stream outside a dictionary layout MUST be logical `Predicted`.
+The meaning of the topology streams, the length threshold rules and Morton codes are unchanged from [v1](<https://maplibre.org/maplibre-tile-spec/specification/v1/index.md#geometry-column>). Only the Morton [parameters](<#parameters>) differ: v2 stores no `bits`. A vertex stream outside a dictionary layout MUST be logical `Predicted`.
 
 ### Polygon Rings
 
@@ -988,7 +988,7 @@ Parameters sit between `byte_length`, where written, and the payload:
 | Encoding | Parameters |
 | --- | --- |
 | Framed, Exception-Free ALP | `scale` (byte), `base` (ZigZag varint). See [framed, exception-free ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>). |
-| Morton | `bits` (varint), `shift` (varint). The grid the codes are laid on. |
+| Morton | `shift` (varint). No `bits`: a decoder decodes all 16 bits of each axis. See [Morton](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#morton>). |
 | Any, on a vertex stream with extension bit 0 set | The z axis byte. See [Z coordinates](<#z-coordinates>). |
 
 ## Examples

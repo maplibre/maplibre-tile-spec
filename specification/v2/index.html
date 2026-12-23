@@ -1611,6 +1611,7 @@ The vertex stream of a dictionary layout MUST be logical <code>Morton</code>.</p
 A tessellated layer either has no outline topology (<code>0xC</code>) or all three outline streams (<code>0xD</code>).
 A tessellated layer that needs only some of the outline streams uses <code>0xD</code> and writes the others as empty streams.</p>
 <p>The meaning of the topology streams, the length threshold rules and Morton codes are unchanged from <a href="../v1/#geometry-column">v1</a>.
+Only the Morton <a href="#parameters">parameters</a> differ: v2 stores no <code>bits</code>.
 A vertex stream outside a dictionary layout MUST be logical <code>Predicted</code>.</p>
 <h3 id="polygon-rings">Polygon Rings<a class="headerlink" href="#polygon-rings" title="Link to this section">&para;</a></h3>
 <p>Rings take their roles from their order: the first ring of each polygon is its exterior, and any rings after it are its holes.
@@ -5262,7 +5263,7 @@ A decoder MUST select the variant by the layer tag.</p>
 </tr>
 <tr>
 <td>Morton</td>
-<td><code>bits</code> (varint), <code>shift</code> (varint). The grid the codes are laid on.</td>
+<td><code>shift</code> (varint). No <code>bits</code>: a decoder decodes all 16 bits of each axis. See <a href="../../encodings/#morton">Morton</a>.</td>
 </tr>
 <tr>
 <td>Any, on a vertex stream with extension bit 0 set</td>

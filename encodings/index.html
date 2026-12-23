@@ -2658,7 +2658,7 @@ Two vertices with the same curve key are one dictionary entry.</p>
 Nearby vertices get nearby codes, so a sorted Morton dictionary has small deltas.
 Only a <code>VertexDict</code> stream uses it.</p>
 <p><a class="inspector-example" href="../inspector/app/?fixture=0x02%2Fpoint_morton_dictionary.mlt&amp;at=vertex_dict" target="_blank">View example</a> - vertices as Morton codes, delta-encoded.</p>
-<p>The parameters are two varints in the stream header:</p>
+<p>The parameters are varints in the stream header:</p>
 <table>
 <thead>
 <tr>
@@ -2669,7 +2669,7 @@ Only a <code>VertexDict</code> stream uses it.</p>
 <tbody>
 <tr>
 <td><code>bits</code></td>
-<td>Bits per axis, at most <code>16</code></td>
+<td>Bits per axis, at most <code>16</code>. Only v1 stores it.</td>
 </tr>
 <tr>
 <td><code>shift</code></td>
@@ -2678,9 +2678,12 @@ Only a <code>VertexDict</code> stream uses it.</p>
 </tbody>
 </table>
 <p><code>bits &gt; 16</code> MUST be rejected, and so MUST <code>shift &gt; 2^31 - 1</code>.</p>
+<p>A v2 stream stores only <code>shift</code>.
+A v2 decoder decodes all 16 bits of each axis, as with <code>bits = 16</code>.</p>
 <p>Encoders derive both from the whole layer's vertices.
 <code>shift</code> is <code>-min</code> when the smallest coordinate <code>min</code> on either axis is negative, else <code>0</code>.
-<code>bits</code> is the bit width of <code>max + shift</code>, the largest shifted coordinate.</p>
+<code>bits</code> is the bit width of <code>max + shift</code>, the largest shifted coordinate.
+A v2 encoder MUST NOT write a Morton dictionary when <code>max + shift</code> is <code>2^16</code> or more.</p>
 <p>Encoding takes two steps.
 Shift both coordinates, then interleave them: bit <code>i</code> of <code>sx</code> goes to bit <code>2i</code> of the code, and bit <code>i</code> of <code>sy</code> to bit <code>2i + 1</code>.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="n">x</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">:</span><span class="w"> </span><span class="kt">i32</span><span class="p">,</span><span class="w"> </span><span class="n">bits</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">,</span><span class="w"> </span><span class="n">shift</span><span class="p">:</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="kt">u32</span><span class="w"> </span><span class="p">{</span>

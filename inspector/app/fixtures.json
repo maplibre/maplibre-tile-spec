@@ -22585,7 +22585,7 @@
   {
     "name": "empty_all_forward_dict.mlt",
     "directory": "0x02",
-    "bytes": 47,
+    "bytes": 46,
     "facets": {
       "extent": [
         "64"
@@ -22712,7 +22712,7 @@
   {
     "name": "empty_all_reverse_dict.mlt",
     "directory": "0x02",
-    "bytes": 47,
+    "bytes": 46,
     "facets": {
       "extent": [
         "64"
@@ -22838,7 +22838,7 @@
   {
     "name": "empty_all_spaced_dict.mlt",
     "directory": "0x02",
-    "bytes": 101,
+    "bytes": 100,
     "facets": {
       "extent": [
         "64"
@@ -23025,7 +23025,7 @@
   {
     "name": "empty_line_first_dict.mlt",
     "directory": "0x02",
-    "bytes": 32,
+    "bytes": 31,
     "facets": {
       "extent": [
         "64"
@@ -23170,7 +23170,7 @@
   {
     "name": "empty_line_mid_dict.mlt",
     "directory": "0x02",
-    "bytes": 34,
+    "bytes": 33,
     "facets": {
       "extent": [
         "64"
@@ -23594,7 +23594,7 @@
   {
     "name": "empty_mline_first_dict.mlt",
     "directory": "0x02",
-    "bytes": 32,
+    "bytes": 31,
     "facets": {
       "extent": [
         "64"
@@ -23739,7 +23739,7 @@
   {
     "name": "empty_mline_gap_mid_dict.mlt",
     "directory": "0x02",
-    "bytes": 52,
+    "bytes": 51,
     "facets": {
       "extent": [
         "64"
@@ -23921,7 +23921,7 @@
   {
     "name": "empty_mline_mid_dict.mlt",
     "directory": "0x02",
-    "bytes": 34,
+    "bytes": 33,
     "facets": {
       "extent": [
         "64"
@@ -24401,7 +24401,7 @@
   {
     "name": "empty_mpoly_gap_mid_dict.mlt",
     "directory": "0x02",
-    "bytes": 62,
+    "bytes": 61,
     "facets": {
       "extent": [
         "64"
@@ -24999,7 +24999,7 @@
   {
     "name": "empty_mpt_first_dict.mlt",
     "directory": "0x02",
-    "bytes": 32,
+    "bytes": 31,
     "facets": {
       "extent": [
         "64"
@@ -25144,7 +25144,7 @@
   {
     "name": "empty_mpt_mid_dict.mlt",
     "directory": "0x02",
-    "bytes": 34,
+    "bytes": 33,
     "facets": {
       "extent": [
         "64"
@@ -25575,7 +25575,7 @@
   {
     "name": "empty_poly_first_dict.mlt",
     "directory": "0x02",
-    "bytes": 36,
+    "bytes": 35,
     "facets": {
       "extent": [
         "64"
@@ -25797,7 +25797,7 @@
   {
     "name": "empty_poly_gap_mid_dict.mlt",
     "directory": "0x02",
-    "bytes": 48,
+    "bytes": 47,
     "facets": {
       "extent": [
         "64"
@@ -26095,7 +26095,7 @@
   {
     "name": "empty_poly_mid_dict.mlt",
     "directory": "0x02",
-    "bytes": 38,
+    "bytes": 37,
     "facets": {
       "extent": [
         "64"
@@ -28702,7 +28702,7 @@
   {
     "name": "line_morton_curve_morton.mlt",
     "directory": "0x02",
-    "bytes": 44,
+    "bytes": 43,
     "facets": {
       "extent": [
         "64"
@@ -38345,7 +38345,7 @@
   {
     "name": "multiline_morton.mlt",
     "directory": "0x02",
-    "bytes": 49,
+    "bytes": 48,
     "facets": {
       "extent": [
         "64"
@@ -38453,7 +38453,7 @@
   {
     "name": "multipoint_morton_dictionary.mlt",
     "directory": "0x02",
-    "bytes": 44,
+    "bytes": 43,
     "facets": {
       "extent": [
         "64"
@@ -39016,7 +39016,7 @@
   {
     "name": "mvalues_line_dict.mlt",
     "directory": "0x02",
-    "bytes": 44,
+    "bytes": 43,
     "facets": {
       "extent": [
         "64"
@@ -39094,7 +39094,7 @@
   {
     "name": "mvalues_mline_dict.mlt",
     "directory": "0x02",
-    "bytes": 57,
+    "bytes": 56,
     "facets": {
       "extent": [
         "64"
@@ -39172,7 +39172,7 @@
   {
     "name": "mvalues_mpoint_dict.mlt",
     "directory": "0x02",
-    "bytes": 47,
+    "bytes": 46,
     "facets": {
       "extent": [
         "64"
@@ -39252,7 +39252,7 @@
   {
     "name": "mvalues_mpoly_dict.mlt",
     "directory": "0x02",
-    "bytes": 59,
+    "bytes": 58,
     "facets": {
       "extent": [
         "64"
@@ -39370,7 +39370,7 @@
   {
     "name": "mvalues_poly_dict.mlt",
     "directory": "0x02",
-    "bytes": 54,
+    "bytes": 53,
     "facets": {
       "extent": [
         "64"
@@ -40254,7 +40254,42 @@
   {
     "name": "point_morton_dictionary.mlt",
     "directory": "0x02",
-    "bytes": 39,
+    "bytes": 38,
+    "facets": {
+      "extent": [
+        "64"
+      ],
+      "geometry": [
+        "point"
+      ],
+      "geomLayout": [
+        "points-dict"
+      ],
+      "zStep": [],
+      "heightMode": [
+        "none"
+      ],
+      "dataType": [],
+      "mValue": [],
+      "strLayout": [],
+      "dictLayout": [],
+      "streamType": [
+        "data[vertex]",
+        "offset[vertex]"
+      ],
+      "physical": [
+        "varint"
+      ],
+      "logical": [
+        "delta-rle",
+        "morton-delta"
+      ]
+    }
+  },
+  {
+    "name": "point_morton_dictionary_16_bits.mlt",
+    "directory": "0x02",
+    "bytes": 38,
     "facets": {
       "extent": [
         "64"
@@ -40867,7 +40902,7 @@
   {
     "name": "poly_morton_hole_morton.mlt",
     "directory": "0x02",
-    "bytes": 49,
+    "bytes": 48,
     "facets": {
       "extent": [
         "64"
@@ -40904,7 +40939,7 @@
   {
     "name": "poly_morton_ring_morton.mlt",
     "directory": "0x02",
-    "bytes": 47,
+    "bytes": 46,
     "facets": {
       "extent": [
         "64"
@@ -41052,7 +41087,7 @@
   {
     "name": "poly_multi_morton_hole_morton.mlt",
     "directory": "0x02",
-    "bytes": 52,
+    "bytes": 51,
     "facets": {
       "extent": [
         "64"
@@ -41090,7 +41125,7 @@
   {
     "name": "poly_multi_morton_ring_morton.mlt",
     "directory": "0x02",
-    "bytes": 54,
+    "bytes": 53,
     "facets": {
       "extent": [
         "64"
@@ -63479,7 +63514,7 @@
   {
     "name": "4_8_5.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 151016,
+    "bytes": 151015,
     "facets": {
       "extent": [
         "4096"
@@ -63561,7 +63596,7 @@
   {
     "name": "4_9_4.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 100111,
+    "bytes": 100110,
     "facets": {
       "extent": [
         "4096"
@@ -63639,7 +63674,7 @@
   {
     "name": "5_16_10.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 83229,
+    "bytes": 83228,
     "facets": {
       "extent": [
         "4096"
@@ -63718,7 +63753,7 @@
   {
     "name": "6_33_22.mlt",
     "directory": "0x02-amazon_here",
-    "bytes": 132631,
+    "bytes": 132630,
     "facets": {
       "extent": [
         "4096"
@@ -64403,7 +64438,7 @@
   {
     "name": "5-17-10.mlt",
     "directory": "0x02-bing",
-    "bytes": 77275,
+    "bytes": 77274,
     "facets": {
       "extent": [
         "4096"
@@ -64482,7 +64517,7 @@
   {
     "name": "5-17-11.mlt",
     "directory": "0x02-bing",
-    "bytes": 89322,
+    "bytes": 89321,
     "facets": {
       "extent": [
         "4096"
@@ -64561,7 +64596,7 @@
   {
     "name": "6-32-21.mlt",
     "directory": "0x02-bing",
-    "bytes": 38139,
+    "bytes": 38138,
     "facets": {
       "extent": [
         "4096"
@@ -64638,7 +64673,7 @@
   {
     "name": "6-32-22.mlt",
     "directory": "0x02-bing",
-    "bytes": 43449,
+    "bytes": 43448,
     "facets": {
       "extent": [
         "4096"
@@ -64714,7 +64749,7 @@
   {
     "name": "6-32-23.mlt",
     "directory": "0x02-bing",
-    "bytes": 38422,
+    "bytes": 38421,
     "facets": {
       "extent": [
         "4096"
@@ -64791,7 +64826,7 @@
   {
     "name": "6-33-22.mlt",
     "directory": "0x02-bing",
-    "bytes": 52709,
+    "bytes": 52708,
     "facets": {
       "extent": [
         "4096"
