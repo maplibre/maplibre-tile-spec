@@ -390,6 +390,7 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/nested_leaf_presence_overcount.mlt` | 379 | A leaf present in 9 list entries with 8 values |
 | `0x02/nested_list_length_overflow.mlt` | 67 | A list of 4,294,967,295 elements and only 3 in the tile |
 | `0x02/nested_list_lengths_disagree.mlt` | 63 | List lengths that sum to 4 for 3 elements |
+| `0x02/nested_list_lengths_sum_wraps.mlt` | 67 | List lengths that sum to 4,294,967,299, which is 3 in 32 bits, for 3 elements |
 | `0x02/nested_list_lengths_without_count.mlt` | 62 | A list lengths stream without `num_values` |
 | `0x02/nested_map_keys_without_count.mlt` | 73 | A map key stream without `num_values` |
 | `0x02/nested_map_lengths_disagree.mlt` | 74 | Map lengths that sum to 5 for 4 entries |
@@ -398,8 +399,11 @@ Most tiles start from a synthetic tile in `../synthetic/` and edit a few bytes o
 | `0x02/nested_node_presence_reserved.mlt` | 59 | A struct field of presence nibble 2, reserved in v2 |
 | `0x02/nested_node_type_id.mlt` | 59 | A struct field of type `Id` |
 | `0x02/nested_node_type_shared_dict.mlt` | 59 | A struct field of type `SharedDict` |
+| `0x02/nested_presence_below_list_without_count.mlt` | 80 | A presence stream below a list without `num_values` |
+| `0x02/nested_presence_count_above_parent.mlt` | 60 | A presence stream of 4 bits for a field of 3 structs |
 | `0x02/nested_root_presence_overcount.mlt` | 81 | A list column present in 4 rows with list lengths for 3 |
 | `0x02/nested_struct_duplicate_field_name.mlt` | 59 | A struct of 2 fields named `name` |
+| `0x02/nested_struct_ends_before_field.mlt` | 59 | A struct of 3 fields and only 2 in the tile |
 | `0x02/nested_struct_field_count_past_end.mlt` | 59 | A struct of 100 fields with 31 bytes left |
 | `0x02/nested_struct_without_fields.mlt` | 28 | A struct column of 0 fields |
 | `0x02/nested_too_deep.mlt` | 87 | A leaf 9 levels deep, below 8 single-field structs |
