@@ -62,7 +62,7 @@ export function encodeStream02(stream: Stream02, family: StreamFamily02, implied
 }
 
 /** Writes a string column's leading stream, whose extension bits hold the column's layout. The inverse of `decodeStrStream02`. */
-export function encodeStrStream02(stream: StrStream02, impliedCount: number): Uint8Array {
+export function encodeStrStream02(stream: StrStream02, impliedCount: number | null): Uint8Array {
     return writeStream(stream, StreamFamily02.Int32, impliedCount, stream.layout);
 }
 

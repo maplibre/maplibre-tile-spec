@@ -6,14 +6,15 @@ import {
     type ColumnEncoding02,
     type ColumnType02,
     DataType02,
+    type List02,
     type Node02,
     type NodeType02,
     type Strings02,
     type StructField02,
     type Values02,
 } from "./columns.ts";
-import { decodeBoolValues02, decodeStreamHeader02, StreamFamily02 } from "./streamDecoder.ts";
-import { countPresent02, decodeValues02, readName02 } from "./valuesDecoder.ts";
+import { decodeBoolValues02, StreamFamily02 } from "./streamDecoder.ts";
+import { countPresent02, decodeCountedHeader02, decodeLengths02, decodeValues02, readName02 } from "./valuesDecoder.ts";
 
 /** The most levels a nested column has, its root being the first. */
 export const MAX_NESTED_DEPTH = 8;
@@ -26,6 +27,8 @@ export type NodePlace02 = {
     what: string;
     /** Its level, `1` for a column. */
     depth: number;
+    /** Whether its streams may leave their counts implied, which nothing does at or below a list. */
+    countImplied: boolean;
 };
 
 /**
@@ -40,14 +43,38 @@ export function decodeBody02(
     place: NodePlace02,
     encoding: ColumnEncoding02,
 ): Values02 {
-    const { what, depth } = place;
-    if (type !== DataType02.Struct) {
-        return decodeValues02(data, offset, type, count, what, encoding);
+    const { what, depth, countImplied } = place;
+    if (type !== DataType02.Struct && type !== DataType02.List) {
+        return decodeValues02(data, offset, type, count, countImplied, what, encoding);
     }
     if (depth === MAX_NESTED_DEPTH) {
         throw new Error(`The v2 node below ${what} is more than ${MAX_NESTED_DEPTH} levels deep`);
     }
-    return { type, values: decodeFields(data, offset, count, place, encoding) };
+    return type === DataType02.Struct
+        ? { type, values: decodeFields(data, offset, count, place, encoding) }
+        : { type, values: decodeList(data, offset, count, place, encoding) };
+}
+
+function decodeList(
+    data: Uint8Array,
+    offset: IntWrapper,
+    count: number,
+    { what, depth }: NodePlace02,
+    encoding: ColumnEncoding02,
+): List02 {
+    const lengths = decodeLengths02(data, offset, count, what, encoding);
+    const elementPlace = { what: `the elements of ${what}`, depth: depth + 1, countImplied: false };
+    const nodeType = readNodeTypeByte(data, offset, elementPlace.what);
+    return { lengths, element: decodeNode(data, offset, nodeType, sumLengths02(lengths), elementPlace, encoding) };
+}
+
+/** A sum past 32 bits stays exact, so it cannot wrap to the count of the values below. */
+export function sumLengths02(lengths: Uint32Array): number {
+    let sum = 0;
+    for (const length of lengths) {
+        sum += length;
+    }
+    return sum;
 }
 
 function decodeFields(
@@ -77,7 +104,7 @@ function decodeFields(
             throw new Error(`The v2 struct of ${what} has two fields named "${name}"`);
         }
         names.add(name);
-        const fieldPlace = { what: `field "${name}" of ${what}`, depth: place.depth + 1 };
+        const fieldPlace = { ...place, what: `field "${name}" of ${what}`, depth: place.depth + 1 };
         fields.push({ name, ...decodeNode(data, offset, nodeType, count, fieldPlace, encoding) });
     }
     return fields;
@@ -94,10 +121,12 @@ function decodeNode(
     place: NodePlace02,
     encoding: ColumnEncoding02,
 ): Node02 {
-    const presence = hasPresence ? decodeNodePresence(data, offset, parentCount, place.what) : undefined;
+    // The spec ends the implied counts at a list's own streams, its presence stream included.
+    const nodePlace = type === DataType02.List ? { ...place, countImplied: false } : place;
+    const presence = hasPresence ? decodeNodePresence(data, offset, parentCount, nodePlace) : undefined;
     const count = presence === undefined ? parentCount : countPresent02(presence);
     // The body has the type it was read for, which `Values02` alone does not say.
-    const body = decodeBody02(data, offset, type, count, place, encoding) as Values02<NodeType02>;
+    const body = decodeBody02(data, offset, type, count, nodePlace, encoding) as Values02<NodeType02>;
     return { ...body, presence };
 }
 
@@ -127,29 +156,41 @@ function readNodeTypeByte(data: Uint8Array, offset: IntWrapper, what: string): N
         case DataType02.UInt32:
         case DataType02.String:
         case DataType02.Struct:
+        case DataType02.List:
             return { type, hasPresence: presenceBits === NODE_PRESENCE_STREAM };
         default:
             throw new Error(`The v2 ${DataType02[type]} node type is not supported yet`);
     }
 }
 
-function decodeNodePresence(data: Uint8Array, offset: IntWrapper, parentCount: number, what: string): BitVector {
-    const pending = decodeStreamHeader02(data, offset, StreamFamily02.Bool, parentCount);
-    const { numValues } = pending.header;
-    if (numValues !== parentCount) {
-        throw new Error(
-            `The v2 presence stream of ${what} has an explicit count of ${numValues}, but its parent holds ${parentCount}`,
-        );
-    }
+function decodeNodePresence(
+    data: Uint8Array,
+    offset: IntWrapper,
+    parentCount: number,
+    { what, countImplied }: NodePlace02,
+): BitVector {
+    const pending = decodeCountedHeader02(
+        data,
+        offset,
+        StreamFamily02.Bool,
+        parentCount,
+        countImplied,
+        `presence stream of ${what}`,
+        "its parent holds",
+    );
     return decodeBoolValues02(data, offset, pending);
 }
 
 /**
- * Builds the JavaScript value each feature has in a nested column: an object for a struct, without its absent fields.
+ * Builds the JavaScript value each feature has in a nested column: an object for a struct, without its absent fields,
+ * and an array for a list, with `null` for its absent elements.
  * `present` says which features have one, and the others get `undefined`.
  */
-export function toFeatureValues02(column: Values02<DataType02.Struct>, present: BitVector | undefined): unknown[] {
-    return expandByPresence(toJsValues(column), present);
+export function toFeatureValues02(
+    column: Values02<DataType02.Struct | DataType02.List>,
+    present: BitVector | undefined,
+): unknown[] {
+    return expandByPresence(toJsValues(column), present, undefined);
 }
 
 function toJsValues(body: Values02): unknown[] {
@@ -162,6 +203,8 @@ function toJsValues(body: Values02): unknown[] {
             return toStringArray(body.values);
         case DataType02.Struct:
             return toObjects(body.values);
+        case DataType02.List:
+            return toArrays(body.values);
         default:
             return Array.from<unknown>(body.values);
     }
@@ -179,7 +222,7 @@ function toStringArray({ lengths, bytes }: Strings02): string[] {
 function toObjects(fields: StructField02[]): Record<string, unknown>[] {
     const columns = fields.map((field) => ({
         name: field.name,
-        values: expandByPresence(toJsValues(field), field.presence),
+        values: expandByPresence(toJsValues(field), field.presence, undefined),
     }));
     return columns[0].values.map((_, i) => {
         // Names come from the tile, and on an object with a prototype a field named `__proto__` would replace it.
@@ -193,11 +236,21 @@ function toObjects(fields: StructField02[]): Record<string, unknown>[] {
     });
 }
 
-/** Moves each value to the position of its presence bit, leaving `undefined` where a bit is not set. */
-function expandByPresence(values: unknown[], presence: BitVector | undefined): unknown[] {
+function toArrays({ lengths, element }: List02): unknown[][] {
+    const elements = expandByPresence(toJsValues(element), element.presence, null);
+    let end = 0;
+    return Array.from(lengths, (length) => {
+        const start = end;
+        end += length;
+        return elements.slice(start, end);
+    });
+}
+
+/** Moves each value to the position of its presence bit, leaving `absent` where a bit is not set. */
+function expandByPresence(values: unknown[], presence: BitVector | undefined, absent: null | undefined): unknown[] {
     if (presence === undefined) {
         return values;
     }
     let next = 0;
-    return Array.from({ length: presence.size() }, (_, i) => (presence.get(i) ? values[next++] : undefined));
+    return Array.from({ length: presence.size() }, (_, i) => (presence.get(i) ? values[next++] : absent));
 }

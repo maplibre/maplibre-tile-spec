@@ -35,17 +35,22 @@ export function createNextPhysical02(encoding: ColumnEncoding02 = []): NextPhysi
     return () => encoding[next++] ?? Physical02.VarInt;
 }
 
-/** Writes the streams that hold `column`'s values. The inverse of `decodeValues02`. */
+/**
+ * Writes the streams that hold `column`'s `count` values. The inverse of `decodeValues02`.
+ * The leading stream carries the count unless `countImplied` is set.
+ */
 export function encodeValues02(
     column: Values02<LeafDataType02>,
     nextPhysical: NextPhysical02,
-    impliedCount: number,
+    count: number,
+    countImplied: boolean,
     what: string,
 ): Uint8Array {
-    const count = countValues(column);
-    if (count !== impliedCount) {
-        throw new Error(`The values of ${what} number ${count}, but its presence implies ${impliedCount}`);
+    const valueCount = countValues(column);
+    if (valueCount !== count) {
+        throw new Error(`The values of ${what} number ${valueCount}, but its presence implies ${count}`);
     }
+    const impliedCount = countImplied ? count : null;
     return column.type === DataType02.String
         ? encodeStrings(column.values, nextPhysical, impliedCount, what)
         : encodeStream02(encodeScalarStream(column, nextPhysical), dataStreamFamily02(column.type), impliedCount);
@@ -83,7 +88,7 @@ function encodeScalarStream(column: Values02<ScalarDataType02>, nextPhysical: Ne
 function encodeStrings(
     { lengths, bytes }: Strings02,
     nextPhysical: NextPhysical02,
-    impliedCount: number,
+    impliedCount: number | null,
     what: string,
 ): Uint8Array {
     const end = checkStrings02(lengths, bytes, what);

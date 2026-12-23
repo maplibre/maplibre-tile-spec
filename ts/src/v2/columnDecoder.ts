@@ -61,7 +61,7 @@ export function decodeColumns02(
         const count = presentCount(presence, featureCount, sharedPresence);
         const what = type === DataType02.Id ? "the id column" : `column "${name}"`;
         const encoding: ColumnEncoding02 = [];
-        const body = decodeBody02(data, offset, type, count, { what, depth: 1 }, encoding);
+        const body = decodeBody02(data, offset, type, count, { what, depth: 1, countImplied: true }, encoding);
         columns.push({ ...body, name, presence });
         encodings.push(encoding);
     }
@@ -116,6 +116,7 @@ function readTypeByte(
         case DataType02.UInt32:
         case DataType02.String:
         case DataType02.Struct:
+        case DataType02.List:
             return { type, presenceBits };
         default:
             throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);

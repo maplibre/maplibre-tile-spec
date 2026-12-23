@@ -210,7 +210,6 @@ const NOT_SUPPORTED_YET = new Set([
     "mvalues_u64",
     "mvalues_u8",
     "nested_list_map",
-    "nested_list_struct",
     "nested_list_struct_interiors",
     "nested_map",
     "nested_map_str",

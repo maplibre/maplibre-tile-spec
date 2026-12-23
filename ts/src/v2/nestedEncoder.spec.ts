@@ -97,6 +97,36 @@ describe("encodeColumns02 refuses", () => {
         );
     });
 
+    it("a list column with fewer lengths than present lists", () => {
+        const column: Column02 = {
+            type: DataType02.List,
+            name: "l",
+            presence: { kind: "all" },
+            values: {
+                lengths: Uint32Array.of(2),
+                element: { type: DataType02.UInt8, presence: undefined, values: Uint8Array.of(1, 2) },
+            },
+        };
+        expect(() => encodeColumns02([column], [], 2)).toThrow(
+            'The lengths of column "l" number 1, but its presence implies 2',
+        );
+    });
+
+    it("a list with fewer elements than its lengths sum to", () => {
+        const column: Column02 = {
+            type: DataType02.List,
+            name: "l",
+            presence: { kind: "all" },
+            values: {
+                lengths: Uint32Array.of(2, 1),
+                element: { type: DataType02.UInt8, presence: undefined, values: Uint8Array.of(1, 2) },
+            },
+        };
+        expect(() => encodeColumns02([column], [], 2)).toThrow(
+            'The values of the elements of column "l" number 2, but its presence implies 3',
+        );
+    });
+
     it("a leaf 9 levels deep", () => {
         let body: Column02 = {
             type: DataType02.UInt8,

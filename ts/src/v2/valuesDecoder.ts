@@ -20,6 +20,7 @@ import {
     decodeU32Stream02,
     decodeU8Stream02,
     Logical02,
+    type PendingStream02,
     type Physical02,
     type Stream02,
     StreamFamily02,
@@ -30,6 +31,7 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /**
  * Reads the streams that hold `count` values of `type` and moves `offset` past them.
+ * `countImplied` is `false` at or below a list, where the leading stream must carry the count itself.
  * `what` names the holder of the values in errors, and `encoding` gets the physical encoding of each `Int32` stream.
  */
 export function decodeValues02(
@@ -37,12 +39,13 @@ export function decodeValues02(
     offset: IntWrapper,
     type: LeafDataType02,
     count: number,
+    countImplied: boolean,
     what: string,
     encoding: ColumnEncoding02,
 ): Values02<LeafDataType02> {
     return type === DataType02.String
-        ? { type, values: decodeStrings(data, offset, count, what, encoding) }
-        : decodeScalars(data, offset, type, count, what, encoding);
+        ? { type, values: decodeStrings(data, offset, count, countImplied, what, encoding) }
+        : decodeScalars(data, offset, type, count, countImplied, what, encoding);
 }
 
 /** Reads one data stream, checking its count before its payload and zigzag-decoding the signed types. */
@@ -51,16 +54,12 @@ function decodeScalars(
     offset: IntWrapper,
     type: ScalarDataType02,
     count: number,
+    countImplied: boolean,
     what: string,
     encoding: ColumnEncoding02,
 ): Values02<ScalarDataType02> {
-    const pending = decodeStreamHeader02(data, offset, dataStreamFamily02(type), count);
-    const { numValues } = pending.header;
-    if (numValues !== count) {
-        throw new Error(
-            `The v2 data stream of ${what} has an explicit count of ${numValues}, but its presence implies ${count}`,
-        );
-    }
+    const family = dataStreamFamily02(type);
+    const pending = decodeCountedHeader02(data, offset, family, count, countImplied, `data stream of ${what}`);
     if (type === DataType02.Bool) {
         // A Bool payload has no byte length, so it is decoded in the walk that finds its end.
         return { type, values: decodeBoolValues02(data, offset, pending) };
@@ -78,6 +77,37 @@ function decodeScalars(
             // A byte zigzag-decodes to -128..=127, so every value fits.
             return { type, values: Int8Array.from(decodeU8Stream02(stream), decodeZigZagInt32Value) };
     }
+}
+
+/** Reads the lengths stream of `count` lists, which must carry its count. */
+export function decodeLengths02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    count: number,
+    what: string,
+    encoding: ColumnEncoding02,
+): Uint32Array {
+    const streamName = `lengths stream of ${what}`;
+    const pending = decodeCountedHeader02(data, offset, StreamFamily02.Int32, count, false, streamName);
+    return decodeAndRecordU32(decodeStreamPayload02(data, offset, pending), encoding);
+}
+
+/** Reads a stream header and checks its count, so that nothing is allocated or walked for the count a tile claims. */
+export function decodeCountedHeader02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    family: StreamFamily02,
+    count: number,
+    countImplied: boolean,
+    streamName: string,
+    source = "its presence implies",
+): PendingStream02 {
+    const pending = decodeStreamHeader02(data, offset, family, countImplied ? count : null);
+    const { numValues } = pending.header;
+    if (numValues !== count) {
+        throw new Error(`The v2 ${streamName} has an explicit count of ${numValues}, but ${source} ${count}`);
+    }
+    return pending;
 }
 
 /** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
@@ -98,10 +128,11 @@ function decodeStrings(
     data: Uint8Array,
     offset: IntWrapper,
     count: number,
+    countImplied: boolean,
     what: string,
     encoding: ColumnEncoding02,
 ): Strings02 {
-    const leading = decodeStrStream02(data, offset, count);
+    const leading = decodeStrStream02(data, offset, countImplied ? count : null);
     if (leading.layout !== StrLayout02.Plain) {
         throw new Error(`The v2 ${StrLayout02[leading.layout]} string layout is not supported yet`);
     }

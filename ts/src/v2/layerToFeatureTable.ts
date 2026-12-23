@@ -71,6 +71,7 @@ function toPropertyVector(
         case DataType02.String:
             return toStringVector(name, column.values, present);
         case DataType02.Struct:
+        case DataType02.List:
             return new ObjectFlatVector(name, toFeatureValues02(column, present ?? undefined), present ?? undefined);
     }
 }

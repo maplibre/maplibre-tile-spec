@@ -61,7 +61,11 @@ export function encodeColumns02(
             Uint8Array.of(presence.presenceBits | column.type),
             isId ? new Uint8Array() : encodeName02(column.name),
             presence.bytes,
-            encodeBody02(column, createNextPhysical02(encodings[i]), presence.count, { what, depth: 1 }),
+            encodeBody02(column, createNextPhysical02(encodings[i]), presence.count, {
+                what,
+                depth: 1,
+                countImplied: true,
+            }),
         );
     }
 
