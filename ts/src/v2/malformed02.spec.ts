@@ -71,6 +71,7 @@ const NOT_SUPPORTED_YET = new Set([
     "mesh_vertices_without_z.mlt",
     "morton_shift_overflow.mlt",
     "nested_leaf_below_list_without_count.mlt",
+    "nested_leaf_count_above_present.mlt",
     "nested_leaf_presence_overcount.mlt",
     "nested_list_length_overflow.mlt",
     "nested_list_lengths_disagree.mlt",

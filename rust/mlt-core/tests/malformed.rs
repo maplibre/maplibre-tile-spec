@@ -8,8 +8,6 @@ test_each_path! { for ["mlt"] in "../test/malformed" as malformed => is_rejected
 
 const REJECTED_WHEN_BUILT: &[&str] = &[
     "0x01/polygon_without_rings",
-    "0x02/nested_leaf_presence_overcount",
-    "0x02/nested_map_presence_overcount",
     "0x02/polygon_without_rings",
     "0x02/types_stream_multiline_in_multipoints_dict",
     "0x02/types_stream_type_outside_layout",
@@ -829,8 +827,11 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/nested_leaf_below_list_without_count" => {
             assert_snapshot!(err, @"nested node items.id has no implied count, so its leading stream must write one: encoding byte 0x08");
         }
+        "0x02/nested_leaf_count_above_present" => {
+            assert_snapshot!(err, @"presence stream has 2 bits set but 3 values provided");
+        }
         "0x02/nested_leaf_presence_overcount" => {
-            assert_snapshot!(err, @"a nested leaf holds 8 values, so it has no value at index 8");
+            assert_snapshot!(err, @"presence stream has 9 bits set but 8 values provided");
         }
         "0x02/nested_list_length_overflow" => assert_snapshot!(err, @"Integer overflow"),
         "0x02/nested_list_lengths_disagree" => {
@@ -847,7 +848,7 @@ fn is_rejected([path]: [&Path; 1]) {
             assert_snapshot!(err, @"a nested lengths stream sums to 5, but the node below it holds 4");
         }
         "0x02/nested_map_presence_overcount" => {
-            assert_snapshot!(err, @"a nested lengths stream holds 3 lengths, so it has no row 3");
+            assert_snapshot!(err, @"presence stream has 4 bits set but 3 values provided");
         }
         "0x02/nested_name_repeats_property" => {
             assert_snapshot!(err, @"duplicate column name obj: the property column repeats the nested column");
