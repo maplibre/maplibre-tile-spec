@@ -5,6 +5,7 @@ import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
 import { DoubleFlatVector } from "../vector/flat/doubleFlatVector.ts";
 import { FloatFlatVector } from "../vector/flat/floatFlatVector.ts";
 import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
+import { Int64FlatVector } from "../vector/flat/int64FlatVector.ts";
 import { ObjectFlatVector } from "../vector/flat/objectFlatVector.ts";
 import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
@@ -28,6 +29,9 @@ export function toFeatureTable02({ header, sharedPresence, geometry, columns }: 
         if (column.type === DataType02.Id) {
             const values = unpackNullable(column.values, present, 0);
             ids = new Int32FlatVector(column.name, values, present ?? header.featureCount);
+        } else if (column.type === DataType02.LongId) {
+            const values = unpackNullable(column.values, present, 0n);
+            ids = new Int64FlatVector(column.name, values, present ?? header.featureCount);
         } else {
             properties.push(toPropertyVector(column, present, header.featureCount));
         }
@@ -48,7 +52,7 @@ function findPresence(presence: ColumnPresence02, sharedPresence: readonly BitVe
 }
 
 function toPropertyVector(
-    column: Column02<Exclude<ColumnType02, DataType02.Id>>,
+    column: Column02<Exclude<ColumnType02, DataType02.Id | DataType02.LongId>>,
     present: BitVector | null,
     featureCount: number,
 ): Vector {
@@ -70,6 +74,9 @@ function toPropertyVector(
         case DataType02.Int32:
         case DataType02.UInt32:
             return new Int32FlatVector(name, unpackNullable(column.values, present, 0), sizeOrPresence);
+        case DataType02.Int64:
+        case DataType02.UInt64:
+            return new Int64FlatVector(name, unpackNullable(column.values, present, 0n), sizeOrPresence);
         case DataType02.Float:
             return new FloatFlatVector(name, unpackNullable(column.values, present, 0), sizeOrPresence);
         case DataType02.Double:

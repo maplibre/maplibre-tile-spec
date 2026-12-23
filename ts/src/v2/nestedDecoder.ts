@@ -181,20 +181,8 @@ function readNodeTypeByte(data: Uint8Array, offset: IntWrapper, what: string): N
         case DataType02.LongId:
         case DataType02.SharedDict:
             throw new Error(`The v2 ${DataType02[type]} type of ${what} is only for columns`);
-        case DataType02.Bool:
-        case DataType02.Int8:
-        case DataType02.UInt8:
-        case DataType02.Int32:
-        case DataType02.UInt32:
-        case DataType02.Float:
-        case DataType02.Double:
-        case DataType02.String:
-        case DataType02.Struct:
-        case DataType02.List:
-        case DataType02.Map:
-            return { type, hasPresence: presenceBits === NODE_PRESENCE_STREAM };
         default:
-            throw new Error(`The v2 ${DataType02[type]} node type is not supported yet`);
+            return { type, hasPresence: presenceBits === NODE_PRESENCE_STREAM };
     }
 }
 
