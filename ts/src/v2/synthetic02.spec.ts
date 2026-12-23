@@ -12,6 +12,7 @@ import FeatureTable from "../vector/featureTable.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
 import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
+import { ObjectFlatVector } from "../vector/flat/objectFlatVector.ts";
 import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
 import { featureTablesToFeatureCollection } from "../vector/featureTablesToGeoJson.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
@@ -22,6 +23,7 @@ import type { GeometryEncoding02 } from "./geometryEncoder.ts";
 import { LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { decodeLayer02, decodeLayerHeader02, type Layer02 } from "./layerDecoder.ts";
 import { encodeLayer02 } from "./layerEncoder.ts";
+import { toFeatureValues02 } from "./nestedDecoder.ts";
 import { decodeStream02, Logical02, Physical02, StreamFamily02 } from "./streamDecoder.ts";
 import { readSynthetic, toBooleans, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
@@ -221,14 +223,11 @@ const NOT_SUPPORTED_YET = new Set([
     "mvalues_u32",
     "mvalues_u64",
     "mvalues_u8",
-    "nested_explicit_count_where_implied",
     "nested_list_map",
     "nested_list_struct",
     "nested_list_struct_interiors",
     "nested_map",
     "nested_map_str",
-    "nested_max_depth",
-    "nested_struct",
     "nested_struct_presence_rle",
     "nested_struct_types",
     "point_morton_dictionary",
@@ -473,6 +472,7 @@ const SUPPORTED = readdirSync(V2_SYNTHETICS)
 const NOT_CANONICAL = new Map([
     ["explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
     ["id_explicit_count_equal_to_implied", "writes an explicit count equal to the implied one"],
+    ["nested_explicit_count_where_implied", "writes an explicit count equal to the implied one"],
     ["none_with_byte_length", "writes a byte length on a raw stream, which physical 0b00 leaves out"],
     ["presence_padding_bits_set", "sets the padding bits of an inline field, which decode as nothing"],
     ["presence_padding_bits_set_u32", "sets the padding bits of an inline field, which decode as nothing"],
@@ -577,6 +577,9 @@ function toFeatureTable({ header, sharedPresence, geometry, columns }: Layer02):
             properties.push(toBooleanFlatVector(column, header.featureCount, sharedPresence));
         } else if (column.type === DataType02.String) {
             properties.push(toStringFlatVector(column, header.featureCount, sharedPresence));
+        } else if (column.type === DataType02.Struct) {
+            const present = presentField(column.presence, sharedPresence) ?? undefined;
+            properties.push(new ObjectFlatVector(column.name, toFeatureValues02(column, present), present));
         } else if (column.type === DataType02.Id) {
             ids = toFlatVector(column, header.featureCount, sharedPresence);
         } else {

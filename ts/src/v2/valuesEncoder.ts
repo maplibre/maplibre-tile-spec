@@ -6,6 +6,7 @@ import {
     type ColumnEncoding02,
     DataType02,
     dataStreamFamily02,
+    type LeafDataType02,
     type ScalarDataType02,
     type Strings02,
     type Values02,
@@ -36,7 +37,7 @@ export function createNextPhysical02(encoding: ColumnEncoding02 = []): NextPhysi
 
 /** Writes the streams that hold `column`'s values. The inverse of `decodeValues02`. */
 export function encodeValues02(
-    column: Values02,
+    column: Values02<LeafDataType02>,
     nextPhysical: NextPhysical02,
     impliedCount: number,
     what: string,
@@ -50,7 +51,7 @@ export function encodeValues02(
         : encodeStream02(encodeScalarStream(column, nextPhysical), dataStreamFamily02(column.type), impliedCount);
 }
 
-function countValues(column: Values02): number {
+function countValues(column: Values02<LeafDataType02>): number {
     switch (column.type) {
         case DataType02.Bool:
             return column.values.size();
@@ -99,7 +100,7 @@ function encodeStrings(
 export function encodeName02(name: string): Uint8Array {
     // TextEncoder writes lone surrogates as U+FFFD, so two different names could end up the same in the tile.
     if (LONE_SURROGATE.test(name)) {
-        throw new Error(`Column name "${name}" is not well-formed Unicode, so it has no UTF-8 form`);
+        throw new Error(`Name "${name}" is not well-formed Unicode, so it has no UTF-8 form`);
     }
     const bytes = textEncoder.encode(name);
     const field = new Uint8Array(MAX_VARINT32_BYTES + bytes.length);

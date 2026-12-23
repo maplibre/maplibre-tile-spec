@@ -179,7 +179,7 @@ describe("encodeColumns02 refuses", () => {
             values: Uint32Array.of(1),
         };
         expect(() => encodeColumns02([lone], [], 1)).toThrow(
-            'Column name "\uD800" is not well-formed Unicode, so it has no UTF-8 form',
+            'Name "\uD800" is not well-formed Unicode, so it has no UTF-8 form',
         );
     });
 
@@ -191,7 +191,7 @@ describe("encodeColumns02 refuses", () => {
             values: Uint32Array.of(1),
         };
         expect(() => encodeColumns02([lone], [], 1)).toThrow(
-            'Column name "\uDFFF" is not well-formed Unicode, so it has no UTF-8 form',
+            'Name "\uDFFF" is not well-formed Unicode, so it has no UTF-8 form',
         );
     });
 

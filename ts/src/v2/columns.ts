@@ -30,8 +30,8 @@ export type ColumnPresence02 =
     /** Nibbles 4 to 10: the layer's shared presence field at `index`. */
     | { kind: "shared"; index: number };
 
-/** The data types whose values are streams of the column itself. */
-type LeafDataType02 =
+/** The data types whose values are streams of the column or node itself, not nodes below it. */
+export type LeafDataType02 =
     | DataType02.Id
     | DataType02.Bool
     | DataType02.Int8
@@ -78,22 +78,37 @@ type ValuesByType02 = {
     [DataType02.Int32]: Int32Array;
     [DataType02.UInt32]: Uint32Array;
     [DataType02.String]: Strings02;
+    /** At least one field, each name once. */
+    [DataType02.Struct]: StructField02[];
 };
 
+export type ColumnType02 = keyof ValuesByType02;
+
+/** The data types of the nodes below the root of a nested column. */
+export type NodeType02 = Exclude<ColumnType02, DataType02.Id>;
+
 /** Values with their data type, which says how they are kept. */
-export type Values02<T extends keyof ValuesByType02 = keyof ValuesByType02> = {
+export type Values02<T extends ColumnType02 = ColumnType02> = {
     [K in T]: { type: K; values: ValuesByType02[K] };
 }[T];
 
+/** A node below the root of a nested column. */
+export type Node02 = Values02<NodeType02> & {
+    /** One bit per value the parent holds, or `undefined` when all of them are present. */
+    presence: BitVector | undefined;
+};
+
+export type StructField02 = Node02 & { name: string };
+
 /** An id or property column. `name` is `""` for an id column, which has no name field. */
-export type Column02<T extends keyof ValuesByType02 = keyof ValuesByType02> = Values02<T> & {
+export type Column02<T extends ColumnType02 = ColumnType02> = Values02<T> & {
     name: string;
     presence: ColumnPresence02;
 };
 
 /**
  * The part of a column's encoding that the encoder cannot derive from its values:
- * the physical encoding of each of its `Int32` streams, in stored order.
+ * the physical encoding of each of its `Int32` streams, in stored order, depth first for a nested column.
  * Such a stream holds the values of a 32-bit integer type, or the lengths of strings.
  */
 export type ColumnEncoding02 = Physical02[];

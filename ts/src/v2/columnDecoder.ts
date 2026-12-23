@@ -3,7 +3,8 @@ import { readVarint02 } from "../codecs/varint.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import { type Column02, type ColumnEncoding02, type ColumnPresence02, DataType02 } from "./columns.ts";
-import { decodeValues02, readName02 } from "./valuesDecoder.ts";
+import { decodeBody02 } from "./nestedDecoder.ts";
+import { countPresent02, readName02 } from "./valuesDecoder.ts";
 
 // The presence constants are the type byte's high nibble in place, as `typeByte & 0xf0` gives it.
 /** Every feature has a value. */
@@ -60,8 +61,8 @@ export function decodeColumns02(
         const count = presentCount(presence, featureCount, sharedPresence);
         const what = type === DataType02.Id ? "the id column" : `column "${name}"`;
         const encoding: ColumnEncoding02 = [];
-        const values = decodeValues02(data, offset, type, count, what, encoding);
-        columns.push({ ...values, name, presence });
+        const body = decodeBody02(data, offset, type, count, { what, depth: 1 }, encoding);
+        columns.push({ ...body, name, presence });
         encodings.push(encoding);
     }
     return { columns, encodings };
@@ -114,6 +115,7 @@ function readTypeByte(
         case DataType02.Int32:
         case DataType02.UInt32:
         case DataType02.String:
+        case DataType02.Struct:
             return { type, presenceBits };
         default:
             throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);
@@ -136,24 +138,14 @@ function readPresence(
     return { kind: "shared", index: (presenceBits - PRESENCE_FIRST_SHARED) / PRESENCE_STEP };
 }
 
-/** Counts the features with a value, ignoring padding bits past `featureCount`. */
+/** Counts the features with a value. */
 function presentCount(presence: ColumnPresence02, featureCount: number, sharedPresence: readonly BitVector[]): number {
     switch (presence.kind) {
         case "all":
             return featureCount;
         case "inline":
-            return countPresent(presence.bits, featureCount);
+            return countPresent02(presence.bits);
         case "shared":
-            return countPresent(sharedPresence[presence.index], featureCount);
+            return countPresent02(sharedPresence[presence.index]);
     }
-}
-
-function countPresent(bits: BitVector, featureCount: number): number {
-    let count = 0;
-    for (let i = 0; i < featureCount; i++) {
-        if (bits.get(i)) {
-            count++;
-        }
-    }
-    return count;
 }
