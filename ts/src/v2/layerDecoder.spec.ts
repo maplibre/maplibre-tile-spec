@@ -6,7 +6,7 @@ import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
 import { decodeLayerHeader02, type LayerHeader02, SHARED_ENCODED_BIT } from "./layerDecoder.ts";
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
-import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
+import { readSynthetic, toBooleans, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 const POINTS_HEADER: LayerHeader02 = {
     name: "layer1",
@@ -98,7 +98,7 @@ describe("v2 shared presence fields", () => {
 
         const { sharedPresence } = decodeLayerHeader02(body);
 
-        expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
+        expect(sharedPresence.map(toBooleans)).toEqual([features.map((feature) => "a" in feature.properties)]);
     });
 
     it("reads the field of presence_shared_rle.mlt as the features that have a", () => {
@@ -111,7 +111,7 @@ describe("v2 shared presence fields", () => {
 
         const { sharedPresence } = decodeLayerHeader02(body);
 
-        expect(sharedPresence.map(bitsOf)).toEqual([features.map((feature) => "a" in feature.properties)]);
+        expect(sharedPresence.map(toBooleans)).toEqual([features.map((feature) => "a" in feature.properties)]);
     });
 
     it("reads the Bitmap and Boolean RLE fields of presence_shared_mixed.mlt as the features that have bitmap1 and rle1", () => {
@@ -124,7 +124,7 @@ describe("v2 shared presence fields", () => {
 
         const { sharedPresence } = decodeLayerHeader02(body);
 
-        expect(sharedPresence.map(bitsOf)).toEqual([
+        expect(sharedPresence.map(toBooleans)).toEqual([
             features.map((feature) => "bitmap1" in feature.properties),
             features.map((feature) => "rle1" in feature.properties),
         ]);
