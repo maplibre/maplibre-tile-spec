@@ -203,13 +203,13 @@ Every layout leads with the types stream, unless the header byte names a [unifor
 | `0xD` | TessPolygonsWithOutlines | ● | ● | ● | ● | ● | ● | all |  |
 | `0xE` | [Meshes](<#meshes>) | ● |  |  | ● | ● | ● | all |  |
 
-`all` is every vertex in sequence, `distinct` the dictionary the vertex offsets index into. The vertex stream of a dictionary layout MUST be logical `Morton`.
+`all` is every vertex in sequence, `distinct` the dictionary the vertex offsets index into. The vertex stream of a dictionary layout MUST be logical `Morton`. The vertex stream of every other layout is [predicted](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>), and its [encoding byte](<#vertex-encoding-byte>) has no logical field.
 
 `0xF` is unassigned and MUST be rejected.
 
 There is no layout with ring lengths but without part lengths. A tessellated layer either has no outline topology (`0xC`) or all three outline streams (`0xD`). A tessellated layer that needs only some of the outline streams uses `0xD` and writes the others as empty streams.
 
-The meaning of the topology streams, the length threshold rules and Morton codes are unchanged from [v1](<https://maplibre.org/maplibre-tile-spec/specification/v1/index.md#geometry-column>). Only the Morton [parameters](<#parameters>) differ: v2 stores no `bits`. A vertex stream outside a dictionary layout MUST be logical `Predicted`.
+The meaning of the topology streams, the length threshold rules and Morton codes are unchanged from [v1](<https://maplibre.org/maplibre-tile-spec/specification/v1/index.md#geometry-column>). Only the Morton [parameters](<#parameters>) differ: v2 stores no `bits`.
 
 ### Polygon Rings
 
@@ -384,7 +384,7 @@ A renderer SHOULD NOT cull back faces unless it knows the mesh to be closed.
 
 ### Z Coordinates
 
-A vertex stream MAY hold `(x, y, z)` triples instead of `(x, y)` pairs. Bit 0 of the extension field of its [encoding byte](<#encoding-byte>) is `1` for triples and `0` for pairs. The z axis byte is the stream's [parameter](<#parameters>). `byte_length` does not count it.
+A vertex stream MAY hold `(x, y, z)` triples instead of `(x, y)` pairs. Bit 0 of its [encoding byte](<#encoding-byte>) is `1` for triples and `0` for pairs. The z axis byte is the stream's [parameter](<#parameters>). `byte_length` does not count it.
 
 Bits 2-0 hold `z_step + 3`, and bit 3 holds the height mode. Bits 7-4 are reserved, and a byte with any of them set MUST be rejected.
 
@@ -418,7 +418,7 @@ The stream holds `3 * num_values` words for `num_values` vertices, with `x`, `y`
 
 `z_mvalues` at a `z_step` of 1 dm:
 
-[Predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-triples>) guess `z` from the same vertices as `x` and `y`. A Morton code spans only `x` and `y`, so a vertex stream with bit 0 set and logical `Morton` MUST be rejected. A layer with z coordinates therefore has no dictionary layout. Bit 1 of the extension field MUST be `0` on every vertex stream.
+[Predicted vertices](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-triples>) guess `z` from the same vertices as `x` and `y`. A Morton code spans only `x` and `y`, so a vertex stream with bit 0 set and logical `Morton` MUST be rejected. A layer with z coordinates therefore has no dictionary layout.
 
 [View example](<https://maplibre.org/maplibre-tile-spec/inspector/app/index.md?fixture=0x02%2Fz_mix.mlt&at=vertices>) - all six non-mesh geometry types, each vertex an interleaved triple.
 
@@ -441,7 +441,7 @@ A decoder that renders in 2D MAY read `x` and `y` and step over `z`.
 >
 > **Why interleaved**
 >
-> Because each vertex is three adjacent words, a decoded vertex buffer can go directly to a GPU, with no lookup into another stream to find its `z`. A layer without `z` is unaffected, since the extension bit marks which vertex streams carry it.
+> Because each vertex is three adjacent words, a decoded vertex buffer can go directly to a GPU, with no lookup into another stream to find its `z`. A layer without `z` is unaffected, since bit 0 of the encoding byte marks which vertex streams carry it.
 
 #### Heights Above the Ground
 
@@ -846,7 +846,7 @@ A point layer holds one vertex per feature, so a vertex-scoped column would be a
 stream := [u8 encoding_byte]
           [varint num_values]   only when bit 7 of the encoding byte is set
           [varint byte_length]  unless a Bool stream or logical `None` over physical `00`, see Byte Length
-          [parameters]          per the logical encoding and extension bits, see Parameters
+          [parameters]          per the encoding byte, see Parameters
           [u8 payload[byte_length]]
 ```
 
@@ -857,9 +857,21 @@ stream := [u8 encoding_byte]
 | 7 | An explicit `num_values` varint follows |
 | 6-4 | Logical encoding, numbered within the stream's [family](<#families>) |
 | 3-2 | [Physical encoding](<#physical-field>), interpreted per logical encoding |
-| 1-0 | Extension.<br>For a string column's leading stream, this is the layout.<br>For a vertex stream, bit 0 set means [`(x, y, z)`](<#z-coordinates>) instead of `(x, y)`.<br>MUST be `0` on every other stream. |
+| 1-0 | Extension.<br>For a string column's leading stream, this is the layout.<br>For the vertex stream of a dictionary layout, bit 0 set means [`(x, y, z)`](<#z-coordinates>) instead of `(x, y)`, and bit 1 MUST be `0`.<br>MUST be `0` on every other stream. |
 
-The vertex stream of `z_mvalues`:
+A vertex stream outside a dictionary layout uses the [vertex encoding byte](<#vertex-encoding-byte>) instead.
+
+#### Vertex Encoding Byte
+
+Outside a dictionary layout, the vertex stream is always [predicted](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>). Its encoding byte has no logical or physical field:
+
+| Bits | Field |
+| --- | --- |
+| 7 | An explicit `num_values` varint follows |
+| 6-1 | The [predicted header](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#header>), from bit 1 up: start guess, line guess, copies, line references, run-aligned |
+| 0 | `1` for [`(x, y, z)`](<#z-coordinates>) triples, `0` for `(x, y)` pairs |
+
+The encoding byte `81` of the vertex stream of `z_mvalues`: an explicit count, every header field `0`, and triples.
 
 #### Value Count
 
@@ -902,7 +914,7 @@ Inconsistent value count vs lenghts MUST be rejected before anything is allocate
 | A `Float` column's values | `num_values * 4` |
 | A `Double` column's values | `num_values * 8` |
 
-A byte blob takes its count from `byte_length`, so it MUST NOT use the pattern. Every other logical encoding that reads the physical field MUST reject it. `RLE`, `DeltaRLE`, `BitPacked` and `Predicted` reserve the field as `0` and still write `byte_length`. An encoder SHOULD use it wherever it is allowed, since it is one varint shorter.
+A byte blob takes its count from `byte_length`, so it MUST NOT use the pattern. Every other logical encoding that reads the physical field MUST reject it. `RLE`, `DeltaRLE` and `BitPacked` reserve the field as `0` and still write `byte_length`. A [predicted](<#vertex-encoding-byte>) vertex stream has no physical field and always writes `byte_length`. An encoder SHOULD use it wherever it is allowed, since it is one varint shorter.
 
 ### Families
 
@@ -914,7 +926,7 @@ The logical encodings available to a stream depend on what it holds. Each family
 | **Str** | A string column's leading stream | None | Delta | RLE | DeltaRLE | BitPacked | [Delta2](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#delta2>) |
 | **Bool** | A boolean column's data stream, a nested node's presence stream | Bitmap | [Boolean RLE](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#boolean-rle>) |  |  |  |  |
 | **Float** | A float or double column's data stream | None | [Framed, Exception-Free ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>) |  |  |  |  |
-| **Vertex** | The geometry vertex stream, of pairs or [triples](<#z-coordinates>) | Morton | [Predicted](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#predicted-vertices>) |  |  |  |  |
+| **Vertex** | The vertex stream of a dictionary layout | Morton |  |  |  |  |  |
 | **Bytes** | Byte blobs: string values, dictionaries, FSST symbol tables | None | [FrontCoded](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#front-coding>) |  |  |  |  |
 
 The `Str` family has the same members as `Int`. It differs only in the use of the extension bits. A code not listed for the stream's family MUST be rejected.
@@ -975,7 +987,7 @@ For a stream of opaque fixed-width elements, meaning raw `Float` values or a `By
 | `01` | Elements as they are |
 | `10`, `11` | Unassigned, MUST be rejected |
 
-`RLE`, `DeltaRLE`, `BitPacked`, `Predicted` and every `Bool` encoding define their own physical layout. The physical field MUST be `0` for them.
+`RLE`, `DeltaRLE`, `BitPacked` and every `Bool` encoding define their own physical layout. The physical field MUST be `0` for them.
 
 > [!NOTE]
 >
@@ -989,7 +1001,7 @@ Parameters sit between `byte_length`, where written, and the payload:
 | --- | --- |
 | Framed, Exception-Free ALP | `scale` (byte), `base` (ZigZag varint). See [framed, exception-free ALP](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#alp>). |
 | Morton | `shift` (varint). No `bits`: a decoder decodes all 16 bits of each axis. See [Morton](<https://maplibre.org/maplibre-tile-spec/encodings/index.md#morton>). |
-| Any, on a vertex stream with extension bit 0 set | The z axis byte. See [Z coordinates](<#z-coordinates>). |
+| Any, on a vertex stream with bit 0 set | The z axis byte. See [Z coordinates](<#z-coordinates>). |
 
 ## Examples
 
@@ -1010,8 +1022,8 @@ mlt hexdump path/to/tile.mlt
 > Every feature is a `Point`, so the header byte's uniform type nibble replaces the types stream. The vertex stream holds one vertex, which `feature_count` implies, so it writes no count.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (23 B)
-> 00000000  16                                                .                |   size: 22 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (22 B)
+> 00000000  15                                                .                |   size: 21 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  10                                                .                |   header: extent = 64, every feature is a Point
@@ -1023,37 +1035,40 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 0000 -> geometry layout = Points
-> 0000000c                                                                     |   geometry (6 B)
-> 0000000c                                                                     |     vertices (6 B)
-> 0000000c  10                                                .                |       encoding: 0x10 logical=Predicted physical=implied
+> 0000000c                                                                     |   geometry (5 B)
+> 0000000c                                                                     |     vertices (5 B)
+> 0000000c  00                                                .                |       encoding: 0x00 predicted
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 1 values from context
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000000d  04                                                .                |       byte_length: 4
-> 0000000e  00 54 2a 29                                       .T*)             |       data [Data(Vertex) Vertex(Predicted)/None, 1 values, 4 B]
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 4 B
-> 00000012  01                                                .                |   column_count: 1
-> 00000013                                                                     |   column[0] Id (4 B)
-> 00000013  00                                                .                |     type: 0x00 AllPresent Id
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
+> 0000000d  03                                                .                |       byte_length: 3
+> 0000000e  54 2a 29                                          T*)              |       data [Data(Vertex) Vertex(Predicted)/None, 1 values, 3 B]
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 3 B
+> 00000011  01                                                .                |   column_count: 1
+> 00000012                                                                     |   column[0] Id (4 B)
+> 00000012  00                                                .                |     type: 0x00 AllPresent Id
 >                                                                              |       └ bits 7-4 = 0000 -> presence = AllPresent
 >                                                                              |       └ bits 3-0 = 0000 -> data type = Id
-> 00000014                                                                     |     data (3 B)
-> 00000014  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
+> 00000013                                                                     |     data (3 B)
+> 00000013  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 1 values from context
 >                                                                              |         └ bits 6-4 = 000 -> logical = None, numbered for integer stream
 >                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 00000015  01                                                .                |       byte_length: 1
-> 00000016  64                                                d                |       data [Data(None) Int(None)/VarInt, 1 values, 1 B]
+> 00000014  01                                                .                |       byte_length: 1
+> 00000015  64                                                d                |       data [Data(None) Int(None)/VarInt, 1 values, 1 B]
 >                                                                              |         decoded: [100]
 > ```
 >
 > The `Polygons` geometry layout: part and ring length streams, no `GeoLengths`, no vertex offsets.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (38 B)
-> 00000000  25                                                %                |   size: 37 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (37 B)
+> 00000000  24                                                $                |   size: 36 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  30                                                0                |   header: extent = 64, every feature is a Polygon
@@ -1065,7 +1080,7 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 1000 -> geometry layout = Polygons
-> 0000000c                                                                     |   geometry (25 B)
+> 0000000c                                                                     |   geometry (24 B)
 > 0000000c                                                                     |     part_lengths (3 B)
 > 0000000c  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 1 values from context
@@ -1085,24 +1100,27 @@ mlt hexdump path/to/tile.mlt
 > 00000011  02                                                .                |       byte_length: 2
 > 00000012  03 03                                             ..               |       data [Length(Rings) Int(None)/VarInt, 2 values, 2 B]
 >                                                                              |         decoded: [3, 3]
-> 00000014                                                                     |     vertices (17 B)
-> 00000014  90                                                .                |       encoding: 0x90 logical=Predicted physical=implied
+> 00000014                                                                     |     vertices (16 B)
+> 00000014  80                                                .                |       encoding: 0x80 predicted
 >                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
 > 00000015  06                                                .                |       num_values: 6
-> 00000016  0e                                                .                |       byte_length: 14
-> 00000017  00 53 65 34 22 24 f7 54 d2 5d e7 dd 13 05         .Se4"$.T.]....   |       data [Data(Vertex) Vertex(Predicted)/None, 6 values, 14 B]
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 14 B
-> 00000025  00                                                .                |   column_count: 0
+> 00000016  0d                                                .                |       byte_length: 13
+> 00000017  53 65 34 22 24 f7 54 d2 5d e7 dd 13 05            Se4"$.T.]....    |       data [Data(Vertex) Vertex(Predicted)/None, 6 values, 13 B]
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 13 B
+> 00000024  00                                                .                |   column_count: 0
 > ```
 >
 > The `TessPolygons` geometry layout: triangle lengths, tree symbols, tree cycles and the vertices, and no topology.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (74 B)
-> 00000000  49                                                I                |   size: 73 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (73 B)
+> 00000000  48                                                H                |   size: 72 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  00                                                .                |   header: extent = 64
@@ -1114,7 +1132,7 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 1100 -> geometry layout = TessPolygons
-> 0000000c                                                                     |   geometry (61 B)
+> 0000000c                                                                     |   geometry (60 B)
 > 0000000c                                                                     |     types (4 B)
 > 0000000c  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
@@ -1153,25 +1171,28 @@ mlt hexdump path/to/tile.mlt
 > 00000021  0e                                                .                |       byte_length: 14
 > 00000022  00 01 02 03 04 05 03 06 07 08 06 09 0a 0b         ..............   |       data [Offset(TreeCycles) Int(None)/VarInt, 14 values, 14 B]
 >                                                                              |         decoded: [0, 1, 2, 3, 4, 5, 3, 6, 7, 8, 6, 9, 10, 11]
-> 00000030                                                                     |     vertices (25 B)
-> 00000030  90                                                .                |       encoding: 0x90 logical=Predicted physical=implied
+> 00000030                                                                     |     vertices (24 B)
+> 00000030  80                                                .                |       encoding: 0x80 predicted
 >                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
 > 00000031  0c                                                .                |       num_values: 12
-> 00000032  16                                                .                |       byte_length: 22
-> 00000033  00 44 40 af 44 0a 23 03 eb d3 ac 49 be 56 ab c9   .D@.D.#....I.V.. |       data [Data(Vertex) Vertex(Predicted)/None, 12 values, 22 B]
-> 00000043  01 0a 48 b1 9f 04                                 ..H...           |
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 22 B
-> 00000049  00                                                .                |   column_count: 0
+> 00000032  15                                                .                |       byte_length: 21
+> 00000033  44 40 af 44 0a 23 03 eb d3 ac 49 be 56 ab c9 01   D@.D.#....I.V... |       data [Data(Vertex) Vertex(Predicted)/None, 12 values, 21 B]
+> 00000043  0a 48 b1 9f 04                                    .H...            |
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 21 B
+> 00000048  00                                                .                |   column_count: 0
 > ```
 >
 > A polygon with a hole, each of its six stored vertices at a height on a grid of 1 dm.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (47 B)
-> 00000000  2e                                                .                |   size: 46 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (46 B)
+> 00000000  2d                                                -                |   size: 45 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  30                                                0                |   header: extent = 64, every feature is a Polygon
@@ -1183,7 +1204,7 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 1000 -> geometry layout = Polygons
-> 0000000c                                                                     |   geometry (34 B)
+> 0000000c                                                                     |   geometry (33 B)
 > 0000000c                                                                     |     part_lengths (3 B)
 > 0000000c  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 1 values from context
@@ -1203,26 +1224,29 @@ mlt hexdump path/to/tile.mlt
 > 00000011  02                                                .                |       byte_length: 2
 > 00000012  03 03                                             ..               |       data [Length(Rings) Int(None)/VarInt, 2 values, 2 B]
 >                                                                              |         decoded: [3, 3]
-> 00000014                                                                     |     vertices (26 B)
-> 00000014  91                                                .                |       encoding: 0x91 logical=Predicted physical=implied
+> 00000014                                                                     |     vertices (25 B)
+> 00000014  81                                                .                |       encoding: 0x81 predicted
 >                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 01 -> xyz = true -> (x, y, z) triples, a z axis byte follows
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 1 -> xyz = true -> (x, y, z) triples, a z axis byte follows
 > 00000015  06                                                .                |       num_values: 6
-> 00000016  16                                                .                |       byte_length: 22
+> 00000016  15                                                .                |       byte_length: 21
 > 00000017  02                                                .                |       z_axis: 1 dm, absolute
-> 00000018  00 53 09 65 03 34 22 41 22 b9 93 a9 24 e9 2e ff   .S.e.4"A"...$... |       data [Data(Vertex) Vertex(PredictedXyz(ZAxis { step: ZStep(-1), mode: Absolute }))/None, 6 values, 22 B]
-> 00000028  9c 77 d2 13 25 01                                 .w..%.           |
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 22 B
-> 0000002e  00                                                .                |   column_count: 0
+> 00000018  53 09 65 03 34 22 41 22 b9 93 a9 24 e9 2e ff 9c   S.e.4"A"...$.... |       data [Data(Vertex) Vertex(PredictedXyz(ZAxis { step: ZStep(-1), mode: Absolute }))/None, 6 values, 21 B]
+> 00000028  77 d2 13 25 01                                    w..%.            |
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 21 B
+> 0000002d  00                                                .                |   column_count: 0
 > ```
 >
 > Two columns referencing one shared field, which the layout byte counts.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (38 B)
-> 00000000  25                                                %                |   size: 37 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (37 B)
+> 00000000  24                                                $                |   size: 36 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  10                                                .                |   header: extent = 64, every feature is a Point
@@ -1237,52 +1261,55 @@ mlt hexdump path/to/tile.mlt
 > 0000000c                                                                     |   shared_presence (1 B)
 > 0000000c  05                                                .                |     present[0] [Present Bool(None)/None, 4 values, 1 B]
 >                                                                              |       decoded: 4 present-bits: 1010
-> 0000000d                                                                     |   geometry (10 B)
-> 0000000d                                                                     |     vertices (10 B)
-> 0000000d  10                                                .                |       encoding: 0x10 logical=Predicted physical=implied
+> 0000000d                                                                     |   geometry (9 B)
+> 0000000d                                                                     |     vertices (9 B)
+> 0000000d  00                                                .                |       encoding: 0x00 predicted
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 4 values from context
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000000e  08                                                .                |       byte_length: 8
-> 0000000f  00 42 40 41 4a 48 48 00                           .B@AJHH.         |       data [Data(Vertex) Vertex(Predicted)/None, 4 values, 8 B]
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 8 B
-> 00000017  02                                                .                |   column_count: 2
-> 00000018                                                                     |   column[0] OptU32 "a" (7 B)
-> 00000018  46                                                F                |     type: 0x46 Shared(0) U32
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
+> 0000000e  07                                                .                |       byte_length: 7
+> 0000000f  42 40 41 4a 48 48 00                              B@AJHH.          |       data [Data(Vertex) Vertex(Predicted)/None, 4 values, 7 B]
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 7 B
+> 00000016  02                                                .                |   column_count: 2
+> 00000017                                                                     |   column[0] OptU32 "a" (7 B)
+> 00000017  46                                                F                |     type: 0x46 Shared(0) U32
 >                                                                              |       └ bits 7-4 = 0100 -> presence = Shared(0)
 >                                                                              |       └ bits 3-0 = 0110 -> data type = U32
-> 00000019  01 61                                             .a               |     name: "a"
-> 0000001b                                                                     |     data (4 B)
-> 0000001b  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
+> 00000018  01 61                                             .a               |     name: "a"
+> 0000001a                                                                     |     data (4 B)
+> 0000001a  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
 >                                                                              |         └ bits 6-4 = 000 -> logical = None, numbered for integer stream
 >                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000001c  02                                                .                |       byte_length: 2
-> 0000001d  00 02                                             ..               |       data [Data(None) Int(None)/VarInt, 2 values, 2 B]
+> 0000001b  02                                                .                |       byte_length: 2
+> 0000001c  00 02                                             ..               |       data [Data(None) Int(None)/VarInt, 2 values, 2 B]
 >                                                                              |         decoded: [0, 2]
-> 0000001f                                                                     |   column[1] OptU32 "b" (7 B)
-> 0000001f  46                                                F                |     type: 0x46 Shared(0) U32
+> 0000001e                                                                     |   column[1] OptU32 "b" (7 B)
+> 0000001e  46                                                F                |     type: 0x46 Shared(0) U32
 >                                                                              |       └ bits 7-4 = 0100 -> presence = Shared(0)
 >                                                                              |       └ bits 3-0 = 0110 -> data type = U32
-> 00000020  01 62                                             .b               |     name: "b"
-> 00000022                                                                     |     data (4 B)
-> 00000022  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
+> 0000001f  01 62                                             .b               |     name: "b"
+> 00000021                                                                     |     data (4 B)
+> 00000021  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
 >                                                                              |         └ bits 6-4 = 000 -> logical = None, numbered for integer stream
 >                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 00000023  02                                                .                |       byte_length: 2
-> 00000024  00 02                                             ..               |       data [Data(None) Int(None)/VarInt, 2 values, 2 B]
+> 00000022  02                                                .                |       byte_length: 2
+> 00000023  00 02                                             ..               |       data [Data(None) Int(None)/VarInt, 2 values, 2 B]
 >                                                                              |         decoded: [0, 2]
 > ```
 >
 > A `Dict` string column. The extension bits of the leading stream give the layout.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (67 B)
-> 00000000  42                                                B                |   size: 66 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (66 B)
+> 00000000  41                                                A                |   size: 65 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  10                                                .                |   header: extent = 64, every feature is a Point
@@ -1294,60 +1321,63 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 0000 -> geometry layout = Points
-> 0000000c                                                                     |   geometry (8 B)
-> 0000000c                                                                     |     vertices (8 B)
-> 0000000c  10                                                .                |       encoding: 0x10 logical=Predicted physical=implied
+> 0000000c                                                                     |   geometry (7 B)
+> 0000000c                                                                     |     vertices (7 B)
+> 0000000c  00                                                .                |       encoding: 0x00 predicted
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000000d  06                                                .                |       byte_length: 6
-> 0000000e  00 65 ad 28 e2 28                                 .e.(.(           |       data [Data(Vertex) Vertex(Predicted)/None, 2 values, 6 B]
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 6 B
-> 00000014  01                                                .                |   column_count: 1
-> 00000015                                                                     |   column[0] OptStr "val" (46 B)
-> 00000015  1b                                                .                |     type: 0x1B Inline(Bitmap) Str
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
+> 0000000d  05                                                .                |       byte_length: 5
+> 0000000e  65 ad 28 e2 28                                    e.(.(            |       data [Data(Vertex) Vertex(Predicted)/None, 2 values, 5 B]
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 5 B
+> 00000013  01                                                .                |   column_count: 1
+> 00000014                                                                     |   column[0] OptStr "val" (46 B)
+> 00000014  1b                                                .                |     type: 0x1B Inline(Bitmap) Str
 >                                                                              |       └ bits 7-4 = 0001 -> presence = Inline(Bitmap)
 >                                                                              |       └ bits 3-0 = 1011 -> data type = Str
-> 00000016  03 76 61 6c                                       .val             |     name: "val"
-> 0000001a  03                                                .                |     present [Present Bool(None)/None, 2 values, 1 B]
+> 00000015  03 76 61 6c                                       .val             |     name: "val"
+> 00000019  03                                                .                |     present [Present Bool(None)/None, 2 values, 1 B]
 >                                                                              |       decoded: 2 present-bits: 11
-> 0000001b                                                                     |     codes (4 B)
-> 0000001b  21                                                !                |       encoding: 0x21 logical=Rle physical=implied
+> 0000001a                                                                     |     codes (4 B)
+> 0000001a  21                                                !                |       encoding: 0x21 logical=Rle physical=implied
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
 >                                                                              |         └ bits 6-4 = 010 -> logical = Rle, numbered for string column
 >                                                                              |         └ bits 3-2 = 00 -> physical = implied
 >                                                                              |         └ bits 1-0 = 01 -> string layout = Dict
-> 0000001c  02                                                .                |       byte_length: 2
-> 0000001d  02 00                                             ..               |       data [Offset(String) Int(Rle(Interleaved { num_rle_values: 2 }))/VarInt, 2 values, 2 B]
+> 0000001b  02                                                .                |       byte_length: 2
+> 0000001c  02 00                                             ..               |       data [Offset(String) Int(Rle(Interleaved { num_rle_values: 2 }))/VarInt, 2 values, 2 B]
 >                                                                              |         decoded: [0, 0]
-> 0000001f                                                                     |     dict_lengths (4 B)
-> 0000001f  88                                                .                |       encoding: 0x88 logical=None physical=VarInt
+> 0000001e                                                                     |     dict_lengths (4 B)
+> 0000001e  88                                                .                |       encoding: 0x88 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
 >                                                                              |         └ bits 6-4 = 000 -> logical = None, numbered for integer stream
 >                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 00000020  01                                                .                |       num_values: 1
-> 00000021  01                                                .                |       byte_length: 1
-> 00000022  1e                                                .                |       data [Length(Dictionary) Int(None)/VarInt, 1 values, 1 B]
+> 0000001f  01                                                .                |       num_values: 1
+> 00000020  01                                                .                |       byte_length: 1
+> 00000021  1e                                                .                |       data [Length(Dictionary) Int(None)/VarInt, 1 values, 1 B]
 >                                                                              |         decoded: [30]
-> 00000023                                                                     |     dict_values (32 B)
-> 00000023  04                                                .                |       encoding: 0x04 logical=None physical=WithLen
+> 00000022                                                                     |     dict_values (32 B)
+> 00000022  04                                                .                |       encoding: 0x04 logical=None physical=WithLen
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> a blob's byte length is its value count
 >                                                                              |         └ bits 6-4 = 000 -> logical = None, numbered for byte blob
 >                                                                              |         └ bits 3-2 = 01 -> physical = WithLen
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 00000024  1e                                                .                |       byte_length: 30
-> 00000025  41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41   AAAAAAAAAAAAAAAA |       data [Data(Single) Int(None)/None, 30 values, 30 B]
-> 00000035  41 41 41 41 41 41 41 41 41 41 41 41 41 41         AAAAAAAAAAAAAA   |
+> 00000023  1e                                                .                |       byte_length: 30
+> 00000024  41 41 41 41 41 41 41 41 41 41 41 41 41 41 41 41   AAAAAAAAAAAAAAAA |       data [Data(Single) Int(None)/None, 30 values, 30 B]
+> 00000034  41 41 41 41 41 41 41 41 41 41 41 41 41 41         AAAAAAAAAAAAAA   |
 >                                                                              |         decoded: utf-8 "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 > ```
 >
 > A double column stored as scaled integers, with the `scale` byte and `base` following the byte length.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (42 B)
-> 00000000  29                                                )                |   size: 41 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (41 B)
+> 00000000  28                                                (                |   size: 40 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  10                                                .                |   header: extent = 64, every feature is a Point
@@ -1359,42 +1389,45 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 0000 -> geometry layout = Points
-> 0000000c                                                                     |   geometry (11 B)
-> 0000000c                                                                     |     vertices (11 B)
-> 0000000c  10                                                .                |       encoding: 0x10 logical=Predicted physical=implied
+> 0000000c                                                                     |   geometry (10 B)
+> 0000000c                                                                     |     vertices (10 B)
+> 0000000c  10                                                .                |       encoding: 0x10 predicted
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 6 values from context
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000000d  09                                                .                |       byte_length: 9
-> 0000000e  08 05 54 02 2a 29 01 02 04                        ..T.*)...        |       data [Data(Vertex) Vertex(Predicted)/None, 6 values, 9 B]
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, copies, 9 B
-> 00000017  01                                                .                |   column_count: 1
-> 00000018                                                                     |   column[0] OptF64 "val" (18 B)
-> 00000018  1a                                                .                |     type: 0x1A Inline(Bitmap) F64
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 1 -> copies = true -> the payload holds vertex copies
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
+> 0000000d  08                                                .                |       byte_length: 8
+> 0000000e  05 54 02 2a 29 01 02 04                           .T.*)...         |       data [Data(Vertex) Vertex(Predicted)/None, 6 values, 8 B]
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, copies, 8 B
+> 00000016  01                                                .                |   column_count: 1
+> 00000017                                                                     |   column[0] OptF64 "val" (18 B)
+> 00000017  1a                                                .                |     type: 0x1A Inline(Bitmap) F64
 >                                                                              |       └ bits 7-4 = 0001 -> presence = Inline(Bitmap)
 >                                                                              |       └ bits 3-0 = 1010 -> data type = F64
-> 00000019  03 76 61 6c                                       .val             |     name: "val"
-> 0000001d  2d                                                -                |     present [Present Bool(None)/None, 6 values, 1 B]
+> 00000018  03 76 61 6c                                       .val             |     name: "val"
+> 0000001c  2d                                                -                |     present [Present Bool(None)/None, 6 values, 1 B]
 >                                                                              |       decoded: 6 present-bits: 101101
-> 0000001e                                                                     |     data (12 B)
-> 0000001e  18                                                .                |       encoding: 0x18 logical=Alp physical=VarInt
+> 0000001d                                                                     |     data (12 B)
+> 0000001d  18                                                .                |       encoding: 0x18 logical=Alp physical=VarInt
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 4 values from context
 >                                                                              |         └ bits 6-4 = 001 -> logical = Alp, numbered for float column
 >                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000001f  07                                                .                |       byte_length: 7
-> 00000020  03                                                .                |       alp_scale: e=2, f=0
-> 00000021  c1 03                                             ..               |       alp_base: -225
-> 00000023  96 01 fa 01 f7 02 00                              .......          |       data [Data(None) Float(Alp(Alp { e: 2, f: 0, base: -225 }))/VarInt, 4 values, 7 B]
+> 0000001e  07                                                .                |       byte_length: 7
+> 0000001f  03                                                .                |       alp_scale: e=2, f=0
+> 00000020  c1 03                                             ..               |       alp_base: -225
+> 00000022  96 01 fa 01 f7 02 00                              .......          |       data [Data(None) Float(Alp(Alp { e: 2, f: 0, base: -225 }))/VarInt, 4 values, 7 B]
 >                                                                              |         decoded: [-75, 25, 150, -225]
 > ```
 >
 > Two vertex-scoped columns over a line layer, one of them null on some features.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (74 B)
-> 00000000  49                                                I                |   size: 73 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (73 B)
+> 00000000  48                                                H                |   size: 72 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  a0                                                .                |   header: extent = 64, every feature is a LineString, m-values
@@ -1406,7 +1439,7 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 0100 -> geometry layout = Lines
-> 0000000c                                                                     |   geometry (27 B)
+> 0000000c                                                                     |   geometry (26 B)
 > 0000000c                                                                     |     part_lengths (5 B)
 > 0000000c  08                                                .                |       encoding: 0x08 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 3 values from context
@@ -1416,57 +1449,60 @@ mlt hexdump path/to/tile.mlt
 > 0000000d  03                                                .                |       byte_length: 3
 > 0000000e  03 03 02                                          ...              |       data [Length(Parts) Int(None)/VarInt, 3 values, 3 B]
 >                                                                              |         decoded: [3, 3, 2]
-> 00000011                                                                     |     vertices (22 B)
-> 00000011  90                                                .                |       encoding: 0x90 logical=Predicted physical=implied
+> 00000011                                                                     |     vertices (21 B)
+> 00000011  80                                                .                |       encoding: 0x80 predicted
 >                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
 > 00000012  08                                                .                |       num_values: 8
-> 00000013  13                                                .                |       byte_length: 19
-> 00000014  00 54 46 65 1a 22 71 e2 e9 08 37 96 c4 c5 1b fd   .TFe."q...7..... |       data [Data(Vertex) Vertex(Predicted)/None, 8 values, 19 B]
-> 00000024  79 a7 03                                          y..              |
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 19 B
-> 00000027  08                                                .                |   column_counts: columns = 0, m-values = 2
-> 00000028                                                                     |   m_value[0] U32 "dist" (17 B)
-> 00000028  06                                                .                |     type: 0x06 AllPresent U32
+> 00000013  12                                                .                |       byte_length: 18
+> 00000014  54 46 65 1a 22 71 e2 e9 08 37 96 c4 c5 1b fd 79   TFe."q...7.....y |       data [Data(Vertex) Vertex(Predicted)/None, 8 values, 18 B]
+> 00000024  a7 03                                             ..               |
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 18 B
+> 00000026  08                                                .                |   column_counts: columns = 0, m-values = 2
+> 00000027                                                                     |   m_value[0] U32 "dist" (17 B)
+> 00000027  06                                                .                |     type: 0x06 AllPresent U32
 >                                                                              |       └ bits 7-4 = 0000 -> presence = AllPresent
 >                                                                              |       └ bits 3-0 = 0110 -> data type = U32
-> 00000029  04 64 69 73 74                                    .dist            |     name: "dist"
-> 0000002e                                                                     |     data (11 B)
-> 0000002e  98                                                .                |       encoding: 0x98 logical=Delta physical=VarInt
+> 00000028  04 64 69 73 74                                    .dist            |     name: "dist"
+> 0000002d                                                                     |     data (11 B)
+> 0000002d  98                                                .                |       encoding: 0x98 logical=Delta physical=VarInt
 >                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
 >                                                                              |         └ bits 6-4 = 001 -> logical = Delta, numbered for integer stream
 >                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000002f  08                                                .                |       num_values: 8
-> 00000030  08                                                .                |       byte_length: 8
-> 00000031  00 14 1e 31 1e 32 4f 18                           ...1.2O.         |       data [Data(None) Int(Delta)/VarInt, 8 values, 8 B]
+> 0000002e  08                                                .                |       num_values: 8
+> 0000002f  08                                                .                |       byte_length: 8
+> 00000030  00 14 1e 31 1e 32 4f 18                           ...1.2O.         |       data [Data(None) Int(Delta)/VarInt, 8 values, 8 B]
 >                                                                              |         decoded: [0, 10, 25, 0, 15, 40, 0, 12]
-> 00000039                                                                     |   m_value[1] OptI32 "height" (17 B)
-> 00000039  15                                                .                |     type: 0x15 Inline(Bitmap) I32
+> 00000038                                                                     |   m_value[1] OptI32 "height" (17 B)
+> 00000038  15                                                .                |     type: 0x15 Inline(Bitmap) I32
 >                                                                              |       └ bits 7-4 = 0001 -> presence = Inline(Bitmap)
 >                                                                              |       └ bits 3-0 = 0101 -> data type = I32
-> 0000003a  06 68 65 69 67 68 74                              .height          |     name: "height"
-> 00000041  05                                                .                |     present [Present Bool(None)/None, 3 values, 1 B]
+> 00000039  06 68 65 69 67 68 74                              .height          |     name: "height"
+> 00000040  05                                                .                |     present [Present Bool(None)/None, 3 values, 1 B]
 >                                                                              |       decoded: 3 present-bits: 101
-> 00000042                                                                     |     data (8 B)
-> 00000042  88                                                .                |       encoding: 0x88 logical=None physical=VarInt
+> 00000041                                                                     |     data (8 B)
+> 00000041  88                                                .                |       encoding: 0x88 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
 >                                                                              |         └ bits 6-4 = 000 -> logical = None, numbered for integer stream
 >                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 00000043  05                                                .                |       num_values: 5
-> 00000044  05                                                .                |       byte_length: 5
-> 00000045  05 08 12 04 0e                                    .....            |       data [Data(None) Int(None)/VarInt, 5 values, 5 B]
+> 00000042  05                                                .                |       num_values: 5
+> 00000043  05                                                .                |       byte_length: 5
+> 00000044  05 08 12 04 0e                                    .....            |       data [Data(None) Int(None)/VarInt, 5 values, 5 B]
 >                                                                              |         decoded: [-3, 4, 9, 2, 7]
 > ```
 >
 > A `Struct` column of two fields, one of them null on some features. The field names are written once, in the tree. The nullable field's presence stream is a bitmap, so its header carries no byte length.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (60 B)
-> 00000000  3b                                                ;                |   size: 59 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (59 B)
+> 00000000  3a                                                :                |   size: 58 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  10                                                .                |   header: extent = 64, every feature is a Point
@@ -1478,75 +1514,78 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 0000 -> geometry layout = Points
-> 0000000c                                                                     |   geometry (10 B)
-> 0000000c                                                                     |     vertices (10 B)
-> 0000000c  10                                                .                |       encoding: 0x10 logical=Predicted physical=implied
+> 0000000c                                                                     |   geometry (9 B)
+> 0000000c                                                                     |     vertices (9 B)
+> 0000000c  00                                                .                |       encoding: 0x00 predicted
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 3 values from context
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000000d  08                                                .                |       byte_length: 8
-> 0000000e  00 65 ad 28 e2 e8 e9 08                           .e.(....         |       data [Data(Vertex) Vertex(Predicted)/None, 3 values, 8 B]
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 8 B
-> 00000016  01                                                .                |   column_count: 1
-> 00000017                                                                     |   column[0] Struct "obj" (37 B)
-> 00000017  0c                                                .                |     type: 0x0C AllPresent Struct
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
+> 0000000d  07                                                .                |       byte_length: 7
+> 0000000e  65 ad 28 e2 e8 e9 08                              e.(....          |       data [Data(Vertex) Vertex(Predicted)/None, 3 values, 7 B]
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 7 B
+> 00000015  01                                                .                |   column_count: 1
+> 00000016                                                                     |   column[0] Struct "obj" (37 B)
+> 00000016  0c                                                .                |     type: 0x0C AllPresent Struct
 >                                                                              |       └ bits 7-4 = 0000 -> presence = AllPresent
 >                                                                              |       └ bits 3-0 = 1100 -> data type = Struct
-> 00000018  03 6f 62 6a                                       .obj             |     name: "obj"
-> 0000001c  02                                                .                |     field_count: 2
-> 0000001d                                                                     |     field[0] Str "name" (19 B)
-> 0000001d  0b                                                .                |       type: 0x0B AllPresent Str
+> 00000017  03 6f 62 6a                                       .obj             |     name: "obj"
+> 0000001b  02                                                .                |     field_count: 2
+> 0000001c                                                                     |     field[0] Str "name" (19 B)
+> 0000001c  0b                                                .                |       type: 0x0B AllPresent Str
 >                                                                              |         └ bits 7-4 = 0000 -> node presence = AllPresent
 >                                                                              |         └ bits 3-0 = 1011 -> data type = Str
-> 0000001e  04 6e 61 6d 65                                    .name            |       name: "name"
-> 00000023                                                                     |       lengths (5 B)
-> 00000023  08                                                .                |         encoding: 0x08 logical=None physical=VarInt
+> 0000001d  04 6e 61 6d 65                                    .name            |       name: "name"
+> 00000022                                                                     |       lengths (5 B)
+> 00000022  08                                                .                |         encoding: 0x08 logical=None physical=VarInt
 >                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> 3 values from context
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for string column
 >                                                                              |           └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |           └ bits 1-0 = 00 -> string layout = Plain
-> 00000024  03                                                .                |         byte_length: 3
-> 00000025  02 02 02                                          ...              |         data [Length(VarBinary) Int(None)/VarInt, 3 values, 3 B]
+> 00000023  03                                                .                |         byte_length: 3
+> 00000024  02 02 02                                          ...              |         data [Length(VarBinary) Int(None)/VarInt, 3 values, 3 B]
 >                                                                              |           decoded: [2, 2, 2]
-> 00000028                                                                     |       values (8 B)
-> 00000028  04                                                .                |         encoding: 0x04 logical=None physical=WithLen
+> 00000027                                                                     |       values (8 B)
+> 00000027  04                                                .                |         encoding: 0x04 logical=None physical=WithLen
 >                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> a blob's byte length is its value count
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for byte blob
 >                                                                              |           └ bits 3-2 = 01 -> physical = WithLen
 >                                                                              |           └ bits 1-0 = 00 -> extension = 0
-> 00000029  06                                                .                |         byte_length: 6
-> 0000002a  61 62 63 64 65 66                                 abcdef           |         data [Data(None) Int(None)/None, 6 values, 6 B]
+> 00000028  06                                                .                |         byte_length: 6
+> 00000029  61 62 63 64 65 66                                 abcdef           |         data [Data(None) Int(None)/None, 6 values, 6 B]
 >                                                                              |           decoded: utf-8 "abcdef"
-> 00000030                                                                     |     field[1] I32 "rank" (12 B)
-> 00000030  15                                                .                |       type: 0x15 Stream I32
+> 0000002f                                                                     |     field[1] I32 "rank" (12 B)
+> 0000002f  15                                                .                |       type: 0x15 Stream I32
 >                                                                              |         └ bits 7-4 = 0001 -> node presence = Stream
 >                                                                              |         └ bits 3-0 = 0101 -> data type = I32
-> 00000031  04 72 61 6e 6b                                    .rank            |       name: "rank"
-> 00000036                                                                     |       present (2 B)
-> 00000036  00                                                .                |         encoding: 0x00 logical=None physical=implied
+> 00000030  04 72 61 6e 6b                                    .rank            |       name: "rank"
+> 00000035                                                                     |       present (2 B)
+> 00000035  00                                                .                |         encoding: 0x00 logical=None physical=implied
 >                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> 3 values from context
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for bool column
 >                                                                              |           └ bits 3-2 = 00 -> physical = implied
 >                                                                              |           └ bits 1-0 = 00 -> extension = 0
-> 00000037  05                                                .                |         data [Present Bool(None)/None, 3 values, 1 B]
+> 00000036  05                                                .                |         data [Present Bool(None)/None, 3 values, 1 B]
 >                                                                              |           decoded: 3 present-bits: 101
-> 00000038                                                                     |       data (4 B)
-> 00000038  08                                                .                |         encoding: 0x08 logical=None physical=VarInt
+> 00000037                                                                     |       data (4 B)
+> 00000037  08                                                .                |         encoding: 0x08 logical=None physical=VarInt
 >                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for integer stream
 >                                                                              |           └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |           └ bits 1-0 = 00 -> extension = 0
-> 00000039  02                                                .                |         byte_length: 2
-> 0000003a  0e 12                                             ..               |         data [Data(None) Int(None)/VarInt, 2 values, 2 B]
+> 00000038  02                                                .                |         byte_length: 2
+> 00000039  0e 12                                             ..               |         data [Data(None) Int(None)/VarInt, 2 values, 2 B]
 >                                                                              |           decoded: [7, 9]
 > ```
 >
 > A `List` of structs. The lengths stream counts elements per feature, and it and every stream below it write their own count.
 >
 > ```text
-> 00000000                                                                     | layer[0] "layer1" (64 B)
-> 00000000  3f                                                ?                |   size: 63 (varint) - tag + body
+> 00000000                                                                     | layer[0] "layer1" (63 B)
+> 00000000  3e                                                >                |   size: 62 (varint) - tag + body
 > 00000001  02                                                .                |   tag: 0x02 -> Tag02
 > 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
 > 00000009  10                                                .                |   header: extent = 64, every feature is a Point
@@ -1558,110 +1597,25 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
 >                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
 >                                                                              |     └ bits 3-0 = 0000 -> geometry layout = Points
-> 0000000c                                                                     |   geometry (8 B)
-> 0000000c                                                                     |     vertices (8 B)
-> 0000000c  10                                                .                |       encoding: 0x10 logical=Predicted physical=implied
+> 0000000c                                                                     |   geometry (7 B)
+> 0000000c                                                                     |     vertices (7 B)
+> 0000000c  00                                                .                |       encoding: 0x00 predicted
 >                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000000d  06                                                .                |       byte_length: 6
-> 0000000e  00 65 ad 28 e2 28                                 .e.(.(           |       data [Data(Vertex) Vertex(Predicted)/None, 2 values, 6 B]
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 6 B
-> 00000014  01                                                .                |   column_count: 1
-> 00000015                                                                     |   column[0] List "items" (43 B)
-> 00000015  0d                                                .                |     type: 0x0D AllPresent List
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
+> 0000000d  05                                                .                |       byte_length: 5
+> 0000000e  65 ad 28 e2 28                                    e.(.(            |       data [Data(Vertex) Vertex(Predicted)/None, 2 values, 5 B]
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 5 B
+> 00000013  01                                                .                |   column_count: 1
+> 00000014                                                                     |   column[0] List "items" (43 B)
+> 00000014  0d                                                .                |     type: 0x0D AllPresent List
 >                                                                              |       └ bits 7-4 = 0000 -> presence = AllPresent
 >                                                                              |       └ bits 3-0 = 1101 -> data type = List
-> 00000016  05 69 74 65 6d 73                                 .items           |     name: "items"
-> 0000001c                                                                     |     lengths (5 B)
-> 0000001c  88                                                .                |       encoding: 0x88 logical=None physical=VarInt
->                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
->                                                                              |         └ bits 6-4 = 000 -> logical = None, numbered for integer stream
->                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000001d  02                                                .                |       num_values: 2
-> 0000001e  02                                                .                |       byte_length: 2
-> 0000001f  02 01                                             ..               |       data [Length(Nested) Int(None)/VarInt, 2 values, 2 B]
->                                                                              |         decoded: [2, 1]
-> 00000021                                                                     |     element Struct (31 B)
-> 00000021  0c                                                .                |       type: 0x0C AllPresent Struct
->                                                                              |         └ bits 7-4 = 0000 -> node presence = AllPresent
->                                                                              |         └ bits 3-0 = 1100 -> data type = Struct
-> 00000022  02                                                .                |       field_count: 2
-> 00000023                                                                     |       field[0] I32 "id" (10 B)
-> 00000023  05                                                .                |         type: 0x05 AllPresent I32
->                                                                              |           └ bits 7-4 = 0000 -> node presence = AllPresent
->                                                                              |           └ bits 3-0 = 0101 -> data type = I32
-> 00000024  02 69 64                                          .id              |         name: "id"
-> 00000027                                                                     |         data (6 B)
-> 00000027  88                                                .                |           encoding: 0x88 logical=None physical=VarInt
->                                                                              |             └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
->                                                                              |             └ bits 6-4 = 000 -> logical = None, numbered for integer stream
->                                                                              |             └ bits 3-2 = 10 -> physical = VarInt
->                                                                              |             └ bits 1-0 = 00 -> extension = 0
-> 00000028  03                                                .                |           num_values: 3
-> 00000029  03                                                .                |           byte_length: 3
-> 0000002a  02 04 06                                          ...              |           data [Data(None) Int(None)/VarInt, 3 values, 3 B]
->                                                                              |             decoded: [1, 2, 3]
-> 0000002d                                                                     |       field[1] Str "tag" (19 B)
-> 0000002d  0b                                                .                |         type: 0x0B AllPresent Str
->                                                                              |           └ bits 7-4 = 0000 -> node presence = AllPresent
->                                                                              |           └ bits 3-0 = 1011 -> data type = Str
-> 0000002e  03 74 61 67                                       .tag             |         name: "tag"
-> 00000032                                                                     |         lengths (6 B)
-> 00000032  88                                                .                |           encoding: 0x88 logical=None physical=VarInt
->                                                                              |             └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
->                                                                              |             └ bits 6-4 = 000 -> logical = None, numbered for string column
->                                                                              |             └ bits 3-2 = 10 -> physical = VarInt
->                                                                              |             └ bits 1-0 = 00 -> string layout = Plain
-> 00000033  03                                                .                |           num_values: 3
-> 00000034  03                                                .                |           byte_length: 3
-> 00000035  02 02 02                                          ...              |           data [Length(VarBinary) Int(None)/VarInt, 3 values, 3 B]
->                                                                              |             decoded: [2, 2, 2]
-> 00000038                                                                     |         values (8 B)
-> 00000038  04                                                .                |           encoding: 0x04 logical=None physical=WithLen
->                                                                              |             └ bit 7 = 0 -> has_explicit_count = false -> a blob's byte length is its value count
->                                                                              |             └ bits 6-4 = 000 -> logical = None, numbered for byte blob
->                                                                              |             └ bits 3-2 = 01 -> physical = WithLen
->                                                                              |             └ bits 1-0 = 00 -> extension = 0
-> 00000039  06                                                .                |           byte_length: 6
-> 0000003a  68 69 6c 6f 68 69                                 hilohi           |           data [Data(None) Int(None)/None, 6 values, 6 B]
->                                                                              |             decoded: utf-8 "hilohi"
-> ```
->
-> A `Map` of strings, its keys a dictionary-encoded string stream set.
->
-> ```text
-> 00000000                                                                     | layer[0] "layer1" (75 B)
-> 00000000  4a                                                J                |   size: 74 (varint) - tag + body
-> 00000001  02                                                .                |   tag: 0x02 -> Tag02
-> 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
-> 00000009  10                                                .                |   header: extent = 64, every feature is a Point
->                                                                              |     └ bit 7 = 0 -> no m-value section
->                                                                              |     └ bits 6-4 = 001 -> every feature is a Point, no types stream
->                                                                              |     └ bits 3-0 = 0000 -> extent 2^(n+6) = 64
-> 0000000a  02                                                .                |   feature_count: 2
-> 0000000b  00                                                .                |   layout: 0x00 Points
->                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
->                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
->                                                                              |     └ bits 3-0 = 0000 -> geometry layout = Points
-> 0000000c                                                                     |   geometry (8 B)
-> 0000000c                                                                     |     vertices (8 B)
-> 0000000c  10                                                .                |       encoding: 0x10 logical=Predicted physical=implied
->                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
->                                                                              |         └ bits 6-4 = 001 -> logical = Predicted, numbered for vertex stream
->                                                                              |         └ bits 3-2 = 00 -> physical = implied
->                                                                              |         └ bits 1-0 = 00 -> extension = 0
-> 0000000d  06                                                .                |       byte_length: 6
-> 0000000e  00 65 ad 28 e2 28                                 .e.(.(           |       data [Data(Vertex) Vertex(Predicted)/None, 2 values, 6 B]
->                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 6 B
-> 00000014  01                                                .                |   column_count: 1
-> 00000015                                                                     |   column[0] Map "tags" (54 B)
-> 00000015  0e                                                .                |     type: 0x0E AllPresent Map
->                                                                              |       └ bits 7-4 = 0000 -> presence = AllPresent
->                                                                              |       └ bits 3-0 = 1110 -> data type = Map
-> 00000016  04 74 61 67 73                                    .tags            |     name: "tags"
+> 00000015  05 69 74 65 6d 73                                 .items           |     name: "items"
 > 0000001b                                                                     |     lengths (5 B)
 > 0000001b  88                                                .                |       encoding: 0x88 logical=None physical=VarInt
 >                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
@@ -1670,59 +1624,150 @@ mlt hexdump path/to/tile.mlt
 >                                                                              |         └ bits 1-0 = 00 -> extension = 0
 > 0000001c  02                                                .                |       num_values: 2
 > 0000001d  02                                                .                |       byte_length: 2
-> 0000001e  02 02                                             ..               |       data [Length(Nested) Int(None)/VarInt, 2 values, 2 B]
+> 0000001e  02 01                                             ..               |       data [Length(Nested) Int(None)/VarInt, 2 values, 2 B]
+>                                                                              |         decoded: [2, 1]
+> 00000020                                                                     |     element Struct (31 B)
+> 00000020  0c                                                .                |       type: 0x0C AllPresent Struct
+>                                                                              |         └ bits 7-4 = 0000 -> node presence = AllPresent
+>                                                                              |         └ bits 3-0 = 1100 -> data type = Struct
+> 00000021  02                                                .                |       field_count: 2
+> 00000022                                                                     |       field[0] I32 "id" (10 B)
+> 00000022  05                                                .                |         type: 0x05 AllPresent I32
+>                                                                              |           └ bits 7-4 = 0000 -> node presence = AllPresent
+>                                                                              |           └ bits 3-0 = 0101 -> data type = I32
+> 00000023  02 69 64                                          .id              |         name: "id"
+> 00000026                                                                     |         data (6 B)
+> 00000026  88                                                .                |           encoding: 0x88 logical=None physical=VarInt
+>                                                                              |             └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
+>                                                                              |             └ bits 6-4 = 000 -> logical = None, numbered for integer stream
+>                                                                              |             └ bits 3-2 = 10 -> physical = VarInt
+>                                                                              |             └ bits 1-0 = 00 -> extension = 0
+> 00000027  03                                                .                |           num_values: 3
+> 00000028  03                                                .                |           byte_length: 3
+> 00000029  02 04 06                                          ...              |           data [Data(None) Int(None)/VarInt, 3 values, 3 B]
+>                                                                              |             decoded: [1, 2, 3]
+> 0000002c                                                                     |       field[1] Str "tag" (19 B)
+> 0000002c  0b                                                .                |         type: 0x0B AllPresent Str
+>                                                                              |           └ bits 7-4 = 0000 -> node presence = AllPresent
+>                                                                              |           └ bits 3-0 = 1011 -> data type = Str
+> 0000002d  03 74 61 67                                       .tag             |         name: "tag"
+> 00000031                                                                     |         lengths (6 B)
+> 00000031  88                                                .                |           encoding: 0x88 logical=None physical=VarInt
+>                                                                              |             └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
+>                                                                              |             └ bits 6-4 = 000 -> logical = None, numbered for string column
+>                                                                              |             └ bits 3-2 = 10 -> physical = VarInt
+>                                                                              |             └ bits 1-0 = 00 -> string layout = Plain
+> 00000032  03                                                .                |           num_values: 3
+> 00000033  03                                                .                |           byte_length: 3
+> 00000034  02 02 02                                          ...              |           data [Length(VarBinary) Int(None)/VarInt, 3 values, 3 B]
+>                                                                              |             decoded: [2, 2, 2]
+> 00000037                                                                     |         values (8 B)
+> 00000037  04                                                .                |           encoding: 0x04 logical=None physical=WithLen
+>                                                                              |             └ bit 7 = 0 -> has_explicit_count = false -> a blob's byte length is its value count
+>                                                                              |             └ bits 6-4 = 000 -> logical = None, numbered for byte blob
+>                                                                              |             └ bits 3-2 = 01 -> physical = WithLen
+>                                                                              |             └ bits 1-0 = 00 -> extension = 0
+> 00000038  06                                                .                |           byte_length: 6
+> 00000039  68 69 6c 6f 68 69                                 hilohi           |           data [Data(None) Int(None)/None, 6 values, 6 B]
+>                                                                              |             decoded: utf-8 "hilohi"
+> ```
+>
+> A `Map` of strings, its keys a dictionary-encoded string stream set.
+>
+> ```text
+> 00000000                                                                     | layer[0] "layer1" (74 B)
+> 00000000  49                                                I                |   size: 73 (varint) - tag + body
+> 00000001  02                                                .                |   tag: 0x02 -> Tag02
+> 00000002  06 6c 61 79 65 72 31                              .layer1          |   name: "layer1"
+> 00000009  10                                                .                |   header: extent = 64, every feature is a Point
+>                                                                              |     └ bit 7 = 0 -> no m-value section
+>                                                                              |     └ bits 6-4 = 001 -> every feature is a Point, no types stream
+>                                                                              |     └ bits 3-0 = 0000 -> extent 2^(n+6) = 64
+> 0000000a  02                                                .                |   feature_count: 2
+> 0000000b  00                                                .                |   layout: 0x00 Points
+>                                                                              |     └ bit 7 = 0 -> shared bitfields are bitmaps
+>                                                                              |     └ bits 6-4 = 000 -> shared presence bitfields = 0
+>                                                                              |     └ bits 3-0 = 0000 -> geometry layout = Points
+> 0000000c                                                                     |   geometry (7 B)
+> 0000000c                                                                     |     vertices (7 B)
+> 0000000c  00                                                .                |       encoding: 0x00 predicted
+>                                                                              |         └ bit 7 = 0 -> has_explicit_count = false -> 2 values from context
+>                                                                              |         └ bit 6 = 0 -> run-aligned = false
+>                                                                              |         └ bit 5 = 0 -> line references = false
+>                                                                              |         └ bit 4 = 0 -> copies = false
+>                                                                              |         └ bits 3-2 = 00 -> line guess = the previous vertex
+>                                                                              |         └ bit 1 = 0 -> start guess = the previous vertex
+>                                                                              |         └ bit 0 = 0 -> xyz = false -> (x, y) pairs
+> 0000000d  05                                                .                |       byte_length: 5
+> 0000000e  65 ad 28 e2 28                                    e.(.(            |       data [Data(Vertex) Vertex(Predicted)/None, 2 values, 5 B]
+>                                                                              |         decoded: starts from the previous vertex, lines from the previous vertex, 5 B
+> 00000013  01                                                .                |   column_count: 1
+> 00000014                                                                     |   column[0] Map "tags" (54 B)
+> 00000014  0e                                                .                |     type: 0x0E AllPresent Map
+>                                                                              |       └ bits 7-4 = 0000 -> presence = AllPresent
+>                                                                              |       └ bits 3-0 = 1110 -> data type = Map
+> 00000015  04 74 61 67 73                                    .tags            |     name: "tags"
+> 0000001a                                                                     |     lengths (5 B)
+> 0000001a  88                                                .                |       encoding: 0x88 logical=None physical=VarInt
+>                                                                              |         └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
+>                                                                              |         └ bits 6-4 = 000 -> logical = None, numbered for integer stream
+>                                                                              |         └ bits 3-2 = 10 -> physical = VarInt
+>                                                                              |         └ bits 1-0 = 00 -> extension = 0
+> 0000001b  02                                                .                |       num_values: 2
+> 0000001c  02                                                .                |       byte_length: 2
+> 0000001d  02 02                                             ..               |       data [Length(Nested) Int(None)/VarInt, 2 values, 2 B]
 >                                                                              |         decoded: [2, 2]
-> 00000020                                                                     |     keys (18 B)
-> 00000020                                                                     |       codes (7 B)
-> 00000020  89                                                .                |         encoding: 0x89 logical=None physical=VarInt
+> 0000001f                                                                     |     keys (18 B)
+> 0000001f                                                                     |       codes (7 B)
+> 0000001f  89                                                .                |         encoding: 0x89 logical=None physical=VarInt
 >                                                                              |           └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for string column
 >                                                                              |           └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |           └ bits 1-0 = 01 -> string layout = Dict
-> 00000021  04                                                .                |         num_values: 4
-> 00000022  04                                                .                |         byte_length: 4
-> 00000023  00 01 00 01                                       ....             |         data [Offset(String) Int(None)/VarInt, 4 values, 4 B]
+> 00000020  04                                                .                |         num_values: 4
+> 00000021  04                                                .                |         byte_length: 4
+> 00000022  00 01 00 01                                       ....             |         data [Offset(String) Int(None)/VarInt, 4 values, 4 B]
 >                                                                              |           decoded: [0, 1, 0, 1]
-> 00000027                                                                     |       dict_lengths (5 B)
-> 00000027  88                                                .                |         encoding: 0x88 logical=None physical=VarInt
+> 00000026                                                                     |       dict_lengths (5 B)
+> 00000026  88                                                .                |         encoding: 0x88 logical=None physical=VarInt
 >                                                                              |           └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for integer stream
 >                                                                              |           └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |           └ bits 1-0 = 00 -> extension = 0
-> 00000028  02                                                .                |         num_values: 2
-> 00000029  02                                                .                |         byte_length: 2
-> 0000002a  02 02                                             ..               |         data [Length(Dictionary) Int(None)/VarInt, 2 values, 2 B]
+> 00000027  02                                                .                |         num_values: 2
+> 00000028  02                                                .                |         byte_length: 2
+> 00000029  02 02                                             ..               |         data [Length(Dictionary) Int(None)/VarInt, 2 values, 2 B]
 >                                                                              |           decoded: [2, 2]
-> 0000002c                                                                     |       dict_values (6 B)
-> 0000002c  04                                                .                |         encoding: 0x04 logical=None physical=WithLen
+> 0000002b                                                                     |       dict_values (6 B)
+> 0000002b  04                                                .                |         encoding: 0x04 logical=None physical=WithLen
 >                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> a blob's byte length is its value count
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for byte blob
 >                                                                              |           └ bits 3-2 = 01 -> physical = WithLen
 >                                                                              |           └ bits 1-0 = 00 -> extension = 0
-> 0000002d  04                                                .                |         byte_length: 4
-> 0000002e  65 6e 64 65                                       ende             |         data [Data(Single) Int(None)/None, 4 values, 4 B]
+> 0000002c  04                                                .                |         byte_length: 4
+> 0000002d  65 6e 64 65                                       ende             |         data [Data(Single) Int(None)/None, 4 values, 4 B]
 >                                                                              |           decoded: utf-8 "ende"
-> 00000032                                                                     |     value Str (25 B)
-> 00000032  0b                                                .                |       type: 0x0B AllPresent Str
+> 00000031                                                                     |     value Str (25 B)
+> 00000031  0b                                                .                |       type: 0x0B AllPresent Str
 >                                                                              |         └ bits 7-4 = 0000 -> node presence = AllPresent
 >                                                                              |         └ bits 3-0 = 1011 -> data type = Str
-> 00000033                                                                     |       lengths (7 B)
-> 00000033  88                                                .                |         encoding: 0x88 logical=None physical=VarInt
+> 00000032                                                                     |       lengths (7 B)
+> 00000032  88                                                .                |         encoding: 0x88 logical=None physical=VarInt
 >                                                                              |           └ bit 7 = 1 -> has_explicit_count = true -> a num_values varint follows
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for string column
 >                                                                              |           └ bits 3-2 = 10 -> physical = VarInt
 >                                                                              |           └ bits 1-0 = 00 -> string layout = Plain
-> 00000034  04                                                .                |         num_values: 4
-> 00000035  04                                                .                |         byte_length: 4
-> 00000036  03 04 04 04                                       ....             |         data [Length(VarBinary) Int(None)/VarInt, 4 values, 4 B]
+> 00000033  04                                                .                |         num_values: 4
+> 00000034  04                                                .                |         byte_length: 4
+> 00000035  03 04 04 04                                       ....             |         data [Length(VarBinary) Int(None)/VarInt, 4 values, 4 B]
 >                                                                              |           decoded: [3, 4, 4, 4]
-> 0000003a                                                                     |       values (17 B)
-> 0000003a  04                                                .                |         encoding: 0x04 logical=None physical=WithLen
+> 00000039                                                                     |       values (17 B)
+> 00000039  04                                                .                |         encoding: 0x04 logical=None physical=WithLen
 >                                                                              |           └ bit 7 = 0 -> has_explicit_count = false -> a blob's byte length is its value count
 >                                                                              |           └ bits 6-4 = 000 -> logical = None, numbered for byte blob
 >                                                                              |           └ bits 3-2 = 01 -> physical = WithLen
 >                                                                              |           └ bits 1-0 = 00 -> extension = 0
-> 0000003b  0f                                                .                |         byte_length: 15
-> 0000003c  73 65 61 6d 65 65 72 68 69 6c 6c 62 65 72 67      seameerhillberg  |         data [Data(None) Int(None)/None, 15 values, 15 B]
+> 0000003a  0f                                                .                |         byte_length: 15
+> 0000003b  73 65 61 6d 65 65 72 68 69 6c 6c 62 65 72 67      seameerhillberg  |         data [Data(None) Int(None)/None, 15 values, 15 B]
 >                                                                              |           decoded: utf-8 "seameerhillberg"
 > ```
