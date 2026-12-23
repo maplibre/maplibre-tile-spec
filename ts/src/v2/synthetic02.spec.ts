@@ -233,6 +233,7 @@ const NOT_SUPPORTED_YET = new Set([
     "nested_list_struct_interiors",
     "nested_map",
     "nested_map_str",
+    "nested_max_depth",
     "nested_struct",
     "nested_struct_presence_rle",
     "nested_struct_types",

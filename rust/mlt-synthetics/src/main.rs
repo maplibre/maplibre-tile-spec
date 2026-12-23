@@ -1775,6 +1775,18 @@ fn generate_nested_paths(w: &mut SynthWriter) {
         .add_nested(StagedNested::new("obj", StagedInterior::Struct(obj)))
         .write(w, "nested_struct_presence_rle");
 
+    // 7 structs around a leaf, the 8 levels the format allows. No node stores presence.
+    let mut inner = i32_leaf(None, vec![1, 2]);
+    for name in ["h", "g", "f", "e", "d", "c"] {
+        inner = struct_node(None, [(name, inner)]);
+    }
+    let deepest = StagedStruct::new(None, [("b", inner)]);
+    geo_varint()
+        .no_v1()
+        .geos([P1, P2])
+        .add_nested(StagedNested::new("a", StagedInterior::Struct(deepest)))
+        .write(w, "nested_max_depth");
+
     // Feature 1 has no `items`, feature 2 has an empty list, and the second map of feature 3 is null.
     // Counts below a list are explicit, so every map stream stores its count.
     let maps = map_node(

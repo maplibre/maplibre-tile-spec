@@ -64,6 +64,19 @@ pub fn cases() -> Vec<Case> {
         )
         .set_hex("layer[0]/column[0]/field[1]/name", "046e616d65"),
         Case::new(
+            "0x02/nested_struct_ends_before_field",
+            "0x02/nested_struct",
+            "A struct of 3 fields and only 2 in the tile",
+        )
+        .set_varint("layer[0]/column[0]/field_count", 3),
+        Case::new(
+            "0x02/nested_presence_count_above_parent",
+            "0x02/nested_struct",
+            "A presence stream of 4 bits for a field of 3 structs",
+        )
+        .set_encoding("layer[0]/column[0]/field[1]/present", 0x80)
+        .insert_after("layer[0]/column[0]/field[1]/present/encoding", &[4]),
+        Case::new(
             "0x02/nested_list_lengths_disagree",
             "0x02/nested_list_struct",
             "List lengths that sum to 4 for 3 elements",
@@ -75,6 +88,12 @@ pub fn cases() -> Vec<Case> {
             "A list of 4,294,967,295 elements and only 3 in the tile",
         )
         .set_hex("layer[0]/column[0]/lengths/data", "ffffffff0f01"),
+        Case::new(
+            "0x02/nested_list_lengths_sum_wraps",
+            "0x02/nested_list_struct",
+            "List lengths that sum to 4,294,967,299, which is 3 in 32 bits, for 3 elements",
+        )
+        .set_hex("layer[0]/column[0]/lengths/data", "ffffffff0f04"),
         Case::new(
             "0x02/nested_map_lengths_disagree",
             "0x02/nested_map_str",
@@ -88,6 +107,13 @@ pub fn cases() -> Vec<Case> {
         )
         .set_encoding("layer[0]/column[0]/lengths", 0x08)
         .delete("layer[0]/column[0]/lengths/num_values"),
+        Case::new(
+            "0x02/nested_presence_below_list_without_count",
+            "0x02/nested_list_map",
+            "A presence stream below a list without `num_values`",
+        )
+        .set_encoding("layer[0]/column[0]/element/present", 0x00)
+        .delete("layer[0]/column[0]/element/present/num_values"),
         Case::new(
             "0x02/nested_leaf_below_list_without_count",
             "0x02/nested_list_struct",

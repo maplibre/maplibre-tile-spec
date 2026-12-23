@@ -836,6 +836,7 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/nested_list_lengths_disagree" => {
             assert_snapshot!(err, @"a nested lengths stream sums to 4, but the node below it holds 3");
         }
+        "0x02/nested_list_lengths_sum_wraps" => assert_snapshot!(err, @"Integer overflow"),
         "0x02/nested_list_lengths_without_count" => {
             assert_snapshot!(err, @"nested node items has no implied count, so its leading stream must write one: encoding byte 0x08");
         }
@@ -858,11 +859,20 @@ fn is_rejected([path]: [&Path; 1]) {
         "0x02/nested_node_type_shared_dict" => {
             assert_snapshot!(err, @"error parsing column type: code=15");
         }
+        "0x02/nested_presence_below_list_without_count" => {
+            assert_snapshot!(err, @"nested node items has no implied count, so its leading stream must write one: encoding byte 0x00");
+        }
+        "0x02/nested_presence_count_above_parent" => {
+            assert_snapshot!(err, @"a nested lengths stream sums to 3, but the node below it holds 4");
+        }
         "0x02/nested_root_presence_overcount" => {
             assert_snapshot!(err, @"nested column items runs over 4 values, but its root holds 3");
         }
         "0x02/nested_struct_duplicate_field_name" => {
             assert_snapshot!(err, @"duplicate field name in a struct node: name");
+        }
+        "0x02/nested_struct_ends_before_field" => {
+            assert_snapshot!(err, @"unexpected end of input (unable to take 1 bytes)");
         }
         "0x02/nested_struct_field_count_past_end" => {
             assert_snapshot!(err, @"buffer underflow: needed 100 bytes, but only 31 remain");
