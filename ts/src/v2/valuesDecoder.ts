@@ -66,9 +66,9 @@ function decodeScalars(
     switch (type) {
         case DataType02.Id:
         case DataType02.UInt32:
-            return { type, values: decodeWords(stream, encoding) };
+            return { type, values: decodeAndRecordU32(stream, encoding) };
         case DataType02.Int32:
-            return { type, values: decodeZigZagInt32(decodeWords(stream, encoding)) };
+            return { type, values: decodeZigZagInt32(decodeAndRecordU32(stream, encoding)) };
         case DataType02.UInt8:
             return { type, values: decodeU8Stream02(stream) };
         case DataType02.Int8:
@@ -78,7 +78,7 @@ function decodeScalars(
 }
 
 /** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
-function decodeWords(stream: Stream02, encoding: ColumnEncoding02): Uint32Array {
+function decodeAndRecordU32(stream: Stream02, encoding: ColumnEncoding02): Uint32Array {
     const words = decodeU32Stream02(stream);
     // Always true, since only logical None decodes so far, and its header has the field.
     if ("physical" in stream.header) {
@@ -117,7 +117,7 @@ function decodeStrings(
             `The v2 lengths stream of ${what} has an explicit count of ${header.numValues}, but its presence implies ${count}`,
         );
     }
-    const lengths = decodeWords(leading, encoding);
+    const lengths = decodeAndRecordU32(leading, encoding);
     // Bytes past the last string are allowed, so they are dropped here, after being checked as UTF-8.
     const end = checkStrings02(lengths, blob.payload, what);
     return { lengths, bytes: blob.payload.subarray(0, end) };

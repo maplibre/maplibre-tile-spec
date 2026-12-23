@@ -41,7 +41,7 @@ export function encodeValues02(
     impliedCount: number,
     what: string,
 ): Uint8Array {
-    const count = valueCount(column);
+    const count = countValues(column);
     if (count !== impliedCount) {
         throw new Error(`The values of ${what} number ${count}, but its presence implies ${impliedCount}`);
     }
@@ -50,7 +50,7 @@ export function encodeValues02(
         : encodeStream02(encodeScalarStream(column, nextPhysical), dataStreamFamily02(column.type), impliedCount);
 }
 
-function valueCount(column: Values02): number {
+function countValues(column: Values02): number {
     switch (column.type) {
         case DataType02.Bool:
             return column.values.size();
