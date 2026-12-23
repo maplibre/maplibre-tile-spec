@@ -59,11 +59,11 @@
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "bytebuffer": "^5.0.1",
-    "earcut": "^3.2.4",
+    "earcut": "^3.2.5",
     "eslint": "^10.17.0",
     "pbf": "^5.2.1",
     "rolldown": "^1.5.0",
-    "rolldown-plugin-dts": "^0.31.0",
+    "rolldown-plugin-dts": "^0.31.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.0.0"
