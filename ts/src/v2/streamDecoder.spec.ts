@@ -15,6 +15,7 @@ import {
     StrLayout02,
     StreamFamily02,
 } from "./streamDecoder.ts";
+import { encodeStream02 } from "./streamEncoder.ts";
 import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 const V2_SYNTHETICS = path.resolve(__dirname, "../../../test/synthetic/0x02");
@@ -110,12 +111,8 @@ describe("decodeStream02", () => {
     });
 
     it("reads the predicted header of the spec's example from bits 6-1 of the encoding byte 0x8a", () => {
-        const stream = decodeStream02(
-            Uint8Array.of(0x8a, 7, 2, 0xaa, 0xbb),
-            new IntWrapper(0),
-            StreamFamily02.Predicted,
-            2,
-        );
+        const bytes = Uint8Array.of(0x8a, 7, 2, 0xaa, 0xbb);
+        const stream = decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Predicted, 2);
         expect(stream).toEqual({
             header: {
                 logical: Logical02.Predicted,
@@ -129,6 +126,7 @@ describe("decodeStream02", () => {
             },
             payload: Uint8Array.of(0xaa, 0xbb),
         });
+        expect(encodeStream02(stream, StreamFamily02.Predicted, 2)).toEqual(bytes);
     });
 
     it("rejects logical code 1 in the Vertex family, which holds only Morton", () => {

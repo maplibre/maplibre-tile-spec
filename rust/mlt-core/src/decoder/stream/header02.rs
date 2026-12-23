@@ -1927,6 +1927,17 @@ mod tests {
             parsed.meta.encoding.logical,
             LogicalEncoding::Vertex(VertexLogical::Predicted(header(0x05)))
         );
+        let mut written = Vec::new();
+        write_stream_meta(
+            &parsed.meta,
+            &mut written,
+            2,
+            Count02::Implied(2),
+            Family::Predicted,
+        )
+        .unwrap();
+        written.extend_from_slice(parsed.data);
+        assert_eq!(written, buf);
     }
 
     #[test]
