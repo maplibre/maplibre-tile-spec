@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decodePredicted02, LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import { encodePredicted02 } from "./predictedEncoder.ts";
 import { RunKind02 } from "./topology.ts";
+import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 describe("encodePredicted02", () => {
     it("round-trips the rectangle and line part of the spec's example through its payload", () => {
@@ -364,13 +365,7 @@ describe("encodePredicted02", () => {
             { start: 0, length: 4, kind: RunKind02.Ring },
             { start: 4, length: 4, kind: RunKind02.Ring },
         ];
-        const header = {
-            startGuess: StartGuess02.RunStart,
-            lineGuess: LineGuess02.Previous,
-            copies: true,
-            lineReferences: false,
-            runAligned: true,
-        };
+        const header = { ...FIXED_GUESSES, startGuess: StartGuess02.RunStart, copies: true, runAligned: true };
         const copies = [{ start: 4, length: 2, distance: 2, backward: true }];
         const payload = encodePredicted02(vertices, runs, [], header, copies);
         expect(decodePredicted02(payload, header, runs, [], 8)).toEqual(vertices);
@@ -383,28 +378,15 @@ describe("encodePredicted02", () => {
             { start: 3, length: 3, kind: RunKind02.Ring },
             { start: 6, length: 2, kind: RunKind02.Line },
         ];
-        const header = {
-            startGuess: StartGuess02.RunStart,
-            lineGuess: LineGuess02.Previous,
-            copies: true,
-            lineReferences: false,
-            runAligned: false,
-        };
+        const header = { ...FIXED_GUESSES, startGuess: StartGuess02.RunStart, copies: true };
         const copies = [{ start: 3, length: 3, distance: 3, backward: false }];
         const payload = encodePredicted02(vertices, runs, [], header, copies);
         expect(decodePredicted02(payload, header, runs, [], 8)).toEqual(vertices);
     });
 
     it("rejects copies without the copies bit", () => {
-        const header = {
-            startGuess: StartGuess02.Previous,
-            lineGuess: LineGuess02.Previous,
-            copies: false,
-            lineReferences: false,
-            runAligned: false,
-        };
         const copies = [{ start: 1, length: 1, distance: 1, backward: false }];
-        expect(() => encodePredicted02(Int32Array.of(1, 1, 1, 1), [], [], header, copies)).toThrow(
+        expect(() => encodePredicted02(Int32Array.of(1, 1, 1, 1), [], [], FIXED_GUESSES, copies)).toThrow(
             "The header has no copies bit for the 1 vertex copies",
         );
     });

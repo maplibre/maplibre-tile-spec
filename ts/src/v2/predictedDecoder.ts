@@ -82,13 +82,12 @@ export function decodePredicted02(
     recordedCopies: VertexCopy02[] = [],
 ): Int32Array {
     checkPredictedPayload02(payload, header, vertexCount);
-    const { residualCounts, kx, ky, bitData, copies } = decodePredictedSections02(payload, header, runs, vertexCount);
+    const sections = decodePredictedSections02(payload, header, runs, vertexCount);
     const vertices = new Int32Array(2 * vertexCount);
-    const bits = new RiceReader(bitData);
     const pads = header.runAligned ? paddedVertices02(runs, pointFeatures, vertexCount) : [];
-    const residuals = new ResidualDecoder02(vertices, bits, runs, header, kx, ky, residualCounts, pads);
+    const residuals = new ResidualDecoder02(vertices, runs, header, sections, pads);
     let end = 0;
-    for (const copy of copies) {
+    for (const copy of sections.copies) {
         residuals.decode(end, copy.start);
         copyVertices02(vertices, copy);
         recordedCopies.push(copy);
@@ -206,20 +205,25 @@ class ResidualDecoder02 {
     private run = 0;
     private previousRunStart = -1;
     private pad = 0;
+    private readonly bits: RiceReader;
+    private readonly residualCounts: number[];
+    private readonly kx: Uint8Array;
+    private readonly ky: Uint8Array;
     private readonly fromRunStart: boolean;
     private readonly continuedFrom: number;
 
     constructor(
         private readonly vertices: Int32Array,
-        private readonly bits: RiceReader,
         private readonly runs: readonly Run02[],
         header: PredictedHeader02,
-        private readonly kx: Uint8Array,
-        private readonly ky: Uint8Array,
-        private readonly residualCounts: number[],
+        { residualCounts, kx, ky, bitData }: PredictedSections02,
         /** The vertices the bit data pads before. */
         private readonly pads: readonly number[],
     ) {
+        this.bits = new RiceReader(bitData);
+        this.residualCounts = residualCounts;
+        this.kx = kx;
+        this.ky = ky;
         this.fromRunStart = header.startGuess === StartGuess02.RunStart;
         this.continuedFrom = minContinuedLength(header.lineGuess);
     }
@@ -252,25 +256,23 @@ class ResidualDecoder02 {
             const end = start + length;
             const stop = Math.min(to, end);
             if (i === start) {
-                this.vertexAfter(VertexClass02.Start, i, this.fromRunStart ? this.previousRunStart : i - 1);
+                this.start(i);
                 i++;
             }
             if (kind === RunKind02.Ring) {
                 if (length === CORNER_RING_LENGTH) {
                     this.deltas(VertexClass02.Ring, i, Math.min(stop, end - 1));
-                    if (stop === end) {
-                        this.corner(end - 1);
-                    }
+                    this.edges(VertexClass02.Corner, Math.max(i, end - 1), stop, 3);
                 } else {
                     this.deltas(VertexClass02.Ring, i, stop);
                 }
             } else {
                 if (i === start + 1 && i < stop) {
-                    this.vertexAfter(VertexClass02.LineSecond, i, i - 1);
+                    this.deltas(VertexClass02.LineSecond, i, i + 1);
                     i++;
                 }
                 if (length >= this.continuedFrom) {
-                    this.continuedEdges(i, stop);
+                    this.edges(VertexClass02.Line, i, stop, 1);
                 } else {
                     this.deltas(VertexClass02.Line, i, stop);
                 }
@@ -289,22 +291,15 @@ class ResidualDecoder02 {
         this.bits.finish();
     }
 
-    private vertexAfter(c: VertexClass02, i: number, guess: number): void {
+    /** Decodes vertex `i`, the first of a run. */
+    private start(i: number): void {
         const { vertices, bits } = this;
-        this.residualCounts[c]--;
+        this.residualCounts[VertexClass02.Start]--;
+        const guess = this.fromRunStart ? this.previousRunStart : i - 1;
         const x = guess < 0 ? 0 : vertices[2 * guess];
         const y = guess < 0 ? 0 : vertices[2 * guess + 1];
-        vertices[2 * i] = x + decodeZigZagInt32Value(bits.read(this.kx[c]));
-        vertices[2 * i + 1] = y + decodeZigZagInt32Value(bits.read(this.ky[c]));
-    }
-
-    private corner(i: number): void {
-        const { vertices: v, bits } = this;
-        this.residualCounts[VertexClass02.Corner]--;
-        const at = 2 * i;
-        v[at] = v[at - 6] + v[at - 2] - v[at - 4] + decodeZigZagInt32Value(bits.read(this.kx[VertexClass02.Corner]));
-        v[at + 1] =
-            v[at - 5] + v[at - 1] - v[at - 3] + decodeZigZagInt32Value(bits.read(this.ky[VertexClass02.Corner]));
+        vertices[2 * i] = x + decodeZigZagInt32Value(bits.read(this.kx[VertexClass02.Start]));
+        vertices[2 * i + 1] = y + decodeZigZagInt32Value(bits.read(this.ky[VertexClass02.Start]));
     }
 
     private deltas(c: VertexClass02, from: number, to: number): void {
@@ -325,17 +320,22 @@ class ResidualDecoder02 {
         }
     }
 
-    private continuedEdges(from: number, to: number): void {
+    /**
+     * Decodes vertices guessed by adding the edge from vertex `i - 2` to vertex `i - back` to the vertex before.
+     * A `back` of 3 closes a parallelogram, and a `back` of 1 repeats the last edge.
+     */
+    private edges(c: VertexClass02, from: number, to: number, back: number): void {
         if (from >= to) {
             return;
         }
         const { vertices: v, bits } = this;
-        const kx = this.kx[VertexClass02.Line];
-        const ky = this.ky[VertexClass02.Line];
-        this.residualCounts[VertexClass02.Line] -= to - from;
+        const kx = this.kx[c];
+        const ky = this.ky[c];
+        this.residualCounts[c] -= to - from;
         for (let at = 2 * from; at < 2 * to; at += 2) {
-            v[at] = 2 * v[at - 2] - v[at - 4] + decodeZigZagInt32Value(bits.read(kx));
-            v[at + 1] = 2 * v[at - 1] - v[at - 3] + decodeZigZagInt32Value(bits.read(ky));
+            const edge = at - 2 * back;
+            v[at] = v[at - 2] + v[edge] - v[at - 4] + decodeZigZagInt32Value(bits.read(kx));
+            v[at + 1] = v[at - 1] + v[edge + 1] - v[at - 3] + decodeZigZagInt32Value(bits.read(ky));
         }
     }
 }

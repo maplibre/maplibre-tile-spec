@@ -109,24 +109,19 @@ export function copyVertices02(
 ): void {
     const first = ring === undefined ? 0 : ring.start;
     const last = ring === undefined ? vertices.length / 2 - 1 : ring.start + ring.length - 1;
+    const step = backward ? -1 : 1;
+    const wrapsTo = backward ? last : first;
+    const end = start + length;
     let from = start - distance;
     let to = start;
-    const end = start + length;
     // One vertex at a time, since a copy longer than its distance reads what it has just written.
     while (to < end) {
-        if (backward) {
-            for (const stop = Math.min(end, to + from - first + 1); to < stop; to++, from--) {
-                vertices[2 * to] = vertices[2 * from];
-                vertices[2 * to + 1] = vertices[2 * from + 1];
-            }
-            from = last;
-        } else {
-            for (const stop = Math.min(end, to + last - from + 1); to < stop; to++, from++) {
-                vertices[2 * to] = vertices[2 * from];
-                vertices[2 * to + 1] = vertices[2 * from + 1];
-            }
-            from = first;
+        const beforeWrap = backward ? from - first + 1 : last - from + 1;
+        for (const stop = Math.min(end, to + beforeWrap); to < stop; to++, from += step) {
+            vertices[2 * to] = vertices[2 * from];
+            vertices[2 * to + 1] = vertices[2 * from + 1];
         }
+        from = wrapsTo;
     }
 }
 
