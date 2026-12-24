@@ -88,7 +88,19 @@ exports[`v2 malformed tiles > rejects multipoint_point_count_overflow.mlt 1`] = 
 
 exports[`v2 malformed tiles > rejects multipolygon_ring_lengths_unread.mlt 1`] = `[Error: The ring lengths hold 3 values, but the features read 2 of them]`;
 
+exports[`v2 malformed tiles > rejects nested_leaf_below_list_without_count.mlt 1`] = `[Error: Encoding byte 0x08 has no explicit count, and the stream's position implies none]`;
+
 exports[`v2 malformed tiles > rejects nested_leaf_count_above_present.mlt 1`] = `[Error: The v2 data stream of field "rank" of column "obj" has an explicit count of 3, but its presence implies 2]`;
+
+exports[`v2 malformed tiles > rejects nested_leaf_presence_overcount.mlt 1`] = `[Error: The v2 data stream of field "a" of the elements of column "items" has an explicit count of 8, but its presence implies 9]`;
+
+exports[`v2 malformed tiles > rejects nested_list_length_overflow.mlt 1`] = `[Error: The v2 data stream of field "id" of the elements of column "items" has an explicit count of 3, but its presence implies 4294967296]`;
+
+exports[`v2 malformed tiles > rejects nested_list_lengths_disagree.mlt 1`] = `[Error: The v2 data stream of field "id" of the elements of column "items" has an explicit count of 3, but its presence implies 4]`;
+
+exports[`v2 malformed tiles > rejects nested_list_lengths_sum_wraps.mlt 1`] = `[Error: The v2 data stream of field "id" of the elements of column "items" has an explicit count of 3, but its presence implies 4294967299]`;
+
+exports[`v2 malformed tiles > rejects nested_list_lengths_without_count.mlt 1`] = `[Error: Encoding byte 0x08 has no explicit count, and the stream's position implies none]`;
 
 exports[`v2 malformed tiles > rejects nested_name_repeats_property.mlt 1`] = `[Error: The v2 column name "obj" of column 1 is already the name of column 0]`;
 
@@ -99,6 +111,8 @@ exports[`v2 malformed tiles > rejects nested_node_type_id.mlt 1`] = `[Error: The
 exports[`v2 malformed tiles > rejects nested_node_type_shared_dict.mlt 1`] = `[Error: The v2 SharedDict type of field 0 of column "obj" is only for columns]`;
 
 exports[`v2 malformed tiles > rejects nested_presence_count_above_parent.mlt 1`] = `[Error: The v2 presence stream of field "rank" of column "obj" has an explicit count of 4, but its parent holds 3]`;
+
+exports[`v2 malformed tiles > rejects nested_root_presence_overcount.mlt 1`] = `[Error: The v2 lengths stream of column "items" has an explicit count of 3, but its presence implies 4]`;
 
 exports[`v2 malformed tiles > rejects nested_struct_duplicate_field_name.mlt 1`] = `[Error: The v2 struct of column "obj" has two fields named "name"]`;
 
