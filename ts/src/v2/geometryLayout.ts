@@ -52,3 +52,8 @@ export const LAYOUT_LEVELS = {
 export function isPlainLayout(layout: GeoLayout02): boolean {
     return layout <= GeoLayout02.MultiPolygonsDict && (layout & 1) === 0;
 }
+
+/** Whether a layout stores the triangles its polygons are cut into. */
+export function isTessellatedLayout(layout: GeoLayout02): boolean {
+    return layout === GeoLayout02.TessPolygons || layout === GeoLayout02.TessPolygonsWithOutlines;
+}
