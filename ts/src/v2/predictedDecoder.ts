@@ -1,5 +1,6 @@
 import { RiceReader } from "../codecs/rice.ts";
 import { decodeZigZagInt32Value } from "../codecs/zigZag.ts";
+import { type Run02, RunKind02 } from "./topology.ts";
 
 /** The guess for the first vertex of a run, bit 0 of the predicted header. */
 export enum StartGuess02 {
@@ -31,18 +32,6 @@ export const COPIES_BIT = 0x08;
 export const LINE_REFERENCES_BIT = 0x10;
 export const RUN_ALIGNED_BIT = 0x20;
 const LINE_GUESS_MASK = 0x3;
-
-export enum RunKind02 {
-    Line,
-    Ring,
-}
-
-/** One polygon ring or line part: `length` vertices from vertex `start`. */
-export interface Run02 {
-    start: number;
-    length: number;
-    kind: RunKind02;
-}
 
 /** The class of a vertex, which picks its Rice parameters. */
 export enum VertexClass02 {
