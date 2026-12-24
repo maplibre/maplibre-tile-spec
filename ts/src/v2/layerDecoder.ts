@@ -3,7 +3,7 @@ import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { decodeColumns02 } from "./columnDecoder.ts";
 import type { Column02, ColumnEncoding02 } from "./columns.ts";
-import { decodeGeometry02, type Geometry02 } from "./geometryDecoder.ts";
+import { decodeGeometry02, type Geometry02, type GeometryEncoding02 } from "./geometryDecoder.ts";
 import { GeoLayout02, LAYOUT_LEVELS, TopologyLevel02 } from "./geometryLayout.ts";
 import { decodeName02 } from "./valuesDecoder.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
@@ -57,6 +57,8 @@ export interface Layer02 {
     header: LayerHeader02;
     sharedPresence: BitVector[];
     geometry: Geometry02;
+    /** How {@link geometry} was stored, for `encodeLayer02`. */
+    geometryEncoding: GeometryEncoding02;
     /** The attribute columns, including the id column, in stored order. */
     columns: Column02[];
     /** How each of {@link columns} was stored, for `encodeLayer02`. */
@@ -70,7 +72,7 @@ export interface Layer02 {
 export function decodeLayer02(body: Uint8Array): Layer02 {
     const { header, sharedPresence, rest } = decodeLayerHeader02(body);
     const offset = new IntWrapper(0);
-    const geometry = decodeGeometry02(rest, offset, header);
+    const { geometry, encoding: geometryEncoding } = decodeGeometry02(rest, offset, header);
     if (header.hasMValues) {
         // The column count is a Morton code here, but read it anyway so that a truncated varint gets its own error.
         readVarint02(rest, offset, "column counts");
@@ -81,7 +83,7 @@ export function decodeLayer02(body: Uint8Array): Layer02 {
     if (trailing > 0) {
         throw new Error(`The v2 layer body has trailing bytes after its last section, ${trailing} in all`);
     }
-    return { header, sharedPresence, geometry, columns, columnEncodings: encodings };
+    return { header, sharedPresence, geometry, geometryEncoding, columns, columnEncodings: encodings };
 }
 
 /** Reads a v2 layer body up to its geometry section. */

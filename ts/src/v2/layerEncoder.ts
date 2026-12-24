@@ -4,9 +4,9 @@ import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { checkSharedPresence02, encodeColumns02 } from "./columnEncoder.ts";
 import type { Column02, ColumnEncoding02 } from "./columns.ts";
-import type { Geometry02 } from "./geometryDecoder.ts";
+import type { Geometry02, GeometryEncoding02 } from "./geometryDecoder.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
-import { encodeGeometry02, type GeometryEncoding02 } from "./geometryEncoder.ts";
+import { encodeGeometry02 } from "./geometryEncoder.ts";
 import {
     EXTENT_EXPONENT_OFFSET,
     GEOMETRY_TYPE_MESH,
@@ -89,7 +89,7 @@ export function encodeLayerHeader02(
 export function encodeLayer02(
     header: LayerHeader02,
     geometry: Geometry02,
-    encoding: GeometryEncoding02,
+    geometryEncoding: GeometryEncoding02,
     sharedPresence: readonly (readonly boolean[])[] = [],
     columns: readonly Column02[] = [],
     columnEncodings: readonly ColumnEncoding02[] = [],
@@ -99,7 +99,7 @@ export function encodeLayer02(
     }
     return concatenateBuffers(
         encodeLayerHeader02(header, sharedPresence),
-        encodeGeometry02(geometry, header, encoding),
+        encodeGeometry02(geometry, header, geometryEncoding),
         encodeColumns02(columns, columnEncodings, header.featureCount, sharedPresence),
     );
 }

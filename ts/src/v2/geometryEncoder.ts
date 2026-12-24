@@ -1,21 +1,12 @@
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
-import type { Geometry02 } from "./geometryDecoder.ts";
+import type { Geometry02, GeometryEncoding02 } from "./geometryDecoder.ts";
 import { GeoLayout02, isPlainLayout, LAYOUT_LEVELS, type TopologyLevel02 } from "./geometryLayout.ts";
 import { GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
-import type { PredictedHeader02 } from "./predictedDecoder.ts";
 import { encodePredicted02 } from "./predictedEncoder.ts";
-import { Logical02, type Physical02, StreamFamily02 } from "./streamDecoder.ts";
+import { Logical02, StreamFamily02 } from "./streamDecoder.ts";
 import { encodeStream02, encodeU32Stream02 } from "./streamEncoder.ts";
 import { encodeTopology02, LEVELS, pointFeatures02, topologyLevels02, vertexRuns02 } from "./topology.ts";
-
-/** How the streams of a geometry section are encoded. */
-export interface GeometryEncoding02 {
-    predicted: PredictedHeader02;
-    /** The physical encoding of the types stream, logical `None`, written only for a layer without a uniform geometry type. */
-    types: Physical02;
-    /** The physical encoding of every length stream, each logical `None`. */
-    lengths: Physical02;
-}
+import { createNextPhysical02 } from "./valuesEncoder.ts";
 
 /**
  * Writes the geometry section of a layer with a layout without vertex dictionary or tessellation.
@@ -25,7 +16,7 @@ export interface GeometryEncoding02 {
 export function encodeGeometry02(
     geometry: Geometry02,
     header: LayerHeader02,
-    { predicted, types: typesPhysical, lengths: lengthsPhysical }: GeometryEncoding02,
+    { predicted, physicals }: GeometryEncoding02,
 ): Uint8Array {
     const { featureCount, geometryLayout, uniformGeometryType } = header;
     if (!isPlainLayout(geometryLayout)) {
@@ -59,11 +50,12 @@ export function encodeGeometry02(
         );
     }
 
+    const nextPhysical = createNextPhysical02(physicals);
     const typesStream =
         uniformGeometryType === null
             ? [
                   encodeStream02(
-                      encodeU32Stream02(Uint32Array.from(types), typesPhysical),
+                      encodeU32Stream02(Uint32Array.from(types), nextPhysical()),
                       StreamFamily02.Int32,
                       featureCount,
                   ),
@@ -71,7 +63,7 @@ export function encodeGeometry02(
             : [];
     const lengthStreams = stored.map((level) =>
         encodeStream02(
-            encodeU32Stream02(lengths[level] ?? new Uint32Array(0), lengthsPhysical),
+            encodeU32Stream02(lengths[level] ?? new Uint32Array(0), nextPhysical()),
             StreamFamily02.Int32,
             featureCount,
         ),

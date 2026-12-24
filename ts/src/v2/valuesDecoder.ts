@@ -20,6 +20,7 @@ import {
     decodeU32Stream02,
     decodeU8Stream02,
     Logical02,
+    type Physical02,
     type Stream02,
     StreamFamily02,
     StrLayout02,
@@ -80,7 +81,7 @@ function decodeScalars(
 }
 
 /** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
-function decodeAndRecordU32(stream: Stream02, encoding: ColumnEncoding02): Uint32Array {
+export function decodeAndRecordU32(stream: Stream02, encoding: Physical02[]): Uint32Array {
     const words = decodeU32Stream02(stream);
     // Always true, since only logical None decodes so far, and its header has the field.
     if ("physical" in stream.header) {
