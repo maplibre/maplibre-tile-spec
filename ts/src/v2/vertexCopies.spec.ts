@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { encodeVarintInt32 } from "../codecs/varint.ts";
 import { RunKind02 } from "./topology.ts";
 import { copyVertices02, decodeVertexCopies02, encodeVertexCopies02 } from "./vertexCopies.ts";
 
@@ -95,6 +96,32 @@ describe("vertex copies", () => {
         expect(() => decodeVertexCopies02(Uint8Array.of(0x02, 0x03, 0x02), [], 5)).toThrow(
             "The copy to vertex 2 reads a vertex that is not decoded before it",
         );
+    });
+
+    it("finds the source ring of every vertex, and none for a point between rings", () => {
+        const runs = Array.from({ length: 20 }, (_, i) => ({ start: 1 + 4 * i, length: 3, kind: RunKind02.Ring }));
+        for (let source = 0; source < 81; source++) {
+            const [copy] = decodeVertexCopies02(encodeVarintInt32(Uint32Array.of(81, 2 * (81 - source), 0)), runs, 82);
+            expect(copy.ring).toBe(source % 4 === 0 ? undefined : runs[(source - 1) >> 2]);
+        }
+    });
+
+    it("rejects a backward copy inside a ring that wraps to a vertex not decoded before it", () => {
+        const runs = [{ start: 1, length: 4, kind: RunKind02.Ring }];
+        expect(() => decodeVertexCopies02(Uint8Array.of(0x02, 0x03, 0x01), runs, 6)).toThrow(
+            "The copy to vertex 2 reads a vertex that is not decoded before it",
+        );
+        expect(() => decodeVertexCopies02(Uint8Array.of(0x03, 0x03, 0x02), [{ ...runs[0], length: 5 }], 6)).toThrow(
+            "The copy to vertex 3 reads a vertex that is not decoded before it",
+        );
+    });
+
+    it("steps backwards inside a ring as far as the vertices decoded before it reach", () => {
+        const runs = [{ start: 1, length: 4, kind: RunKind02.Ring }];
+        expect(decodeVertexCopies02(Uint8Array.of(0x03, 0x03, 0x01), runs, 6)).toEqual([
+            { start: 3, length: 2, distance: 1, backward: true, ring: runs[0] },
+        ]);
+        expect(decodeVertexCopies02(Uint8Array.of(0x03, 0x03, 0x02), runs, 6)).toHaveLength(1);
     });
 
     it("does not encode a copy of other positions than its destination holds", () => {

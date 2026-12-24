@@ -128,9 +128,6 @@ export function copyVertices02(
 /** The run that holds `vertex`, or `undefined` for a point. Searches back from run `near` in doubling steps, since most sources are close. */
 function findRun(runs: readonly Run02[], vertex: number, near: number): Run02 | undefined {
     let high = Math.min(near + 1, runs.length);
-    if (high < runs.length && runs[high].start <= vertex) {
-        high = runs.length;
-    }
     let step = 1;
     while (high >= step && runs[high - step].start > vertex) {
         high -= step;
