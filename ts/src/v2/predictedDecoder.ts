@@ -44,18 +44,8 @@ export enum VertexClass02 {
 }
 
 export const VERTEX_CLASS_COUNT = 6;
-
-enum VertexGuess02 {
-    Previous,
-    RunStart,
-    Corner,
-    ContinuedEdge,
-}
-
-interface VertexPlan02 {
-    classes: Uint8Array;
-    guesses: Uint8Array;
-}
+/** Only a ring of this length has a corner. */
+export const CORNER_RING_LENGTH = 4;
 
 /** Reads the six `bits` of a predicted header. */
 export function decodePredictedHeader02(bits: number): PredictedHeader02 {
@@ -72,46 +62,6 @@ export function decodePredictedHeader02(bits: number): PredictedHeader02 {
     };
 }
 
-export function classifyVertices02(
-    runs: readonly Run02[],
-    vertexCount: number,
-    { startGuess, lineGuess }: Pick<PredictedHeader02, "startGuess" | "lineGuess">,
-): VertexPlan02 {
-    const classes = new Uint8Array(vertexCount).fill(VertexClass02.Point);
-    const guesses = new Uint8Array(vertexCount).fill(VertexGuess02.Previous);
-    const startFrom = startGuess === StartGuess02.RunStart ? VertexGuess02.RunStart : VertexGuess02.Previous;
-    const continuedFrom = minContinuedLength(lineGuess);
-    let end = 0;
-    for (const { start, length, kind } of runs) {
-        if (start < end) {
-            throw new Error(`A run at vertex ${start} starts before the run ahead of it ends at ${end}`);
-        }
-        if (length === 0) {
-            continue;
-        }
-        end = start + length;
-        if (end > vertexCount) {
-            throw new Error(`A run of ${length} vertices at vertex ${start} ends past the ${vertexCount} vertices`);
-        }
-        classes[start] = VertexClass02.Start;
-        guesses[start] = startFrom;
-        if (kind === RunKind02.Ring) {
-            classes.fill(VertexClass02.Ring, start + 1, end);
-            if (length === 4) {
-                classes[start + 3] = VertexClass02.Corner;
-                guesses[start + 3] = VertexGuess02.Corner;
-            }
-        } else if (length >= 2) {
-            classes[start + 1] = VertexClass02.LineSecond;
-            classes.fill(VertexClass02.Line, start + 2, end);
-            if (length >= continuedFrom) {
-                guesses.fill(VertexGuess02.ContinuedEdge, start + 2, end);
-            }
-        }
-    }
-    return { classes, guesses };
-}
-
 /**
  * Decodes the `vertexCount` interleaved `(x, y)` pairs of a Predicted payload over `runs`, the rings and line parts of the layer in vertex order.
  * `pointFeatures` holds the first vertex of every point feature in ascending order, which only run-aligned bit data reads.
@@ -125,12 +75,29 @@ export function decodePredicted02(
     vertexCount: number,
 ): Int32Array {
     checkPredictedPayload02(payload, header, vertexCount);
-    const { classes, guesses } = classifyVertices02(runs, vertexCount, header);
-    const counts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
-    for (const c of classes) {
-        counts[c]++;
-    }
+    const sections = decodePredictedSections02(payload, runs, vertexCount);
+    const vertices = new Int32Array(2 * vertexCount);
+    const pads = header.runAligned ? paddedVertices02(runs, pointFeatures, vertexCount) : [];
+    const residuals = new ResidualDecoder02(vertices, runs, header, sections, pads);
+    residuals.decode(0, vertexCount);
+    residuals.finish();
+    return vertices;
+}
 
+type PredictedSections02 = {
+    /** The Rice parameters of each class, `0` for a class without vertices. */
+    kx: Uint8Array;
+    ky: Uint8Array;
+    bitData: Uint8Array;
+};
+
+/** Splits a Predicted payload into its sections. */
+function decodePredictedSections02(
+    payload: Uint8Array,
+    runs: readonly Run02[],
+    vertexCount: number,
+): PredictedSections02 {
+    const counts = countVertexClasses02(runs, vertexCount);
     const kx = new Uint8Array(VERTEX_CLASS_COUNT);
     const ky = new Uint8Array(VERTEX_CLASS_COUNT);
     let pos = 0;
@@ -147,49 +114,167 @@ export function decodePredicted02(
         ky[c] = payload[pos] >> 4;
         pos++;
     }
-
-    const bits = new RiceReader(payload.subarray(pos));
-    const aligned = header.runAligned ? alignedVertices02(runs, pointFeatures, vertexCount) : null;
-    const vertices = new Int32Array(2 * vertexCount);
-    let runStart = -1;
-    for (let i = 0; i < vertexCount; i++) {
-        if (aligned?.[i]) {
-            bits.align();
-        }
-        const c = classes[i];
-        const guess = guesses[i];
-        vertices[2 * i] = guessComponent(vertices, i, guess, runStart, 0) + decodeZigZagInt32Value(bits.read(kx[c]));
-        vertices[2 * i + 1] =
-            guessComponent(vertices, i, guess, runStart, 1) + decodeZigZagInt32Value(bits.read(ky[c]));
-        if (c === VertexClass02.Start) {
-            runStart = i;
-        }
-    }
-    bits.finish();
-    return vertices;
+    return { kx, ky, bitData: payload.subarray(pos) };
 }
 
-/**
- * The guess for component `axis` of vertex `i` of the interleaved pairs `vertices`, wrapped to 32 bits.
- * `runStart` is the first vertex of the latest run before `i`, or `-1` before the first run.
- */
-export function guessComponent(
-    vertices: Int32Array,
-    i: number,
-    guess: VertexGuess02,
-    runStart: number,
-    axis: number,
-): number {
-    const previous = i > 0 ? vertices[2 * (i - 1) + axis] : 0;
-    switch (guess) {
-        case VertexGuess02.Previous:
-            return previous;
-        case VertexGuess02.RunStart:
-            return runStart < 0 ? 0 : vertices[2 * runStart + axis];
-        case VertexGuess02.Corner:
-            return (vertices[2 * (i - 3) + axis] + previous - vertices[2 * (i - 2) + axis]) | 0;
-        case VertexGuess02.ContinuedEdge:
-            return (2 * previous - vertices[2 * (i - 2) + axis]) | 0;
+/** Counts the vertices of each {@link VertexClass02}, rejecting runs that overlap or end past the last vertex. */
+export function countVertexClasses02(runs: readonly Run02[], vertexCount: number): number[] {
+    const counts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
+    let points = vertexCount;
+    let end = 0;
+    for (const { start, length, kind } of runs) {
+        if (start < end) {
+            throw new Error(`A run at vertex ${start} starts before the run ahead of it ends at ${end}`);
+        }
+        if (length === 0) {
+            continue;
+        }
+        end = start + length;
+        if (end > vertexCount) {
+            throw new Error(`A run of ${length} vertices at vertex ${start} ends past the ${vertexCount} vertices`);
+        }
+        points -= length;
+        counts[VertexClass02.Start]++;
+        if (kind === RunKind02.Ring) {
+            const corners = length === CORNER_RING_LENGTH ? 1 : 0;
+            counts[VertexClass02.Corner] += corners;
+            counts[VertexClass02.Ring] += length - 1 - corners;
+        } else if (length >= 2) {
+            counts[VertexClass02.LineSecond]++;
+            counts[VertexClass02.Line] += length - 2;
+        }
+    }
+    counts[VertexClass02.Point] = points;
+    return counts;
+}
+
+/** Decodes stretches of vertices from their residuals, run by run. */
+class ResidualDecoder02 {
+    /** The run that holds the next vertex or comes after it. */
+    private run = 0;
+    private previousRunStart = -1;
+    private pad = 0;
+    private readonly bits: RiceReader;
+    private readonly kx: Uint8Array;
+    private readonly ky: Uint8Array;
+    private readonly fromRunStart: boolean;
+    private readonly continuedFrom: number;
+
+    constructor(
+        private readonly vertices: Int32Array,
+        private readonly runs: readonly Run02[],
+        header: PredictedHeader02,
+        { kx, ky, bitData }: PredictedSections02,
+        /** The vertices the bit data pads before. */
+        private readonly pads: readonly number[],
+    ) {
+        this.bits = new RiceReader(bitData);
+        this.kx = kx;
+        this.ky = ky;
+        this.fromRunStart = header.startGuess === StartGuess02.RunStart;
+        this.continuedFrom = minContinuedLength(header.lineGuess);
+    }
+
+    /** Decodes the vertices `from` to `to`; every vertex before `from` is decoded already. */
+    decode(from: number, to: number): void {
+        const { runs, pads } = this;
+        let i = from;
+        while (i < to) {
+            while (this.run < runs.length && runs[this.run].start + runs[this.run].length <= i) {
+                if (runs[this.run].length > 0) {
+                    this.previousRunStart = runs[this.run].start;
+                }
+                this.run++;
+            }
+            if (this.pad < pads.length && pads[this.pad] <= i) {
+                this.bits.align();
+                while (this.pad < pads.length && pads[this.pad] <= i) {
+                    this.pad++;
+                }
+            }
+            const start = this.run < runs.length ? runs[this.run].start : to;
+            if (i < start) {
+                const stop = Math.min(to, start, this.pad < pads.length ? pads[this.pad] : to);
+                this.deltas(VertexClass02.Point, i, stop);
+                i = stop;
+                continue;
+            }
+            const { length, kind } = runs[this.run];
+            const end = start + length;
+            const stop = Math.min(to, end);
+            if (i === start) {
+                this.start(i);
+                i++;
+            }
+            if (kind === RunKind02.Ring) {
+                if (length === CORNER_RING_LENGTH) {
+                    this.deltas(VertexClass02.Ring, i, Math.min(stop, end - 1));
+                    this.edges(VertexClass02.Corner, Math.max(i, end - 1), stop, 3);
+                } else {
+                    this.deltas(VertexClass02.Ring, i, stop);
+                }
+            } else {
+                if (i === start + 1 && i < stop) {
+                    this.deltas(VertexClass02.LineSecond, i, i + 1);
+                    i++;
+                }
+                if (length >= this.continuedFrom) {
+                    this.edges(VertexClass02.Line, i, stop, 1);
+                } else {
+                    this.deltas(VertexClass02.Line, i, stop);
+                }
+            }
+            i = stop;
+        }
+    }
+
+    finish(): void {
+        this.bits.finish();
+    }
+
+    /** Decodes vertex `i`, the first of a run. */
+    private start(i: number): void {
+        const { vertices, bits } = this;
+        const guess = this.fromRunStart ? this.previousRunStart : i - 1;
+        const x = guess < 0 ? 0 : vertices[2 * guess];
+        const y = guess < 0 ? 0 : vertices[2 * guess + 1];
+        vertices[2 * i] = x + decodeZigZagInt32Value(bits.read(this.kx[VertexClass02.Start]));
+        vertices[2 * i + 1] = y + decodeZigZagInt32Value(bits.read(this.ky[VertexClass02.Start]));
+    }
+
+    private deltas(c: VertexClass02, from: number, to: number): void {
+        if (from >= to) {
+            return;
+        }
+        const { vertices, bits } = this;
+        const kx = this.kx[c];
+        const ky = this.ky[c];
+        let x = from > 0 ? vertices[2 * from - 2] : 0;
+        let y = from > 0 ? vertices[2 * from - 1] : 0;
+        for (let i = from; i < to; i++) {
+            x = (x + decodeZigZagInt32Value(bits.read(kx))) | 0;
+            y = (y + decodeZigZagInt32Value(bits.read(ky))) | 0;
+            vertices[2 * i] = x;
+            vertices[2 * i + 1] = y;
+        }
+    }
+
+    /**
+     * Decodes vertices guessed by adding the edge from vertex `i - 2` to vertex `i - back` to the vertex before.
+     * A `back` of 3 closes a parallelogram, and a `back` of 1 repeats the last edge.
+     */
+    private edges(c: VertexClass02, from: number, to: number, back: number): void {
+        if (from >= to) {
+            return;
+        }
+        const { vertices: v, bits } = this;
+        const kx = this.kx[c];
+        const ky = this.ky[c];
+        for (let at = 2 * from; at < 2 * to; at += 2) {
+            const edge = at - 2 * back;
+            v[at] = v[at - 2] + v[edge] - v[at - 4] + decodeZigZagInt32Value(bits.read(kx));
+            v[at + 1] = v[at - 1] + v[edge + 1] - v[at - 3] + decodeZigZagInt32Value(bits.read(ky));
+        }
     }
 }
 
@@ -214,32 +299,35 @@ export function rejectUnsupported(header: PredictedHeader02): void {
 }
 
 /**
- * Marks the vertices run-aligned bit data pads before: the first of every run, and the first of every point feature.
+ * The vertices run-aligned bit data pads before, in order: the first of every run, and the first of every point feature.
  * A point feature start inside a run or past the last vertex comes only from malformed topology, and pads nothing.
  */
-export function alignedVertices02(
+export function paddedVertices02(
     runs: readonly Run02[],
     pointFeatures: ArrayLike<number>,
     vertexCount: number,
-): Uint8Array {
-    const aligned = new Uint8Array(vertexCount);
-    const inRun = new Uint8Array(vertexCount);
+): number[] {
+    const pads: number[] = [];
+    let feature = 0;
     for (const { start, length } of runs) {
-        if (length > 0) {
-            aligned[start] = 1;
-            inRun.fill(1, start, start + length);
+        if (length === 0) {
+            continue;
+        }
+        for (; pointFeatures[feature] < start; feature++) {
+            pads.push(pointFeatures[feature]);
+        }
+        pads.push(start);
+        while (pointFeatures[feature] < start + length) {
+            feature++;
         }
     }
-    for (let f = 0; f < pointFeatures.length; f++) {
-        const start = pointFeatures[f];
-        if (start < vertexCount && !inRun[start]) {
-            aligned[start] = 1;
-        }
+    for (; pointFeatures[feature] < vertexCount; feature++) {
+        pads.push(pointFeatures[feature]);
     }
-    return aligned;
+    return pads;
 }
 
-function minContinuedLength(lineGuess: LineGuess02): number {
+export function minContinuedLength(lineGuess: LineGuess02): number {
     switch (lineGuess) {
         case LineGuess02.Previous:
             return Number.POSITIVE_INFINITY;
