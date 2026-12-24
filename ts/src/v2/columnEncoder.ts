@@ -20,7 +20,8 @@ const MAX_VARINT32_BYTES = 5;
  * Writes the column section of a v2 layer body without m-values.
  * `encodings[i]` holds the physical encodings of column `i`'s `Int32` streams, each `VarInt` if missing.
  * An 8-bit column has no such stream and writes one raw byte per value.
- * A Bool column has none either, and its data stream takes the smaller coding, as an inline presence field does.
+ * A float column is written as raw floats.
+ * A Bool column has no `Int32` stream either, and its data stream takes the smaller coding, as an inline presence field does.
  * A string column is written in the Plain layout, its strings as a raw Values blob.
  * Value counts are always left implied, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.

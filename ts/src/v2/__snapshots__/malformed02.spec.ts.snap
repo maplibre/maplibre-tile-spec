@@ -38,6 +38,8 @@ exports[`v2 malformed tiles > rejects feature_count_above_i32_max.mlt 1`] = `[Er
 
 exports[`v2 malformed tiles > rejects feature_count_overflow.mlt 1`] = `[Error: A Predicted payload of 3 bytes cannot hold 2000000000 vertices]`;
 
+exports[`v2 malformed tiles > rejects float_alp_without_physical.mlt 1`] = `[Error: Encoding byte 0x10 has physical field 0b00, which only logical None may use]`;
+
 exports[`v2 malformed tiles > rejects frame_size_past_end.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
 
 exports[`v2 malformed tiles > rejects geometry_layout_unassigned.mlt 1`] = `[Error: Geometry layout 0xf is unassigned]`;
@@ -157,6 +159,8 @@ exports[`v2 malformed tiles > rejects predicted_run_alignment_padding_set.mlt 1`
 exports[`v2 malformed tiles > rejects presence_nibble_above_shared_range.mlt 1`] = `[Error: The v2 type byte 0xb6 of column 0 has reserved presence nibble 11]`;
 
 exports[`v2 malformed tiles > rejects presence_nibble_reserved.mlt 1`] = `[Error: The v2 type byte 0x36 of column 0 has reserved presence nibble 3]`;
+
+exports[`v2 malformed tiles > rejects raw_float_physical_varint.mlt 1`] = `[Error: Encoding byte 0x08 has physical field 0b10, which is unassigned for raw Float64 values]`;
 
 exports[`v2 malformed tiles > rejects raw_u32_byte_length_not_4n.mlt 1`] = `[Error: A raw 32-bit payload with count 1 takes 4 bytes, not 3]`;
 

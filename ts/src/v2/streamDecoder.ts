@@ -2,7 +2,7 @@ import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { decodePresence, PresenceCoding, skipPresence } from "../codecs/presence.ts";
 import { readBigVarint02, readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
-import { decodeUint32sLE } from "../decoding/decodingUtils.ts";
+import { decodeDoublesLE, decodeFloatsLE, decodeUint32sLE } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import { decodePredictedHeader02, type PredictedHeader02 } from "./predictedDecoder.ts";
@@ -394,11 +394,7 @@ export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
         }
         return values;
     }
-    if (payload.length !== numValues * 4) {
-        throw new Error(
-            `A raw 32-bit payload with count ${numValues} takes ${numValues * 4} bytes, not ${payload.length}`,
-        );
-    }
+    checkRawLength(payload, numValues, 4);
     return decodeUint32sLE(payload, new IntWrapper(0), numValues);
 }
 
@@ -410,11 +406,35 @@ export function decodeU8Stream02({ header, payload }: Stream02): Uint8Array {
     if (header.logical !== Logical02.None) {
         throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
     }
-    const { numValues } = header;
-    if (payload.length !== numValues) {
-        throw new Error(`A raw 8-bit payload with count ${numValues} takes ${numValues} bytes, not ${payload.length}`);
-    }
+    checkRawLength(payload, header.numValues, 1);
     return payload.slice();
+}
+
+/** Decodes the payload of a `Float32` stream. Only logical None is supported so far. */
+export function decodeF32Stream02({ header, payload }: Stream02): Float32Array {
+    if (header.logical !== Logical02.None) {
+        throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
+    }
+    checkRawLength(payload, header.numValues, 4);
+    return decodeFloatsLE(payload, new IntWrapper(0), header.numValues);
+}
+
+/** Decodes the payload of a `Float64` stream. Only logical None is supported so far. */
+export function decodeF64Stream02({ header, payload }: Stream02): Float64Array {
+    if (header.logical !== Logical02.None) {
+        throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
+    }
+    checkRawLength(payload, header.numValues, 8);
+    return decodeDoublesLE(payload, new IntWrapper(0), header.numValues);
+}
+
+function checkRawLength(payload: Uint8Array, numValues: number, valueBytes: number): void {
+    const expected = numValues * valueBytes;
+    if (payload.length !== expected) {
+        throw new Error(
+            `A raw ${valueBytes * 8}-bit payload with count ${numValues} takes ${expected} bytes, not ${payload.length}`,
+        );
+    }
 }
 
 /**

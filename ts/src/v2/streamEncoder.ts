@@ -2,7 +2,7 @@ import { encodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
 import { encodeZigZagInt64Value } from "../codecs/zigZag.ts";
-import { assertUint, concatenateBuffers, encodeUint32sLE } from "../encoding/encodingUtils.ts";
+import { assertUint, concatenateBuffers, encodeUint32sLE, encodeUint64sLE } from "../encoding/encodingUtils.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import { encodePredictedHeader02 } from "./predictedEncoder.ts";
 import {
@@ -84,6 +84,24 @@ export function encodeU8Stream02(values: Uint8Array): Stream02 {
     return {
         header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
         payload: values.slice(),
+    };
+}
+
+/** Writes `values` as a logical `None` stream of raw floats. The inverse of `decodeF32Stream02`. */
+export function encodeF32Stream02(values: Float32Array): Stream02 {
+    return {
+        header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
+        // Copied as words, since reading a NaN as a number can change its bits.
+        payload: encodeUint32sLE(new Uint32Array(values.buffer, values.byteOffset, values.length)),
+    };
+}
+
+/** Writes `values` as a logical `None` stream of raw doubles. The inverse of `decodeF64Stream02`. */
+export function encodeF64Stream02(values: Float64Array): Stream02 {
+    return {
+        header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
+        // Copied as words, since reading a NaN as a number can change its bits.
+        payload: encodeUint64sLE(new BigUint64Array(values.buffer, values.byteOffset, values.length)),
     };
 }
 

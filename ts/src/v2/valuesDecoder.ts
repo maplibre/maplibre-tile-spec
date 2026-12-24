@@ -13,6 +13,8 @@ import {
 } from "./columns.ts";
 import {
     decodeBoolValues02,
+    decodeF32Stream02,
+    decodeF64Stream02,
     decodeStream02,
     decodeStreamHeader02,
     decodeStreamPayload02,
@@ -76,6 +78,10 @@ function decodeScalars(
         case DataType02.Int8:
             // A byte zigzag-decodes to -128..=127, so every value fits.
             return { type, values: Int8Array.from(decodeU8Stream02(stream), decodeZigZagInt32Value) };
+        case DataType02.Float:
+            return { type, values: decodeF32Stream02(stream) };
+        case DataType02.Double:
+            return { type, values: decodeF64Stream02(stream) };
     }
 }
 

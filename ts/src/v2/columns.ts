@@ -38,6 +38,8 @@ export type LeafDataType02 =
     | DataType02.UInt8
     | DataType02.Int32
     | DataType02.UInt32
+    | DataType02.Float
+    | DataType02.Double
     | DataType02.String;
 
 /** The data types stored as one data stream. */
@@ -54,6 +56,10 @@ export function dataStreamFamily02(type: ScalarDataType02): StreamFamily02 {
         case DataType02.Int32:
         case DataType02.UInt32:
             return StreamFamily02.Int32;
+        case DataType02.Float:
+            return StreamFamily02.Float32;
+        case DataType02.Double:
+            return StreamFamily02.Float64;
     }
 }
 
@@ -77,6 +83,8 @@ type ValuesByType02 = {
     [DataType02.UInt8]: Uint8Array;
     [DataType02.Int32]: Int32Array;
     [DataType02.UInt32]: Uint32Array;
+    [DataType02.Float]: Float32Array;
+    [DataType02.Double]: Float64Array;
     [DataType02.String]: Strings02;
     /** At least one field, each name once. */
     [DataType02.Struct]: StructField02[];

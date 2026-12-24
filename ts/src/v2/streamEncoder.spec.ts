@@ -6,6 +6,8 @@ import BitVector from "../vector/flat/bitVector.ts";
 import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import {
     decodeBoolValues02,
+    decodeF32Stream02,
+    decodeF64Stream02,
     decodeStream02,
     decodeStreamHeader02,
     decodeStrStream02,
@@ -16,7 +18,14 @@ import {
     StrLayout02,
     StreamFamily02,
 } from "./streamDecoder.ts";
-import { encodeBoolStream02, encodeStream02, encodeStrStream02, encodeU32Stream02 } from "./streamEncoder.ts";
+import {
+    encodeBoolStream02,
+    encodeF32Stream02,
+    encodeF64Stream02,
+    encodeStream02,
+    encodeStrStream02,
+    encodeU32Stream02,
+} from "./streamEncoder.ts";
 import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 describe("encodeStream02", () => {
@@ -264,6 +273,25 @@ describe("encodeStream02", () => {
         expect(() => encodeStream02({ header, payload: new Uint8Array() }, StreamFamily02.Predicted, 0)).toThrow(
             "A z axis cannot encode the step 10^5 m: it holds -3..4",
         );
+    });
+});
+
+describe("raw float streams", () => {
+    it("round-trips a signalling Float32 NaN without changing its bits", () => {
+        const words = Uint32Array.of(0x7f800001);
+        const bytes = encodeStream02(encodeF32Stream02(new Float32Array(words.buffer)), StreamFamily02.Float32, 1);
+        const values = decodeF32Stream02(decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Float32, 1));
+        expect(new Uint32Array(values.buffer)).toEqual(words);
+    });
+
+    it("round-trips signalling Float64 NaNs without changing their bits", () => {
+        // V8 only loses the bits of a double in optimized code, so the values must be enough to reach it.
+        const count = 100_000;
+        const signallingNan = 0x7ff0000000000001n;
+        const words = new BigUint64Array(count).fill(signallingNan);
+        const bytes = encodeStream02(encodeF64Stream02(new Float64Array(words.buffer)), StreamFamily02.Float64, count);
+        const values = decodeF64Stream02(decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Float64, count));
+        expect(new Set(new BigUint64Array(values.buffer))).toEqual(new Set([signallingNan]));
     });
 });
 

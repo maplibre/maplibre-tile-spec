@@ -2,6 +2,8 @@ import { unpackNullable, unpackNullableBoolean } from "../decoding/unpackNullabl
 import FeatureTable from "../vector/featureTable.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
+import { DoubleFlatVector } from "../vector/flat/doubleFlatVector.ts";
+import { FloatFlatVector } from "../vector/flat/floatFlatVector.ts";
 import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
 import { ObjectFlatVector } from "../vector/flat/objectFlatVector.ts";
 import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
@@ -68,6 +70,10 @@ function toPropertyVector(
         case DataType02.Int32:
         case DataType02.UInt32:
             return new Int32FlatVector(name, unpackNullable(column.values, present, 0), sizeOrPresence);
+        case DataType02.Float:
+            return new FloatFlatVector(name, unpackNullable(column.values, present, 0), sizeOrPresence);
+        case DataType02.Double:
+            return new DoubleFlatVector(name, unpackNullable(column.values, present, 0), sizeOrPresence);
         case DataType02.String:
             return toStringVector(name, column.values, present);
         case DataType02.Struct:

@@ -14,6 +14,8 @@ import {
 import { Physical02, type Stream02, StreamFamily02, StrLayout02 } from "./streamDecoder.ts";
 import {
     encodeBoolStream02,
+    encodeF32Stream02,
+    encodeF64Stream02,
     encodeStream02,
     encodeStrStream02,
     encodeU32Stream02,
@@ -81,6 +83,10 @@ function encodeScalarStream(column: Values02<ScalarDataType02>, nextPhysical: Ne
             return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
         case DataType02.Bool:
             return encodeBoolStream02(column.values);
+        case DataType02.Float:
+            return encodeF32Stream02(column.values);
+        case DataType02.Double:
+            return encodeF64Stream02(column.values);
     }
 }
 
