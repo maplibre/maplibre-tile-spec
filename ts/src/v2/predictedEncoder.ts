@@ -3,11 +3,11 @@ import { encodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import { encodeVarintInt32 } from "../codecs/varint.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import {
-    alignedVertices02,
     COPIES_BIT,
     CORNER_RING_LENGTH,
     countVertexClasses02,
     minContinuedLength,
+    paddedVertices02,
     StartGuess02,
     LINE_GUESS_SHIFT,
     LINE_REFERENCES_BIT,
@@ -99,10 +99,10 @@ export function encodePredicted02(
             parameters.push(kx[c] | (ky[c] << 4));
         }
     }
-    const aligned = header.runAligned ? alignedVertices02(runs, pointFeatures, vertexCount) : null;
+    const pads = new Set(header.runAligned ? paddedVertices02(runs, pointFeatures, vertexCount) : []);
     const bits = new RiceWriter();
     for (let i = 0; i < vertexCount; i++) {
-        if (aligned?.[i]) {
+        if (pads.has(i)) {
             bits.pad();
         }
         if (!copied[i]) {

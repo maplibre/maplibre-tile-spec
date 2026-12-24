@@ -85,7 +85,7 @@ export function decodePredicted02(
     const { residualCounts, kx, ky, bitData, copies } = decodePredictedSections02(payload, header, runs, vertexCount);
     const vertices = new Int32Array(2 * vertexCount);
     const bits = new RiceReader(bitData);
-    const pads = header.runAligned ? paddedVertices(runs, pointFeatures, vertexCount) : [];
+    const pads = header.runAligned ? paddedVertices02(runs, pointFeatures, vertexCount) : [];
     const residuals = new ResidualDecoder02(vertices, bits, runs, header, kx, ky, residualCounts, pads);
     let end = 0;
     for (const copy of copies) {
@@ -340,17 +340,6 @@ class ResidualDecoder02 {
     }
 }
 
-function paddedVertices(runs: readonly Run02[], pointFeatures: ArrayLike<number>, vertexCount: number): number[] {
-    const aligned = alignedVertices02(runs, pointFeatures, vertexCount);
-    const pads: number[] = [];
-    for (let i = 0; i < vertexCount; i++) {
-        if (aligned[i]) {
-            pads.push(i);
-        }
-    }
-    return pads;
-}
-
 /**
  * Rejects a header this decoder does not support yet and a vertex count that is too large, before anything is allocated for it.
  * Without shared vertices, every vertex takes at least one bit per axis.
@@ -376,29 +365,32 @@ export function rejectUnsupported(header: PredictedHeader02): void {
 }
 
 /**
- * Marks the vertices run-aligned bit data pads before: the first of every run, and the first of every point feature.
+ * The vertices run-aligned bit data pads before, in order: the first of every run, and the first of every point feature.
  * A point feature start inside a run or past the last vertex comes only from malformed topology, and pads nothing.
  */
-export function alignedVertices02(
+export function paddedVertices02(
     runs: readonly Run02[],
     pointFeatures: ArrayLike<number>,
     vertexCount: number,
-): Uint8Array {
-    const aligned = new Uint8Array(vertexCount);
-    const inRun = new Uint8Array(vertexCount);
+): number[] {
+    const pads: number[] = [];
+    let feature = 0;
     for (const { start, length } of runs) {
-        if (length > 0) {
-            aligned[start] = 1;
-            inRun.fill(1, start, start + length);
+        if (length === 0) {
+            continue;
+        }
+        for (; pointFeatures[feature] < start; feature++) {
+            pads.push(pointFeatures[feature]);
+        }
+        pads.push(start);
+        while (pointFeatures[feature] < start + length) {
+            feature++;
         }
     }
-    for (let f = 0; f < pointFeatures.length; f++) {
-        const start = pointFeatures[f];
-        if (start < vertexCount && !inRun[start]) {
-            aligned[start] = 1;
-        }
+    for (; pointFeatures[feature] < vertexCount; feature++) {
+        pads.push(pointFeatures[feature]);
     }
-    return aligned;
+    return pads;
 }
 
 export function minContinuedLength(lineGuess: LineGuess02): number {
