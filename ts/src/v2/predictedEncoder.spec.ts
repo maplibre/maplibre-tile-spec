@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { decodePredicted02, LineGuess02, RunKind02, StartGuess02 } from "./predictedDecoder.ts";
+import { decodePredicted02, LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import { encodePredicted02 } from "./predictedEncoder.ts";
+import { RunKind02 } from "./topology.ts";
 
 describe("encodePredicted02", () => {
     it("round-trips the rectangle and line part of the spec's example through its payload", () => {

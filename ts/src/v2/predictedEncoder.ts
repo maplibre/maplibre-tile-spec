@@ -8,17 +8,16 @@ import {
     CORNER_RING_LENGTH,
     countVertexClasses02,
     minContinuedLength,
-    RunKind02,
     StartGuess02,
     LINE_GUESS_SHIFT,
     LINE_REFERENCES_BIT,
     type PredictedHeader02,
     RUN_ALIGNED_BIT,
-    type Run02,
     rejectUnsupported,
     VERTEX_CLASS_COUNT,
     VertexClass02,
 } from "./predictedDecoder.ts";
+import { type Run02, RunKind02 } from "./topology.ts";
 import { encodeVertexCopies02, type VertexCopy02 } from "./vertexCopies.ts";
 
 enum VertexGuess02 {

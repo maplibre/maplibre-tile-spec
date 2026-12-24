@@ -2,6 +2,7 @@ import { RiceReader } from "../codecs/rice.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
+import { type Run02, RunKind02 } from "./topology.ts";
 import { type CheckedVertexCopy02, copyVertices02, decodeVertexCopies02, type VertexCopy02 } from "./vertexCopies.ts";
 
 /** The guess for the first vertex of a run, bit 0 of the predicted header. */
@@ -36,18 +37,6 @@ export const RUN_ALIGNED_BIT = 0x20;
 const LINE_GUESS_MASK = 0x3;
 /** The vertices whose `(x, y)` pairs fill the 64 MiB the Rust decoder allows a tile by default. */
 const MAX_COPIED_VERTICES = 2 ** 23;
-
-export enum RunKind02 {
-    Line,
-    Ring,
-}
-
-/** One polygon ring or line part: `length` vertices from vertex `start`. */
-export interface Run02 {
-    start: number;
-    length: number;
-    kind: RunKind02;
-}
 
 /** The class of a vertex, which picks its Rice parameters. */
 export enum VertexClass02 {

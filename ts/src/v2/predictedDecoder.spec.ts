@@ -4,10 +4,10 @@ import {
     decodePredictedHeader02,
     LineGuess02,
     type PredictedHeader02,
-    RunKind02,
     StartGuess02,
 } from "./predictedDecoder.ts";
 import { encodePredictedHeader02 } from "./predictedEncoder.ts";
+import { RunKind02 } from "./topology.ts";
 
 describe("Predicted header", () => {
     it("round-trips the start guess 1 and line guess 2 of the spec's example through 0x05", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RunKind02 } from "./predictedDecoder.ts";
+import { RunKind02 } from "./topology.ts";
 import { copyVertices02, decodeVertexCopies02, encodeVertexCopies02 } from "./vertexCopies.ts";
 
 describe("vertex copies", () => {

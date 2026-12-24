@@ -1,6 +1,6 @@
 import { encodeVarintInt32, readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { type Run02, RunKind02 } from "./predictedDecoder.ts";
+import { type Run02, RunKind02 } from "./topology.ts";
 
 /** `length` vertices from vertex `start` on, copied from vertex `start - distance` on. */
 export type VertexCopy02 = {
