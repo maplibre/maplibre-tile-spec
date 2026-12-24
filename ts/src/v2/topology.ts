@@ -286,6 +286,6 @@ function isLine(type: number): boolean {
     return type === GEOMETRY_TYPE.LINESTRING || type === GEOMETRY_TYPE.MULTILINESTRING;
 }
 
-function isPolygon(type: number): boolean {
+export function isPolygon(type: number): boolean {
     return type === GEOMETRY_TYPE.POLYGON || type === GEOMETRY_TYPE.MULTIPOLYGON;
 }

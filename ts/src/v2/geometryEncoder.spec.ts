@@ -37,6 +37,48 @@ describe("encodeGeometry02", () => {
         expect(decodeGeometry02(bytes, new IntWrapper(0), header)).toEqual({ geometry, encoding });
     });
 
+    it("joins the triangles itself where the encoding has no trees", () => {
+        const header = {
+            ...TWO_POINTS_HEADER,
+            uniformGeometryType: GEOMETRY_TYPE.POLYGON,
+            geometryLayout: GeoLayout02.TessPolygons,
+        };
+        const geometry = {
+            types: Uint8Array.of(GEOMETRY_TYPE.POLYGON, GEOMETRY_TYPE.POLYGON),
+            vertices: Int32Array.of(0, 0, 4, 0, 4, 4, 0, 4, 8, 8, 12, 8, 8, 12),
+            triangles: { offsets: Uint32Array.of(0, 2, 3), indices: Uint32Array.of(0, 1, 2, 0, 2, 3, 4, 5, 6) },
+        };
+        const bytes = encodeGeometry02(geometry, header, VARINT_STREAMS_PREVIOUS_GUESSES);
+        const decoded = decodeGeometry02(bytes, new IntWrapper(0), header);
+        expect(decoded.geometry).toEqual(geometry);
+        expect(decoded.encoding.trees).toEqual({
+            symbols: Uint32Array.of(2, 0, 0),
+            cycles: Uint32Array.of(0, 1, 2, 3, 4, 5, 6),
+        });
+    });
+
+    it("rejects a tessellated layout without triangles", () => {
+        const header = { ...TWO_POINTS_HEADER, geometryLayout: GeoLayout02.TessPolygonsWithOutlines };
+        const geometry = {
+            types: Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.POINT),
+            vertices: Int32Array.of(13, 42, 11, 52),
+        };
+        expect(() => encodeGeometry02(geometry, header, VARINT_STREAMS_PREVIOUS_GUESSES)).toThrow(
+            new Error("The TessPolygonsWithOutlines layout needs triangles"),
+        );
+    });
+
+    it("rejects triangles in a layout that stores none", () => {
+        const geometry = {
+            types: Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.POINT),
+            vertices: Int32Array.of(13, 42, 11, 52),
+            triangles: { offsets: Uint32Array.of(0, 0, 0), indices: new Uint32Array(0) },
+        };
+        expect(() => encodeGeometry02(geometry, TWO_POINTS_HEADER, VARINT_STREAMS_PREVIOUS_GUESSES)).toThrow(
+            new Error("The Points layout stores no triangles"),
+        );
+    });
+
     it("rejects fewer pairs than features", () => {
         const geometry = {
             types: Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.POINT),
