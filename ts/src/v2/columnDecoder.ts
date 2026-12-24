@@ -2,7 +2,7 @@ import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
-import { type Column02, type ColumnEncoding02, type ColumnPresence02, DataType02 } from "./columns.ts";
+import { type Column02, type ColumnEncoding02, type ColumnPresence02, DataType02, isIdType02 } from "./columns.ts";
 import { decodeBody02 } from "./nestedDecoder.ts";
 import { countPresent02, readName02 } from "./valuesDecoder.ts";
 
@@ -46,7 +46,7 @@ export function decodeColumns02(
     for (let i = 0; i < columnCount; i++) {
         const { type, presenceBits } = readTypeByte(data, offset, i, sharedPresence.length, idColumn);
         let name = "";
-        if (type === DataType02.Id) {
+        if (isIdType02(type)) {
             idColumn = i;
         } else {
             name = readName02(data, offset, `column ${i}`);
@@ -59,7 +59,7 @@ export function decodeColumns02(
 
         const presence = readPresence(data, offset, presenceBits, featureCount);
         const count = presentCount(presence, featureCount, sharedPresence);
-        const what = type === DataType02.Id ? "the id column" : `column "${name}"`;
+        const what = isIdType02(type) ? "the id column" : `column "${name}"`;
         const encoding: ColumnEncoding02 = [];
         const body = decodeBody02(data, offset, type, count, { what, depth: 1, countImplied: true }, encoding);
         columns.push({ ...body, name, presence });
@@ -103,27 +103,11 @@ function readTypeByte(
             `The v2 type byte ${typeByteHex} of column ${index} names shared presence field ${sharedField}, but the layer has only ${sharedCount}`,
         );
     }
-    if ((type === DataType02.Id || type === DataType02.LongId) && idColumn !== null) {
+    if (isIdType02(type) && idColumn !== null) {
         throw new Error(`The v2 ${DataType02[type]} column ${index} is a second id column, after column ${idColumn}`);
     }
 
-    switch (type) {
-        case DataType02.Id:
-        case DataType02.Bool:
-        case DataType02.Int8:
-        case DataType02.UInt8:
-        case DataType02.Int32:
-        case DataType02.UInt32:
-        case DataType02.Float:
-        case DataType02.Double:
-        case DataType02.String:
-        case DataType02.Struct:
-        case DataType02.List:
-        case DataType02.Map:
-            return { type, presenceBits };
-        default:
-            throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);
-    }
+    return { type, presenceBits };
 }
 
 function readPresence(

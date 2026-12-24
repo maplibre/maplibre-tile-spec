@@ -181,20 +181,8 @@ function readNodeTypeByte(data: Uint8Array, offset: IntWrapper, what: string): N
         case DataType02.LongId:
         case DataType02.SharedDict:
             throw new Error(`The v2 ${DataType02[type]} type of ${what} is only for columns`);
-        case DataType02.Bool:
-        case DataType02.Int8:
-        case DataType02.UInt8:
-        case DataType02.Int32:
-        case DataType02.UInt32:
-        case DataType02.Float:
-        case DataType02.Double:
-        case DataType02.String:
-        case DataType02.Struct:
-        case DataType02.List:
-        case DataType02.Map:
-            return { type, hasPresence: presenceBits === NODE_PRESENCE_STREAM };
         default:
-            throw new Error(`The v2 ${DataType02[type]} node type is not supported yet`);
+            return { type, hasPresence: presenceBits === NODE_PRESENCE_STREAM };
     }
 }
 
@@ -247,13 +235,14 @@ function toJsValues(body: Values02): unknown[] {
     }
 }
 
-function toStringArray({ lengths, bytes }: Strings02): string[] {
+function toStringArray({ codes, lengths, bytes }: Strings02): string[] {
     let end = 0;
-    return Array.from(lengths, (length) => {
+    const strings = Array.from(lengths, (length) => {
         const start = end;
         end += length;
         return decodeString(bytes, start, end);
     });
+    return codes === undefined ? strings : Array.from(codes, (code) => strings[code]);
 }
 
 function toObjects(fields: StructField02[]): Record<string, unknown>[] {

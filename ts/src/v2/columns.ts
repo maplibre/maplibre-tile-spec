@@ -33,11 +33,14 @@ export type ColumnPresence02 =
 /** The data types whose values are streams of the column or node itself, not nodes below it. */
 export type LeafDataType02 =
     | DataType02.Id
+    | DataType02.LongId
     | DataType02.Bool
     | DataType02.Int8
     | DataType02.UInt8
     | DataType02.Int32
     | DataType02.UInt32
+    | DataType02.Int64
+    | DataType02.UInt64
     | DataType02.Float
     | DataType02.Double
     | DataType02.String;
@@ -56,6 +59,10 @@ export function dataStreamFamily02(type: ScalarDataType02): StreamFamily02 {
         case DataType02.Int32:
         case DataType02.UInt32:
             return StreamFamily02.Int32;
+        case DataType02.LongId:
+        case DataType02.Int64:
+        case DataType02.UInt64:
+            return StreamFamily02.Int64;
         case DataType02.Float:
             return StreamFamily02.Float32;
         case DataType02.Double:
@@ -64,10 +71,12 @@ export function dataStreamFamily02(type: ScalarDataType02): StreamFamily02 {
 }
 
 /**
- * UTF-8 strings back to back, as the Plain layout stores them.
+ * UTF-8 strings back to back, as the Plain and Dict layouts store them.
  * Kept as bytes so that each string is decoded when it is read, not all of them up front.
  */
 export type Strings02 = {
+    /** The dictionary entry of each value, or `undefined` when string `i` is value `i`. */
+    codes: Uint32Array | undefined;
     /** The byte length of each string. */
     lengths: Uint32Array;
     /** Valid UTF-8 that `lengths` split on character boundaries and cover exactly. A view into the input, not a copy. */
@@ -77,12 +86,15 @@ export type Strings02 = {
 /** How the values of each data type are kept, one per present feature and in feature order. */
 type ValuesByType02 = {
     [DataType02.Id]: Uint32Array;
+    [DataType02.LongId]: BigUint64Array;
     /** One bit per value. */
     [DataType02.Bool]: BitVector;
     [DataType02.Int8]: Int8Array;
     [DataType02.UInt8]: Uint8Array;
     [DataType02.Int32]: Int32Array;
     [DataType02.UInt32]: Uint32Array;
+    [DataType02.Int64]: BigInt64Array;
+    [DataType02.UInt64]: BigUint64Array;
     [DataType02.Float]: Float32Array;
     [DataType02.Double]: Float64Array;
     [DataType02.String]: Strings02;
@@ -94,8 +106,14 @@ type ValuesByType02 = {
 
 export type ColumnType02 = keyof ValuesByType02;
 
+export type IdDataType02 = DataType02.Id | DataType02.LongId;
+
+export function isIdType02(type: ColumnType02): type is IdDataType02 {
+    return type === DataType02.Id || type === DataType02.LongId;
+}
+
 /** The data types of the nodes below the root of a nested column. */
-export type NodeType02 = Exclude<ColumnType02, DataType02.Id>;
+export type NodeType02 = Exclude<ColumnType02, IdDataType02>;
 
 /** Values with their data type, which says how they are kept. */
 export type Values02<T extends ColumnType02 = ColumnType02> = {
@@ -134,7 +152,7 @@ export type Column02<T extends ColumnType02 = ColumnType02> = Values02<T> & {
 
 /**
  * The part of a column's encoding that the encoder cannot derive from its values:
- * the physical encoding of each of its `Int32` streams, in stored order, depth first for a nested column.
- * Such a stream holds the values of a 32-bit integer type, or the lengths of strings, lists or maps.
+ * the physical encoding of each of its `Int32` and `Int64` streams, in stored order, depth first for a nested column.
+ * Such a stream holds the values of a 32-bit or 64-bit integer type, or the lengths of strings, lists or maps.
  */
 export type ColumnEncoding02 = Physical02[];
