@@ -11,7 +11,8 @@ import {
     PRESENCE_STEP,
 } from "./columnDecoder.ts";
 import { type Column02, type ColumnEncoding02, type ColumnPresence02, DataType02 } from "./columns.ts";
-import { createNextPhysical02, encodeName02, encodeValues02 } from "./valuesEncoder.ts";
+import { encodeBody02 } from "./nestedEncoder.ts";
+import { createNextPhysical02, encodeName02 } from "./valuesEncoder.ts";
 
 const MAX_VARINT32_BYTES = 5;
 
@@ -60,7 +61,7 @@ export function encodeColumns02(
             Uint8Array.of(presence.presenceBits | column.type),
             isId ? new Uint8Array() : encodeName02(column.name),
             presence.bytes,
-            encodeValues02(column, createNextPhysical02(encodings[i]), presence.count, what),
+            encodeBody02(column, createNextPhysical02(encodings[i]), presence.count, { what, depth: 1 }),
         );
     }
 

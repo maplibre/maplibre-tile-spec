@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import IntWrapper from "../decoding/intWrapper.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import { decodeGeometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
 import { encodeGeometry02 } from "./geometryEncoder.ts";
 import { GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
-import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import { Physical02 } from "./streamDecoder.ts";
+import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 const TWO_POINTS_HEADER: LayerHeader02 = {
     name: "layer1",
@@ -15,19 +17,25 @@ const TWO_POINTS_HEADER: LayerHeader02 = {
     geometryLayout: GeoLayout02.Points,
 };
 
-const VARINT_STREAMS_PREVIOUS_GUESSES = {
-    predicted: {
-        startGuess: StartGuess02.Previous,
-        lineGuess: LineGuess02.Previous,
-        copies: false,
-        lineReferences: false,
-        runAligned: false,
-    },
-    types: Physical02.VarInt,
-    lengths: Physical02.VarInt,
-};
+const VARINT_STREAMS_PREVIOUS_GUESSES = { predicted: FIXED_GUESSES, physicals: [] };
 
 describe("encodeGeometry02", () => {
+    it("writes the types and each level's lengths with an encoding of their own, which decode back", () => {
+        const header = { ...TWO_POINTS_HEADER, uniformGeometryType: null, geometryLayout: GeoLayout02.Polygons };
+        const geometry = {
+            types: Uint8Array.of(GEOMETRY_TYPE.POLYGON, GEOMETRY_TYPE.POLYGON),
+            partOffsets: Uint32Array.of(0, 1, 2),
+            ringOffsets: Uint32Array.of(0, 3, 6),
+            vertices: Int32Array.of(0, 0, 4, 0, 0, 4, 8, 8, 12, 8, 8, 12),
+        };
+        const encoding = {
+            predicted: FIXED_GUESSES,
+            physicals: [Physical02.VarInt, Physical02.None, Physical02.VarInt],
+        };
+        const bytes = encodeGeometry02(geometry, header, encoding);
+        expect(decodeGeometry02(bytes, new IntWrapper(0), header)).toEqual({ geometry, encoding });
+    });
+
     it("rejects fewer pairs than features", () => {
         const geometry = {
             types: Uint8Array.of(GEOMETRY_TYPE.POINT, GEOMETRY_TYPE.POINT),

@@ -88,6 +88,28 @@ exports[`v2 malformed tiles > rejects multipoint_point_count_overflow.mlt 1`] = 
 
 exports[`v2 malformed tiles > rejects multipolygon_ring_lengths_unread.mlt 1`] = `[Error: The ring lengths hold 3 values, but the features read 2 of them]`;
 
+exports[`v2 malformed tiles > rejects nested_leaf_count_above_present.mlt 1`] = `[Error: The v2 data stream of field "rank" of column "obj" has an explicit count of 3, but its presence implies 2]`;
+
+exports[`v2 malformed tiles > rejects nested_name_repeats_property.mlt 1`] = `[Error: The v2 column name "obj" of column 1 is already the name of column 0]`;
+
+exports[`v2 malformed tiles > rejects nested_node_presence_reserved.mlt 1`] = `[Error: The v2 type byte 0x2b of field 0 of column "obj" has reserved node presence nibble 2]`;
+
+exports[`v2 malformed tiles > rejects nested_node_type_id.mlt 1`] = `[Error: The v2 Id type of field 0 of column "obj" is only for columns]`;
+
+exports[`v2 malformed tiles > rejects nested_node_type_shared_dict.mlt 1`] = `[Error: The v2 SharedDict type of field 0 of column "obj" is only for columns]`;
+
+exports[`v2 malformed tiles > rejects nested_presence_count_above_parent.mlt 1`] = `[Error: The v2 presence stream of field "rank" of column "obj" has an explicit count of 4, but its parent holds 3]`;
+
+exports[`v2 malformed tiles > rejects nested_struct_duplicate_field_name.mlt 1`] = `[Error: The v2 struct of column "obj" has two fields named "name"]`;
+
+exports[`v2 malformed tiles > rejects nested_struct_ends_before_field.mlt 1`] = `[Error: The v2 column section ends before the type byte of field 2 of column "obj"]`;
+
+exports[`v2 malformed tiles > rejects nested_struct_field_count_past_end.mlt 1`] = `[Error: The v2 field count 100 of column "obj" is more than the 31 bytes left, though each field takes at least its type byte]`;
+
+exports[`v2 malformed tiles > rejects nested_struct_without_fields.mlt 1`] = `[Error: The v2 struct of column "obj" has no fields]`;
+
+exports[`v2 malformed tiles > rejects nested_too_deep.mlt 1`] = `[Error: The v2 node below field "a" of field "a" of field "a" of field "a" of field "a" of field "a" of field "a" of column "obj" is more than 8 levels deep]`;
+
 exports[`v2 malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: Feature 0 has a polygon of 0 rings, which has no exterior]`;
 
 exports[`v2 malformed tiles > rejects predicted_bit_data_ends_in_codeword.mlt 1`] = `[Error: The Rice bit data ends inside a codeword]`;

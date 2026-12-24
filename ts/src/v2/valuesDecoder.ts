@@ -1,10 +1,12 @@
 import { readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt32, decodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
 import {
     type ColumnEncoding02,
     DataType02,
     dataStreamFamily02,
+    type LeafDataType02,
     type ScalarDataType02,
     type Strings02,
     type Values02,
@@ -18,6 +20,7 @@ import {
     decodeU32Stream02,
     decodeU8Stream02,
     Logical02,
+    type Physical02,
     type Stream02,
     StreamFamily02,
     StrLayout02,
@@ -32,11 +35,11 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 export function decodeValues02(
     data: Uint8Array,
     offset: IntWrapper,
-    type: ScalarDataType02 | DataType02.String,
+    type: LeafDataType02,
     count: number,
     what: string,
     encoding: ColumnEncoding02,
-): Values02 {
+): Values02<LeafDataType02> {
     return type === DataType02.String
         ? { type, values: decodeStrings(data, offset, count, what, encoding) }
         : decodeScalars(data, offset, type, count, what, encoding);
@@ -78,7 +81,7 @@ function decodeScalars(
 }
 
 /** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
-function decodeAndRecordU32(stream: Stream02, encoding: ColumnEncoding02): Uint32Array {
+export function decodeAndRecordU32(stream: Stream02, encoding: Physical02[]): Uint32Array {
     const words = decodeU32Stream02(stream);
     // Always true, since only logical None decodes so far, and its header has the field.
     if ("physical" in stream.header) {
@@ -167,4 +170,15 @@ export function decodeName02(bytes: Uint8Array, what: string): string {
     } catch {
         throw new Error(`The v2 ${what} is not valid UTF-8`);
     }
+}
+
+/** Counts the set bits, without any padding past the vector's size. */
+export function countPresent02(bits: BitVector): number {
+    let count = 0;
+    for (let i = 0; i < bits.size(); i++) {
+        if (bits.get(i)) {
+            count++;
+        }
+    }
+    return count;
 }
