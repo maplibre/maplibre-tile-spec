@@ -65,23 +65,23 @@ describe("decodeGeometry02", () => {
         );
     });
 
-    it("rejects vertex copies as not supported yet, before a vertex count only copies can hold", () => {
-        const header = { ...POINTS_HEADER, featureCount: 128 };
+    it("rejects more vertices than a layer with copies may hold, before allocating them", () => {
+        const header = { ...POINTS_HEADER, featureCount: 8_388_609 };
         const data = encodeStream02(
             {
                 header: {
                     logical: Logical02.Predicted,
-                    numValues: 128,
+                    numValues: 8_388_609,
                     predicted: { ...FIXED_GUESSES, copies: true },
                     zAxis: null,
                 },
                 payload: Uint8Array.of(0x00),
             },
             StreamFamily02.Predicted,
-            128,
+            8_388_609,
         );
         expect(() => decodeGeometry02(data, new IntWrapper(0), header)).toThrow(
-            "Predicted vertex copies are not supported yet",
+            "A layer with vertex copies holds 8388609 vertices, more than the 8388608 supported",
         );
     });
 

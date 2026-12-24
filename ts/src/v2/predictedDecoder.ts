@@ -1,5 +1,8 @@
 import { RiceReader } from "../codecs/rice.ts";
+import { readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt32Value } from "../codecs/zigZag.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import { type CheckedVertexCopy02, copyVertices02, decodeVertexCopies02, type VertexCopy02 } from "./vertexCopies.ts";
 
 /** The guess for the first vertex of a run, bit 0 of the predicted header. */
 export enum StartGuess02 {
@@ -31,6 +34,8 @@ export const COPIES_BIT = 0x08;
 export const LINE_REFERENCES_BIT = 0x10;
 export const RUN_ALIGNED_BIT = 0x20;
 const LINE_GUESS_MASK = 0x3;
+/** The vertices whose `(x, y)` pairs fill the 64 MiB the Rust decoder allows a tile by default. */
+const MAX_COPIED_VERTICES = 2 ** 23;
 
 export enum RunKind02 {
     Line,
@@ -55,18 +60,8 @@ export enum VertexClass02 {
 }
 
 export const VERTEX_CLASS_COUNT = 6;
-
-enum VertexGuess02 {
-    Previous,
-    RunStart,
-    Corner,
-    ContinuedEdge,
-}
-
-interface VertexPlan02 {
-    classes: Uint8Array;
-    guesses: Uint8Array;
-}
+/** Only a ring of this length has a corner. */
+export const CORNER_RING_LENGTH = 4;
 
 /** Reads the six `bits` of a predicted header. */
 export function decodePredictedHeader02(bits: number): PredictedHeader02 {
@@ -83,15 +78,112 @@ export function decodePredictedHeader02(bits: number): PredictedHeader02 {
     };
 }
 
-export function classifyVertices02(
+/**
+ * Decodes the `vertexCount` interleaved `(x, y)` pairs of a Predicted payload over `runs`, the rings and line parts of the layer in vertex order.
+ * `pointFeatures` holds the first vertex of every point feature in ascending order, which only run-aligned bit data reads.
+ * `recordedCopies` takes the vertex copies, so the encoder can write the same ones.
+ * See https://maplibre.org/maplibre-tile-spec/encodings/#predicted-vertices.
+ */
+export function decodePredicted02(
+    payload: Uint8Array,
+    header: PredictedHeader02,
+    runs: readonly Run02[],
+    pointFeatures: ArrayLike<number>,
+    vertexCount: number,
+    recordedCopies: VertexCopy02[] = [],
+): Int32Array {
+    checkPredictedPayload02(payload, header, vertexCount);
+    const { residualCounts, kx, ky, bitData, copies } = decodePredictedSections02(payload, header, runs, vertexCount);
+    const vertices = new Int32Array(2 * vertexCount);
+    const bits = new RiceReader(bitData);
+    const pads = header.runAligned ? paddedVertices(runs, pointFeatures, vertexCount) : [];
+    const residuals = new ResidualDecoder02(vertices, bits, runs, header, kx, ky, residualCounts, pads);
+    let end = 0;
+    for (const copy of copies) {
+        residuals.decode(end, copy.start);
+        copyVertices02(vertices, copy);
+        recordedCopies.push(copy);
+        end = copy.start + copy.length;
+    }
+    residuals.decode(end, vertexCount);
+    residuals.finish();
+    return vertices;
+}
+
+type PredictedSections02 = {
+    /** The vertices of each class that no copy writes, by the shared vertex counts. */
+    residualCounts: number[];
+    /** The Rice parameters of each class, `0` for a class without residuals. */
+    kx: Uint8Array;
+    ky: Uint8Array;
+    bitData: Uint8Array;
+    copies: CheckedVertexCopy02[];
+};
+
+/** Splits a Predicted payload into its sections. */
+function decodePredictedSections02(
+    payload: Uint8Array,
+    header: PredictedHeader02,
     runs: readonly Run02[],
     vertexCount: number,
-    { startGuess, lineGuess }: Pick<PredictedHeader02, "startGuess" | "lineGuess">,
-): VertexPlan02 {
-    const classes = new Uint8Array(vertexCount).fill(VertexClass02.Point);
-    const guesses = new Uint8Array(vertexCount).fill(VertexGuess02.Previous);
-    const startFrom = startGuess === StartGuess02.RunStart ? VertexGuess02.RunStart : VertexGuess02.Previous;
-    const continuedFrom = minContinuedLength(lineGuess);
+): PredictedSections02 {
+    const residualCounts = countVertexClasses02(runs, vertexCount);
+    const offset = new IntWrapper(0);
+    if (header.copies) {
+        for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
+            const count = residualCounts[c];
+            if (count === 0) {
+                continue;
+            }
+            const shared = readVarint02(payload, offset, "shared vertex count");
+            if (shared > count) {
+                throw new Error(`The ${VertexClass02[c]} class shares ${shared} vertices, but holds only ${count}`);
+            }
+            residualCounts[c] = count - shared;
+        }
+    }
+
+    const kx = new Uint8Array(VERTEX_CLASS_COUNT);
+    const ky = new Uint8Array(VERTEX_CLASS_COUNT);
+    let pos = offset.get();
+    for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
+        if (residualCounts[c] === 0) {
+            continue;
+        }
+        if (pos >= payload.length) {
+            throw new Error(
+                `The Predicted vertex payload ends before the Rice parameters of the ${VertexClass02[c]} class`,
+            );
+        }
+        kx[c] = payload[pos] & 0xf;
+        ky[c] = payload[pos] >> 4;
+        pos++;
+    }
+    if (!header.copies) {
+        return { residualCounts, kx, ky, bitData: payload.subarray(pos), copies: [] };
+    }
+
+    offset.set(pos);
+    const byteLength = readVarint02(payload, offset, "bit data length");
+    pos = offset.get();
+    if (byteLength > payload.length - pos) {
+        throw new Error(
+            `The Predicted bit data takes ${byteLength} bytes, but the payload holds ${payload.length - pos} more`,
+        );
+    }
+    return {
+        residualCounts,
+        kx,
+        ky,
+        bitData: payload.subarray(pos, pos + byteLength),
+        copies: decodeVertexCopies02(payload.subarray(pos + byteLength), runs, vertexCount),
+    };
+}
+
+/** Counts the vertices of each {@link VertexClass02}, rejecting runs that overlap or end past the last vertex. */
+export function countVertexClasses02(runs: readonly Run02[], vertexCount: number): number[] {
+    const counts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
+    let points = vertexCount;
     let end = 0;
     for (const { start, length, kind } of runs) {
         if (start < end) {
@@ -104,121 +196,191 @@ export function classifyVertices02(
         if (end > vertexCount) {
             throw new Error(`A run of ${length} vertices at vertex ${start} ends past the ${vertexCount} vertices`);
         }
-        classes[start] = VertexClass02.Start;
-        guesses[start] = startFrom;
+        points -= length;
+        counts[VertexClass02.Start]++;
         if (kind === RunKind02.Ring) {
-            classes.fill(VertexClass02.Ring, start + 1, end);
-            if (length === 4) {
-                classes[start + 3] = VertexClass02.Corner;
-                guesses[start + 3] = VertexGuess02.Corner;
-            }
+            const corners = length === CORNER_RING_LENGTH ? 1 : 0;
+            counts[VertexClass02.Corner] += corners;
+            counts[VertexClass02.Ring] += length - 1 - corners;
         } else if (length >= 2) {
-            classes[start + 1] = VertexClass02.LineSecond;
-            classes.fill(VertexClass02.Line, start + 2, end);
-            if (length >= continuedFrom) {
-                guesses.fill(VertexGuess02.ContinuedEdge, start + 2, end);
-            }
+            counts[VertexClass02.LineSecond]++;
+            counts[VertexClass02.Line] += length - 2;
         }
     }
-    return { classes, guesses };
+    counts[VertexClass02.Point] = points;
+    return counts;
 }
 
-/**
- * Decodes the `vertexCount` interleaved `(x, y)` pairs of a Predicted payload over `runs`, the rings and line parts of the layer in vertex order.
- * `pointFeatures` holds the first vertex of every point feature in ascending order, which only run-aligned bit data reads.
- * See https://maplibre.org/maplibre-tile-spec/encodings/#predicted-vertices.
- */
-export function decodePredicted02(
-    payload: Uint8Array,
-    header: PredictedHeader02,
-    runs: readonly Run02[],
-    pointFeatures: ArrayLike<number>,
-    vertexCount: number,
-): Int32Array {
-    checkPredictedPayload02(payload, header, vertexCount);
-    const { classes, guesses } = classifyVertices02(runs, vertexCount, header);
-    const counts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
-    for (const c of classes) {
-        counts[c]++;
+/** Decodes the stretches of vertices between copies from their residuals, run by run. */
+class ResidualDecoder02 {
+    /** The run that holds the next vertex or comes after it. */
+    private run = 0;
+    private previousRunStart = -1;
+    private pad = 0;
+    private readonly fromRunStart: boolean;
+    private readonly continuedFrom: number;
+
+    constructor(
+        private readonly vertices: Int32Array,
+        private readonly bits: RiceReader,
+        private readonly runs: readonly Run02[],
+        header: PredictedHeader02,
+        private readonly kx: Uint8Array,
+        private readonly ky: Uint8Array,
+        private readonly residualCounts: number[],
+        /** The vertices the bit data pads before. */
+        private readonly pads: readonly number[],
+    ) {
+        this.fromRunStart = header.startGuess === StartGuess02.RunStart;
+        this.continuedFrom = minContinuedLength(header.lineGuess);
     }
 
-    const kx = new Uint8Array(VERTEX_CLASS_COUNT);
-    const ky = new Uint8Array(VERTEX_CLASS_COUNT);
-    let pos = 0;
-    for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
-        if (counts[c] === 0) {
-            continue;
+    /** Decodes the vertices `from` to `to`; every vertex before `from` is decoded already. */
+    decode(from: number, to: number): void {
+        const { runs, pads } = this;
+        let i = from;
+        while (i < to) {
+            while (this.run < runs.length && runs[this.run].start + runs[this.run].length <= i) {
+                if (runs[this.run].length > 0) {
+                    this.previousRunStart = runs[this.run].start;
+                }
+                this.run++;
+            }
+            if (this.pad < pads.length && pads[this.pad] <= i) {
+                this.bits.align();
+                while (this.pad < pads.length && pads[this.pad] <= i) {
+                    this.pad++;
+                }
+            }
+            const start = this.run < runs.length ? runs[this.run].start : to;
+            if (i < start) {
+                const stop = Math.min(to, start, this.pad < pads.length ? pads[this.pad] : to);
+                this.deltas(VertexClass02.Point, i, stop);
+                i = stop;
+                continue;
+            }
+            const { length, kind } = runs[this.run];
+            const end = start + length;
+            const stop = Math.min(to, end);
+            if (i === start) {
+                this.vertexAfter(VertexClass02.Start, i, this.fromRunStart ? this.previousRunStart : i - 1);
+                i++;
+            }
+            if (kind === RunKind02.Ring) {
+                if (length === CORNER_RING_LENGTH) {
+                    this.deltas(VertexClass02.Ring, i, Math.min(stop, end - 1));
+                    if (stop === end) {
+                        this.corner(end - 1);
+                    }
+                } else {
+                    this.deltas(VertexClass02.Ring, i, stop);
+                }
+            } else {
+                if (i === start + 1 && i < stop) {
+                    this.vertexAfter(VertexClass02.LineSecond, i, i - 1);
+                    i++;
+                }
+                if (length >= this.continuedFrom) {
+                    this.continuedEdges(i, stop);
+                } else {
+                    this.deltas(VertexClass02.Line, i, stop);
+                }
+            }
+            i = stop;
         }
-        if (pos >= payload.length) {
+    }
+
+    finish(): void {
+        const c = this.residualCounts.findIndex((left) => left !== 0);
+        if (c >= 0) {
             throw new Error(
-                `The Predicted vertex payload ends before the Rice parameters of the ${VertexClass02[c]} class`,
+                `The ${VertexClass02[c]} class has a shared vertex count that differs from the vertices copied`,
             );
         }
-        kx[c] = payload[pos] & 0xf;
-        ky[c] = payload[pos] >> 4;
-        pos++;
+        this.bits.finish();
     }
 
-    const bits = new RiceReader(payload.subarray(pos));
-    const aligned = header.runAligned ? alignedVertices02(runs, pointFeatures, vertexCount) : null;
-    const vertices = new Int32Array(2 * vertexCount);
-    let runStart = -1;
+    private vertexAfter(c: VertexClass02, i: number, guess: number): void {
+        const { vertices, bits } = this;
+        this.residualCounts[c]--;
+        const x = guess < 0 ? 0 : vertices[2 * guess];
+        const y = guess < 0 ? 0 : vertices[2 * guess + 1];
+        vertices[2 * i] = x + decodeZigZagInt32Value(bits.read(this.kx[c]));
+        vertices[2 * i + 1] = y + decodeZigZagInt32Value(bits.read(this.ky[c]));
+    }
+
+    private corner(i: number): void {
+        const { vertices: v, bits } = this;
+        this.residualCounts[VertexClass02.Corner]--;
+        const at = 2 * i;
+        v[at] = v[at - 6] + v[at - 2] - v[at - 4] + decodeZigZagInt32Value(bits.read(this.kx[VertexClass02.Corner]));
+        v[at + 1] =
+            v[at - 5] + v[at - 1] - v[at - 3] + decodeZigZagInt32Value(bits.read(this.ky[VertexClass02.Corner]));
+    }
+
+    private deltas(c: VertexClass02, from: number, to: number): void {
+        if (from >= to) {
+            return;
+        }
+        const { vertices, bits } = this;
+        const kx = this.kx[c];
+        const ky = this.ky[c];
+        this.residualCounts[c] -= to - from;
+        let x = from > 0 ? vertices[2 * from - 2] : 0;
+        let y = from > 0 ? vertices[2 * from - 1] : 0;
+        for (let i = from; i < to; i++) {
+            x = (x + decodeZigZagInt32Value(bits.read(kx))) | 0;
+            y = (y + decodeZigZagInt32Value(bits.read(ky))) | 0;
+            vertices[2 * i] = x;
+            vertices[2 * i + 1] = y;
+        }
+    }
+
+    private continuedEdges(from: number, to: number): void {
+        if (from >= to) {
+            return;
+        }
+        const { vertices: v, bits } = this;
+        const kx = this.kx[VertexClass02.Line];
+        const ky = this.ky[VertexClass02.Line];
+        this.residualCounts[VertexClass02.Line] -= to - from;
+        for (let at = 2 * from; at < 2 * to; at += 2) {
+            v[at] = 2 * v[at - 2] - v[at - 4] + decodeZigZagInt32Value(bits.read(kx));
+            v[at + 1] = 2 * v[at - 1] - v[at - 3] + decodeZigZagInt32Value(bits.read(ky));
+        }
+    }
+}
+
+function paddedVertices(runs: readonly Run02[], pointFeatures: ArrayLike<number>, vertexCount: number): number[] {
+    const aligned = alignedVertices02(runs, pointFeatures, vertexCount);
+    const pads: number[] = [];
     for (let i = 0; i < vertexCount; i++) {
-        if (aligned?.[i]) {
-            bits.align();
-        }
-        const c = classes[i];
-        const guess = guesses[i];
-        vertices[2 * i] = guessComponent(vertices, i, guess, runStart, 0) + decodeZigZagInt32Value(bits.read(kx[c]));
-        vertices[2 * i + 1] =
-            guessComponent(vertices, i, guess, runStart, 1) + decodeZigZagInt32Value(bits.read(ky[c]));
-        if (c === VertexClass02.Start) {
-            runStart = i;
+        if (aligned[i]) {
+            pads.push(i);
         }
     }
-    bits.finish();
-    return vertices;
+    return pads;
 }
 
 /**
- * The guess for component `axis` of vertex `i` of the interleaved pairs `vertices`, wrapped to 32 bits.
- * `runStart` is the first vertex of the latest run before `i`, or `-1` before the first run.
- */
-export function guessComponent(
-    vertices: Int32Array,
-    i: number,
-    guess: VertexGuess02,
-    runStart: number,
-    axis: number,
-): number {
-    const previous = i > 0 ? vertices[2 * (i - 1) + axis] : 0;
-    switch (guess) {
-        case VertexGuess02.Previous:
-            return previous;
-        case VertexGuess02.RunStart:
-            return runStart < 0 ? 0 : vertices[2 * runStart + axis];
-        case VertexGuess02.Corner:
-            return (vertices[2 * (i - 3) + axis] + previous - vertices[2 * (i - 2) + axis]) | 0;
-        case VertexGuess02.ContinuedEdge:
-            return (2 * previous - vertices[2 * (i - 2) + axis]) | 0;
-    }
-}
-
-/**
- * Rejects a header this decoder does not support yet and a vertex count the payload is too short for, before anything is allocated for it.
+ * Rejects a header this decoder does not support yet and a vertex count that is too large, before anything is allocated for it.
  * Without shared vertices, every vertex takes at least one bit per axis.
+ * With copies, a few bytes hold any number of vertices, so only a fixed limit bounds them.
  */
 export function checkPredictedPayload02(payload: Uint8Array, header: PredictedHeader02, vertexCount: number): void {
     rejectUnsupported(header);
-    if (vertexCount > 4 * payload.length) {
+    if (header.copies) {
+        if (vertexCount > MAX_COPIED_VERTICES) {
+            throw new Error(
+                `A layer with vertex copies holds ${vertexCount} vertices, more than the ${MAX_COPIED_VERTICES} supported`,
+            );
+        }
+    } else if (vertexCount > 4 * payload.length) {
         throw new Error(`A Predicted payload of ${payload.length} bytes cannot hold ${vertexCount} vertices`);
     }
 }
 
 export function rejectUnsupported(header: PredictedHeader02): void {
-    if (header.copies) {
-        throw new Error("Predicted vertex copies are not supported yet");
-    }
     if (header.lineReferences) {
         throw new Error("Predicted line endpoint references are not supported yet");
     }
@@ -250,7 +412,7 @@ export function alignedVertices02(
     return aligned;
 }
 
-function minContinuedLength(lineGuess: LineGuess02): number {
+export function minContinuedLength(lineGuess: LineGuess02): number {
     switch (lineGuess) {
         case LineGuess02.Previous:
             return Number.POSITIVE_INFINITY;

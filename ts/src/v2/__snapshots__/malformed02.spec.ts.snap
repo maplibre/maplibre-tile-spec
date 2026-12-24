@@ -1,5 +1,9 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`v2 malformed tiles > rejects alp_base_above_64_bits.mlt 1`] = `[Error: The ALP base varint exceeds 64 bits]`;
+
+exports[`v2 malformed tiles > rejects alp_scale_above_189.mlt 1`] = `[Error: ALP scale byte 190 is above 189]`;
+
 exports[`v2 malformed tiles > rejects bitpacked_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x48 has physical field 0b10, but BitPacked defines its own payload layout]`;
 
 exports[`v2 malformed tiles > rejects bool_bitmap_past_layer_end.mlt 1`] = `[Error: A bitmap of 1 bits needs 1 bytes, but only 0 are left]`;
@@ -26,9 +30,27 @@ exports[`v2 malformed tiles > rejects explicit_count_above_implied.mlt 1`] = `[E
 
 exports[`v2 malformed tiles > rejects extension_bits_on_plain_stream.mlt 1`] = `[Error: Encoding byte 0x09 has extension bits 0b01, which the Int32 family does not assign]`;
 
+exports[`v2 malformed tiles > rejects fastpfor_block_byte_count_overflow.mlt 1`] = `[Error: FastPFOR (v2): payload ends inside a page]`;
+
 exports[`v2 malformed tiles > rejects fastpfor_block_values_not_multiple.mlt 1`] = `[Error: FastPFOR (v2): 5 values in blocks, expected 0]`;
 
+exports[`v2 malformed tiles > rejects fastpfor_block_width_above_32.mlt 1`] = `[Error: FastPFOR (v2): block width 33 is above 32]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_exception_array_short.mlt 1`] = `[Error: FastPFOR (v2): the blocks read more metadata bytes than the metadata size]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_exception_array_too_long.mlt 1`] = `[Error: FastPFOR (v2): exception array of 65537 values is larger than a page]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_exception_position_outside_block.mlt 1`] = `[Error: FastPFOR (v2): exception position 128 is outside the block]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_max_width_not_above_width.mlt 1`] = `[Error: FastPFOR (v2): block max width 2 with width 2]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_meta_offset_past_payload.mlt 1`] = `[Error: FastPFOR (v2): payload ends inside a page]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_more_values_than_1024_per_word.mlt 1`] = `[Error: FastPFOR (v2): 1152 values cannot come from 1 words]`;
+
 exports[`v2 malformed tiles > rejects fastpfor_payload_not_word_aligned.mlt 1`] = `[Error: FastPFOR (v2): payload of 9 bytes is not whole words]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_payload_truncated.mlt 1`] = `[Error: FastPFOR (v2): the packed blocks end before meta_offset]`;
 
 exports[`v2 malformed tiles > rejects fastpfor_value_count_mismatch.mlt 1`] = `[Error: FastPFOR (v2): decoded 3 values, expected 4]`;
 
@@ -39,6 +61,8 @@ exports[`v2 malformed tiles > rejects feature_count_above_i32_max.mlt 1`] = `[Er
 exports[`v2 malformed tiles > rejects feature_count_overflow.mlt 1`] = `[Error: A Predicted payload of 3 bytes cannot hold 2000000000 vertices]`;
 
 exports[`v2 malformed tiles > rejects float_alp_without_physical.mlt 1`] = `[Error: Encoding byte 0x10 has physical field 0b00, which only logical None may use]`;
+
+exports[`v2 malformed tiles > rejects float_family_code_unassigned.mlt 1`] = `[Error: Encoding byte 0x28 has logical code 2, which the Float64 family does not assign]`;
 
 exports[`v2 malformed tiles > rejects frame_size_past_end.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
 
@@ -140,6 +164,10 @@ exports[`v2 malformed tiles > rejects predicted_bit_data_missing.mlt 1`] = `[Err
 
 exports[`v2 malformed tiles > rejects predicted_bit_data_trailing_byte.mlt 1`] = `[Error: A whole byte of Rice bit data follows the last codeword]`;
 
+exports[`v2 malformed tiles > rejects predicted_copy_op_truncated.mlt 1`] = `[Error: The v2 stream ends inside its copy length]`;
+
+exports[`v2 malformed tiles > rejects predicted_copy_source_not_decoded.mlt 1`] = `[Error: The copy to vertex 1 reads a vertex that is not decoded before it]`;
+
 exports[`v2 malformed tiles > rejects predicted_empty_payload.mlt 1`] = `[Error: A Predicted payload of 0 bytes cannot hold 1 vertices]`;
 
 exports[`v2 malformed tiles > rejects predicted_escape_bits_cut_short.mlt 1`] = `[Error: The Rice bit data ends inside a codeword]`;
@@ -156,9 +184,15 @@ exports[`v2 malformed tiles > rejects predicted_parameter_byte_missing.mlt 1`] =
 
 exports[`v2 malformed tiles > rejects predicted_run_alignment_padding_set.mlt 1`] = `[Error: A Rice padding bit is set]`;
 
+exports[`v2 malformed tiles > rejects predicted_shared_count_without_copy.mlt 1`] = `[Error: The Rice bit data ends inside a codeword]`;
+
+exports[`v2 malformed tiles > rejects predicted_shared_start_without_copy.mlt 1`] = `[Error: The Start class has a shared vertex count that differs from the vertices copied]`;
+
 exports[`v2 malformed tiles > rejects presence_nibble_above_shared_range.mlt 1`] = `[Error: The v2 type byte 0xb6 of column 0 has reserved presence nibble 11]`;
 
 exports[`v2 malformed tiles > rejects presence_nibble_reserved.mlt 1`] = `[Error: The v2 type byte 0x36 of column 0 has reserved presence nibble 3]`;
+
+exports[`v2 malformed tiles > rejects presence_rle_overrun.mlt 1`] = `[Error: Boolean RLE has a run past the 250 bytes of its 2000 bits]`;
 
 exports[`v2 malformed tiles > rejects raw_float_physical_varint.mlt 1`] = `[Error: Encoding byte 0x08 has physical field 0b10, which is unassigned for raw Float64 values]`;
 

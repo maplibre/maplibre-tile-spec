@@ -70,9 +70,23 @@ describe("decodePredicted02", () => {
         );
     });
 
-    it("rejects vertex copies as not supported yet", () => {
-        expect(() => decodePredicted02(new Uint8Array(), decodePredictedHeader02(0x08), [], [], 0)).toThrow(
-            "Predicted vertex copies are not supported yet",
+    it("rejects more shared vertices than a class holds", () => {
+        expect(() => decodePredicted02(Uint8Array.of(0x03), decodePredictedHeader02(0x08), [], [], 2)).toThrow(
+            "The Point class shares 3 vertices, but holds only 2",
+        );
+    });
+
+    it("rejects a shared vertex count lower than the vertices copied", () => {
+        const payload = Uint8Array.of(0x00, 0x00, 0x01, 0x03, 0x01, 0x02, 0x00);
+        expect(() => decodePredicted02(payload, decodePredictedHeader02(0x08), [], [], 2)).toThrow(
+            "The Point class has a shared vertex count that differs from the vertices copied",
+        );
+    });
+
+    it("rejects bit data that runs past the payload", () => {
+        const payload = Uint8Array.of(0x00, 0x00, 0x02, 0xff);
+        expect(() => decodePredicted02(payload, decodePredictedHeader02(0x08), [], [], 1)).toThrow(
+            "The Predicted bit data takes 2 bytes, but the payload holds 1 more",
         );
     });
 
