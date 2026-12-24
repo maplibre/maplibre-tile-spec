@@ -7,6 +7,7 @@ import {
     encodeVarintInt32,
     encodeVarintInt64,
     encodeVarintFloat64,
+    readVarint02,
 } from "./varint.ts";
 
 describe("Varint decoding", () => {
@@ -79,5 +80,14 @@ describe("Varint decoding", () => {
         expect(() => decodeVarintFloat64(encoded, new IntWrapper(0), Number.MAX_SAFE_INTEGER)).toThrow(
             "Unexpected end of buffer while decoding varints (expected 9007199254740991 values, buffer length 1)",
         );
+    });
+});
+
+describe("readVarint02", () => {
+    it.each([0, 127, 128, 0x7fffffff, 0x80000000, 0xffffffff])("reads %d back as an unsigned value", (value) => {
+        const offset = new IntWrapper(0);
+        const data = encodeVarintInt32(Uint32Array.of(value));
+        expect(readVarint02(data, offset, "value")).toBe(value);
+        expect(offset.get()).toBe(data.length);
     });
 });

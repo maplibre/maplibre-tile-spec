@@ -79,13 +79,13 @@ export function readVarint02(data: Uint8Array, offset: IntWrapper, what: string)
         if (i === 4 && byte > 0xf) {
             throw new Error(`The ${what} varint exceeds 32 bits`);
         }
-        value += (byte & 0x7f) * 2 ** (7 * i);
+        value |= (byte & 0x7f) << (7 * i);
         if (byte < 0x80) {
             if (i > 0 && byte === 0) {
                 throw new Error(`The ${what} varint ends in a redundant zero byte`);
             }
             offset.set(pos);
-            return value;
+            return value >>> 0;
         }
     }
 }

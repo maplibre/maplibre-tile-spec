@@ -85,11 +85,11 @@ export class RiceReader {
             }
             const shift = this.bitPos & 7;
             const take = Math.min(8 - shift, count - got);
-            value += ((this.data[byteIndex] >>> shift) & ((1 << take) - 1)) * 2 ** got;
+            value |= ((this.data[byteIndex] >>> shift) & ((1 << take) - 1)) << got;
             got += take;
             this.bitPos += take;
         }
-        return value;
+        return value >>> 0;
     }
 }
 
