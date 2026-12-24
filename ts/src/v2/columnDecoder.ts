@@ -117,6 +117,7 @@ function readTypeByte(
         case DataType02.String:
         case DataType02.Struct:
         case DataType02.List:
+        case DataType02.Map:
             return { type, presenceBits };
         default:
             throw new Error(`The v2 ${DataType02[type]} column type is not supported yet`);

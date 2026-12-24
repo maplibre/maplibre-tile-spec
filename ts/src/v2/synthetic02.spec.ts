@@ -209,9 +209,6 @@ const NOT_SUPPORTED_YET = new Set([
     "mvalues_u32",
     "mvalues_u64",
     "mvalues_u8",
-    "nested_list_map",
-    "nested_list_struct_interiors",
-    "nested_map",
     "nested_map_str",
     "nested_struct_presence_rle",
     "nested_struct_types",
@@ -480,7 +477,7 @@ describe("MLT v2 decoder - synthetic tests", () => {
         it(name, async () => {
             const actual = await decodeV2(fileName);
             writeActualOutput(fileName, actual);
-            expect(actual).toEqual(content);
+            expect(actual).toEqual(withoutNullProperties(content as GeoJSON.FeatureCollection));
         });
     }
 
@@ -509,6 +506,15 @@ describe("MLT v2 encoder - synthetic round trips", () => {
         expect(GROUPED_BY_WINDING_IN_GEOJSON.filter((name) => !SUPPORTED.includes(name))).toEqual([]);
     });
 });
+
+/** Drops the `null` that the fixtures give a feature without a nested property, which `FeatureTable` leaves out. */
+function withoutNullProperties(collection: GeoJSON.FeatureCollection): GeoJSON.FeatureCollection {
+    const features = collection.features.map((feature) => ({
+        ...feature,
+        properties: Object.fromEntries(Object.entries(feature.properties).filter(([, value]) => value !== null)),
+    }));
+    return { ...collection, features };
+}
 
 function toFeatures(bodies: Uint8Array[]) {
     return featureTablesToFeatureCollection(bodies.map((body) => toFeatureTable02(decodeLayer02(body))));

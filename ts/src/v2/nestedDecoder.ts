@@ -7,6 +7,7 @@ import {
     type ColumnType02,
     DataType02,
     type List02,
+    type Map02,
     type Node02,
     type NodeType02,
     type Strings02,
@@ -14,7 +15,14 @@ import {
     type Values02,
 } from "./columns.ts";
 import { decodeBoolValues02, StreamFamily02 } from "./streamDecoder.ts";
-import { countPresent02, decodeCountedHeader02, decodeLengths02, decodeValues02, readName02 } from "./valuesDecoder.ts";
+import {
+    countPresent02,
+    decodeCountedHeader02,
+    decodeLengths02,
+    decodeStrings02,
+    decodeValues02,
+    readName02,
+} from "./valuesDecoder.ts";
 
 /** The most levels a nested column has, its root being the first. */
 export const MAX_NESTED_DEPTH = 8;
@@ -27,7 +35,7 @@ export type NodePlace02 = {
     what: string;
     /** Its level, `1` for a column. */
     depth: number;
-    /** Whether its streams may leave their counts implied, which nothing does at or below a list. */
+    /** Whether its streams may leave their counts implied, which nothing does at or below a list or map. */
     countImplied: boolean;
 };
 
@@ -44,15 +52,25 @@ export function decodeBody02(
     encoding: ColumnEncoding02,
 ): Values02 {
     const { what, depth, countImplied } = place;
-    if (type !== DataType02.Struct && type !== DataType02.List) {
+    if (type !== DataType02.Struct && type !== DataType02.List && type !== DataType02.Map) {
         return decodeValues02(data, offset, type, count, countImplied, what, encoding);
     }
     if (depth === MAX_NESTED_DEPTH) {
         throw new Error(`The v2 node below ${what} is more than ${MAX_NESTED_DEPTH} levels deep`);
     }
-    return type === DataType02.Struct
-        ? { type, values: decodeFields(data, offset, count, place, encoding) }
-        : { type, values: decodeList(data, offset, count, place, encoding) };
+    switch (type) {
+        case DataType02.Struct:
+            return { type, values: decodeFields(data, offset, count, place, encoding) };
+        case DataType02.List:
+            return { type, values: decodeList(data, offset, count, place, encoding) };
+        case DataType02.Map:
+            return { type, values: decodeMap(data, offset, count, place, encoding) };
+    }
+}
+
+/** Whether `type` is stored as lengths, below which nothing implies a count, its own streams included. */
+export function hasLengths02(type: ColumnType02): boolean {
+    return type === DataType02.List || type === DataType02.Map;
 }
 
 function decodeList(
@@ -66,6 +84,21 @@ function decodeList(
     const elementPlace = { what: `the elements of ${what}`, depth: depth + 1, countImplied: false };
     const nodeType = readNodeTypeByte(data, offset, elementPlace.what);
     return { lengths, element: decodeNode(data, offset, nodeType, sumLengths02(lengths), elementPlace, encoding) };
+}
+
+function decodeMap(
+    data: Uint8Array,
+    offset: IntWrapper,
+    count: number,
+    { what, depth }: NodePlace02,
+    encoding: ColumnEncoding02,
+): Map02 {
+    const lengths = decodeLengths02(data, offset, count, what, encoding);
+    const entryCount = sumLengths02(lengths);
+    const keys = decodeStrings02(data, offset, entryCount, false, `the keys of ${what}`, encoding);
+    const valuePlace = { what: `the values of ${what}`, depth: depth + 1, countImplied: false };
+    const nodeType = readNodeTypeByte(data, offset, valuePlace.what);
+    return { lengths, keys, value: decodeNode(data, offset, nodeType, entryCount, valuePlace, encoding) };
 }
 
 /** A sum past 32 bits stays exact, so it cannot wrap to the count of the values below. */
@@ -121,8 +154,7 @@ function decodeNode(
     place: NodePlace02,
     encoding: ColumnEncoding02,
 ): Node02 {
-    // The spec ends the implied counts at a list's own streams, its presence stream included.
-    const nodePlace = type === DataType02.List ? { ...place, countImplied: false } : place;
+    const nodePlace = hasLengths02(type) ? { ...place, countImplied: false } : place;
     const presence = hasPresence ? decodeNodePresence(data, offset, parentCount, nodePlace) : undefined;
     const count = presence === undefined ? parentCount : countPresent02(presence);
     // The body has the type it was read for, which `Values02` alone does not say.
@@ -157,6 +189,7 @@ function readNodeTypeByte(data: Uint8Array, offset: IntWrapper, what: string): N
         case DataType02.String:
         case DataType02.Struct:
         case DataType02.List:
+        case DataType02.Map:
             return { type, hasPresence: presenceBits === NODE_PRESENCE_STREAM };
         default:
             throw new Error(`The v2 ${DataType02[type]} node type is not supported yet`);
@@ -182,12 +215,12 @@ function decodeNodePresence(
 }
 
 /**
- * Builds the JavaScript value each feature has in a nested column: an object for a struct, without its absent fields,
- * and an array for a list, with `null` for its absent elements.
+ * Builds the JavaScript value each feature has in a nested column.
+ * A struct or map gives an object without its absent fields or entries, a list an array with `null` for absent elements.
  * `present` says which features have one, and the others get `undefined`.
  */
 export function toFeatureValues02(
-    column: Values02<DataType02.Struct | DataType02.List>,
+    column: Values02<DataType02.Struct | DataType02.List | DataType02.Map>,
     present: BitVector | undefined,
 ): unknown[] {
     return expandByPresence(toJsValues(column), present, undefined);
@@ -205,6 +238,8 @@ function toJsValues(body: Values02): unknown[] {
             return toObjects(body.values);
         case DataType02.List:
             return toArrays(body.values);
+        case DataType02.Map:
+            return toMapObjects(body.values);
         default:
             return Array.from<unknown>(body.values);
     }
@@ -243,6 +278,22 @@ function toArrays({ lengths, element }: List02): unknown[][] {
         const start = end;
         end += length;
         return elements.slice(start, end);
+    });
+}
+
+function toMapObjects({ lengths, keys, value }: Map02): Record<string, unknown>[] {
+    const names = toStringArray(keys);
+    const values = expandByPresence(toJsValues(value), value.presence, undefined);
+    let entry = 0;
+    return Array.from(lengths, (length) => {
+        // Without a prototype, for the same reason as in `toObjects`.
+        const object: Record<string, unknown> = Object.create(null);
+        for (const end = entry + length; entry < end; entry++) {
+            if (values[entry] !== undefined) {
+                object[names[entry]] = values[entry];
+            }
+        }
+        return object;
     });
 }
 

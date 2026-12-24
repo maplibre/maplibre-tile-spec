@@ -127,6 +127,22 @@ describe("encodeColumns02 refuses", () => {
         );
     });
 
+    it("a map with fewer keys than its lengths sum to", () => {
+        const column: Column02 = {
+            type: DataType02.Map,
+            name: "m",
+            presence: { kind: "all" },
+            values: {
+                lengths: Uint32Array.of(2),
+                keys: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
+                value: { type: DataType02.UInt8, presence: undefined, values: Uint8Array.of(1, 2) },
+            },
+        };
+        expect(() => encodeColumns02([column], [], 1)).toThrow(
+            'The values of the keys of column "m" number 1, but its presence implies 2',
+        );
+    });
+
     it("a leaf 9 levels deep", () => {
         let body: Column02 = {
             type: DataType02.UInt8,

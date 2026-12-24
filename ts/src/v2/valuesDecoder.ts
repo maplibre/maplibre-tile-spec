@@ -31,7 +31,7 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /**
  * Reads the streams that hold `count` values of `type` and moves `offset` past them.
- * `countImplied` is `false` at or below a list, where the leading stream must carry the count itself.
+ * `countImplied` is `false` at or below a list or map, where the leading stream must carry the count itself.
  * `what` names the holder of the values in errors, and `encoding` gets the physical encoding of each `Int32` stream.
  */
 export function decodeValues02(
@@ -44,7 +44,7 @@ export function decodeValues02(
     encoding: ColumnEncoding02,
 ): Values02<LeafDataType02> {
     return type === DataType02.String
-        ? { type, values: decodeStrings(data, offset, count, countImplied, what, encoding) }
+        ? { type, values: decodeStrings02(data, offset, count, countImplied, what, encoding) }
         : decodeScalars(data, offset, type, count, countImplied, what, encoding);
 }
 
@@ -79,7 +79,7 @@ function decodeScalars(
     }
 }
 
-/** Reads the lengths stream of `count` lists, which must carry its count. */
+/** Reads the lengths stream of `count` lists or maps, which must carry its count. */
 export function decodeLengths02(
     data: Uint8Array,
     offset: IntWrapper,
@@ -124,7 +124,7 @@ export function decodeAndRecordU32(stream: Stream02, encoding: Physical02[]): Ui
  * Reads the stream set of `count` strings.
  * Only the Plain layout over a raw Values blob is supported so far.
  */
-function decodeStrings(
+export function decodeStrings02(
     data: Uint8Array,
     offset: IntWrapper,
     count: number,
