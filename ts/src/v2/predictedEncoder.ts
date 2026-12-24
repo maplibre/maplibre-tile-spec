@@ -27,10 +27,10 @@ enum VertexGuess02 {
     ContinuedEdge,
 }
 
-interface VertexPlan02 {
+type VertexPlan02 = {
     classes: Uint8Array;
     guesses: Uint8Array;
-}
+};
 
 /** The six bits of `header`, which a predicted vertex stream's encoding byte holds in bits 6-1. */
 export function encodePredictedHeader02(header: PredictedHeader02): number {

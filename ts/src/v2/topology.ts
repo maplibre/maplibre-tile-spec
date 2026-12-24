@@ -11,11 +11,11 @@ export enum RunKind02 {
 }
 
 /** One polygon ring or line part: `length` vertices from vertex `start`. */
-export interface Run02 {
+export type Run02 = {
     start: number;
     length: number;
     kind: RunKind02;
-}
+};
 
 const MAX_UINT32 = 0xffffffff;
 

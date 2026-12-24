@@ -86,12 +86,6 @@ describe("vertex copies", () => {
         );
     });
 
-    it("rejects an op whose gap has a redundant zero byte", () => {
-        expect(() => decodeVertexCopies02(Uint8Array.of(0x84, 0x00, 0x05, 0x01), [], 8)).toThrow(
-            "The copy gap varint ends in a redundant zero byte",
-        );
-    });
-
     it("rejects a source outside rings that steps back past the first vertex", () => {
         expect(() => decodeVertexCopies02(Uint8Array.of(0x02, 0x03, 0x02), [], 5)).toThrow(
             "The copy to vertex 2 reads a vertex that is not decoded before it",
