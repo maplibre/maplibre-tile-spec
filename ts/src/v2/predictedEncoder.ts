@@ -10,11 +10,11 @@ import {
     LINE_REFERENCES_BIT,
     type PredictedHeader02,
     RUN_ALIGNED_BIT,
-    type Run02,
     rejectUnsupported,
     VERTEX_CLASS_COUNT,
     VertexClass02,
 } from "./predictedDecoder.ts";
+import type { Run02 } from "./topology.ts";
 
 /** The six bits of `header`, which a predicted vertex stream's encoding byte holds in bits 6-1. */
 export function encodePredictedHeader02(header: PredictedHeader02): number {
