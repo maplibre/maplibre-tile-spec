@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decodePredicted02, LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import { encodePredicted02 } from "./predictedEncoder.ts";
 import { RunKind02 } from "./topology.ts";
+import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 describe("encodePredicted02", () => {
     it("round-trips the rectangle and line part of the spec's example through its payload", () => {
@@ -356,6 +357,38 @@ describe("encodePredicted02", () => {
         const payload = Uint8Array.of(0x2a, 0x05, 0x70, 0x10, 0x67, 0x0d, 0x80, 0x03);
         expect(encodePredicted02(vertices, [], [0, 1, 2], header)).toEqual(payload);
         expect(decodePredicted02(payload, header, [], [0, 1, 2], 3)).toEqual(vertices);
+    });
+
+    it("round-trips a wall copied backwards between two squares, padded before the copied start", () => {
+        const vertices = Int32Array.of(0, 0, 100, 0, 100, 100, 0, 100, 100, 100, 100, 0, 200, 0, 200, 100);
+        const runs = [
+            { start: 0, length: 4, kind: RunKind02.Ring },
+            { start: 4, length: 4, kind: RunKind02.Ring },
+        ];
+        const header = { ...FIXED_GUESSES, startGuess: StartGuess02.RunStart, copies: true, runAligned: true };
+        const copies = [{ start: 4, length: 2, distance: 2, backward: true }];
+        const payload = encodePredicted02(vertices, runs, [], header, copies);
+        expect(decodePredicted02(payload, header, runs, [], 8)).toEqual(vertices);
+    });
+
+    it("round-trips a start guessed from the start of a copied ring", () => {
+        const vertices = Int32Array.of(5, 5, 9, 5, 9, 9, 5, 5, 9, 5, 9, 9, 6, 6, 8, 8);
+        const runs = [
+            { start: 0, length: 3, kind: RunKind02.Ring },
+            { start: 3, length: 3, kind: RunKind02.Ring },
+            { start: 6, length: 2, kind: RunKind02.Line },
+        ];
+        const header = { ...FIXED_GUESSES, startGuess: StartGuess02.RunStart, copies: true };
+        const copies = [{ start: 3, length: 3, distance: 3, backward: false }];
+        const payload = encodePredicted02(vertices, runs, [], header, copies);
+        expect(decodePredicted02(payload, header, runs, [], 8)).toEqual(vertices);
+    });
+
+    it("rejects copies without the copies bit", () => {
+        const copies = [{ start: 1, length: 1, distance: 1, backward: false }];
+        expect(() => encodePredicted02(Int32Array.of(1, 1, 1, 1), [], [], FIXED_GUESSES, copies)).toThrow(
+            "The header has no copies bit for the 1 vertex copies",
+        );
     });
 
     it("rejects an odd number of words", () => {

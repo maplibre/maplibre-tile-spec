@@ -17,7 +17,7 @@ const TWO_POINTS_HEADER: LayerHeader02 = {
     geometryLayout: GeoLayout02.Points,
 };
 
-const VARINT_STREAMS_PREVIOUS_GUESSES = { predicted: FIXED_GUESSES, physicals: [] };
+const VARINT_STREAMS_PREVIOUS_GUESSES = { predicted: FIXED_GUESSES, copies: [], physicals: [] };
 
 describe("encodeGeometry02", () => {
     it("writes the types and each level's lengths with an encoding of their own, which decode back", () => {
@@ -30,6 +30,7 @@ describe("encodeGeometry02", () => {
         };
         const encoding = {
             predicted: FIXED_GUESSES,
+            copies: [],
             physicals: [Physical02.VarInt, Physical02.None, Physical02.VarInt],
         };
         const bytes = encodeGeometry02(geometry, header, encoding);

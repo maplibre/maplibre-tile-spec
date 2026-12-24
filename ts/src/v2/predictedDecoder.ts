@@ -1,6 +1,9 @@
 import { RiceReader } from "../codecs/rice.ts";
+import { readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt32Value } from "../codecs/zigZag.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
 import { type Run02, RunKind02 } from "./topology.ts";
+import { type CheckedVertexCopy02, copyVertices02, decodeVertexCopies02, type VertexCopy02 } from "./vertexCopies.ts";
 
 /** The guess for the first vertex of a run, bit 0 of the predicted header. */
 export enum StartGuess02 {
@@ -32,6 +35,8 @@ export const COPIES_BIT = 0x08;
 export const LINE_REFERENCES_BIT = 0x10;
 export const RUN_ALIGNED_BIT = 0x20;
 const LINE_GUESS_MASK = 0x3;
+/** The vertices whose `(x, y)` pairs fill the 64 MiB the Rust decoder allows a tile by default. */
+const MAX_COPIED_VERTICES = 2 ** 23;
 
 /** The class of a vertex, which picks its Rice parameters. */
 export enum VertexClass02 {
@@ -65,6 +70,7 @@ export function decodePredictedHeader02(bits: number): PredictedHeader02 {
 /**
  * Decodes the `vertexCount` interleaved `(x, y)` pairs of a Predicted payload over `runs`, the rings and line parts of the layer in vertex order.
  * `pointFeatures` holds the first vertex of every point feature in ascending order, which only run-aligned bit data reads.
+ * `recordedCopies` takes the vertex copies, so the encoder can write the same ones.
  * See https://maplibre.org/maplibre-tile-spec/encodings/#predicted-vertices.
  */
 export function decodePredicted02(
@@ -73,36 +79,63 @@ export function decodePredicted02(
     runs: readonly Run02[],
     pointFeatures: ArrayLike<number>,
     vertexCount: number,
+    recordedCopies: VertexCopy02[] = [],
 ): Int32Array {
     checkPredictedPayload02(payload, header, vertexCount);
-    const sections = decodePredictedSections02(payload, runs, vertexCount);
+    const sections = decodePredictedSections02(payload, header, runs, vertexCount);
     const vertices = new Int32Array(2 * vertexCount);
     const pads = header.runAligned ? paddedVertices02(runs, pointFeatures, vertexCount) : [];
     const residuals = new ResidualDecoder02(vertices, runs, header, sections, pads);
-    residuals.decode(0, vertexCount);
+    let end = 0;
+    for (const copy of sections.copies) {
+        residuals.decode(end, copy.start);
+        copyVertices02(vertices, copy);
+        recordedCopies.push(copy);
+        end = copy.start + copy.length;
+    }
+    residuals.decode(end, vertexCount);
     residuals.finish();
     return vertices;
 }
 
 type PredictedSections02 = {
-    /** The Rice parameters of each class, `0` for a class without vertices. */
+    /** The vertices of each class that no copy writes, by the shared vertex counts. */
+    residualCounts: number[];
+    /** The Rice parameters of each class, `0` for a class without residuals. */
     kx: Uint8Array;
     ky: Uint8Array;
     bitData: Uint8Array;
+    copies: CheckedVertexCopy02[];
 };
 
 /** Splits a Predicted payload into its sections. */
 function decodePredictedSections02(
     payload: Uint8Array,
+    header: PredictedHeader02,
     runs: readonly Run02[],
     vertexCount: number,
 ): PredictedSections02 {
-    const counts = countVertexClasses02(runs, vertexCount);
+    const residualCounts = countVertexClasses02(runs, vertexCount);
+    const offset = new IntWrapper(0);
+    if (header.copies) {
+        for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
+            const count = residualCounts[c];
+            if (count === 0) {
+                continue;
+            }
+            const shared = readVarint02(payload, offset, "shared vertex count");
+            if (shared > count) {
+                throw new Error(`The ${VertexClass02[c]} class shares ${shared} vertices, but holds only ${count}`);
+            }
+            residualCounts[c] = count - shared;
+        }
+    }
+
     const kx = new Uint8Array(VERTEX_CLASS_COUNT);
     const ky = new Uint8Array(VERTEX_CLASS_COUNT);
-    let pos = 0;
+    let pos = offset.get();
     for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
-        if (counts[c] === 0) {
+        if (residualCounts[c] === 0) {
             continue;
         }
         if (pos >= payload.length) {
@@ -114,7 +147,25 @@ function decodePredictedSections02(
         ky[c] = payload[pos] >> 4;
         pos++;
     }
-    return { kx, ky, bitData: payload.subarray(pos) };
+    if (!header.copies) {
+        return { residualCounts, kx, ky, bitData: payload.subarray(pos), copies: [] };
+    }
+
+    offset.set(pos);
+    const byteLength = readVarint02(payload, offset, "bit data length");
+    pos = offset.get();
+    if (byteLength > payload.length - pos) {
+        throw new Error(
+            `The Predicted bit data takes ${byteLength} bytes, but the payload holds ${payload.length - pos} more`,
+        );
+    }
+    return {
+        residualCounts,
+        kx,
+        ky,
+        bitData: payload.subarray(pos, pos + byteLength),
+        copies: decodeVertexCopies02(payload.subarray(pos + byteLength), runs, vertexCount),
+    };
 }
 
 /** Counts the vertices of each {@link VertexClass02}, rejecting runs that overlap or end past the last vertex. */
@@ -148,13 +199,14 @@ export function countVertexClasses02(runs: readonly Run02[], vertexCount: number
     return counts;
 }
 
-/** Decodes stretches of vertices from their residuals, run by run. */
+/** Decodes the stretches of vertices between copies from their residuals, run by run. */
 class ResidualDecoder02 {
     /** The run that holds the next vertex or comes after it. */
     private run = 0;
     private previousRunStart = -1;
     private pad = 0;
     private readonly bits: RiceReader;
+    private readonly residualCounts: number[];
     private readonly kx: Uint8Array;
     private readonly ky: Uint8Array;
     private readonly fromRunStart: boolean;
@@ -164,11 +216,12 @@ class ResidualDecoder02 {
         private readonly vertices: Int32Array,
         private readonly runs: readonly Run02[],
         header: PredictedHeader02,
-        { kx, ky, bitData }: PredictedSections02,
+        { residualCounts, kx, ky, bitData }: PredictedSections02,
         /** The vertices the bit data pads before. */
         private readonly pads: readonly number[],
     ) {
         this.bits = new RiceReader(bitData);
+        this.residualCounts = residualCounts;
         this.kx = kx;
         this.ky = ky;
         this.fromRunStart = header.startGuess === StartGuess02.RunStart;
@@ -229,12 +282,19 @@ class ResidualDecoder02 {
     }
 
     finish(): void {
+        const c = this.residualCounts.findIndex((left) => left !== 0);
+        if (c >= 0) {
+            throw new Error(
+                `The ${VertexClass02[c]} class has a shared vertex count that differs from the vertices copied`,
+            );
+        }
         this.bits.finish();
     }
 
     /** Decodes vertex `i`, the first of a run. */
     private start(i: number): void {
         const { vertices, bits } = this;
+        this.residualCounts[VertexClass02.Start]--;
         const guess = this.fromRunStart ? this.previousRunStart : i - 1;
         const x = guess < 0 ? 0 : vertices[2 * guess];
         const y = guess < 0 ? 0 : vertices[2 * guess + 1];
@@ -249,6 +309,7 @@ class ResidualDecoder02 {
         const { vertices, bits } = this;
         const kx = this.kx[c];
         const ky = this.ky[c];
+        this.residualCounts[c] -= to - from;
         let x = from > 0 ? vertices[2 * from - 2] : 0;
         let y = from > 0 ? vertices[2 * from - 1] : 0;
         for (let i = from; i < to; i++) {
@@ -270,6 +331,7 @@ class ResidualDecoder02 {
         const { vertices: v, bits } = this;
         const kx = this.kx[c];
         const ky = this.ky[c];
+        this.residualCounts[c] -= to - from;
         for (let at = 2 * from; at < 2 * to; at += 2) {
             const edge = at - 2 * back;
             v[at] = v[at - 2] + v[edge] - v[at - 4] + decodeZigZagInt32Value(bits.read(kx));
@@ -279,20 +341,24 @@ class ResidualDecoder02 {
 }
 
 /**
- * Rejects a header this decoder does not support yet and a vertex count the payload is too short for, before anything is allocated for it.
+ * Rejects a header this decoder does not support yet and a vertex count that is too large, before anything is allocated for it.
  * Without shared vertices, every vertex takes at least one bit per axis.
+ * With copies, a few bytes hold any number of vertices, so only a fixed limit bounds them.
  */
 export function checkPredictedPayload02(payload: Uint8Array, header: PredictedHeader02, vertexCount: number): void {
     rejectUnsupported(header);
-    if (vertexCount > 4 * payload.length) {
+    if (header.copies) {
+        if (vertexCount > MAX_COPIED_VERTICES) {
+            throw new Error(
+                `A layer with vertex copies holds ${vertexCount} vertices, more than the ${MAX_COPIED_VERTICES} supported`,
+            );
+        }
+    } else if (vertexCount > 4 * payload.length) {
         throw new Error(`A Predicted payload of ${payload.length} bytes cannot hold ${vertexCount} vertices`);
     }
 }
 
 export function rejectUnsupported(header: PredictedHeader02): void {
-    if (header.copies) {
-        throw new Error("Predicted vertex copies are not supported yet");
-    }
     if (header.lineReferences) {
         throw new Error("Predicted line endpoint references are not supported yet");
     }

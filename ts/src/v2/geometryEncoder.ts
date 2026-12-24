@@ -16,7 +16,7 @@ import { createNextPhysical02 } from "./valuesEncoder.ts";
 export function encodeGeometry02(
     geometry: Geometry02,
     header: LayerHeader02,
-    { predicted, physicals }: GeometryEncoding02,
+    { predicted, copies, physicals }: GeometryEncoding02,
 ): Uint8Array {
     const { featureCount, geometryLayout, uniformGeometryType } = header;
     if (!isPlainLayout(geometryLayout)) {
@@ -73,6 +73,7 @@ export function encodeGeometry02(
         vertexRuns02(types, geometry),
         predicted.runAligned ? pointFeatures02(types, geometry) : [],
         predicted,
+        copies,
     );
     const vertexStream = encodeStream02(
         { header: { logical: Logical02.Predicted, numValues: vertexCount, predicted, zAxis: null }, payload },

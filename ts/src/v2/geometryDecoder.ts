@@ -6,6 +6,7 @@ import { checkPredictedPayload02, decodePredicted02, type PredictedHeader02 } fr
 import { decodeStream02, Logical02, type Physical02, StreamFamily02 } from "./streamDecoder.ts";
 import { decodeTopology02, type Lengths02, maxTopologyItems02, pointFeatures02, vertexRuns02 } from "./topology.ts";
 import { decodeAndRecordU32 } from "./valuesDecoder.ts";
+import type { VertexCopy02 } from "./vertexCopies.ts";
 
 /** The geometry of a v2 layer, with the dense offset levels its layout stores. */
 export interface Geometry02 extends TopologyVector {
@@ -18,6 +19,8 @@ export interface Geometry02 extends TopologyVector {
 /** The part of a geometry section's encoding that the encoder cannot derive from the geometry. */
 export type GeometryEncoding02 = {
     predicted: PredictedHeader02;
+    /** The vertex copies in vertex order, empty without {@link PredictedHeader02.copies}. */
+    copies: VertexCopy02[];
     /** The physical encoding of each `Int32` stream, in stored order: the types, if stored, then each level's lengths. */
     physicals: Physical02[];
 };
@@ -70,14 +73,16 @@ export function decodeGeometry02(
     }
     const types = typesStream ?? new Uint8Array(featureCount).fill(uniformGeometryType);
     const topology = decodeTopology02(types, lengths, vertexCount);
+    const copies: VertexCopy02[] = [];
     const vertices = decodePredicted02(
         stream.payload,
         predicted,
         vertexRuns02(types, topology),
         predicted.runAligned ? pointFeatures02(types, topology) : [],
         vertexCount,
+        copies,
     );
-    return { geometry: { types, ...topology, vertices }, encoding: { predicted, physicals } };
+    return { geometry: { types, ...topology, vertices }, encoding: { predicted, copies, physicals } };
 }
 
 /** Reads the types stream a layer without a uniform geometry type leads its geometry section with. */

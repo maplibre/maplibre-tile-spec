@@ -1,5 +1,6 @@
 import { bestRiceParameter, RiceWriter } from "../codecs/rice.ts";
 import { encodeZigZagInt32Value } from "../codecs/zigZag.ts";
+import { encodeVarintInt32 } from "../codecs/varint.ts";
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import {
     COPIES_BIT,
@@ -17,6 +18,7 @@ import {
     VertexClass02,
 } from "./predictedDecoder.ts";
 import { type Run02, RunKind02 } from "./topology.ts";
+import { encodeVertexCopies02, type VertexCopy02 } from "./vertexCopies.ts";
 
 enum VertexGuess02 {
     Previous,
@@ -41,20 +43,33 @@ export function encodePredictedHeader02(header: PredictedHeader02): number {
     );
 }
 
-/** Each class takes the parameters that write its residuals in the fewest bits. The stream header carries `header`. */
+/**
+ * Each class takes the parameters that write its residuals in the fewest bits. The stream header carries `header`.
+ * The caller picks the `copies`, in vertex order.
+ */
 export function encodePredicted02(
     vertices: Int32Array,
     runs: readonly Run02[],
     pointFeatures: ArrayLike<number>,
     header: PredictedHeader02,
+    copies: readonly VertexCopy02[] = [],
 ): Uint8Array {
     rejectUnsupported(header);
+    if (copies.length > 0 && !header.copies) {
+        throw new Error(`The header has no copies bit for the ${copies.length} vertex copies`);
+    }
     if (vertices.length % 2 !== 0) {
         throw new Error(`${vertices.length} words are not a whole number of (x, y) pairs`);
     }
     const vertexCount = vertices.length / 2;
     const classCounts = countVertexClasses02(runs, vertexCount);
     const { classes, guesses } = classifyVertices02(runs, vertexCount, header);
+    const ops = encodeVertexCopies02(copies, vertices, runs);
+    const copied = new Uint8Array(vertexCount);
+    for (const { start, length } of copies) {
+        copied.fill(1, start, start + length);
+    }
+    const sharedCounts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
     const residuals = new Uint32Array(vertices.length);
     const xs: number[][] = Array.from({ length: VERTEX_CLASS_COUNT }, () => []);
     const ys: number[][] = Array.from({ length: VERTEX_CLASS_COUNT }, () => []);
@@ -65,8 +80,12 @@ export function encodePredicted02(
             const guess = guessComponent(vertices, i, guesses[i], runStart, axis);
             residuals[2 * i + axis] = encodeZigZagInt32Value((vertices[2 * i + axis] - guess) | 0);
         }
-        xs[c].push(residuals[2 * i]);
-        ys[c].push(residuals[2 * i + 1]);
+        if (copied[i]) {
+            sharedCounts[c]++;
+        } else {
+            xs[c].push(residuals[2 * i]);
+            ys[c].push(residuals[2 * i + 1]);
+        }
         if (c === VertexClass02.Start) {
             runStart = i;
         }
@@ -76,7 +95,7 @@ export function encodePredicted02(
     const kx = xs.map(bestRiceParameter);
     const ky = ys.map(bestRiceParameter);
     for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
-        if (classCounts[c] > 0) {
+        if (xs[c].length > 0) {
             parameters.push(kx[c] | (ky[c] << 4));
         }
     }
@@ -86,10 +105,23 @@ export function encodePredicted02(
         if (pads.has(i)) {
             bits.pad();
         }
-        bits.write(residuals[2 * i], kx[classes[i]]);
-        bits.write(residuals[2 * i + 1], ky[classes[i]]);
+        if (!copied[i]) {
+            bits.write(residuals[2 * i], kx[classes[i]]);
+            bits.write(residuals[2 * i + 1], ky[classes[i]]);
+        }
     }
-    return concatenateBuffers(Uint8Array.from(parameters), bits.finish());
+    const bitData = bits.finish();
+    if (!header.copies) {
+        return concatenateBuffers(Uint8Array.from(parameters), bitData);
+    }
+    const storedCounts = sharedCounts.filter((_, c) => classCounts[c] > 0);
+    return concatenateBuffers(
+        encodeVarintInt32(Uint32Array.from(storedCounts)),
+        Uint8Array.from(parameters),
+        encodeVarintInt32(Uint32Array.of(bitData.length)),
+        bitData,
+        ops,
+    );
 }
 
 /**
