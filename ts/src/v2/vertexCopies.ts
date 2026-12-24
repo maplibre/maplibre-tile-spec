@@ -46,6 +46,9 @@ export function encodeVertexCopies02(
     vertices: Int32Array,
     runs: readonly Run02[],
 ): Uint8Array {
+    if (copies.length === 0) {
+        return new Uint8Array(0);
+    }
     const ops: number[] = [];
     const copied = vertices.slice();
     let end = 0;
