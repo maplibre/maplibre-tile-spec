@@ -112,14 +112,17 @@ export function decodeCountedHeader02(
     count: number,
     countImplied: boolean,
     streamName: string,
-    source = "its presence implies",
+    source?: string,
 ): PendingStream02 {
     const pending = decodeStreamHeader02(data, offset, family, countImplied ? count : null);
-    const { numValues } = pending.header;
+    checkCount(pending.header.numValues, count, streamName, source);
+    return pending;
+}
+
+function checkCount(numValues: number, count: number, streamName: string, source = "its presence implies"): void {
     if (numValues !== count) {
         throw new Error(`The v2 ${streamName} has an explicit count of ${numValues}, but ${source} ${count}`);
     }
-    return pending;
 }
 
 /** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
@@ -145,7 +148,7 @@ function recordPhysical({ header }: Stream02, encoding: ColumnEncoding02): void 
 
 /**
  * Reads the stream set of `count` strings.
- * Only the Plain layout over a raw Values blob is supported so far.
+ * Only the Plain and Dict layouts over a raw blob are supported so far.
  */
 export function decodeStrings02(
     data: Uint8Array,
@@ -156,28 +159,56 @@ export function decodeStrings02(
     encoding: ColumnEncoding02,
 ): Strings02 {
     const leading = decodeStrStream02(data, offset, countImplied ? count : null);
-    if (leading.layout !== StrLayout02.Plain) {
-        throw new Error(`The v2 ${StrLayout02[leading.layout]} string layout is not supported yet`);
+    switch (leading.layout) {
+        case StrLayout02.Plain: {
+            // Front coding stores two lengths per string, so it must be ruled out before the count is checked.
+            const blob = decodeRawBlob(data, offset);
+            checkCount(leading.header.numValues, count, `lengths stream of ${what}`);
+            return { codes: undefined, ...decodeStringsInBlob(leading, blob, what, encoding) };
+        }
+        case StrLayout02.Dict: {
+            checkCount(leading.header.numValues, count, `codes stream of ${what}`);
+            const lengths = decodeStream02(data, offset, StreamFamily02.Int32, count);
+            const blob = decodeRawBlob(data, offset);
+            const codes = decodeAndRecordU32(leading, encoding);
+            const entries = decodeStringsInBlob(lengths, blob, `the dictionary of ${what}`, encoding);
+            checkCodes02(codes, entries.lengths.length, what);
+            return { codes, ...entries };
+        }
+        default:
+            throw new Error(`The v2 ${StrLayout02[leading.layout]} string layout is not supported yet`);
     }
-    // Front coding stores two lengths per string, so it must be ruled out before the count is checked.
-    const blob = decodeStream02(data, offset, StreamFamily02.Bytes, null);
-    if (blob.header.logical !== Logical02.None) {
-        throw new Error(`A ${Logical02[blob.header.logical]} v2 Values blob is not supported yet`);
-    }
-    const { header } = leading;
+}
+
+/** Reads a byte blob that is not front-coded. */
+function decodeRawBlob(data: Uint8Array, offset: IntWrapper): Uint8Array {
+    const { header, payload } = decodeStream02(data, offset, StreamFamily02.Bytes, null);
     if (header.logical !== Logical02.None) {
-        throw new Error(`${Logical02[header.logical]} v2 string lengths are not supported yet`);
+        throw new Error(`A ${Logical02[header.logical]} v2 Values blob is not supported yet`);
     }
-    // Checked before decoding, since a decoder allocates for the count the tile claims.
-    if (header.numValues !== count) {
-        throw new Error(
-            `The v2 lengths stream of ${what} has an explicit count of ${header.numValues}, but its presence implies ${count}`,
-        );
-    }
-    const lengths = decodeAndRecordU32(leading, encoding);
+    return payload;
+}
+
+/** Decodes the lengths of the strings in `blob`. */
+function decodeStringsInBlob(
+    lengthsStream: Stream02,
+    blob: Uint8Array,
+    what: string,
+    encoding: ColumnEncoding02,
+): Omit<Strings02, "codes"> {
+    const lengths = decodeAndRecordU32(lengthsStream, encoding);
     // Bytes past the last string are allowed, so they are dropped here, after being checked as UTF-8.
-    const end = checkStrings02(lengths, blob.payload, what);
-    return { lengths, bytes: blob.payload.subarray(0, end) };
+    const end = checkStrings02(lengths, blob, what);
+    return { lengths, bytes: blob.subarray(0, end) };
+}
+
+/** Throws unless every code names one of the `entryCount` dictionary entries. */
+export function checkCodes02(codes: Uint32Array, entryCount: number, what: string): void {
+    for (let i = 0; i < codes.length; i++) {
+        if (codes[i] >= entryCount) {
+            throw new Error(`Code ${i} of ${what} is ${codes[i]}, but its dictionary has ${entryCount} entries`);
+        }
+    }
 }
 
 /**

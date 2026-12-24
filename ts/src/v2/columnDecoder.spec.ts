@@ -3,7 +3,7 @@ import IntWrapper from "../decoding/intWrapper.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { decodeColumns02 } from "./columnDecoder.ts";
 import { DataType02 } from "./columns.ts";
-import { EXPLICIT_COUNT_BIT } from "./streamDecoder.ts";
+import { EXPLICIT_COUNT_BIT, StrLayout02 } from "./streamDecoder.ts";
 
 const NONE_OVER_VARINT = 0b0_000_10_00;
 /** A byte blob of logical None, whose physical field is always `01`. */
@@ -85,6 +85,17 @@ describe("decodeColumns02", () => {
             );
         });
 
+        // The tile `string_dict_code_past_end` covers this once front coding decodes.
+        it("reject a code past the end of the dictionary", () => {
+            const codeOne = [NONE_OVER_VARINT | StrLayout02.Dict, 1, 1];
+            const lengthOne = [NONE_OVER_VARINT, 1, 1];
+            const blobA = [RAW_BLOB, 1, 0x61];
+            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...codeOne, ...lengthOne, ...blobA);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'Code 0 of column "s" is 1, but its dictionary has 1 entries',
+            );
+        });
+
         it("throw not supported yet for a front-coded blob, before checking its two lengths per string", () => {
             const prefixAndSuffix = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 2, 2, 0, 1];
             const frontCodedA = [0b0_001_01_00, 1, 0x61];
@@ -99,7 +110,7 @@ describe("decodeColumns02", () => {
             const emptyBlob = [RAW_BLOB, 0];
             const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...deltaLengths, ...emptyBlob);
             expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
-                "Delta v2 string lengths are not supported yet",
+                "Decoding a Delta stream is not supported yet",
             );
         });
     });

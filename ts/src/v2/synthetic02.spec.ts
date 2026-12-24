@@ -204,7 +204,6 @@ const NOT_SUPPORTED_YET = new Set([
     "mvalues_u32",
     "mvalues_u64",
     "mvalues_u8",
-    "nested_map_str",
     "nested_struct_presence_rle",
     "point_morton_dictionary",
     "point_morton_dictionary_16_bits",

@@ -1,6 +1,7 @@
 import { unpackNullable, unpackNullableBoolean } from "../decoding/unpackNullableUtils.ts";
 import FeatureTable from "../vector/featureTable.ts";
 import BitVector from "../vector/flat/bitVector.ts";
+import { StringDictionaryVector } from "../vector/dictionary/stringDictionaryVector.ts";
 import { BooleanFlatVector } from "../vector/flat/booleanFlatVector.ts";
 import { DoubleFlatVector } from "../vector/flat/doubleFlatVector.ts";
 import { FloatFlatVector } from "../vector/flat/floatFlatVector.ts";
@@ -90,14 +91,18 @@ function toPropertyVector(
     }
 }
 
-/** A feature without a value gets an empty string, hidden by its presence bit. */
-function toStringVector(name: string, { lengths, bytes }: Strings02, present: BitVector | null): StringFlatVector {
-    return new StringFlatVector(
-        name,
-        lengthsToOffsets(unpackNullable(lengths, present, 0)),
-        bytes,
-        present ?? undefined,
-    );
+/** A feature without a value gets an empty string or code 0, hidden by its presence bit. */
+function toStringVector(
+    name: string,
+    { codes, lengths, bytes }: Strings02,
+    present: BitVector | null,
+): StringFlatVector | StringDictionaryVector {
+    if (codes === undefined) {
+        const offsets = lengthsToOffsets(unpackNullable(lengths, present, 0));
+        return new StringFlatVector(name, offsets, bytes, present ?? undefined);
+    }
+    const indices = unpackNullable(codes, present, 0);
+    return new StringDictionaryVector(name, indices, lengthsToOffsets(lengths), bytes, present ?? undefined);
 }
 
 /** Where each run of the given lengths starts, and where the last one ends. */
