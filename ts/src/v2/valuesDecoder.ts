@@ -1,5 +1,5 @@
 import { readVarint02 } from "../codecs/varint.ts";
-import { decodeZigZagInt32, decodeZigZagInt32Value } from "../codecs/zigZag.ts";
+import { decodeZigZagInt32, decodeZigZagInt32Value, decodeZigZagInt64 } from "../codecs/zigZag.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import {
@@ -20,6 +20,7 @@ import {
     decodeStreamPayload02,
     decodeStrStream02,
     decodeU32Stream02,
+    decodeU64Stream02,
     decodeU8Stream02,
     Logical02,
     type PendingStream02,
@@ -34,7 +35,7 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /**
  * Reads the streams that hold `count` values of `type` and moves `offset` past them.
  * `countImplied` is `false` at or below a list or map, where the leading stream must carry the count itself.
- * `what` names the holder of the values in errors, and `encoding` gets the physical encoding of each `Int32` stream.
+ * `what` names the holder of the values in errors, and `encoding` gets the physical encoding of each `Int32` and `Int64` stream.
  */
 export function decodeValues02(
     data: Uint8Array,
@@ -78,6 +79,11 @@ function decodeScalars(
         case DataType02.Int8:
             // A byte zigzag-decodes to -128..=127, so every value fits.
             return { type, values: Int8Array.from(decodeU8Stream02(stream), decodeZigZagInt32Value) };
+        case DataType02.LongId:
+        case DataType02.UInt64:
+            return { type, values: decodeAndRecordU64(stream, encoding) };
+        case DataType02.Int64:
+            return { type, values: decodeZigZagInt64(decodeAndRecordU64(stream, encoding)) };
         case DataType02.Float:
             return { type, values: decodeF32Stream02(stream) };
         case DataType02.Double:
@@ -119,11 +125,22 @@ export function decodeCountedHeader02(
 /** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
 export function decodeAndRecordU32(stream: Stream02, encoding: Physical02[]): Uint32Array {
     const words = decodeU32Stream02(stream);
-    // Always true, since only logical None decodes so far, and its header has the field.
-    if ("physical" in stream.header) {
-        encoding.push(stream.header.physical);
-    }
+    recordPhysical(stream, encoding);
     return words;
+}
+
+/** Decodes an `Int64` stream and adds its physical encoding to `encoding`. */
+function decodeAndRecordU64(stream: Stream02, encoding: ColumnEncoding02): BigUint64Array {
+    const words = decodeU64Stream02(stream);
+    recordPhysical(stream, encoding);
+    return words;
+}
+
+function recordPhysical({ header }: Stream02, encoding: ColumnEncoding02): void {
+    // Always true, since only logical None decodes so far, and its header has the field.
+    if ("physical" in header) {
+        encoding.push(header.physical);
+    }
 }
 
 /**

@@ -10,7 +10,7 @@ import {
     PRESENCE_LAST_SHARED,
     PRESENCE_STEP,
 } from "./columnDecoder.ts";
-import { type Column02, type ColumnEncoding02, type ColumnPresence02, DataType02 } from "./columns.ts";
+import { type Column02, type ColumnEncoding02, type ColumnPresence02, isIdType02 } from "./columns.ts";
 import { encodeBody02 } from "./nestedEncoder.ts";
 import { createNextPhysical02, encodeName02 } from "./valuesEncoder.ts";
 
@@ -18,10 +18,10 @@ const MAX_VARINT32_BYTES = 5;
 
 /**
  * Writes the column section of a v2 layer body without m-values.
- * `encodings[i]` holds the physical encodings of column `i`'s `Int32` streams, each `VarInt` if missing.
+ * `encodings[i]` holds the physical encodings of column `i`'s `Int32` and `Int64` streams, each `VarInt` if missing.
  * An 8-bit column has no such stream and writes one raw byte per value.
  * A float column is written as raw floats.
- * A Bool column has no `Int32` stream either, and its data stream takes the smaller coding, as an inline presence field does.
+ * A Bool column has no such stream either, and its data stream takes the smaller coding, as an inline presence field does.
  * A string column is written in the Plain layout, its strings as a raw Values blob.
  * Value counts are always left implied, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
@@ -40,7 +40,7 @@ export function encodeColumns02(
     let hasId = false;
     const parts: Uint8Array[] = [];
     for (const [i, column] of columns.entries()) {
-        if (column.type === DataType02.Id) {
+        if (isIdType02(column.type)) {
             if (hasId) {
                 throw new Error("A v2 layer holds at most one id column");
             }
@@ -56,7 +56,7 @@ export function encodeColumns02(
         }
 
         const presence = encodeColumnPresence(column.presence, featureCount, sharedCounts);
-        const isId = column.type === DataType02.Id;
+        const isId = isIdType02(column.type);
         const what = isId ? "the id column" : `column "${column.name}"`;
         parts.push(
             Uint8Array.of(presence.presenceBits | column.type),

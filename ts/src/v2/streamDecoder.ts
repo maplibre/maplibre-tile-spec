@@ -2,7 +2,7 @@ import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { decodePresence, PresenceCoding, skipPresence } from "../codecs/presence.ts";
 import { readBigVarint02, readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt64Value } from "../codecs/zigZag.ts";
-import { decodeDoublesLE, decodeFloatsLE, decodeUint32sLE } from "../decoding/decodingUtils.ts";
+import { decodeDoublesLE, decodeFloatsLE, decodeUint32sLE, decodeUint64sLE } from "../decoding/decodingUtils.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import { decodePredictedHeader02, type PredictedHeader02 } from "./predictedDecoder.ts";
@@ -384,9 +384,7 @@ export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
         return decodeFastPfor128(payload, numValues, payload.length, new IntWrapper(0));
     }
     if (physical === Physical02.VarInt) {
-        if (numValues > payload.length) {
-            throw new Error(`${numValues} varints need at least ${numValues} bytes, not ${payload.length}`);
-        }
+        checkVarintCount(payload, numValues);
         const values = new Uint32Array(numValues);
         const offset = new IntWrapper(0);
         for (let i = 0; i < numValues; i++) {
@@ -396,6 +394,35 @@ export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
     }
     checkRawLength(payload, numValues, 4);
     return decodeUint32sLE(payload, new IntWrapper(0), numValues);
+}
+
+/** Decodes the payload of an `Int64` stream. Only logical None is supported so far, and no FastPFOR. */
+export function decodeU64Stream02({ header, payload }: Stream02): BigUint64Array {
+    if (header.logical !== Logical02.None) {
+        throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
+    }
+    const { physical, numValues } = header;
+    if (physical === Physical02.FastPfor128) {
+        throw new Error("Decoding FastPFOR with 64-bit words is not supported yet");
+    }
+    if (physical === Physical02.VarInt) {
+        checkVarintCount(payload, numValues);
+        const values = new BigUint64Array(numValues);
+        const offset = new IntWrapper(0);
+        for (let i = 0; i < numValues; i++) {
+            values[i] = readBigVarint02(payload, offset, "payload");
+        }
+        return values;
+    }
+    checkRawLength(payload, numValues, 8);
+    return decodeUint64sLE(payload, new IntWrapper(0), numValues);
+}
+
+/** Checked before allocating for `numValues`. */
+function checkVarintCount(payload: Uint8Array, numValues: number): void {
+    if (numValues > payload.length) {
+        throw new Error(`${numValues} varints need at least ${numValues} bytes, not ${payload.length}`);
+    }
 }
 
 /**
