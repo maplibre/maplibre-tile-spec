@@ -6,6 +6,8 @@ export const MAX_RICE_PARAMETER = 15;
 const ESCAPE_WIDTH_BITS = 6;
 const MAX_ESCAPE_WIDTH = 32;
 const MAX_UINT32 = 0xffffffff;
+/** The bits a 32-bit read holds from any bit offset in its first byte. */
+const WINDOW_BITS = 25;
 
 /**
  * Reads Rice codewords, filling each byte from its least significant bit.
@@ -13,11 +15,25 @@ const MAX_UINT32 = 0xffffffff;
  */
 export class RiceReader {
     private bitPos = 0;
+    private readonly view: DataView;
 
-    constructor(private readonly data: Uint8Array) {}
+    constructor(private readonly data: Uint8Array) {
+        this.view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    }
 
     /** Reads the next codeword, written with parameter `k`. */
     read(k: number): number {
+        const { data, bitPos } = this;
+        const byteIndex = bitPos >>> 3;
+        if (byteIndex + 4 <= data.length) {
+            const window = this.view.getUint32(byteIndex, true) >>> (bitPos & 7);
+            const zeros = 31 - Math.clz32(window & -window);
+            const length = zeros + 1 + k;
+            if (window !== 0 && zeros < RICE_ESCAPE_Q && length <= WINDOW_BITS) {
+                this.bitPos = bitPos + length;
+                return (zeros << k) | ((window >>> (zeros + 1)) & ((1 << k) - 1));
+            }
+        }
         const q = this.quotient();
         if (q < RICE_ESCAPE_Q) {
             return (q << k) + this.bits(k);

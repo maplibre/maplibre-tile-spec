@@ -55,6 +55,36 @@ describe("Rice codewords", () => {
         reader.finish();
     });
 
+    it("round-trips codewords of every length at every bit offset", () => {
+        const codewords: { offset: number; k: number; value: number }[] = [];
+        for (let offset = 0; offset < 8; offset++) {
+            for (let k = 0; k <= 15; k++) {
+                for (let q = 0; q < 16; q++) {
+                    codewords.push({ offset, k, value: ((q + 1) << k) - 1 });
+                }
+            }
+        }
+        const writer = new RiceWriter();
+        for (const { offset, k, value } of codewords) {
+            writer.pad();
+            for (let bit = 0; bit < offset; bit++) {
+                writer.write(0, 0);
+            }
+            writer.write(value, k);
+        }
+
+        const reader = new RiceReader(writer.finish());
+        const values = codewords.map(({ offset, k }) => {
+            reader.align();
+            for (let bit = 0; bit < offset; bit++) {
+                reader.read(0);
+            }
+            return reader.read(k);
+        });
+        reader.finish();
+        expect(values).toEqual(codewords.map(({ value }) => value));
+    });
+
     it("round-trips padding only where the bit data is not on a byte boundary", () => {
         const writer = new RiceWriter();
         writer.pad();
