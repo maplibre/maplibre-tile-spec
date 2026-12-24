@@ -25,7 +25,7 @@ export class RiceReader {
     read(k: number): number {
         const { data, bitPos } = this;
         const byteIndex = bitPos >>> 3;
-        if (byteIndex + 4 <= data.length) {
+        if (bitPos <= MAX_UINT32 && byteIndex + 4 <= data.length) {
             const window = this.view.getUint32(byteIndex, true) >>> (bitPos & 7);
             const zeros = 31 - Math.clz32(window & -window);
             const length = zeros + 1 + k;
