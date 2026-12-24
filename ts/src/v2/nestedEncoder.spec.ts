@@ -134,7 +134,7 @@ describe("encodeColumns02 refuses", () => {
             presence: { kind: "all" },
             values: {
                 lengths: Uint32Array.of(2),
-                keys: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
+                keys: { codes: undefined, lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
                 value: { type: DataType02.UInt8, presence: undefined, values: Uint8Array.of(1, 2) },
             },
         };
