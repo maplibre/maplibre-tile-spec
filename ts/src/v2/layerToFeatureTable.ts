@@ -10,7 +10,7 @@ import {
 import { createConstGpuVector, createFlatGpuVector, type GpuVector } from "../vector/geometry/gpuVector.ts";
 import type { IdVector } from "../vector/idVector.ts";
 import type Vector from "../vector/vector.ts";
-import { createIdVector, createPropertyVector } from "./columnToVector.ts";
+import { createIdVector, createPropertyVector, createSharedDictVectors } from "./columnToVector.ts";
 import { type ColumnPresence02, DataType02 } from "./columns.ts";
 import type { Geometry02 } from "./geometryDecoder.ts";
 import type { Layer02, LayerHeader02 } from "./layerDecoder.ts";
@@ -34,6 +34,11 @@ export function toFeatureTable02(
     let ids: IdVector | undefined;
     const properties: Vector[] = [];
     for (const column of columns) {
+        if (column.type === DataType02.SharedDict) {
+            const presents = column.children.map(({ presence }) => findPresence(presence, sharedPresence));
+            properties.push(...createSharedDictVectors(column, presents));
+            continue;
+        }
         const present = findPresence(column.presence, sharedPresence);
         if (column.type === DataType02.Id || column.type === DataType02.LongId) {
             ids = createIdVector(column, present, featureCount, idWithinMaxSafeInteger);

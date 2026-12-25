@@ -3,7 +3,7 @@ import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
 import { checkSharedPresence02, encodeColumns02 } from "./columnEncoder.ts";
-import type { Column02, ColumnEncoding02 } from "./columns.ts";
+import type { Column02, ColumnEncoding02, SharedDict02 } from "./columns.ts";
 import type { Geometry02, GeometryEncoding02 } from "./geometryDecoder.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
 import { encodeGeometry02 } from "./geometryEncoder.ts";
@@ -91,7 +91,7 @@ export function encodeLayer02(
     geometry: Geometry02,
     geometryEncoding: GeometryEncoding02,
     sharedPresence: readonly (readonly boolean[])[] = [],
-    columns: readonly Column02[] = [],
+    columns: readonly (Column02 | SharedDict02)[] = [],
     columnEncodings: readonly ColumnEncoding02[] = [],
 ): Uint8Array {
     if (header.hasMValues) {

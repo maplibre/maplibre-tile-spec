@@ -9,10 +9,25 @@ import {
     PRESENCE_FIRST_SHARED,
     PRESENCE_LAST_SHARED,
     PRESENCE_STEP,
+    SHARED_DICT_PLAIN,
 } from "./columnDecoder.ts";
-import { type Column02, type ColumnEncoding02, type ColumnPresence02, isIdType02 } from "./columns.ts";
+import {
+    type Column02,
+    type ColumnEncoding02,
+    type ColumnPresence02,
+    DataType02,
+    isIdType02,
+    type SharedDict02,
+} from "./columns.ts";
 import { encodeBody02 } from "./nestedEncoder.ts";
-import { createNextPhysical02, encodeName02 } from "./valuesEncoder.ts";
+import {
+    checkValueCount02,
+    createNextPhysical02,
+    encodeCodes02,
+    encodeEntries02,
+    encodeName02,
+    type NextPhysical02,
+} from "./valuesEncoder.ts";
 
 const MAX_VARINT32_BYTES = 5;
 
@@ -23,12 +38,13 @@ const MAX_VARINT32_BYTES = 5;
  * A float column is written as raw floats.
  * A Bool column has no such stream either, and its data stream takes the smaller coding, as an inline presence field does.
  * Strings are written in the Dict layout if they have codes and the Plain one otherwise, over a raw blob.
+ * A shared dictionary is written over a raw blob too.
  * Value counts are left implied wherever the position implies them, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
  * `featureCount` and `sharedPresence` are not checked against the layer header.
  */
 export function encodeColumns02(
-    columns: readonly Column02[],
+    columns: readonly (Column02 | SharedDict02)[],
     encodings: readonly ColumnEncoding02[],
     featureCount: number,
     sharedPresence: readonly (readonly boolean[])[] = [],
@@ -40,6 +56,14 @@ export function encodeColumns02(
     let hasId = false;
     const parts: Uint8Array[] = [];
     for (const [i, column] of columns.entries()) {
+        const nextPhysical = createNextPhysical02(encodings[i]);
+        if (column.type === DataType02.SharedDict) {
+            for (const child of column.children) {
+                claimName(names, column.name + child.name);
+            }
+            parts.push(encodeSharedDict(column, nextPhysical, featureCount, sharedCounts));
+            continue;
+        }
         if (isIdType02(column.type)) {
             if (hasId) {
                 throw new Error("A v2 layer holds at most one id column");
@@ -49,10 +73,7 @@ export function encodeColumns02(
             }
             hasId = true;
         } else {
-            if (names.has(column.name)) {
-                throw new Error(`Column name "${column.name}" is already used by an earlier column`);
-            }
-            names.add(column.name);
+            claimName(names, column.name);
         }
 
         const presence = encodeColumnPresence(column.presence, featureCount, sharedCounts);
@@ -62,7 +83,7 @@ export function encodeColumns02(
             Uint8Array.of(presence.presenceBits | column.type),
             isId ? new Uint8Array() : encodeName02(column.name),
             presence.bytes,
-            encodeBody02(column, createNextPhysical02(encodings[i]), presence.count, {
+            encodeBody02(column, nextPhysical, presence.count, {
                 what,
                 depth: 1,
                 countImplied: true,
@@ -70,10 +91,48 @@ export function encodeColumns02(
         );
     }
 
-    const columnCountField = new Uint8Array(MAX_VARINT32_BYTES);
+    return concatenateBuffers(encodeCount(columns.length), ...parts);
+}
+
+/** Writes a shared dictionary, then the string columns that index into it. The inverse of `decodeSharedDict`. */
+function encodeSharedDict(
+    { type, name, entries, children }: SharedDict02,
+    nextPhysical: NextPhysical02,
+    featureCount: number,
+    sharedCounts: readonly number[],
+): Uint8Array {
+    const parts = [
+        Uint8Array.of(SHARED_DICT_PLAIN | type),
+        encodeName02(name),
+        encodeCount(children.length),
+        encodeEntries02(entries, nextPhysical, `shared dictionary "${name}"`),
+    ];
+    for (const child of children) {
+        const what = `column "${name}${child.name}"`;
+        const { presenceBits, bytes, count } = encodeColumnPresence(child.presence, featureCount, sharedCounts);
+        checkValueCount02(child.codes.length, count, what);
+        parts.push(
+            Uint8Array.of(presenceBits | DataType02.String),
+            encodeName02(child.name),
+            bytes,
+            encodeCodes02(child.codes, entries.lengths.length, nextPhysical, count, what),
+        );
+    }
+    return concatenateBuffers(...parts);
+}
+
+function claimName(names: Set<string>, name: string): void {
+    if (names.has(name)) {
+        throw new Error(`Column name "${name}" is already used by an earlier column`);
+    }
+    names.add(name);
+}
+
+function encodeCount(count: number): Uint8Array {
+    const field = new Uint8Array(MAX_VARINT32_BYTES);
     const offset = new IntWrapper(0);
-    encodeVarintInt32Value(columns.length, columnCountField, offset);
-    return concatenateBuffers(columnCountField.subarray(0, offset.get()), ...parts);
+    encodeVarintInt32Value(count, field, offset);
+    return field.subarray(0, offset.get());
 }
 
 function encodeColumnPresence(

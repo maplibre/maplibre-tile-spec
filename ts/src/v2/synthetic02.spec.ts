@@ -147,7 +147,6 @@ const NOT_SUPPORTED_YET = new Set([
     "props_u64_fpf_wide_np",
     "props_u8_bp_np",
     "props_u8_delta_np",
-    "shared_dict_name_equals_column",
     "shared_dict_no_children",
     "z_height_absolute",
     "z_height_ground",
