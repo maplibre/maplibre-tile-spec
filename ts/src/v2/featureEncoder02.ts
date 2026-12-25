@@ -1,6 +1,6 @@
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { concatenateBuffers } from "../encoding/encodingUtils.ts";
+import { concatenateBuffers, encodeUtf8Strings } from "../encoding/encodingUtils.ts";
 import type {
     ColumnGeometry,
     ColumnLayer,
@@ -45,8 +45,6 @@ const PREDICTED: PredictedHeader02 = {
 
 /** The fewest values a stream needs before the encoder writes it with FastPFOR. */
 const MIN_FAST_PFOR_COUNT = 256;
-
-const textEncoder = new TextEncoder();
 
 /**
  * The shape of a value a column or node is written as.
@@ -316,7 +314,10 @@ const UINT64: Shape = { kind: "uint64" };
 const DOUBLE: Shape = { kind: "double" };
 const STRING: Shape = { kind: "string" };
 
-/** How wide a numeric shape is, for merging: two integers merge to the wider, an integer and a double to a double. */
+/**
+ * How wide a numeric shape is, for merging: two integers merge to the wider, an integer and a double to a double.
+ * A `UInt64` column that also holds a negative integer fits no integer type, and is written as strings instead.
+ */
 const NUMERIC_RANK: Partial<Record<Shape["kind"], number>> = { int32: 1, int64: 2, uint64: 3, double: 4 };
 
 function shapeOf(value: Exclude<PropertyValue, null>): Shape {
@@ -359,7 +360,7 @@ function mergeShapes(a: Shape, b: Shape): Shape {
     const rankB = NUMERIC_RANK[b.kind];
     if (rankA === undefined || rankB === undefined) return STRING;
     if (rankA === 4 || rankB === 4) return DOUBLE;
-    return INT64;
+    return rankA > rankB ? a : b;
 }
 
 /** The values of a column or node of `shape`, from the values present in it. */
@@ -375,6 +376,7 @@ function toValues(shape: Shape, values: Exclude<PropertyValue, null>[], stringEn
                 values: mapInto(new BigInt64Array(values.length), values, (value) => BigInt(value as number)),
             };
         case "uint64":
+            if (values.some((value) => (value as number | bigint) < 0)) return toValues(STRING, values, stringEncoding);
             return {
                 type: DataType02.UInt64,
                 values: mapInto(new BigUint64Array(values.length), values, (value) => BigInt(value as number)),
@@ -453,9 +455,8 @@ function toStrings(strings: string[], stringEncoding: StringEncoding): Strings02
 }
 
 function toPlainStrings(strings: string[]): Strings02 {
-    const encoded = strings.map((value) => textEncoder.encode(value));
-    const lengths = mapInto(new Uint32Array(encoded.length), encoded, (bytes) => bytes.length);
-    return { codes: undefined, lengths, bytes: concatenateBuffers(...encoded) };
+    const { bytes, lengths } = encodeUtf8Strings(strings);
+    return { codes: undefined, lengths, bytes };
 }
 
 /** The strings as a dictionary and a code per string, or `null` where that is not smaller than writing them out. */

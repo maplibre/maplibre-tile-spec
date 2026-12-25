@@ -5,7 +5,7 @@ import { parse, join } from "node:path";
 import { VectorTile, type VectorTileFeature } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 
-import { type FeatureTable, type Feature, decodeTile, encodeTile } from "./index.ts";
+import { type FeatureTable, type Feature, type FeatureGeometry, type Layer, decodeTile, encodeTile } from "./index.ts";
 import path from "node:path";
 import fs from "node:fs";
 
@@ -46,6 +46,27 @@ describe("MLT Decoder - v2 layers", () => {
         const v2Tables = decodeTile(v2);
         expect(v2Tables.length).toBeGreaterThan(0);
         assert.deepEqual(decodeTile(mixed), [...v2Tables, ...v1Tables, ...v2Tables]);
+    });
+
+    it("scales and clamps the coordinates of a v2 layer to the requested extent", () => {
+        const geometry: FeatureGeometry = {
+            type: "LineString",
+            coordinates: [
+                [1024, 2048],
+                [4500, 10],
+            ],
+        };
+        const layers: Layer[] = [{ name: "lines", extent: 4096, features: [{ geometry }] }];
+        const scaling = { extent: 8192, min: 0, max: 8000 };
+
+        const v2 = decodeTile(encodeTile(layers, { version: 2 }), scaling)[0].getFeatures()[0].geometry;
+
+        expect(v2.coordinates).toEqual([
+            [
+                { x: 2048, y: 4096 },
+                { x: 8000, y: 20 },
+            ],
+        ]);
     });
 });
 

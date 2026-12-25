@@ -69,7 +69,7 @@ export default function decodeTile(
         const tag = decodeVarintInt32(tile, offset, 1)[0] >>> 0;
         if (tag === V2_LAYER_TAG) {
             const layer = decodeLayer02(tile.subarray(offset.get(), blockEnd));
-            featureTables.push(toFeatureTable02(layer, idWithinMaxSafeInteger, integersAsNumbers));
+            featureTables.push(toFeatureTable02(layer, geometryScaling, idWithinMaxSafeInteger, integersAsNumbers));
             offset.set(blockEnd);
             continue;
         }

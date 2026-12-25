@@ -419,6 +419,39 @@ describe("encodeTile - nested properties", () => {
     });
 });
 
+describe("encodeTile - v2 layers", () => {
+    const point: FeatureGeometry = { type: "Point", coordinates: [1, 2] };
+
+    it("keeps 64-bit integers that only an unsigned column can hold", () => {
+        const decoded = roundTrip(
+            [
+                { geometry: point, properties: { big: 1n } },
+                { geometry: point, properties: { big: 2n ** 63n } },
+            ],
+            { version: 2 },
+        );
+        expect(decoded.map((feature) => feature.properties.big)).toEqual([1n, 2n ** 63n]);
+    });
+
+    it("writes 64-bit integers that no integer type holds together as strings", () => {
+        const decoded = roundTrip(
+            [
+                { geometry: point, properties: { big: -1n } },
+                { geometry: point, properties: { big: 2n ** 63n } },
+            ],
+            { version: 2 },
+        );
+        expect(decoded.map((feature) => feature.properties.big)).toEqual(["-1", "9223372036854775808"]);
+    });
+
+    it("writes a plain string column of more strings than a function takes arguments", () => {
+        const count = 200_000;
+        const features = Array.from({ length: count }, (_, i) => ({ geometry: point, properties: { name: `n${i}` } }));
+        const tables = decodeTile(encodeTile([{ name: "layer", features, extent: 4096 }], { version: 2 }));
+        expect(tables[0].getFeatures()[count - 1].properties.name).toBe(`n${count - 1}`);
+    });
+});
+
 describe("encodeTile - tiles and layers", () => {
     it("encodes several layers into one tile", () => {
         const point: FeatureGeometry = { type: "Point", coordinates: [1, 1] };

@@ -1,3 +1,4 @@
+import type GeometryScaling from "../decoding/geometryScaling.ts";
 import { unpackNullable, unpackNullableBoolean } from "../decoding/unpackNullableUtils.ts";
 import FeatureTable from "../vector/featureTable.ts";
 import BitVector from "../vector/flat/bitVector.ts";
@@ -22,10 +23,15 @@ import { toFeatureValues02 } from "./nestedDecoder.ts";
  */
 export function toFeatureTable02(
     { header, sharedPresence, geometry, columns }: Layer02,
+    geometryScaling?: GeometryScaling,
     idWithinMaxSafeInteger = true,
     integersAsNumbers = false,
 ): FeatureTable {
     const { uniformGeometryType, featureCount } = header;
+    if (geometryScaling) {
+        geometryScaling.scale = geometryScaling.extent / header.extent;
+        scaleVertices(geometry.vertices, geometryScaling);
+    }
     const geometryVector =
         uniformGeometryType === null
             ? createFlatGeometryVector(new Uint32Array(geometry.types), geometry, undefined, geometry.vertices)
@@ -44,6 +50,13 @@ export function toFeatureTable02(
         }
     }
     return new FeatureTable(header.name, geometryVector, ids, properties, header.extent, integersAsNumbers);
+}
+
+/** Scales `vertices` in place to the extent `scaling` asks for, rounding and clamping each coordinate as v1 does. */
+function scaleVertices(vertices: Int32Array, { scale = 1, min, max }: GeometryScaling): void {
+    for (let i = 0; i < vertices.length; i++) {
+        vertices[i] = Math.min(max, Math.max(min, Math.round(vertices[i] * scale)));
+    }
 }
 
 /** 64-bit ids, as doubles where they are known to stay within the safe integer range, as v1 decodes them. */
