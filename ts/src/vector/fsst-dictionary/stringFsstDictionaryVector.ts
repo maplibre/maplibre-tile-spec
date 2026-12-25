@@ -1,7 +1,6 @@
-import { VariableSizeVector } from "../variableSizeVector.ts";
+import { StringDictionaryVector } from "../dictionary/stringDictionaryVector.ts";
 import type BitVector from "../flat/bitVector.ts";
 import { decodeFsst } from "../../codecs/fsst/fsstDecoder.ts";
-import { decodeString } from "../../decoding/decodingUtils.ts";
 
 /** Mutable cache shared by the FSST child columns of one SharedDict. */
 export type FsstDictionaryCache = {
@@ -9,14 +8,13 @@ export type FsstDictionaryCache = {
     decodedDictionary?: Uint8Array;
 };
 
-export class StringFsstDictionaryVector extends VariableSizeVector<Uint8Array, string> {
-    // TODO: extend from StringVector
+export class StringFsstDictionaryVector extends StringDictionaryVector {
     private symbolLengthBuffer?: Uint32Array;
     private decodedDictionary?: Uint8Array;
 
     constructor(
         name: string,
-        private readonly indexBuffer: Uint32Array,
+        indexBuffer: Uint32Array,
         offsetBuffer: Uint32Array,
         dictionaryBuffer: Uint8Array,
         private readonly symbolOffsetBuffer: Uint32Array,
@@ -24,11 +22,12 @@ export class StringFsstDictionaryVector extends VariableSizeVector<Uint8Array, s
         nullabilityBuffer?: BitVector,
         /** Cache shared by the FSST child columns of one SharedDict. */
         private readonly sharedDictionaryCache?: FsstDictionaryCache,
+        decodedEntries?: string[],
     ) {
-        super(name, offsetBuffer, dictionaryBuffer, nullabilityBuffer ?? indexBuffer.length);
+        super(name, indexBuffer, offsetBuffer, dictionaryBuffer, nullabilityBuffer, decodedEntries);
     }
 
-    protected getValueFromBuffer(index: number): string {
+    protected override getDictionary(): Uint8Array {
         if (this.decodedDictionary == null) {
             this.decodedDictionary = this.sharedDictionaryCache?.decodedDictionary;
             if (this.decodedDictionary == null) {
@@ -38,11 +37,7 @@ export class StringFsstDictionaryVector extends VariableSizeVector<Uint8Array, s
                 }
             }
         }
-
-        const offset = this.indexBuffer[index];
-        const start = this.offsetBuffer[offset];
-        const end = this.offsetBuffer[offset + 1];
-        return decodeString(this.decodedDictionary, start, end);
+        return this.decodedDictionary;
     }
 
     private decodeDictionary(): Uint8Array {
