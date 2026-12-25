@@ -12,8 +12,6 @@ export type TriangleTrees = {
 };
 
 const MAX_SYMBOL = 3;
-const FRAME_WORDS = 3;
-const INITIAL_FRAMES = 64;
 /** The largest index for which an edge, `from * 2^26 + to`, is an exact number. */
 const MAX_VERTEX_INDEX = 2 ** 26 - 1;
 const NO_TWIN = -1;
@@ -21,14 +19,15 @@ const NO_TWIN = -1;
 /**
  * Rebuilds three vertex indices per symbol. The caller checks them against the vertex count.
  *
- * Symbols are close to random, so the loops have no branch on them: a symbol moves the stack pointer instead.
+ * The apexes of a subtree are consecutive in `cycles`, with its `to` just before them and its `from` just after.
+ * Symbols are close to random, so the loop has no branch on them: an absent child writes to entry 0, which is read first.
  */
 export function decodeTriangleTrees({ symbols, cycles }: TriangleTrees): Uint32Array {
     const triangleCount = symbols.length;
     const sizes = subtreeSizes(symbols);
     const triangles = new Uint32Array(3 * triangleCount);
-    // Each frame is a subtree still to visit: the edge it is entered across, and where its apexes start in `cycles`.
-    let frames = new Uint32Array(INITIAL_FRAMES * FRAME_WORDS);
+    /** Where the apexes of the subtree at each symbol start in `cycles`, set when its parent is visited. */
+    const firstApexes = new Uint32Array(triangleCount);
     let cycleStart = 0;
     let node = 0;
     while (node < triangleCount) {
@@ -37,37 +36,21 @@ export function decodeTriangleTrees({ symbols, cycles }: TriangleTrees): Uint32A
         if (cycleEnd > cycles.length) {
             throw new Error(`The triangle tree cycles end inside a tree: ${cycleEnd} > ${cycles.length}`);
         }
-        frames[0] = cycles[cycleStart];
-        frames[1] = cycles[cycleStart + 1];
-        frames[2] = cycleStart + 2;
-        let top = 0;
+        firstApexes[node] = cycleStart + 2;
         for (; node < treeEnd; node++) {
-            const from = frames[top];
-            const to = frames[top + 1];
-            const firstApex = frames[top + 2];
             const hasLeft = symbols[node] & 1;
             const hasRight = symbols[node] >> 1;
-            const apexIndex = firstApex + (sizes[node + 1] & -hasLeft);
-            const apex = cycles[apexIndex];
+            const leftSize = sizes[node + 1] & -hasLeft;
+            const firstApex = firstApexes[node];
+            const apexIndex = firstApex + leftSize;
+            const apexEnd = firstApex + sizes[node];
             const out = 3 * node;
-            triangles[out] = from;
-            triangles[out + 1] = to;
-            triangles[out + 2] = apex;
-
-            if (top + 2 * FRAME_WORDS > frames.length) {
-                const grown = new Uint32Array(2 * frames.length);
-                grown.set(frames);
-                frames = grown;
-            }
-            // The left child goes on top of the right one, since it comes first in preorder.
-            frames[top] = from;
-            frames[top + 1] = apex;
-            frames[top + 2] = apexIndex + 1;
-            top += FRAME_WORDS * hasRight;
-            frames[top] = apex;
-            frames[top + 1] = to;
-            frames[top + 2] = firstApex;
-            top += FRAME_WORDS * hasLeft - FRAME_WORDS;
+            // A tree's outline is a cycle, so the end of its apexes wraps around to the root's `from`.
+            triangles[out] = cycles[apexEnd === cycleEnd ? cycleStart : apexEnd];
+            triangles[out + 1] = cycles[firstApex - 1];
+            triangles[out + 2] = cycles[apexIndex];
+            firstApexes[(node + 1) & -hasLeft] = firstApex;
+            firstApexes[(node + 1 + leftSize) & -hasRight] = apexIndex + 1;
         }
         cycleStart = cycleEnd;
     }
@@ -108,6 +91,7 @@ function subtreeSizes(symbols: Uint32Array): Uint32Array {
 /**
  * Joins the triangles of each feature into trees, the inverse of {@link decodeTriangleTrees} up to the order of a feature's triangles and the corner each starts at.
  * `triangleLengths` holds the triangle count of each feature, and no tree spans two of them.
+ * Vertex indices go up to {@link MAX_VERTEX_INDEX}.
  */
 export function encodeTriangleTrees(triangles: Uint32Array, triangleLengths: ArrayLike<number>): TriangleTrees {
     const symbols: number[] = [];
@@ -115,6 +99,7 @@ export function encodeTriangleTrees(triangles: Uint32Array, triangleLengths: Arr
     const twins = new Int32Array(triangles.length).fill(NO_TWIN);
     let first = 0;
     for (let feature = 0; feature < triangleLengths.length; feature++) {
+        assertUint("Triangle length", triangleLengths[feature], 0xffffffff);
         const end = first + 3 * triangleLengths[feature];
         if (end > triangles.length) {
             throw new Error(`The triangle lengths take ${end} vertex indices, but there are ${triangles.length}`);

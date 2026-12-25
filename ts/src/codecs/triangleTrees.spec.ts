@@ -21,8 +21,10 @@ describe("decodeTriangleTrees", () => {
     it("decodes the example of the spec, a triangle, a polygon with a hole and another triangle", () => {
         const encoded = trees([0, 2, 1, 1, 2, 1, 0, 0], [0, 2, 1, 3, 6, 8, 7, 6, 3, 5, 4, 9, 11, 10]);
 
+        const decoded = decodeTriangleTrees(encoded);
+
         // biome-ignore format: one triangle per line
-        expect(decodeTriangleTrees(encoded)).toEqual(Uint32Array.of(
+        expect(decoded).toEqual(Uint32Array.of(
             0, 2, 1,
             3, 6, 8,
             3, 8, 4,
@@ -32,6 +34,7 @@ describe("decodeTriangleTrees", () => {
             3, 7, 6,
             9, 11, 10,
         ));
+        expect(encodeTriangleTrees(decoded, [1, 7])).toEqual(encoded);
     });
 
     it("decodes no symbols to no triangles", () => {
@@ -108,7 +111,7 @@ describe("encodeTriangleTrees", () => {
         expect(cycles).toEqual(Uint32Array.of(0, 1, 2, 0, 3));
     });
 
-    it("round-trips a tree deeper than the first stack", () => {
+    it("round-trips a tree of 100 nested left children", () => {
         const comb = trees([...Array(100).fill(3), ...Array(101).fill(0)], [...Array(203).keys()]);
 
         expect(encodeTriangleTrees(decodeTriangleTrees(comb), [201])).toEqual(comb);
@@ -125,6 +128,24 @@ describe("encodeTriangleTrees", () => {
     it("rejects triangle lengths past the last triangle", () => {
         expect(() => encodeTriangleTrees(Uint32Array.of(0, 1, 2), [2])).toThrow(
             new Error("The triangle lengths take 6 vertex indices, but there are 3"),
+        );
+    });
+
+    it("rejects a triangle length that is not an integer", () => {
+        expect(() => encodeTriangleTrees(Uint32Array.of(0, 1, 2), [1 / 4, 3 / 4])).toThrow(
+            new Error("Triangle length 0.25 is not an integer in 0..4294967295"),
+        );
+    });
+
+    it("round-trips the largest vertex index", () => {
+        const encoded = trees([0], [0, 1, 2 ** 26 - 1]);
+
+        expect(encodeTriangleTrees(decodeTriangleTrees(encoded), [1])).toEqual(encoded);
+    });
+
+    it("rejects a vertex index above the largest", () => {
+        expect(() => encodeTriangleTrees(Uint32Array.of(0, 1, 2 ** 26), [1])).toThrow(
+            new Error("Triangle vertex index 67108864 is not an integer in 0..67108863"),
         );
     });
 
