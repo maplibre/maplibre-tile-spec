@@ -80,11 +80,26 @@ export default class FeatureTable {
      */
     getFeatures(): Feature[] {
         const geometries = this.geometryVector.getGeometries();
-        return geometries.map((coordinates, index) => ({
+        const features: Feature[] = geometries.map((coordinates, index) => ({
             id: this.getId(index),
             geometry: { coordinates, type: this.geometryVector.geometryType(index) },
-            properties: this.getProperties(index),
+            properties: {},
         }));
+        for (const propertyColumn of this.propertyVectors) {
+            if (propertyColumn) this.addProperties(features, propertyColumn);
+        }
+        return features;
+    }
+
+    /** Sets one column's property on every feature, which is faster than switching column for every value. */
+    private addProperties(features: Feature[], propertyColumn: Vector): void {
+        const { name } = propertyColumn;
+        for (let index = 0; index < features.length; index++) {
+            const propertyValue = propertyColumn.getValue(index);
+            if (propertyValue !== null) {
+                features[index].properties[name] = this._integersAsNumbers ? toNumbers(propertyValue) : propertyValue;
+            }
+        }
     }
 
     /**
