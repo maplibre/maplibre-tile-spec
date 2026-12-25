@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, onTestFinished, vi } from "vitest";
 import IntWrapper from "./intWrapper.ts";
 import { decodeString, decodeSharedDictionary } from "./stringDecoder.ts";
 import { encodePlainStrings, encodeDictionaryStrings } from "../encoding/stringEncoder.ts";
@@ -348,6 +348,22 @@ describe("decodeSharedDictionary", () => {
             expect(result[1].name).toBe("name:en");
             expect(result[2].name).toBe("name:de");
         });
+
+        it("should decode a string shared by two fields only once", () => {
+            const decode = vi.spyOn(TextDecoder.prototype, "decode");
+            onTestFinished(() => decode.mockRestore());
+            // Only longer strings go through TextDecoder.
+            const { lengthStream, dataStream } = encodeSharedDictionary(["Mediterranean Sea"]);
+            const field = encodeStructField([0, 0], [true, true]);
+            const complete = concatenateBuffers(lengthStream, dataStream, field, field);
+            const metadata = createColumnMetadataForStruct("name", [{ name: "" }, { name: ":en" }]);
+
+            const [name, nameEn] = decodeSharedDictionary(complete, new IntWrapper(0), metadata);
+            const values = [name.getValue(0), name.getValue(1), nameEn.getValue(0), nameEn.getValue(1)];
+
+            expect(values).toEqual(Array(4).fill("Mediterranean Sea"));
+            expect(decode).toHaveBeenCalledOnce();
+        });
     });
 
     describe("nullability", () => {
@@ -410,6 +426,32 @@ describe("decodeSharedDictionary", () => {
             expect(result).toHaveLength(1);
             expect(result[0]).toBeInstanceOf(StringFsstDictionaryVector);
             expect(result[0].name).toBe("encodedStrings:value");
+        });
+
+        it("should decode a string shared by two fields only once", () => {
+            const decode = vi.spyOn(TextDecoder.prototype, "decode");
+            onTestFinished(() => decode.mockRestore());
+            // Bytes 0 and 1 stand for the symbols "cat" and "dog". The entry is the first 12 bytes they expand to.
+            const { lengthStream, dataStream, symbolLengthStream, symbolDataStream } = encodeSharedDictionary(
+                ["\0\x01".repeat(6)],
+                { useFsst: true },
+            );
+            const field = encodeStructField([0, 0], [true, true]);
+            const complete = concatenateBuffers(
+                lengthStream,
+                symbolLengthStream,
+                symbolDataStream,
+                dataStream,
+                field,
+                field,
+            );
+            const metadata = createColumnMetadataForStruct("name", [{ name: "" }, { name: ":en" }]);
+
+            const [name, nameEn] = decodeSharedDictionary(complete, new IntWrapper(0), metadata);
+            const values = [name.getValue(0), name.getValue(1), nameEn.getValue(0), nameEn.getValue(1)];
+
+            expect(values).toEqual(Array(4).fill("catdogcatdog"));
+            expect(decode).toHaveBeenCalledOnce();
         });
     });
 
