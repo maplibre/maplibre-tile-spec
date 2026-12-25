@@ -74,6 +74,20 @@ exports[`v2 malformed tiles > rejects float_family_code_unassigned.mlt 1`] = `[E
 
 exports[`v2 malformed tiles > rejects frame_size_past_end.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
 
+exports[`v2 malformed tiles > rejects fsst_corpus_ends_on_escape.mlt 1`] = `[Error: The FSST data ends on an escape marker, without the byte it escapes]`;
+
+exports[`v2 malformed tiles > rejects fsst_decoded_length_mismatch.mlt 1`] = `[Error: String 2 of column "val" ends at byte 186, past the 169-byte Values blob]`;
+
+exports[`v2 malformed tiles > rejects fsst_invalid_utf8.mlt 1`] = `[Error: The v2 Values blob of column "val" is not valid UTF-8]`;
+
+exports[`v2 malformed tiles > rejects fsst_symbol_code_missing.mlt 1`] = `[Error: FSST code 254 at byte 0 is past the 21 symbols]`;
+
+exports[`v2 malformed tiles > rejects fsst_symbol_length_out_of_range.mlt 1`] = `[Error: FSST symbol 10 is 9 bytes long, more than 8]`;
+
+exports[`v2 malformed tiles > rejects fsst_symbol_lengths_exceed_table.mlt 1`] = `[Error: The FSST symbols take 47 bytes, but their table holds 46]`;
+
+exports[`v2 malformed tiles > rejects fsst_too_many_symbols.mlt 1`] = `[Error: An FSST symbol table holds at most 255 symbols, not 256]`;
+
 exports[`v2 malformed tiles > rejects geometry_layout_unassigned.mlt 1`] = `[Error: Geometry layout 0xf is unassigned]`;
 
 exports[`v2 malformed tiles > rejects geometry_lengths_unread.mlt 1`] = `[Error: The geometry lengths hold 2 values, but the features read 1 of them]`;

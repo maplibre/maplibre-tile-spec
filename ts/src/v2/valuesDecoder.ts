@@ -1,3 +1,4 @@
+import { checkFsstCodes, checkSymbolTable, decodeFsst } from "../codecs/fsst/fsstDecoder.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import { decodeZigZagInt32, decodeZigZagInt32Value, decodeZigZagInt64 } from "../codecs/zigZag.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
@@ -148,7 +149,7 @@ function recordPhysical({ header }: Stream02, encoding: ColumnEncoding02): void 
 
 /**
  * Reads the stream set of `count` strings.
- * Only the Plain and Dict layouts over a raw blob are supported so far.
+ * A front-coded blob is not supported yet.
  */
 export function decodeStrings02(
     data: Uint8Array,
@@ -159,25 +160,21 @@ export function decodeStrings02(
     encoding: ColumnEncoding02,
 ): Strings02 {
     const leading = decodeStrStream02(data, offset, countImplied ? count : null);
-    switch (leading.layout) {
-        case StrLayout02.Plain: {
-            // Front coding stores two lengths per string, so it must be ruled out before the count is checked.
-            const blob = decodeRawBlob(data, offset);
-            checkCount(leading.header.numValues, count, `lengths stream of ${what}`);
-            return { codes: undefined, ...decodeStringsInBlob(leading, blob, what, encoding) };
-        }
-        case StrLayout02.Dict: {
-            checkCount(leading.header.numValues, count, `codes stream of ${what}`);
-            const lengths = decodeStream02(data, offset, StreamFamily02.Int32, count);
-            const blob = decodeRawBlob(data, offset);
-            const codes = decodeAndRecordU32(leading, encoding);
-            const entries = decodeStringsInBlob(lengths, blob, `the dictionary of ${what}`, encoding);
-            checkCodes02(codes, entries.lengths.length, what);
-            return { codes, ...entries };
-        }
-        default:
-            throw new Error(`The v2 ${StrLayout02[leading.layout]} string layout is not supported yet`);
+    const { layout } = leading;
+    const isFsst = layout === StrLayout02.Fsst || layout === StrLayout02.FsstDict;
+    if (layout === StrLayout02.Plain || layout === StrLayout02.Fsst) {
+        // Front coding stores two lengths per string, so it must be ruled out before the count is checked.
+        const blob = readBlob(data, offset, isFsst, count);
+        checkCount(leading.header.numValues, count, `lengths stream of ${what}`);
+        return { codes: undefined, ...decodeStringsInBlob(leading, blob, what, encoding) };
     }
+    checkCount(leading.header.numValues, count, `codes stream of ${what}`);
+    const lengths = decodeStream02(data, offset, StreamFamily02.Int32, count);
+    const blob = readBlob(data, offset, isFsst, count);
+    const codes = decodeAndRecordU32(leading, encoding);
+    const entries = decodeStringsInBlob(lengths, blob, `the dictionary of ${what}`, encoding);
+    checkCodes02(codes, entries.lengths.length, what);
+    return { codes, ...entries };
 }
 
 /**
@@ -187,11 +184,12 @@ export function decodeStrings02(
 export function decodeSharedEntries02(
     data: Uint8Array,
     offset: IntWrapper,
+    isFsst: boolean,
     what: string,
     encoding: ColumnEncoding02,
 ): Omit<Strings02, "codes"> {
     const lengths = decodeStream02(data, offset, StreamFamily02.Int32, null);
-    return decodeStringsInBlob(lengths, decodeRawBlob(data, offset), what, encoding);
+    return decodeStringsInBlob(lengths, readBlob(data, offset, isFsst, null), what, encoding);
 }
 
 /** Reads the codes of `count` strings in a shared dictionary of `entryCount` entries. */
@@ -213,6 +211,22 @@ export function decodeSharedCodes02(
     return codes;
 }
 
+/** The bytes of strings as stored, with the symbol table they are compressed with, if they are. */
+type Blob02 = {
+    payload: Uint8Array;
+    symbols: { lengths: Stream02; bytes: Uint8Array } | undefined;
+};
+
+/** Reads the streams after the lengths of strings. `impliedCount` is that of the symbol lengths. */
+function readBlob(data: Uint8Array, offset: IntWrapper, isFsst: boolean, impliedCount: number | null): Blob02 {
+    if (!isFsst) {
+        return { payload: decodeRawBlob(data, offset), symbols: undefined };
+    }
+    const lengths = decodeStream02(data, offset, StreamFamily02.Int32, impliedCount);
+    const bytes = decodeRawBlob(data, offset);
+    return { payload: decodeRawBlob(data, offset), symbols: { lengths, bytes } };
+}
+
 /** Reads a byte blob that is not front-coded. */
 function decodeRawBlob(data: Uint8Array, offset: IntWrapper): Uint8Array {
     const { header, payload } = decodeStream02(data, offset, StreamFamily02.Bytes, null);
@@ -222,17 +236,23 @@ function decodeRawBlob(data: Uint8Array, offset: IntWrapper): Uint8Array {
     return payload;
 }
 
-/** Decodes the lengths of the strings in `blob`. */
+/** Decodes the lengths of the strings in `blob`, and expands them if they are compressed. */
 function decodeStringsInBlob(
     lengthsStream: Stream02,
-    blob: Uint8Array,
+    { payload, symbols }: Blob02,
     what: string,
     encoding: ColumnEncoding02,
 ): Omit<Strings02, "codes"> {
     const lengths = decodeAndRecordU32(lengthsStream, encoding);
     // Bytes past the last string are allowed, so they are dropped here, after being checked as UTF-8.
-    const end = checkStrings02(lengths, blob, what);
-    return { lengths, bytes: blob.subarray(0, end) };
+    if (symbols === undefined) {
+        return { lengths, bytes: payload.subarray(0, checkStrings02(lengths, payload, what)) };
+    }
+    const symbolTable = { lengths: decodeAndRecordU32(symbols.lengths, encoding), bytes: symbols.bytes };
+    checkSymbolTable(symbolTable.bytes, symbolTable.lengths);
+    checkFsstCodes(payload, symbolTable.lengths.length);
+    const expanded = decodeFsst(symbolTable.bytes, symbolTable.lengths, payload);
+    return { lengths, bytes: expanded.subarray(0, checkStrings02(lengths, expanded, what)), symbolTable };
 }
 
 /** Throws unless every code names one of the `entryCount` dictionary entries. */
