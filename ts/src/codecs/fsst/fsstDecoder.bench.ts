@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { bench, describe } from "vitest";
+import { it } from "vitest";
 import decodeTile from "../../mltDecoder.ts";
 import { StringFsstDictionaryVector } from "../../vector/fsst-dictionary/stringFsstDictionaryVector.ts";
 import { decodeFsst } from "./fsstDecoder.ts";
@@ -50,25 +50,21 @@ function consume(decoded: Uint8Array): void {
     checksum = (checksum + decoded[0] + decoded[decoded.length >> 1] + decoded[decoded.length - 1]) | 0;
 }
 
-describe("decode whole FSST dictionary", () => {
+it("decode whole FSST dictionary", async ({ bench }) => {
     const typical = loadDictionary("../../../../test/expected/0x01/amazon_here/5_16_10.mlt", "pois", "name");
-    bench(
-        `typical: ${typical.compressed.length} compressed bytes to ${typical.decodedLength} decoded bytes`,
-        () => consume(decodeFsst(typical.symbols, typical.symbolLengths, typical.compressed)),
-        { warmupTime: 500, time: 5_000 },
-    );
-
     const large = loadDictionary("../../../../test/expected/0x01/omt/14_8299_10748.mlt", "poi", "name");
-    bench(
-        `large: ${large.compressed.length} compressed bytes to ${large.decodedLength} decoded bytes`,
-        () => consume(decodeFsst(large.symbols, large.symbolLengths, large.compressed)),
-        { warmupTime: 500, time: 5_000 },
-    );
-
     const xlarge = loadDictionary("../../../../test/fixtures/osm/xlarge.mlt", "hiking", "name");
-    bench(
-        `xlarge: ${xlarge.compressed.length} compressed bytes to ${xlarge.decodedLength} decoded bytes`,
-        () => consume(decodeFsst(xlarge.symbols, xlarge.symbolLengths, xlarge.compressed)),
+
+    await bench.compare(
+        bench(`typical: ${typical.compressed.length} compressed bytes to ${typical.decodedLength} decoded bytes`, () =>
+            consume(decodeFsst(typical.symbols, typical.symbolLengths, typical.compressed)),
+        ),
+        bench(`large: ${large.compressed.length} compressed bytes to ${large.decodedLength} decoded bytes`, () =>
+            consume(decodeFsst(large.symbols, large.symbolLengths, large.compressed)),
+        ),
+        bench(`xlarge: ${xlarge.compressed.length} compressed bytes to ${xlarge.decodedLength} decoded bytes`, () =>
+            consume(decodeFsst(xlarge.symbols, xlarge.symbolLengths, xlarge.compressed)),
+        ),
         { warmupTime: 500, time: 5_000 },
     );
 });
