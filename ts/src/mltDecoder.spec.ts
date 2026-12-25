@@ -37,17 +37,15 @@ describe("MLT Decoder - MVT comparison for Bing tiles", () => {
 }, 150000);
 
 describe("MLT Decoder - v2 layers", () => {
-    it("skips a v2 layer and still decodes the v1 layer next to it", () => {
+    it("decodes v1 and v2 layers side by side, in tile order", () => {
         const v1 = new Uint8Array(fs.readFileSync(ITERATOR_TILE));
         const v2 = new Uint8Array(fs.readFileSync(V2_TILE));
         const mixed = new Uint8Array([...v2, ...v1, ...v2]);
 
-        assert.deepEqual(decodeTile(mixed), decodeTile(v1));
-    });
-
-    it("decodes a tile with only v2 layers to no layers", () => {
-        const v2 = new Uint8Array(fs.readFileSync(V2_TILE));
-        assert.deepEqual(decodeTile(v2), []);
+        const v1Tables = decodeTile(v1);
+        const v2Tables = decodeTile(v2);
+        expect(v2Tables.length).toBeGreaterThan(0);
+        assert.deepEqual(decodeTile(mixed), [...v2Tables, ...v1Tables, ...v2Tables]);
     });
 });
 
