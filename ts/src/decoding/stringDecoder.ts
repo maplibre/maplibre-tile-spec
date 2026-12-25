@@ -221,6 +221,7 @@ export function decodeSharedDictionary(
     const stringDictionaryVectors = [];
     /** Shared by every FSST child-column vector in this SharedDict and populated on first access. */
     const sharedDictionaryCache: FsstDictionaryCache | undefined = symbolTableBuffer ? {} : undefined;
+    const decodedEntries: string[] = new Array(dictionaryOffsetBuffer.length);
     let i = 0;
     for (const childField of childFields) {
         const numStreams = decodeVarintInt32(data, offset, 1)[0];
@@ -280,6 +281,7 @@ export function decodeSharedDictionary(
                 symbolTableBuffer,
                 presentStreamBitVector,
                 sharedDictionaryCache,
+                decodedEntries,
             );
         } else {
             stringDictionaryVectors[i++] = new StringDictionaryVector(
@@ -288,6 +290,7 @@ export function decodeSharedDictionary(
                 dictionaryOffsetBuffer,
                 dictionaryBuffer,
                 presentStreamBitVector,
+                decodedEntries,
             );
         }
     }
