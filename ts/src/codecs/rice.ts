@@ -109,37 +109,58 @@ export class RiceReader {
     }
 }
 
+/** The most bits {@link RiceWriter} appends at once, which with the 7 it may hold still fit in 32. */
+const MAX_PUT_BITS = 25;
+
 /**
  * Writes Rice codewords in the bit order {@link RiceReader} reads.
  * See https://maplibre.org/maplibre-tile-spec/encodings/#rice-layout.
  */
 export class RiceWriter {
-    private readonly bytes: number[] = [];
+    private bytes: Uint8Array;
+    private length = 0;
+    /** Bits not yet written out as a byte, the earliest lowest. Fewer than 8 between calls. */
     private acc = 0;
     private held = 0;
 
+    /** Starts with room for `capacity` bytes, and grows past them as needed. */
+    constructor(capacity = 256) {
+        this.bytes = new Uint8Array(Math.max(capacity, 16));
+    }
+
     /** Appends the codeword of `value`, an unsigned 32-bit integer, with parameter `k` from 0 to 15. */
     write(value: number, k: number): void {
-        assertUint("Rice value", value, MAX_UINT32);
-        assertUint("Rice parameter", k, MAX_RICE_PARAMETER);
+        if (value >>> 0 !== value || k >>> 0 !== k || k > MAX_RICE_PARAMETER) {
+            assertUint("Rice value", value, MAX_UINT32);
+            assertUint("Rice parameter", k, MAX_RICE_PARAMETER);
+        }
         const q = value >>> k;
         if (q < RICE_ESCAPE_Q) {
-            this.put(0, q);
-            this.put(1, 1);
-            this.put(value, k);
+            const low = value & ((1 << k) - 1);
+            if (q + k < MAX_PUT_BITS) {
+                this.putSmall((1 << q) | (low << (q + 1)), q + 1 + k);
+            } else {
+                this.putSmall(1 << q, q + 1);
+                this.putSmall(low, k);
+            }
             return;
         }
         const excess = value - (RICE_ESCAPE_Q << k);
         const width = 32 - Math.clz32(excess);
-        this.put(0, RICE_ESCAPE_Q);
-        this.put(width, ESCAPE_WIDTH_BITS);
-        this.put(excess, width);
+        this.putSmall(0, RICE_ESCAPE_Q);
+        this.putSmall(width, ESCAPE_WIDTH_BITS);
+        if (width > 16) {
+            this.putSmall(excess & 0xffff, 16);
+            this.putSmall(excess >>> 16, width - 16);
+        } else {
+            this.putSmall(excess, width);
+        }
     }
 
     /** Appends zero bits up to the next byte boundary. */
     pad(): void {
         if (this.held > 0) {
-            this.bytes.push(this.acc);
+            this.push(this.acc);
             this.acc = 0;
             this.held = 0;
         }
@@ -147,25 +168,43 @@ export class RiceWriter {
 
     finish(): Uint8Array {
         this.pad();
-        return Uint8Array.from(this.bytes);
+        return this.bytes.slice(0, this.length);
     }
 
-    /** Appends the low `count` bits of `value`, at most 32. */
-    private put(value: number, count: number): void {
-        let rest = value;
-        let left = count;
-        while (left > 0) {
-            const take = Math.min(8 - this.held, left);
-            this.acc |= (rest & ((1 << take) - 1)) << this.held;
-            rest >>>= take;
-            left -= take;
-            this.held += take;
-            if (this.held === 8) {
-                this.bytes.push(this.acc);
-                this.acc = 0;
-                this.held = 0;
-            }
+    /**
+     * Appends the low `count` bits of `value`, at most {@link MAX_PUT_BITS}.
+     * All four bytes of the accumulator are stored past the end every time, and the end then moves over the whole ones,
+     * so how many bytes a codeword completes never decides a branch.
+     */
+    private putSmall(value: number, count: number): void {
+        const acc = this.acc | (value << this.held);
+        const held = this.held + count;
+        if (this.length + 4 > this.bytes.length) {
+            this.grow();
         }
+        const bytes = this.bytes;
+        const at = this.length;
+        bytes[at] = acc;
+        bytes[at + 1] = acc >>> 8;
+        bytes[at + 2] = acc >>> 16;
+        bytes[at + 3] = acc >>> 24;
+        const whole = held >>> 3;
+        this.length = at + whole;
+        this.acc = whole < 4 ? acc >>> (whole << 3) : 0;
+        this.held = held & 7;
+    }
+
+    private grow(): void {
+        const grown = new Uint8Array(this.bytes.length * 2);
+        grown.set(this.bytes);
+        this.bytes = grown;
+    }
+
+    private push(byte: number): void {
+        if (this.length === this.bytes.length) {
+            this.grow();
+        }
+        this.bytes[this.length++] = byte;
     }
 }
 
@@ -177,19 +216,60 @@ function riceCodewordBits(value: number, k: number): number {
     return RICE_ESCAPE_Q + ESCAPE_WIDTH_BITS + 32 - Math.clz32(value - (RICE_ESCAPE_Q << k));
 }
 
-/** The parameter from 0 to 15 that writes `values` in the fewest bits, the lowest on a tie. */
+function riceBits(values: ArrayLike<number>, k: number): number {
+    let bits = 0;
+    for (let i = 0; i < values.length; i++) {
+        bits += riceCodewordBits(values[i], k);
+    }
+    return bits;
+}
+
+/** The most values {@link bestRiceParameter} tries every parameter on. */
+const MAX_EXHAUSTIVE_RICE_VALUES = 64;
+
+/**
+ * A parameter from 0 to 15 that writes `values` in the fewest bits, the lowest on a tie.
+ *
+ * Up to {@link MAX_EXHAUSTIVE_RICE_VALUES} values every parameter is tried. Past that the search walks downhill from the
+ * parameter the mean suggests, which finds the best one wherever the cost falls and then rises as the parameter grows.
+ * An escape can make the cost dip a second time, so on a long stream with a few huge values the parameter may not be
+ * the very best.
+ */
 export function bestRiceParameter(values: ArrayLike<number>): number {
-    let best = 0;
-    let bestBits = Number.POSITIVE_INFINITY;
-    for (let k = 0; k <= MAX_RICE_PARAMETER; k++) {
-        let bits = 0;
-        for (let i = 0; i < values.length; i++) {
-            bits += riceCodewordBits(values[i], k);
+    if (values.length <= MAX_EXHAUSTIVE_RICE_VALUES) {
+        let best = 0;
+        let bestBits = Number.POSITIVE_INFINITY;
+        for (let k = 0; k <= MAX_RICE_PARAMETER; k++) {
+            const bits = riceBits(values, k);
+            if (bits < bestBits) {
+                best = k;
+                bestBits = bits;
+            }
         }
-        if (bits < bestBits) {
-            best = k;
-            bestBits = bits;
+        return best;
+    }
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) {
+        sum += values[i];
+    }
+    const mean = sum / values.length;
+    let best = mean < 1 ? 0 : Math.min(MAX_RICE_PARAMETER, Math.max(0, Math.round(Math.log2(mean * Math.LN2))));
+    let bestBits = riceBits(values, best);
+    while (best > 0) {
+        const bits = riceBits(values, best - 1);
+        if (bits > bestBits) {
+            break;
         }
+        best--;
+        bestBits = bits;
+    }
+    while (best < MAX_RICE_PARAMETER) {
+        const bits = riceBits(values, best + 1);
+        if (bits >= bestBits) {
+            break;
+        }
+        best++;
+        bestBits = bits;
     }
     return best;
 }
