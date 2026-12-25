@@ -28,6 +28,7 @@ import {
     encodeUint64NullableColumn,
 } from "./propertyEncoder.ts";
 import { encodeVarintInt32, encodeVarintInt32Value, encodeZigZagVarintInt32 } from "../codecs/varint.ts";
+import { encodeColumnLayer02 } from "../v2/featureEncoder02.ts";
 
 /** A coordinate pair in tile-local units. A fractional coordinate is rounded to the nearest whole unit. */
 export type Position = [number, number];
@@ -104,14 +105,14 @@ type Vertex = Position | VectorTilePoint;
  * one walk covers every type. A single point keeps its position in `point` instead, which spares it the lists around
  * it.
  */
-interface ColumnGeometry {
+export interface ColumnGeometry {
     type: number;
     point?: Vertex;
     polygons: Vertex[][][];
 }
 
 /** A layer reduced to the values its columns are written from, one entry per feature in each list. */
-interface ColumnLayer {
+export interface ColumnLayer {
     name: string;
     extent: number;
     ids: (number | bigint | undefined)[];
@@ -146,6 +147,11 @@ export interface EncodeOptions {
      * column that is not named is written `plain`, and a name that is not a string column is ignored.
      */
     stringEncodings?: StringEncoding | Record<string, StringEncoding>;
+    /**
+     * The tile version to write, `1` by default. A v2 layer infers each column's type from its values alone, so
+     * `propertyTypes` and `mapOptions` do not apply to it.
+     */
+    version?: 1 | 2;
 }
 
 const INT32_MIN = -(2 ** 31);
@@ -215,6 +221,7 @@ function vectorTileToColumnLayer(layer: VectorTileLayerLike): ColumnLayer {
 
 /** Each layer is a self-contained, length-prefixed block, so tiles are concatenations of layers. */
 function encodeLayer(layer: ColumnLayer, options: EncodeOptions): Uint8Array {
+    if (options.version === 2) return encodeColumnLayer02(layer, options);
     const { extent } = layer;
     const propertyNames = collectPropertyNames(layer.properties);
     const hasIds = layer.ids.some((id) => id !== undefined);
