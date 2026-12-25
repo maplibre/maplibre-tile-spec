@@ -28,7 +28,7 @@ export const PRESENCE_STEP = 0x10;
 
 // A shared dictionary's high nibble in place, which is its dictionary kind and not a presence nibble.
 export const SHARED_DICT_PLAIN = 0x00;
-const SHARED_DICT_FSST = 0x10;
+export const SHARED_DICT_FSST = 0x10;
 
 /**
  * Reads the column section of a v2 layer body and moves `offset` past it.
@@ -97,10 +97,7 @@ function decodeSharedDict(
     encoding: ColumnEncoding02,
 ): SharedDict02 {
     const kind = typeByte & 0xf0;
-    if (kind === SHARED_DICT_FSST) {
-        throw new Error("An FSST v2 shared dictionary is not supported yet");
-    }
-    if (kind !== SHARED_DICT_PLAIN) {
+    if (kind !== SHARED_DICT_PLAIN && kind !== SHARED_DICT_FSST) {
         throw new Error(
             `The v2 type byte ${hexByte(typeByte)} of ${owner} has reserved shared dictionary kind ${kind >> 4}`,
         );
@@ -108,7 +105,8 @@ function decodeSharedDict(
     const name = readName02(data, offset, owner);
     const childCount = readVarint02(data, offset, "shared dictionary child counts");
     checkColumnsFit(data, offset, `child count of ${owner}`, childCount);
-    const entries = decodeSharedEntries02(data, offset, `shared dictionary "${name}"`, encoding);
+    const isFsst = kind === SHARED_DICT_FSST;
+    const entries = decodeSharedEntries02(data, offset, isFsst, `shared dictionary "${name}"`, encoding);
 
     const children: SharedDictChild02[] = [];
     for (let k = 0; k < childCount; k++) {
