@@ -3,7 +3,7 @@ import IntWrapper from "../decoding/intWrapper.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { decodeColumns02 } from "./columnDecoder.ts";
 import { encodeColumns02 } from "./columnEncoder.ts";
-import { type Column02, DataType02 } from "./columns.ts";
+import { type Column02, DataType02, type SharedDict02 } from "./columns.ts";
 import { Physical02 } from "./streamDecoder.ts";
 
 const NONE_OVER_VARINT = 0b0_000_10_00;
@@ -152,6 +152,38 @@ describe("encodeColumns02 strings", () => {
     });
 });
 
+describe("encodeColumns02 shared dictionaries", () => {
+    it("writes each stream in its own physical encoding, and all of it decodes back the same", () => {
+        const dictionary: SharedDict02 = {
+            type: DataType02.SharedDict,
+            name: "name:",
+            entries: { lengths: Uint32Array.of(1, 2), bytes: Uint8Array.of(0x61, 0x62, 0x63) },
+            children: [
+                { name: "de", presence: { kind: "shared", index: 0 }, codes: Uint32Array.of(1, 0) },
+                {
+                    name: "en",
+                    presence: { kind: "inline", bits: new BitVector(Uint8Array.of(0b010), 3) },
+                    codes: Uint32Array.of(1),
+                },
+            ],
+        };
+        const after: Column02 = {
+            type: DataType02.UInt32,
+            name: "name:",
+            presence: { kind: "all" },
+            values: Uint32Array.of(1, 2, 3),
+        };
+        const encodings = [[Physical02.None, Physical02.FastPfor128, Physical02.VarInt], [Physical02.None]];
+        const shared = [[true, false, true]];
+        const bytes = encodeColumns02([dictionary, after], encodings, 3, shared);
+        const sharedBits = [new BitVector(Uint8Array.of(0b101), 3)];
+        expect(decodeColumns02(bytes, new IntWrapper(0), 3, sharedBits)).toEqual({
+            columns: [dictionary, after],
+            encodings,
+        });
+    });
+});
+
 describe("encodeColumns02 names", () => {
     it("writes a surrogate pair as the 4 UTF-8 bytes of its one code point", () => {
         const emoji: Column02 = {
@@ -184,6 +216,48 @@ describe("encodeColumns02 refuses", () => {
         };
         expect(() => encodeColumns02([uint8, uint32], [], 1)).toThrow(
             'Column name "a" is already used by an earlier column',
+        );
+    });
+
+    it("a shared dictionary child whose full name an earlier column already uses", () => {
+        const column: Column02 = {
+            type: DataType02.UInt8,
+            name: "name:de",
+            presence: { kind: "all" },
+            values: Uint8Array.of(1),
+        };
+        const dictionary: SharedDict02 = {
+            type: DataType02.SharedDict,
+            name: "name:",
+            entries: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
+            children: [{ name: "de", presence: { kind: "all" }, codes: Uint32Array.of(0) }],
+        };
+        expect(() => encodeColumns02([column, dictionary], [], 1)).toThrow(
+            'Column name "name:de" is already used by an earlier column',
+        );
+    });
+
+    it("a shared dictionary child with fewer codes than features", () => {
+        const dictionary: SharedDict02 = {
+            type: DataType02.SharedDict,
+            name: "name:",
+            entries: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
+            children: [{ name: "de", presence: { kind: "all" }, codes: Uint32Array.of(0) }],
+        };
+        expect(() => encodeColumns02([dictionary], [], 2)).toThrow(
+            'The values of column "name:de" number 1, but its presence implies 2',
+        );
+    });
+
+    it("a shared dictionary child with a code past the end of the dictionary", () => {
+        const dictionary: SharedDict02 = {
+            type: DataType02.SharedDict,
+            name: "name:",
+            entries: { lengths: Uint32Array.of(1), bytes: Uint8Array.of(0x61) },
+            children: [{ name: "de", presence: { kind: "all" }, codes: Uint32Array.of(1) }],
+        };
+        expect(() => encodeColumns02([dictionary], [], 1)).toThrow(
+            'Code 0 of column "name:de" is 1, but its dictionary has 1 entries',
         );
     });
 

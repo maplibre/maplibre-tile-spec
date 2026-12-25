@@ -180,6 +180,39 @@ export function decodeStrings02(
     }
 }
 
+/**
+ * Reads the entries of a shared dictionary.
+ * Nothing implies how many there are, so their lengths stream must carry its count.
+ */
+export function decodeSharedEntries02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    what: string,
+    encoding: ColumnEncoding02,
+): Omit<Strings02, "codes"> {
+    const lengths = decodeStream02(data, offset, StreamFamily02.Int32, null);
+    return decodeStringsInBlob(lengths, decodeRawBlob(data, offset), what, encoding);
+}
+
+/** Reads the codes of `count` strings in a shared dictionary of `entryCount` entries. */
+export function decodeSharedCodes02(
+    data: Uint8Array,
+    offset: IntWrapper,
+    count: number,
+    entryCount: number,
+    what: string,
+    encoding: ColumnEncoding02,
+): Uint32Array {
+    const stream = decodeStrStream02(data, offset, count);
+    if (stream.layout !== StrLayout02.Dict) {
+        throw new Error(`The v2 codes stream of ${what} has the ${StrLayout02[stream.layout]} string layout, not Dict`);
+    }
+    checkCount(stream.header.numValues, count, `codes stream of ${what}`);
+    const codes = decodeAndRecordU32(stream, encoding);
+    checkCodes02(codes, entryCount, what);
+    return codes;
+}
+
 /** Reads a byte blob that is not front-coded. */
 function decodeRawBlob(data: Uint8Array, offset: IntWrapper): Uint8Array {
     const { header, payload } = decodeStream02(data, offset, StreamFamily02.Bytes, null);

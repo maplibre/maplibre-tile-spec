@@ -12,7 +12,14 @@ import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
 import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
 import type { IdVector } from "../vector/idVector.ts";
 import type Vector from "../vector/vector.ts";
-import { type Column02, type ColumnPresence02, type ColumnType02, DataType02, type Strings02 } from "./columns.ts";
+import {
+    type Column02,
+    type ColumnPresence02,
+    type ColumnType02,
+    DataType02,
+    type SharedDict02,
+    type Strings02,
+} from "./columns.ts";
 import type { Layer02 } from "./layerDecoder.ts";
 import { toFeatureValues02 } from "./nestedDecoder.ts";
 
@@ -26,6 +33,10 @@ export function toFeatureTable02({ header, sharedPresence, geometry, columns }: 
     let ids: IdVector | undefined;
     const properties: Vector[] = [];
     for (const column of columns) {
+        if (column.type === DataType02.SharedDict) {
+            properties.push(...toStringVectors(column, sharedPresence));
+            continue;
+        }
         const present = findPresence(column.presence, sharedPresence);
         if (column.type === DataType02.Id) {
             const values = unpackNullable(column.values, present, 0);
@@ -89,6 +100,27 @@ function toPropertyVector(
         case DataType02.Map:
             return new ObjectFlatVector(name, toFeatureValues02(column, present ?? undefined), present ?? undefined);
     }
+}
+
+/** The children of a shared dictionary share its offsets and its decoded strings, so each entry is decoded once at most. */
+function toStringVectors(
+    { name, entries, children }: SharedDict02,
+    sharedPresence: readonly BitVector[],
+): StringDictionaryVector[] {
+    const offsets = lengthsToOffsets(entries.lengths);
+    const decodedEntries: string[] = new Array(entries.lengths.length);
+    return children.map((child) => {
+        const present = findPresence(child.presence, sharedPresence);
+        const indices = unpackNullable(child.codes, present, 0);
+        return new StringDictionaryVector(
+            name + child.name,
+            indices,
+            offsets,
+            entries.bytes,
+            present ?? undefined,
+            decodedEntries,
+        );
+    });
 }
 
 /** A feature without a value gets an empty string or code 0, hidden by its presence bit. */

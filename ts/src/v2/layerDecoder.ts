@@ -2,7 +2,7 @@ import { decodePresence, PresenceCoding } from "../codecs/presence.ts";
 import { readVarint02 } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { decodeColumns02 } from "./columnDecoder.ts";
-import type { Column02, ColumnEncoding02 } from "./columns.ts";
+import type { Column02, ColumnEncoding02, SharedDict02 } from "./columns.ts";
 import { decodeGeometry02, type Geometry02, type GeometryEncoding02 } from "./geometryDecoder.ts";
 import { GeoLayout02, LAYOUT_LEVELS, TopologyLevel02 } from "./geometryLayout.ts";
 import { decodeName02 } from "./valuesDecoder.ts";
@@ -60,7 +60,7 @@ export interface Layer02 {
     /** How {@link geometry} was stored, for `encodeLayer02`. */
     geometryEncoding: GeometryEncoding02;
     /** The attribute columns, including the id column, in stored order. */
-    columns: Column02[];
+    columns: (Column02 | SharedDict02)[];
     /** How each of {@link columns} was stored, for `encodeLayer02`. */
     columnEncodings: ColumnEncoding02[];
 }
