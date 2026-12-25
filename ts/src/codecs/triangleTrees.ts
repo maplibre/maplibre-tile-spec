@@ -17,16 +17,16 @@ const MAX_VERTEX_INDEX = 2 ** 26 - 1;
 const NO_TWIN = -1;
 
 /**
- * Rebuilds three vertex indices per symbol. The caller checks them against the vertex count.
+ * Rebuilds three vertex indices per symbol. Does not check them against a vertex count.
  *
  * The apexes of a subtree are consecutive in `cycles`, with its `to` just before them and its `from` just after.
- * Symbols are close to random, so the loop has no branch on them: an absent child writes to entry 0, which is read first.
+ * Symbols are hard to predict, so the loop has no branch on them: an absent child writes to entry 0, which is read first.
  */
 export function decodeTriangleTrees({ symbols, cycles }: TriangleTrees): Uint32Array {
     const triangleCount = symbols.length;
     const sizes = subtreeSizes(symbols);
     const triangles = new Uint32Array(3 * triangleCount);
-    /** Where the apexes of the subtree at each symbol start in `cycles`, set when its parent is visited. */
+    /** Where the apexes of the subtree at each symbol start in `cycles`. */
     const firstApexes = new Uint32Array(triangleCount);
     let cycleStart = 0;
     let node = 0;
