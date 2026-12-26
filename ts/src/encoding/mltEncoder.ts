@@ -149,8 +149,7 @@ export interface EncodeOptions {
     stringEncodings?: StringEncoding | Record<string, StringEncoding>;
     /**
      * The tile version to write, `1` by default. A v2 layer infers each column's type from its values alone, so
-     * `propertyTypes` and `mapOptions` do not apply to it. It cannot hold nested properties yet, and writes every string
-     * column `plain`.
+     * `propertyTypes` and `mapOptions` do not apply to it. It writes every string column `plain`.
      */
     version?: 1 | 2;
 }
