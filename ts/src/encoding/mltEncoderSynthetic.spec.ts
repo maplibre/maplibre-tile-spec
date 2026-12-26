@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { compareWithTolerance, getTestCases } from "../../../test/synthetic/synthetic-test-utils/index.ts";
+import { compareWithTolerance, getV1TestCases } from "../../../test/synthetic/synthetic-test-utils/index.ts";
 import decodeTile from "../mltDecoder.ts";
 import { featureTablesToFeatureCollection, getGeometry } from "../vector/featureTablesToGeoJson.ts";
 import type FeatureTable from "../vector/featureTable.ts";
@@ -10,7 +10,7 @@ import { encodeTile, type Feature, type FeatureGeometry, type Layer, type Proper
  * Fixtures that cannot survive this round trip. Each is checked below to still *fail*, so an entry
  * that starts working fails the suite until it is removed from this list.
  */
-const UNSUPPORTED: string[] = ["0x02"];
+const UNSUPPORTED: string[] = [];
 
 /**
  * Decodes each synthetic `.mlt`, re-encodes what came out, and checks the result still decodes to
@@ -24,7 +24,7 @@ const UNSUPPORTED: string[] = ["0x02"];
  */
 describe("encodeTile - synthetic fixtures round trip", () => {
     expect.addEqualityTesters([compareWithTolerance]);
-    const { active, skipped } = getTestCases(UNSUPPORTED);
+    const { active, skipped } = getV1TestCases(UNSUPPORTED);
 
     for (const { name, content, fileName } of active) {
         it(name, async () => {

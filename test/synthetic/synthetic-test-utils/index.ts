@@ -87,6 +87,19 @@ export function getTestCases(skipList: string[]): {
   return { active, skipped };
 }
 
+/**
+ * The test cases of {@link getTestCases} without the v2 fixtures, for suites that only cover v1 tiles.
+ * `ts/src/v2/synthetic02.spec.ts` covers the v2 fixtures, with its own list of what does not decode yet.
+ */
+export function getV1TestCases(skipList: string[]): {
+  active: TestCase[];
+  skipped: TestCase[];
+} {
+  const { active, skipped } = getTestCases(skipList);
+  const isV1 = ({ name }: TestCase) => !name.startsWith("0x02/");
+  return { active: active.filter(isV1), skipped: skipped.filter(isV1) };
+}
+
 export async function expectUnsupported(
   decode: () => Promise<unknown>,
   content: object,

@@ -4,7 +4,7 @@ import { featureTablesToFeatureCollection } from "./vector/featureTablesToGeoJso
 import {
     compareWithTolerance,
     expectUnsupported,
-    getTestCases,
+    getV1TestCases,
     writeActualOutput,
 } from "../../test/synthetic/synthetic-test-utils/index.ts";
 import decodeTile from "./mltDecoder.ts";
@@ -14,11 +14,11 @@ import decodeTile from "./mltDecoder.ts";
  * so an entry that starts decoding correctly fails the test until it is removed from this list.
  * Prefer fixing the decoder over adding to it.
  */
-const UNIMPLEMENTED_SYNTHETICS: string[] = ["0x02"];
+const UNIMPLEMENTED_SYNTHETICS: string[] = [];
 
 describe("MLT Decoder - Synthetic tests", () => {
     expect.addEqualityTesters([compareWithTolerance]);
-    const testCases = getTestCases(UNIMPLEMENTED_SYNTHETICS);
+    const testCases = getV1TestCases(UNIMPLEMENTED_SYNTHETICS);
     for (const { name, content, fileName } of testCases.active) {
         it(name, async () => {
             const actual = await decodeMLT(fileName);
