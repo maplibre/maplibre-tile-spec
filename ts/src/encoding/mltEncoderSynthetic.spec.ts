@@ -60,7 +60,7 @@ describe("encodeTile - synthetic fixtures round trip through v2 layers", () => {
     expect.addEqualityTesters([compareWithTolerance]);
     const { active, skipped } = getV1TestCases(UNSUPPORTED_V2);
 
-    for (const { name, content, fileName } of active.filter(({ content }) => !hasProperties(content))) {
+    for (const { name, content, fileName } of active.filter(({ content }) => !hasNestedProperties(content))) {
         it(name, async () => {
             const actual = await reEncode(fileName, 2);
             expect(actual).toEqual(normalise(content as GeoJSON.FeatureCollection));
@@ -82,10 +82,12 @@ describe("encodeTile - synthetic fixtures round trip through v2 layers", () => {
     }
 });
 
-/** Whether any feature has a property, apart from the layer name and extent that every fixture lists as `_` ones. */
-function hasProperties(content: object): boolean {
+/** Whether any feature has an object or a list as a property. */
+function hasNestedProperties(content: object): boolean {
     const { features } = content as GeoJSON.FeatureCollection;
-    return features.some(({ properties }) => Object.keys(properties ?? {}).some((key) => !key.startsWith("_")));
+    return features.some(({ properties }) =>
+        Object.values(properties ?? {}).some((value) => typeof value === "object" && value !== null),
+    );
 }
 
 /** Reads a reference tile, re-encodes what it decodes to as layers of `version`, and decodes that back to GeoJSON. */
