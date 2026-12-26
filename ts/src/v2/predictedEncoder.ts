@@ -100,7 +100,7 @@ export function encodePredicted02(
         }
     }
     const pads = new Set(header.runAligned ? paddedVertices02(runs, pointFeatures, vertexCount) : []);
-    const bits = new RiceWriter();
+    const bits = new RiceWriter(vertices.length);
     for (let i = 0; i < vertexCount; i++) {
         if (pads.has(i)) {
             bits.pad();

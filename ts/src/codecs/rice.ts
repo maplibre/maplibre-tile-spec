@@ -109,37 +109,58 @@ export class RiceReader {
     }
 }
 
+/** The most bits {@link RiceWriter} appends at once, which with the 7 it may hold still fit in 32. */
+const MAX_PUT_BITS = 25;
+
 /**
  * Writes Rice codewords in the bit order {@link RiceReader} reads.
  * See https://maplibre.org/maplibre-tile-spec/encodings/#rice-layout.
  */
 export class RiceWriter {
-    private readonly bytes: number[] = [];
+    private bytes: Uint8Array;
+    private length = 0;
+    /** Bits not yet written out as a byte, the earliest lowest. Fewer than 8 between calls. */
     private acc = 0;
     private held = 0;
 
+    /** Starts with room for `capacity` bytes, and grows past them as needed. */
+    constructor(capacity = 256) {
+        this.bytes = new Uint8Array(Math.max(capacity, 16));
+    }
+
     /** Appends the codeword of `value`, an unsigned 32-bit integer, with parameter `k` from 0 to 15. */
     write(value: number, k: number): void {
-        assertUint("Rice value", value, MAX_UINT32);
-        assertUint("Rice parameter", k, MAX_RICE_PARAMETER);
+        if (value >>> 0 !== value || k >>> 0 !== k || k > MAX_RICE_PARAMETER) {
+            assertUint("Rice value", value, MAX_UINT32);
+            assertUint("Rice parameter", k, MAX_RICE_PARAMETER);
+        }
         const q = value >>> k;
         if (q < RICE_ESCAPE_Q) {
-            this.put(0, q);
-            this.put(1, 1);
-            this.put(value, k);
+            const low = value & ((1 << k) - 1);
+            if (q + k < MAX_PUT_BITS) {
+                this.putSmall((1 << q) | (low << (q + 1)), q + 1 + k);
+            } else {
+                this.putSmall(1 << q, q + 1);
+                this.putSmall(low, k);
+            }
             return;
         }
         const excess = value - (RICE_ESCAPE_Q << k);
         const width = 32 - Math.clz32(excess);
-        this.put(0, RICE_ESCAPE_Q);
-        this.put(width, ESCAPE_WIDTH_BITS);
-        this.put(excess, width);
+        this.putSmall(0, RICE_ESCAPE_Q);
+        this.putSmall(width, ESCAPE_WIDTH_BITS);
+        if (width > 16) {
+            this.putSmall(excess & 0xffff, 16);
+            this.putSmall(excess >>> 16, width - 16);
+        } else {
+            this.putSmall(excess, width);
+        }
     }
 
     /** Appends zero bits up to the next byte boundary. */
     pad(): void {
         if (this.held > 0) {
-            this.bytes.push(this.acc);
+            this.push(this.acc);
             this.acc = 0;
             this.held = 0;
         }
@@ -147,25 +168,43 @@ export class RiceWriter {
 
     finish(): Uint8Array {
         this.pad();
-        return Uint8Array.from(this.bytes);
+        return this.bytes.slice(0, this.length);
     }
 
-    /** Appends the low `count` bits of `value`, at most 32. */
-    private put(value: number, count: number): void {
-        let rest = value;
-        let left = count;
-        while (left > 0) {
-            const take = Math.min(8 - this.held, left);
-            this.acc |= (rest & ((1 << take) - 1)) << this.held;
-            rest >>>= take;
-            left -= take;
-            this.held += take;
-            if (this.held === 8) {
-                this.bytes.push(this.acc);
-                this.acc = 0;
-                this.held = 0;
-            }
+    /**
+     * Appends the low `count` bits of `value`, at most {@link MAX_PUT_BITS}.
+     * All four bytes of the accumulator are stored past the end every time, and the end then moves over the whole ones,
+     * so how many bytes a codeword completes never decides a branch.
+     */
+    private putSmall(value: number, count: number): void {
+        const acc = this.acc | (value << this.held);
+        const held = this.held + count;
+        if (this.length + 4 > this.bytes.length) {
+            this.grow();
         }
+        const bytes = this.bytes;
+        const at = this.length;
+        bytes[at] = acc;
+        bytes[at + 1] = acc >>> 8;
+        bytes[at + 2] = acc >>> 16;
+        bytes[at + 3] = acc >>> 24;
+        const whole = held >>> 3;
+        this.length = at + whole;
+        this.acc = whole < 4 ? acc >>> (whole << 3) : 0;
+        this.held = held & 7;
+    }
+
+    private grow(): void {
+        const grown = new Uint8Array(this.bytes.length * 2);
+        grown.set(this.bytes);
+        this.bytes = grown;
+    }
+
+    private push(byte: number): void {
+        if (this.length === this.bytes.length) {
+            this.grow();
+        }
+        this.bytes[this.length++] = byte;
     }
 }
 
