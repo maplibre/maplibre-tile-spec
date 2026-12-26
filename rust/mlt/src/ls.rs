@@ -432,7 +432,7 @@ impl Facets {
     }
 
     fn add_z(&mut self, logical: LogicalEncoding) {
-        if let LogicalEncoding::Vertex(VertexLogical::PredictedXyz(axis)) = logical {
+        if let LogicalEncoding::Vertex(VertexLogical::PredictedXyz(axis, _)) = logical {
             self.z_step.insert(z_step_token(axis.step));
             self.height_mode.insert(height_mode_token(Some(axis.mode)));
         }
@@ -983,11 +983,13 @@ impl From<LogicalEncoding> for StatLogicalCodec {
             LE::Vertex(VertexLogical::ComponentwiseDelta) => Self::ComponentwiseDelta,
             LE::Int(IntLogical::Rle(_))
             | LE::Bool(BoolLogical::ByteRle(_) | BoolLogical::SelfDelimitedByteRle) => Self::Rle,
-            LE::Vertex(VertexLogical::MortonDelta(_)) => Self::MortonDelta,
+            LE::Vertex(VertexLogical::MortonDelta(_) | VertexLogical::MortonDelta02(_)) => {
+                Self::MortonDelta
+            }
             LE::Float(FloatLogical::Alp(_)) => Self::Alp,
             LE::Int(IntLogical::Delta2) => Self::Delta2,
-            // z is the extension bit, not a codec: the step is the `zStep` facet.
-            LE::Vertex(VertexLogical::Predicted | VertexLogical::PredictedXyz(_)) => {
+            // z is a bit of the encoding byte, not a codec: the step is the `zStep` facet.
+            LE::Vertex(VertexLogical::Predicted(_) | VertexLogical::PredictedXyz(..)) => {
                 Self::Predicted
             }
         }

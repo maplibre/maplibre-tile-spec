@@ -560,7 +560,7 @@ fn an_empty_staged_meshes_layer_round_trips_to_the_bytes_the_wasm_spec_decodes()
     assert_eq!(back.feature_count(), 0);
     assert_eq!(back.z_axis(), Some(height()));
     assert_eq!(back.m_value_scopes(), &[MValueScope::Triangle]);
-    assert_snapshot!(hex::encode(&bytes), @"2002096c616e646d61726b73f6000e000000001101090002050104666163658000");
+    assert_snapshot!(hex::encode(&bytes), @"1f02096c616e646d61726b73f6000e0000000001000902050104666163658000");
 }
 
 #[test]
@@ -580,7 +580,7 @@ fn a_mesh_without_vertices_and_one_without_triangles_encode_to_the_bytes_the_was
     let bytes = builder.finish().encode(cfg_v2()).unwrap();
     let back = try_decode(&bytes).unwrap();
     assert_eq!(rows(&back).len(), 2);
-    assert_snapshot!(hex::encode(&bytes), @"2902096c616e646d61726b7376020e180200043002020080008000110609000002a4920a010018020002");
+    assert_snapshot!(hex::encode(&bytes), @"2802096c616e646d61726b7376020e1802000430020200800080000105090002a4920a010018020002");
 }
 
 #[test]

@@ -539,7 +539,7 @@ exports[`annotateTile > annotates a v1 tile 1`] = `
 
 exports[`annotateTile > annotates a v2 tile 1`] = `
 {
-  "bufLen": 23,
+  "bufLen": 22,
   "regions": [
     {
       "bits": [],
@@ -548,7 +548,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "depth": 0,
       "kind": "meta",
       "label": "layer[0] "layer1"",
-      "len": 23,
+      "len": 22,
       "offset": 0,
       "value": null,
     },
@@ -561,7 +561,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "label": "size",
       "len": 1,
       "offset": 0,
-      "value": "22 (varint) - tag + body",
+      "value": "21 (varint) - tag + body",
     },
     {
       "bits": [],
@@ -663,7 +663,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "depth": 1,
       "kind": "meta",
       "label": "geometry",
-      "len": 6,
+      "len": 5,
       "offset": 12,
       "value": null,
     },
@@ -674,7 +674,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "depth": 2,
       "kind": "meta",
       "label": "vertices",
-      "len": 6,
+      "len": 5,
       "offset": 12,
       "value": null,
     },
@@ -688,20 +688,38 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
         },
         {
           "hi": 6,
+          "lo": 6,
+          "meaning": "run-aligned = false",
+          "raw": 0,
+        },
+        {
+          "hi": 5,
+          "lo": 5,
+          "meaning": "line references = false",
+          "raw": 0,
+        },
+        {
+          "hi": 4,
           "lo": 4,
-          "meaning": "logical = Predicted, numbered for vertex stream",
-          "raw": 1,
+          "meaning": "copies = false",
+          "raw": 0,
         },
         {
           "hi": 3,
           "lo": 2,
-          "meaning": "physical = implied",
+          "meaning": "line guess = the previous vertex",
           "raw": 0,
         },
         {
           "hi": 1,
+          "lo": 1,
+          "meaning": "start guess = the previous vertex",
+          "raw": 0,
+        },
+        {
+          "hi": 0,
           "lo": 0,
-          "meaning": "extension = 0",
+          "meaning": "xyz = false -> (x, y) pairs",
           "raw": 0,
         },
       ],
@@ -712,7 +730,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "label": "encoding",
       "len": 1,
       "offset": 12,
-      "value": "0x10 logical=Predicted physical=implied",
+      "value": "0x00 predicted",
     },
     {
       "bits": [],
@@ -723,7 +741,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "label": "byte_length",
       "len": 1,
       "offset": 13,
-      "value": "4",
+      "value": "3",
     },
     {
       "bits": [],
@@ -740,7 +758,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "depth": 3,
       "kind": "dataBlob",
       "label": "data",
-      "len": 4,
+      "len": 3,
       "offset": 14,
       "value": null,
     },
@@ -752,7 +770,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "kind": "meta",
       "label": "column_count",
       "len": 1,
-      "offset": 18,
+      "offset": 17,
       "value": "1",
     },
     {
@@ -763,7 +781,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "kind": "meta",
       "label": "column[0] Id",
       "len": 4,
-      "offset": 19,
+      "offset": 18,
       "value": null,
     },
     {
@@ -787,7 +805,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "kind": "meta",
       "label": "type",
       "len": 1,
-      "offset": 19,
+      "offset": 18,
       "value": "0x00 AllPresent Id",
     },
     {
@@ -798,7 +816,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "kind": "meta",
       "label": "data",
       "len": 3,
-      "offset": 20,
+      "offset": 19,
       "value": null,
     },
     {
@@ -834,7 +852,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "kind": "meta",
       "label": "encoding",
       "len": 1,
-      "offset": 20,
+      "offset": 19,
       "value": "0x08 logical=None physical=VarInt",
     },
     {
@@ -845,7 +863,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "kind": "meta",
       "label": "byte_length",
       "len": 1,
-      "offset": 21,
+      "offset": 20,
       "value": "1",
     },
     {
@@ -864,7 +882,7 @@ exports[`annotateTile > annotates a v2 tile 1`] = `
       "kind": "dataBlob",
       "label": "data",
       "len": 1,
-      "offset": 22,
+      "offset": 21,
       "value": null,
     },
   ],

@@ -67,7 +67,7 @@ pub fn cases() -> Vec<Case> {
             "0x02/point",
             "A column count 1 byte past the end of its layer and the tile",
         )
-        .set_varint("layer[0]/size", 17)
+        .set_varint("layer[0]/size", 16)
         .truncate("layer[0]", 1)
         .keep_lengths(),
         Case::new("0x02/layer_name_empty", "0x02/point", "An empty layer name")
@@ -93,7 +93,7 @@ pub fn cases() -> Vec<Case> {
         Case::new(
             "0x02/layer_name_length_past_end",
             "0x02/point",
-            "A layer name of 127 bytes in an 18-byte layer",
+            "A layer name of 127 bytes in a 17-byte layer",
         )
         .set_bytes("layer[0]/name", b"\x7flayer1"),
         Case::new("0x01/extent_zero", "0x01/point", "A layer `extent` of 0")
@@ -165,7 +165,7 @@ pub fn cases() -> Vec<Case> {
         Case::new(
             "0x02/column_name_length_past_end",
             "0x02/prop_u32_np",
-            "A column name of 16,383 bytes in a 27-byte layer",
+            "A column name of 16,383 bytes in a 26-byte layer",
         )
         .set_bytes("layer[0]/column[0]/name", b"\xff\x7fval"),
         Case::new(
@@ -276,7 +276,7 @@ pub fn cases() -> Vec<Case> {
         Case::new(
             "0x02/byte_length_past_end",
             "0x02/point",
-            "A vertex stream of 127 bytes with 5 bytes left in the layer",
+            "A vertex stream of 127 bytes with 4 bytes left in the layer",
         )
         .set_varint("layer[0]/geometry/vertices/byte_length", 0x7f),
         Case::new(
@@ -340,12 +340,6 @@ pub fn cases() -> Vec<Case> {
         )
         .set_encoding("layer[0]/column[0]/data", 0x28),
         Case::new(
-            "0x02/vertex_family_code_unassigned",
-            "0x02/point",
-            "A vertex stream of logical code 2, unassigned for vertices",
-        )
-        .set_encoding("layer[0]/geometry/vertices", 0x20),
-        Case::new(
             "0x02/bytes_family_code_unassigned",
             "0x02/props_str_dict",
             "A byte blob of logical code 2, unassigned for byte blobs",
@@ -382,12 +376,6 @@ pub fn cases() -> Vec<Case> {
             "A `BitPacked` stream of physical technique `10`",
         )
         .set_encoding("layer[0]/column[0]/data", 0x48),
-        Case::new(
-            "0x02/predicted_physical_nonzero",
-            "0x02/point",
-            "A `Predicted` vertex stream of physical technique `01`",
-        )
-        .set_encoding("layer[0]/geometry/vertices", 0x14),
         Case::new(
             "0x02/raw_float_physical_varint",
             "0x02/prop_f64",
@@ -431,9 +419,9 @@ pub fn cases() -> Vec<Case> {
         Case::new(
             "0x02/frame_size_varint_overlong",
             "0x02/point",
-            "A layer `size` of 18 written in 2 bytes, `92 00`",
+            "A layer `size` of 17 written in 2 bytes, `91 00`",
         )
-        .set_bytes("layer[0]/size", &[0x92, 0x00])
+        .set_bytes("layer[0]/size", &[0x91, 0x00])
         .keep_lengths(),
         Case::new(
             "0x01/varint_not_canonical",

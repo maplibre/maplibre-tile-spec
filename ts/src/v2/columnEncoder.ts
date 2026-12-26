@@ -1,6 +1,5 @@
 import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
-import { encodeZigZagInt32, encodeZigZagInt32Value } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { assertUint, concatenateBuffers } from "../encoding/encodingUtils.ts";
 import {
@@ -11,27 +10,20 @@ import {
     PRESENCE_LAST_SHARED,
     PRESENCE_STEP,
 } from "./columnDecoder.ts";
-import {
-    type Column02,
-    type ColumnEncoding02,
-    type ColumnPresence02,
-    DataType02,
-    dataStreamFamily02,
-} from "./columns.ts";
-import { Physical02, type Stream02 } from "./streamDecoder.ts";
-import { encodeStream02, encodeU32Stream02, encodeU8Stream02 } from "./streamEncoder.ts";
+import { type Column02, type ColumnEncoding02, type ColumnPresence02, isIdType02 } from "./columns.ts";
+import { encodeBody02 } from "./nestedEncoder.ts";
+import { createNextPhysical02, encodeName02 } from "./valuesEncoder.ts";
 
 const MAX_VARINT32_BYTES = 5;
 
-const textEncoder = new TextEncoder();
-/** Matches only a lone surrogate, since the `u` flag reads a surrogate pair as one code point. */
-const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
-
 /**
  * Writes the column section of a v2 layer body without m-values.
- * `encodings[i]` is the physical encoding of column `i`'s data stream, `VarInt` if missing.
- * An 8-bit column ignores its encoding and writes one raw byte per value.
- * Value counts are always left implied, and inline presence fields use the smaller coding.
+ * `encodings[i]` holds the physical encodings of column `i`'s `Int32` and `Int64` streams, each `VarInt` if missing.
+ * An 8-bit column has no such stream and writes one raw byte per value.
+ * A float column is written as raw floats.
+ * A Bool column has no such stream either, and its data stream takes the smaller coding, as an inline presence field does.
+ * Strings are written in the Dict layout if they have codes and the Plain one otherwise, over a raw blob.
+ * Value counts are left implied wherever the position implies them, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
  * `featureCount` and `sharedPresence` are not checked against the layer header.
  */
@@ -48,7 +40,7 @@ export function encodeColumns02(
     let hasId = false;
     const parts: Uint8Array[] = [];
     for (const [i, column] of columns.entries()) {
-        if (column.type === DataType02.Id) {
+        if (isIdType02(column.type)) {
             if (hasId) {
                 throw new Error("A v2 layer holds at most one id column");
             }
@@ -57,10 +49,6 @@ export function encodeColumns02(
             }
             hasId = true;
         } else {
-            // TextEncoder writes lone surrogates as U+FFFD, so two different names could end up the same in the tile.
-            if (LONE_SURROGATE.test(column.name)) {
-                throw new Error(`Column name "${column.name}" is not well-formed Unicode, so it has no UTF-8 form`);
-            }
             if (names.has(column.name)) {
                 throw new Error(`Column name "${column.name}" is already used by an earlier column`);
             }
@@ -68,26 +56,17 @@ export function encodeColumns02(
         }
 
         const presence = encodeColumnPresence(column.presence, featureCount, sharedCounts);
-        if (column.values.length !== presence.count) {
-            throw new Error(
-                `A column holds one value per present feature, ${presence.count}, not ${column.values.length}`,
-            );
-        }
-
-        const name = column.type === DataType02.Id ? null : textEncoder.encode(column.name);
-        const head = new Uint8Array(1 + MAX_VARINT32_BYTES + (name?.length ?? 0));
-        const offset = new IntWrapper(0);
-        head[offset.increment()] = presence.presenceBits | column.type;
-        if (name !== null) {
-            encodeVarintInt32Value(name.length, head, offset);
-            head.set(name, offset.get());
-            offset.add(name.length);
-        }
-        const physical = encodings[i]?.physical ?? Physical02.VarInt;
+        const isId = isIdType02(column.type);
+        const what = isId ? "the id column" : `column "${column.name}"`;
         parts.push(
-            head.subarray(0, offset.get()),
+            Uint8Array.of(presence.presenceBits | column.type),
+            isId ? new Uint8Array() : encodeName02(column.name),
             presence.bytes,
-            encodeStream02(dataStreamOf(column, physical), dataStreamFamily02(column.type), presence.count),
+            encodeBody02(column, createNextPhysical02(encodings[i]), presence.count, {
+                what,
+                depth: 1,
+                countImplied: true,
+            }),
         );
     }
 
@@ -95,21 +74,6 @@ export function encodeColumns02(
     const offset = new IntWrapper(0);
     encodeVarintInt32Value(columns.length, columnCountField, offset);
     return concatenateBuffers(columnCountField.subarray(0, offset.get()), ...parts);
-}
-
-/** The column's data stream, with signed values zigzag-encoded. */
-function dataStreamOf(column: Column02, physical: Physical02): Stream02 {
-    switch (column.type) {
-        case DataType02.Id:
-        case DataType02.UInt32:
-            return encodeU32Stream02(column.values, physical);
-        case DataType02.Int32:
-            return encodeU32Stream02(encodeZigZagInt32(column.values), physical);
-        case DataType02.UInt8:
-            return encodeU8Stream02(column.values);
-        case DataType02.Int8:
-            return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
-    }
 }
 
 function encodeColumnPresence(

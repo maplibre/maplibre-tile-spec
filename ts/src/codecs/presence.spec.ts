@@ -3,7 +3,7 @@ import IntWrapper from "../decoding/intWrapper.ts";
 import type BitVector from "../vector/flat/bitVector.ts";
 import { decodePresence, encodePresence, encodeSmallestPresence, PresenceCoding, skipPresence } from "./presence.ts";
 
-function bitsOf(vector: BitVector): boolean[] {
+function toBooleans(vector: BitVector): boolean[] {
     return Array.from({ length: vector.size() }, (_, i) => vector.get(i));
 }
 
@@ -11,13 +11,13 @@ describe("decodePresence", () => {
     it("reads a bitmap LSB-first", () => {
         const bits = decodePresence(new Uint8Array([0x2d]), new IntWrapper(0), 6, PresenceCoding.Bitmap);
 
-        expect(bitsOf(bits)).toEqual([true, false, true, true, false, true]);
+        expect(toBooleans(bits)).toEqual([true, false, true, true, false, true]);
     });
 
     it("ignores bitmap bits past the count", () => {
         const bits = decodePresence(new Uint8Array([0xff]), new IntWrapper(0), 3, PresenceCoding.Bitmap);
 
-        expect(bitsOf(bits)).toEqual([true, true, true]);
+        expect(toBooleans(bits)).toEqual([true, true, true]);
     });
 
     it("moves the offset to the byte after the bitmap", () => {
@@ -58,13 +58,13 @@ describe("decodePresence", () => {
 
         const bits = decodePresence(new Uint8Array([0xaa, 0xff, 0x2d, 0xbb]), offset, 6, PresenceCoding.ByteRle);
 
-        expect([bitsOf(bits), offset.get()]).toEqual([[true, false, true, true, false, true], 3]);
+        expect([toBooleans(bits), offset.get()]).toEqual([[true, false, true, true, false, true], 3]);
     });
 
     it("ignores Boolean RLE bits past the count", () => {
         const bits = decodePresence(new Uint8Array([0x00, 0xff]), new IntWrapper(0), 20, PresenceCoding.ByteRle);
 
-        expect(bitsOf(bits)).toEqual(new Array(20).fill(true));
+        expect(toBooleans(bits)).toEqual(new Array(20).fill(true));
     });
 
     it("consumes nothing for a count of zero", () => {
@@ -192,7 +192,7 @@ describe("presence round trip", () => {
         const decoded = decodePresence(encoded, new IntWrapper(0), 11, PresenceCoding.Bitmap);
 
         expect(encoded).toEqual(new Uint8Array([0x59, 0x04]));
-        expect(bitsOf(decoded)).toEqual(bits);
+        expect(toBooleans(decoded)).toEqual(bits);
     });
 
     it("round trips Boolean RLE whose count is not a multiple of eight", () => {
@@ -202,7 +202,7 @@ describe("presence round trip", () => {
         const decoded = decodePresence(encoded, new IntWrapper(0), 11, PresenceCoding.ByteRle);
 
         expect(encoded).toEqual(new Uint8Array([0xfe, 0x59, 0x04]));
-        expect(bitsOf(decoded)).toEqual(bits);
+        expect(toBooleans(decoded)).toEqual(bits);
     });
 
     it("round trips absent bits longer than one repeated run holds", () => {
@@ -212,7 +212,7 @@ describe("presence round trip", () => {
         const decoded = decodePresence(encoded, new IntWrapper(0), 2003, PresenceCoding.ByteRle);
 
         expect(encoded).toEqual(new Uint8Array([0x7f, 0x00, 0x76, 0x00]));
-        expect(bitsOf(decoded)).toEqual(bits);
+        expect(toBooleans(decoded)).toEqual(bits);
     });
 
     it("round trips present bits longer than one repeated run holds", () => {
@@ -222,7 +222,7 @@ describe("presence round trip", () => {
         const decoded = decodePresence(encoded, new IntWrapper(0), 2003, PresenceCoding.ByteRle);
 
         expect(encoded).toEqual(new Uint8Array([0x7f, 0xff, 0x75, 0xff, 0xff, 0x07]));
-        expect(bitsOf(decoded)).toEqual(bits);
+        expect(toBooleans(decoded)).toEqual(bits);
     });
 });
 

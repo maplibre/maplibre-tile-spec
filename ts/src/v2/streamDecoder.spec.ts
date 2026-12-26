@@ -2,8 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import IntWrapper from "../decoding/intWrapper.ts";
+import { LineGuess02, StartGuess02 } from "./predictedDecoder.ts";
 import {
+    decodeBoolValues02,
+    decodeF64Stream02,
     decodeStream02,
+    decodeStreamHeader02,
     decodeStrStream02,
     decodeU32Stream02,
     decodeU8Stream02,
@@ -12,6 +16,8 @@ import {
     StrLayout02,
     StreamFamily02,
 } from "./streamDecoder.ts";
+import { encodeStream02 } from "./streamEncoder.ts";
+import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 const V2_SYNTHETICS = path.resolve(__dirname, "../../../test/synthetic/0x02");
 
@@ -22,7 +28,7 @@ function readSynthetic(name: string): Uint8Array {
 describe("decodeStream02", () => {
     it("reads the five streams of the props_str_fsst_dict.mlt string column", () => {
         const data = readSynthetic("props_str_fsst_dict.mlt");
-        const codesStreamStart = 0x1b;
+        const codesStreamStart = 0x1a;
         const offset = new IntWrapper(codesStreamStart);
         expect(decodeStrStream02(data, offset, 2)).toEqual({
             layout: StrLayout02.FsstDict,
@@ -49,7 +55,7 @@ describe("decodeStream02", () => {
     });
 
     it("reads the ALP scale and base of prop_f32_alp.mlt", () => {
-        const columnDataStart = 0x1e;
+        const columnDataStart = 0x1d;
         const stream = decodeStream02(
             readSynthetic("prop_f32_alp.mlt"),
             new IntWrapper(columnDataStart),
@@ -76,7 +82,7 @@ describe("decodeStream02", () => {
                 logical: Logical02.Morton,
                 physical: Physical02.VarInt,
                 numValues: 16,
-                morton: { bits: 5, shift: 0 },
+                morton: { shift: 0 },
             },
             payload: Uint8Array.of(0x00, ...new Array(15).fill(0x40)),
         });
@@ -91,42 +97,48 @@ describe("decodeStream02", () => {
         const stream = decodeStream02(
             readSynthetic("z_point.mlt"),
             new IntWrapper(geometryStart),
-            StreamFamily02.Vertex,
+            StreamFamily02.Predicted,
             1,
         );
         expect(stream).toEqual({
             header: {
                 logical: Logical02.Predicted,
                 numValues: 1,
+                predicted: FIXED_GUESSES,
                 zAxis: { zStep: -1, ground: false },
             },
-            payload: Uint8Array.of(0x00, 0x54, 0x07, 0x2a, 0xa9, 0x70),
+            payload: Uint8Array.of(0x54, 0x07, 0x2a, 0xa9, 0x70),
         });
     });
 
-    it("reads the bitmap of prop_bool.mlt without a byte length", () => {
-        const columnDataStart = 0x19;
-        const stream = decodeStream02(
-            readSynthetic("prop_bool.mlt"),
-            new IntWrapper(columnDataStart),
-            StreamFamily02.Bool,
-            1,
-        );
+    it("reads the predicted header of the spec's example from bits 6-1 of the encoding byte 0x8a", () => {
+        const bytes = Uint8Array.of(0x8a, 7, 2, 0xaa, 0xbb);
+        const stream = decodeStream02(bytes, new IntWrapper(0), StreamFamily02.Predicted, 2);
         expect(stream).toEqual({
-            header: { logical: Logical02.Bitmap, numValues: 1 },
-            payload: Uint8Array.of(0x01),
+            header: {
+                logical: Logical02.Predicted,
+                numValues: 7,
+                predicted: {
+                    ...FIXED_GUESSES,
+                    startGuess: StartGuess02.RunStart,
+                    lineGuess: LineGuess02.ContinuedFromThree,
+                },
+                zAxis: null,
+            },
+            payload: Uint8Array.of(0xaa, 0xbb),
         });
+        expect(encodeStream02(stream, StreamFamily02.Predicted, 2)).toEqual(bytes);
+    });
+
+    it("rejects logical code 1 in the Vertex family, which holds only Morton", () => {
+        expect(() => decodeStream02(Uint8Array.of(0x10, 0x00), new IntWrapper(0), StreamFamily02.Vertex, 0)).toThrow(
+            "Encoding byte 0x10 has logical code 1, which the Vertex family does not assign",
+        );
     });
 
     it("rejects logical code 6 in the Int32 family", () => {
         expect(() => decodeStream02(Uint8Array.of(0x68, 0x00), new IntWrapper(0), StreamFamily02.Int32, 0)).toThrow(
             "Encoding byte 0x68 has logical code 6, which the Int32 family does not assign",
-        );
-    });
-
-    it("rejects logical code 2 in the Bool family", () => {
-        expect(() => decodeStream02(Uint8Array.of(0x20), new IntWrapper(0), StreamFamily02.Bool, 0)).toThrow(
-            "Encoding byte 0x20 has logical code 2, which the Bool family does not assign",
         );
     });
 
@@ -168,12 +180,6 @@ describe("decodeStream02", () => {
         );
     });
 
-    it("rejects a Bitmap with a physical field", () => {
-        expect(() => decodeStream02(Uint8Array.of(0x04), new IntWrapper(0), StreamFamily02.Bool, 0)).toThrow(
-            "Encoding byte 0x04 has physical field 0b01, but Bitmap defines its own payload layout",
-        );
-    });
-
     it("rejects a stream without a count where its position implies none", () => {
         expect(() => decodeStream02(Uint8Array.of(0x08, 0x00), new IntWrapper(0), StreamFamily02.Int32, null)).toThrow(
             "Encoding byte 0x08 has no explicit count, and the stream's position implies none",
@@ -184,12 +190,6 @@ describe("decodeStream02", () => {
         expect(() =>
             decodeStream02(Uint8Array.of(0x18, 0x00, 190, 0x00), new IntWrapper(0), StreamFamily02.Float32, 0),
         ).toThrow("ALP scale byte 190 is above 189");
-    });
-
-    it("rejects Morton codes of 17 bits per axis", () => {
-        expect(() =>
-            decodeStream02(Uint8Array.of(0x08, 0x00, 17, 0x00), new IntWrapper(0), StreamFamily02.Vertex, 0),
-        ).toThrow("Morton codes of 17 bits per axis exceed the 16 allowed");
     });
 
     it("rejects a byte length with a redundant zero byte", () => {
@@ -260,7 +260,7 @@ describe("decodeU32Stream02", () => {
     });
 
     it("reads the raw u32 column of prop_u32_plain_np.mlt", () => {
-        const columnDataStart = 0x18;
+        const columnDataStart = 0x17;
         const stream = decodeStream02(
             readSynthetic("prop_u32_plain_np.mlt"),
             new IntWrapper(columnDataStart),
@@ -320,5 +320,24 @@ describe("decodeU8Stream02", () => {
     it("refuses to decode a Delta payload yet", () => {
         const stream = decodeStream02(Uint8Array.of(0x14, 0x01, 0x02), new IntWrapper(0), StreamFamily02.Int8, 1);
         expect(() => decodeU8Stream02(stream)).toThrow("Decoding a Delta stream is not supported yet");
+    });
+});
+
+describe("decodeF64Stream02", () => {
+    it("rejects a raw stream whose byte length is not 8 per value", () => {
+        const stream = decodeStream02(Uint8Array.of(0x04, 0x01, 0x02), new IntWrapper(0), StreamFamily02.Float64, 1);
+        expect(() => decodeF64Stream02(stream)).toThrow("A raw 64-bit payload with count 1 takes 8 bytes, not 1");
+    });
+});
+
+describe("decodeBoolValues02", () => {
+    it("ignores the padding bits of a bitmap", () => {
+        const bitmap = 0b0_000_00_00;
+        const values101ThenPadding = 0b1111_1101;
+        const data = Uint8Array.of(bitmap, values101ThenPadding);
+        const offset = new IntWrapper(0);
+        const pending = decodeStreamHeader02(data, offset, StreamFamily02.Bool, 3);
+        const bits = decodeBoolValues02(data, offset, pending);
+        expect(Array.from({ length: bits.size() }, (_, i) => bits.get(i))).toEqual([true, false, true]);
     });
 });

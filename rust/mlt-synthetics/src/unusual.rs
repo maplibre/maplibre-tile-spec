@@ -400,7 +400,7 @@ fn generate_geometry(w: &mut SynthWriter) {
         [50, 30, 0],
         [50, 30, 10],
     ];
-    let vertices = predicted::encode_fast::<3>(reversed.as_flattened(), &[])
+    let (header, vertices) = predicted::encode_fast::<3>(reversed.as_flattened(), &[])
         .expect("mesh vertices encode without runs");
     let (_, tile) = edited_layer(
         &geo_varint().meshes(0, [roof, wall]),
@@ -410,6 +410,8 @@ fn generate_geometry(w: &mut SynthWriter) {
                 "layer[0]/geometry/tri_cycles/data",
                 &[4, 3, 2, 1, 0, 3, 8, 7, 6, 5],
             )
+            // The predicted header is bits 6-1 of the encoding byte.
+            .set_bits("layer[0]/geometry/vertices/encoding", 0x7E, header.bits())
             .set_bytes("layer[0]/geometry/vertices/data", &vertices),
     );
     w.write_tile(V2, "mesh_order_permuted", &tile, DecodesAs::Itself);
@@ -425,7 +427,7 @@ fn generate_geometry(w: &mut SynthWriter) {
     let (base, tile) = edited_layer(
         &lines,
         V2,
-        &Edits::default().set_bytes_at("layer[0]/geometry/vertices/data", 18, &[0xd8]),
+        &Edits::default().set_bytes_at("layer[0]/geometry/vertices/data", 17, &[0xd8]),
     );
     w.write_tile(V2, "line_ref_other_slot", &tile, DecodesAs::Tile(&base));
 
@@ -554,6 +556,19 @@ fn generate_strings(w: &mut SynthWriter) {
         "props_str_plain_raw_lengths",
         &tile,
         DecodesAs::Fixture("0x02/props_str_plain"),
+    );
+
+    // A Values blob longer than its strings, whose valid UTF-8 tail decoders drop
+    let tile = edited(
+        w,
+        "0x02/prop_str_ascii_np",
+        &Edits::default().set_bytes("layer[0]/column[0]/values/data", b"42!"),
+    );
+    w.write_tile(
+        V2,
+        "prop_str_bytes_past_last_string",
+        &tile,
+        DecodesAs::Fixture("0x02/prop_str_ascii_np"),
     );
 
     let tile = edited(

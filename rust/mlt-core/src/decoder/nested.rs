@@ -676,7 +676,7 @@ impl ParsedInterior<'_> {
         }
     }
 
-    /// Check every lengths stream against the node it counts, top down.
+    /// Check every presence and lengths stream against the values it counts, top down.
     #[cfg(feature = "decoding")]
     fn check_counts(&self) -> MltResult<()> {
         match self {
@@ -688,11 +688,13 @@ impl ParsedInterior<'_> {
                 }
             }
             Self::List(node) => {
+                expect_present(node.presence.as_deref(), node.lengths.len())?;
                 let entries = sum_lengths(&node.lengths)?;
                 expect_count(entries.into_usize(), node.element.parent_count())?;
                 node.element.check_counts()?;
             }
             Self::Map(node) => {
+                expect_present(node.presence.as_deref(), node.lengths.len())?;
                 let entries = sum_lengths(&node.lengths)?;
                 expect_count(entries.into_usize(), node.keys.feature_count())?;
                 expect_count(entries.into_usize(), node.value.parent_count())?;
@@ -807,7 +809,7 @@ impl ParsedNode<'_> {
     fn check_counts(&self) -> MltResult<()> {
         match self {
             Self::Interior(interior) => interior.check_counts(),
-            Self::Leaf(_) => Ok(()),
+            Self::Leaf(leaf) => expect_present(leaf.presence.as_deref(), leaf.values.len()),
         }
     }
 
@@ -919,6 +921,19 @@ fn expect_count(expected: usize, actual: usize) -> MltResult<()> {
         expected: u32::try_from(expected)?,
         actual: u32::try_from(actual)?,
     })
+}
+
+/// Check that a node holds one value, or one length, for each value its presence stream marks present.
+#[cfg(feature = "decoding")]
+fn expect_present(presence: Option<&[bool]>, held: usize) -> MltResult<()> {
+    let Some(bits) = presence else {
+        return Ok(());
+    };
+    let present = bits.iter().filter(|&&bit| bit).count();
+    if present == held {
+        return Ok(());
+    }
+    Err(MltError::PresenceValueCountMismatch(present, held))
 }
 
 impl MValues<'_> {

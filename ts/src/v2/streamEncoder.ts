@@ -1,7 +1,10 @@
 import { encodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
+import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
 import { encodeZigZagInt64Value } from "../codecs/zigZag.ts";
-import { assertUint, concatenateBuffers, encodeUint32sLE } from "../encoding/encodingUtils.ts";
+import { assertUint, concatenateBuffers, encodeUint32sLE, encodeUint64sLE } from "../encoding/encodingUtils.ts";
+import type BitVector from "../vector/flat/bitVector.ts";
+import { encodePredictedHeader02 } from "./predictedEncoder.ts";
 import {
     EXPLICIT_COUNT_BIT,
     FAMILY_MEMBERS,
@@ -11,6 +14,7 @@ import {
     MAX_Z_STEP,
     MIN_Z_STEP,
     PHYSICAL_SHIFT,
+    PREDICTED_HEADER_SHIFT,
     Physical02,
     rawElementBytes,
     type Stream02,
@@ -18,6 +22,7 @@ import {
     type StrStream02,
     StreamFamily02,
     XYZ_BIT,
+    type ZAxis02,
     Z_GROUND_BIT,
 } from "./streamDecoder.ts";
 
@@ -36,13 +41,28 @@ const MAX_INT64 = 2n ** 63n - 1n;
  * It does not check that the logical and physical encodings agree, which the decoder does.
  */
 export function encodeStream02(stream: Stream02, family: StreamFamily02, impliedCount: number | null): Uint8Array {
-    const { header } = stream;
-    const xyz = header.logical === Logical02.Predicted && header.zAxis !== null ? XYZ_BIT : 0;
-    return writeStream(stream, family, impliedCount, xyz);
+    const { header, payload } = stream;
+    if (family !== StreamFamily02.Predicted || header.logical !== Logical02.Predicted) {
+        return writeStream(stream, family, impliedCount, 0);
+    }
+    assertUint("Value count", header.numValues, MAX_UINT32);
+    assertUint("Byte length", payload.length, MAX_UINT32);
+    const explicitCount = header.numValues !== impliedCount;
+    const encodingByte =
+        (explicitCount ? EXPLICIT_COUNT_BIT : 0) |
+        (encodePredictedHeader02(header.predicted) << PREDICTED_HEADER_SHIFT) |
+        (header.zAxis === null ? 0 : XYZ_BIT);
+    const counts = explicitCount ? [header.numValues, payload.length] : [payload.length];
+    return concatenateBuffers(
+        Uint8Array.of(encodingByte),
+        encodeVarintInt32(Uint32Array.from(counts)),
+        header.zAxis === null ? new Uint8Array() : Uint8Array.of(encodeZAxis(header.zAxis)),
+        payload,
+    );
 }
 
 /** Writes a string column's leading stream, whose extension bits hold the column's layout. The inverse of `decodeStrStream02`. */
-export function encodeStrStream02(stream: StrStream02, impliedCount: number): Uint8Array {
+export function encodeStrStream02(stream: StrStream02, impliedCount: number | null): Uint8Array {
     return writeStream(stream, StreamFamily02.Int32, impliedCount, stream.layout);
 }
 
@@ -59,6 +79,17 @@ export function encodeU32Stream02(values: Uint32Array, physical: Physical02): St
     return { header: { logical: Logical02.None, physical, numValues: values.length }, payload };
 }
 
+/** Writes `values` as a logical `None` stream of 64-bit words. The inverse of `decodeU64Stream02`. */
+export function encodeU64Stream02(values: BigUint64Array, physical: Physical02): Stream02 {
+    if (physical === Physical02.FastPfor128) {
+        throw new Error("Encoding FastPFOR with 64-bit words is not supported yet");
+    }
+    return {
+        header: { logical: Logical02.None, physical, numValues: values.length },
+        payload: physical === Physical02.None ? encodeUint64sLE(values) : encodeVarintInt64(values),
+    };
+}
+
 /** Writes `values` as a logical `None` stream of raw bytes. The inverse of `decodeU8Stream02`. */
 export function encodeU8Stream02(values: Uint8Array): Stream02 {
     return {
@@ -67,13 +98,43 @@ export function encodeU8Stream02(values: Uint8Array): Stream02 {
     };
 }
 
+/** Writes `values` as a logical `None` stream of raw floats. The inverse of `decodeF32Stream02`. */
+export function encodeF32Stream02(values: Float32Array): Stream02 {
+    return {
+        header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
+        // Copied as words, since reading a NaN as a number can change its bits.
+        payload: encodeUint32sLE(new Uint32Array(values.buffer, values.byteOffset, values.length)),
+    };
+}
+
+/** Writes `values` as a logical `None` stream of raw doubles. The inverse of `decodeF64Stream02`. */
+export function encodeF64Stream02(values: Float64Array): Stream02 {
+    return {
+        header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
+        // Copied as words, since reading a NaN as a number can change its bits.
+        payload: encodeUint64sLE(new BigUint64Array(values.buffer, values.byteOffset, values.length)),
+    };
+}
+
+/**
+ * Writes `values` as a `Bool` stream in the coding that takes fewer bytes, a tie going to Bitmap.
+ * The inverse of `decodeStreamHeader02` followed by `decodeBoolValues02`.
+ */
+export function encodeBoolStream02(values: BitVector): Stream02 {
+    const bits = Array.from({ length: values.size() }, (_, i) => values.get(i));
+    const { coding, bytes } = encodeSmallestPresence(bits);
+    const logical = coding === PresenceCoding.Bitmap ? Logical02.Bitmap : Logical02.BooleanRle;
+    return { header: { logical, numValues: values.size() }, payload: bytes };
+}
+
 function writeStream(
     { header, payload }: Stream02,
     family: StreamFamily02,
     impliedCount: number | null,
     extension: number,
 ): Uint8Array {
-    const code = FAMILY_MEMBERS[family].indexOf(header.logical);
+    const members: readonly Logical02[] = FAMILY_MEMBERS[family];
+    const code = members.indexOf(header.logical);
     if (code < 0) {
         throw new Error(`The ${StreamFamily02[family]} family has no ${Logical02[header.logical]} encoding`);
     }
@@ -135,17 +196,16 @@ function encodeParameters(header: StreamHeader02): Uint8Array {
         );
     }
     if (header.logical === Logical02.Morton) {
-        const { bits, shift } = header.morton;
-        assertUint("Morton bits", bits, MAX_UINT32);
+        const { shift } = header.morton;
         assertUint("Morton shift", shift, MAX_UINT32);
-        return encodeVarintInt32(Uint32Array.of(bits, shift));
-    }
-    if (header.logical === Logical02.Predicted && header.zAxis !== null) {
-        const { zStep, ground } = header.zAxis;
-        if (!(Number.isInteger(zStep) && zStep >= MIN_Z_STEP && zStep <= MAX_Z_STEP)) {
-            throw new Error(`A z axis cannot encode the step 10^${zStep} m: it holds ${MIN_Z_STEP}..${MAX_Z_STEP}`);
-        }
-        return Uint8Array.of((zStep - MIN_Z_STEP) | (ground ? Z_GROUND_BIT : 0));
+        return encodeVarintInt32(Uint32Array.of(shift));
     }
     return new Uint8Array();
+}
+
+function encodeZAxis({ zStep, ground }: ZAxis02): number {
+    if (!(Number.isInteger(zStep) && zStep >= MIN_Z_STEP && zStep <= MAX_Z_STEP)) {
+        throw new Error(`A z axis cannot encode the step 10^${zStep} m: it holds ${MIN_Z_STEP}..${MAX_Z_STEP}`);
+    }
+    return (zStep - MIN_Z_STEP) | (ground ? Z_GROUND_BIT : 0);
 }

@@ -11,6 +11,11 @@ use crate::MltError;
 use crate::MltResult;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 use crate::decoder::Morton;
+#[cfg(all(
+    feature = "unstable-v2",
+    any(feature = "decoding", feature = "simple-encoding")
+))]
+use crate::decoder::Morton02;
 #[cfg(feature = "simple-encoding")]
 use crate::encoder::model::CurveParams;
 
@@ -156,6 +161,38 @@ impl Morton {
             code |= ((sy >> i) & 1) << (2 * i + 1);
         }
         Ok(code)
+    }
+}
+
+#[cfg(all(feature = "simple-encoding", feature = "unstable-v2"))]
+impl Morton02 {
+    /// Encode a single `(x, y)` coordinate pair to its Morton code on all 16 bits of each axis.
+    ///
+    /// A shifted coordinate of `2^16` or more is an error: the code would drop its high bits.
+    #[inline]
+    pub fn encode_morton(self, x: i32, y: i32) -> MltResult<u32> {
+        let sx = u32::try_from(i64::from(x) + i64::from(self.shift))?;
+        let sy = u32::try_from(i64::from(y) + i64::from(self.shift))?;
+        let extent = sx.max(sy);
+        if extent > u32::from(u16::MAX) {
+            return Err(MltError::VertexMortonNotCompatibleWithExtent {
+                extent,
+                required_bits: extent.bit_width(),
+            });
+        }
+        Ok(interleave_bits((sx, sy).into()))
+    }
+}
+
+#[cfg(all(feature = "decoding", feature = "unstable-v2"))]
+impl Morton02 {
+    /// Decode delta-encoded Morton codes to flat `[x0, y0, x1, y1, ...]`, charging `dec` for the output.
+    pub fn decode_delta(self, data: &[u32], dec: &mut Decoder) -> MltResult<Vec<i32>> {
+        let all_bits = Morton {
+            bits: 16,
+            shift: self.shift,
+        };
+        all_bits.decode_delta(data, dec)
     }
 }
 

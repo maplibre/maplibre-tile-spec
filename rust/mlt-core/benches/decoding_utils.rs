@@ -3,6 +3,8 @@ use std::hint::black_box;
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use mlt_core::Decoder;
 use mlt_core::wire::Morton;
+#[cfg(feature = "unstable-v2")]
+use mlt_core::wire::Morton02;
 
 const NUM_BITS: u32 = 15;
 const COORDINATE_SHIFT: u32 = 1 << (NUM_BITS - 1);
@@ -80,5 +82,18 @@ fn bench_morton(c: &mut Criterion) {
     });
 }
 
+/// The same codes as a v2 dictionary, which decodes all 16 bits of each axis whatever the codes need.
+#[cfg(feature = "unstable-v2")]
+fn bench_morton02(c: &mut Criterion) {
+    let meta = Morton02::new(COORDINATE_SHIFT).unwrap();
+    bench_impls(c, "morton02/decode_delta", make_morton_deltas, |v| {
+        meta.decode_delta(v, &mut Decoder::with_max_size(u32::MAX))
+            .unwrap()
+    });
+}
+
+#[cfg(not(feature = "unstable-v2"))]
 criterion_group!(benches, bench_morton);
+#[cfg(feature = "unstable-v2")]
+criterion_group!(benches, bench_morton, bench_morton02);
 criterion_main!(benches);

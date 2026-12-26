@@ -111,6 +111,12 @@ pub fn cases() -> Vec<Case> {
         )
         .set_bytes_at("layer[0]/column[0]/values/data", 0, &[0xff]),
         Case::new(
+            "0x02/string_invalid_utf8_past_last_string",
+            "0x02/prop_str_ascii_np",
+            "A `0xff` byte after the last plain string",
+        )
+        .set_bytes("layer[0]/column[0]/values/data", b"42\xff"),
+        Case::new(
             "0x02/string_dict_entry_invalid_utf8",
             "0x02/props_str_dict",
             "A dictionary string with a `0xff` byte",
@@ -353,6 +359,12 @@ pub fn cases() -> Vec<Case> {
         )
         .set_bytes("layer[0]/column[1]/stream[0]/data", &[0x02]),
         Case::new(
+            "0x02/string_splits_char",
+            "0x02/prop_str_unicode_np",
+            "A string that ends inside a 2-byte character",
+        )
+        .set_bytes("layer[0]/column[0]/lengths/data", &[0x02]),
+        Case::new(
             "0x01/string_lengths_fewer_than_present",
             "0x01/prop_str_val_null",
             "1 string length for 2 present bits",
@@ -365,6 +377,14 @@ pub fn cases() -> Vec<Case> {
         )
         .set_varint("layer[0]/column[1]/stream[0]/num_values", 2)
         .set_bytes("layer[0]/column[1]/stream[0]/data", &[1, 1]),
+        Case::new(
+            "0x02/string_lengths_more_than_present",
+            "0x02/prop_str_val_null",
+            "2 string lengths for 1 present bit",
+        )
+        .set_encoding("layer[0]/column[0]/lengths", 0x88)
+        .set_bytes("layer[0]/column[0]/lengths/byte_length", &[0x02, 0x02])
+        .set_bytes("layer[0]/column[0]/lengths/data", &[1, 1]),
         Case::new(
             "0x01/string_dict_codes_fewer_than_present",
             "0x01-rust/props_offset_str_nulls",

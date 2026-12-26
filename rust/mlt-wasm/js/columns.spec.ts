@@ -190,7 +190,7 @@ function originPredicted(count: number, classes: number): Uint8Array {
   if (count % 4 !== 0) {
     bits[bits.length - 1] = (1 << (2 * (count % 4))) - 1;
   }
-  return concat(new Uint8Array(1 + classes), bits);
+  return concat(new Uint8Array(classes), bits);
 }
 
 function repeatedDictTile(
@@ -239,7 +239,7 @@ function repeatedDictTile(
       Uint8Array.of(0x04, 0x08),
       varint(partLen.length),
       partLen,
-      Uint8Array.of(0x90),
+      Uint8Array.of(0x80),
       varint(features),
       varint(originPredicted(features, 3).length),
       originPredicted(features, 3),
@@ -268,7 +268,7 @@ function repeatedDictTile(
     name,
     Uint8Array.of(0x10),
     varint(features),
-    Uint8Array.of(0x00, 0x10),
+    Uint8Array.of(0x00, 0x00),
     varint(originPredicted(features, 1).length),
     originPredicted(features, 1),
     columns,

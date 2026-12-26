@@ -76,8 +76,8 @@ fn a_nested_presence_stream_in_boolean_rle_decodes_to_its_bits() {
         .collect();
 
     insta::assert_snapshot!(addr_presence.join("\n"), @"
-    000000b2                                                                     |       present (8 B)
-    000000b2  10                                                .                |         encoding: 0x10 logical=Rle physical=implied
+    000000b1                                                                     |       present (8 B)
+    000000b1  10                                                .                |         encoding: 0x10 logical=Rle physical=implied
                                                                                  |           decoded: 78 present-bits: 000000000000000000000000000000000000000000000000000011111111111111111111111111
     ");
 }

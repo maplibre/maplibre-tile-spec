@@ -357,10 +357,17 @@ pub(crate) fn write_stream_meta<W: io::Write>(
             ));
         }
         #[cfg(feature = "unstable-v2")]
-        LE::Vertex(VL::PredictedXyz(_)) => {
+        LE::Vertex(VL::PredictedXyz(..)) => {
             return Err(UnsupportedLogicalEncoding(
                 meta.encoding.logical,
                 "v1, whose vertices are (x, y) pairs",
+            ));
+        }
+        #[cfg(feature = "unstable-v2")]
+        LE::Vertex(VL::MortonDelta02(_)) => {
+            return Err(UnsupportedLogicalEncoding(
+                meta.encoding.logical,
+                "v1, whose Morton dictionary stores its bits",
             ));
         }
         LE::Int(IL::Delta2) => {
@@ -369,7 +376,8 @@ pub(crate) fn write_stream_meta<W: io::Write>(
                 "v1, which has no second-order deltas",
             ));
         }
-        LE::Vertex(VL::Predicted) => {
+        #[cfg(feature = "unstable-v2")]
+        LE::Vertex(VL::Predicted(_)) => {
             return Err(UnsupportedLogicalEncoding(
                 meta.encoding.logical,
                 "v1, which has no predicted vertices",
@@ -428,8 +436,8 @@ pub(crate) fn write_stream_meta<W: io::Write>(
         | LE::Vertex(VL::None | VL::Delta | VL::ComponentwiseDelta) => {}
         // Rejected before the header is written.
         #[cfg(feature = "unstable-v2")]
-        LE::Vertex(VL::PredictedXyz(_)) => {}
-        LE::Int(IL::Delta2) | LE::Vertex(VL::Predicted) => {}
+        LE::Vertex(VL::Predicted(_) | VL::PredictedXyz(..) | VL::MortonDelta02(_)) => {}
+        LE::Int(IL::Delta2) => {}
         LE::Bool(BL::SelfDelimitedByteRle) => {}
     }
     Ok(())
@@ -757,10 +765,6 @@ mod tests {
         LogicalEncoding::Int(IntLogical::Delta2),
         "unsupported logical encoding Int(Delta2) for v1, which has no second-order deltas"
     )]
-    #[case::predicted(
-        LogicalEncoding::Vertex(VertexLogical::Predicted),
-        "unsupported logical encoding Vertex(Predicted) for v1, which has no predicted vertices"
-    )]
     #[case::self_delimited_byte_rle(
         LogicalEncoding::Bool(BoolLogical::SelfDelimitedByteRle),
         "unsupported logical encoding Bool(SelfDelimitedByteRle) for v1, whose byte-RLE bool streams carry header counts"
@@ -844,12 +848,34 @@ mod tests {
 
     #[cfg(feature = "unstable-v2")]
     #[test]
+    fn write_rejects_predicted_vertices() {
+        let header = crate::codecs::predicted::Header::from_bits(0).unwrap();
+        let logical = LogicalEncoding::Vertex(VertexLogical::Predicted(header));
+        let meta = meta(VERTEX, logical, PhysicalEncoding::None, 2);
+        let err = write_stream_meta(&meta, &mut Vec::new(), false, 4).unwrap_err();
+        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(Predicted(Header { guesses: Guesses { start: Previous, line: Previous }, sharing: Sharing { copies: false, line_references: false }, run_aligned: false })) for v1, which has no predicted vertices");
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
     fn write_rejects_xyz_vertices() {
         let step = crate::tile::ZStep::new(0).unwrap().into();
-        let logical = LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step));
+        let header = crate::codecs::predicted::Header::from_bits(0).unwrap();
+        let logical = LogicalEncoding::Vertex(VertexLogical::PredictedXyz(step, header));
         let meta = meta(VERTEX, logical, PhysicalEncoding::None, 3);
         let err = write_stream_meta(&meta, &mut Vec::new(), false, 4).unwrap_err();
-        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(PredictedXyz(ZAxis { step: ZStep(0), mode: Absolute })) for v1, whose vertices are (x, y) pairs");
+        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(PredictedXyz(ZAxis { step: ZStep(0), mode: Absolute }, Header { guesses: Guesses { start: Previous, line: Previous }, sharing: Sharing { copies: false, line_references: false }, run_aligned: false })) for v1, whose vertices are (x, y) pairs");
+    }
+
+    #[cfg(feature = "unstable-v2")]
+    #[test]
+    fn write_rejects_a_morton_grid_without_bits() {
+        let morton = crate::decoder::Morton02::new(0).unwrap();
+        let logical = LogicalEncoding::Vertex(VertexLogical::MortonDelta02(morton));
+        let morton_dict = StreamType::Data(DictionaryType::Morton);
+        let meta = meta(morton_dict, logical, PhysicalEncoding::VarInt, 1);
+        let err = write_stream_meta(&meta, &mut Vec::new(), false, 1).unwrap_err();
+        insta::assert_snapshot!(err, @"unsupported logical encoding Vertex(MortonDelta02(Morton02 { shift: 0 })) for v1, whose Morton dictionary stores its bits");
     }
 
     #[rstest]

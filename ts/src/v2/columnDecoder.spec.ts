@@ -3,8 +3,12 @@ import IntWrapper from "../decoding/intWrapper.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { decodeColumns02 } from "./columnDecoder.ts";
 import { DataType02 } from "./columns.ts";
+import { EXPLICIT_COUNT_BIT, StrLayout02 } from "./streamDecoder.ts";
 
 const NONE_OVER_VARINT = 0b0_000_10_00;
+/** A byte blob of logical None, whose physical field is always `01`. */
+const RAW_BLOB = 0b0_000_01_00;
+const ALL_PRESENT_STRING = 0x0b;
 
 describe("decodeColumns02", () => {
     it("reads an inline Boolean RLE presence field and counts its values", () => {
@@ -58,6 +62,55 @@ describe("decodeColumns02", () => {
             const oneSharedField = [new BitVector(Uint8Array.of(1), 1)];
             expect(() => decodeColumns02(Uint8Array.of(1, 0xa6), new IntWrapper(0), 1, oneSharedField)).toThrow(
                 "The v2 type byte 0xa6 of column 0 names shared presence field 6, but the layer has only 1",
+            );
+        });
+
+        it("a Bool data stream whose explicit count differs from its presence, before reading its payload", () => {
+            const allPresentBool = 0x02;
+            const explicitCount9Bitmap = [0b1_000_00_00, 9];
+            const data = Uint8Array.of(1, allPresentBool, 1, 0x62, ...explicitCount9Bitmap);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'The v2 data stream of column "b" has an explicit count of 9, but its presence implies 1',
+            );
+        });
+    });
+
+    describe("string columns", () => {
+        it("reject lengths with an explicit count other than the presence count, before decoding them", () => {
+            const twoLengthsInOneByte = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 2, 1, 1];
+            const blobA = [RAW_BLOB, 1, 0x61];
+            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...twoLengthsInOneByte, ...blobA);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'The v2 lengths stream of column "s" has an explicit count of 2, but its presence implies 1',
+            );
+        });
+
+        // The tile `string_dict_code_past_end` covers this once front coding decodes.
+        it("reject a code past the end of the dictionary", () => {
+            const codeOne = [NONE_OVER_VARINT | StrLayout02.Dict, 1, 1];
+            const lengthOne = [NONE_OVER_VARINT, 1, 1];
+            const blobA = [RAW_BLOB, 1, 0x61];
+            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...codeOne, ...lengthOne, ...blobA);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'Code 0 of column "s" is 1, but its dictionary has 1 entries',
+            );
+        });
+
+        it("throw not supported yet for a front-coded blob, before checking its two lengths per string", () => {
+            const prefixAndSuffix = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 2, 2, 0, 1];
+            const frontCodedA = [0b0_001_01_00, 1, 0x61];
+            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...prefixAndSuffix, ...frontCodedA);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                "A FrontCoded v2 Values blob is not supported yet",
+            );
+        });
+
+        it("throw not supported yet for Delta lengths", () => {
+            const deltaLengths = [0b0_001_10_00, 1, 0];
+            const emptyBlob = [RAW_BLOB, 0];
+            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...deltaLengths, ...emptyBlob);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                "Decoding a Delta stream is not supported yet",
             );
         });
     });

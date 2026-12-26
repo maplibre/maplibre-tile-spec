@@ -5,7 +5,7 @@ import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import { GeoLayout02 } from "./geometryLayout.ts";
 import { decodeLayerHeader02, GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
 import { encodeLayerHeader02 } from "./layerEncoder.ts";
-import { bitsOf, readSynthetic, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
+import { readSynthetic, toBooleans, V2_SYNTHETICS, v2LayerBodies } from "./v2TestUtils.ts";
 
 const PRESENCE_THE_ENCODER_NEVER_WRITES = new Set([
     "shared_presence_flag_all_bitmap.mlt",
@@ -107,7 +107,7 @@ describe("v2 shared presence fields", () => {
             const [body] = v2LayerBodies(readSynthetic(file));
             const { header, sharedPresence, rest } = decodeLayerHeader02(body);
 
-            expect(encodeLayerHeader02(header, sharedPresence.map(bitsOf))).toEqual(
+            expect(encodeLayerHeader02(header, sharedPresence.map(toBooleans))).toEqual(
                 body.subarray(0, body.length - rest.length),
             );
         });

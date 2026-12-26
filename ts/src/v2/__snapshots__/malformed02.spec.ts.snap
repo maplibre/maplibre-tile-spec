@@ -1,8 +1,24 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`v2 malformed tiles > rejects alp_base_above_64_bits.mlt 1`] = `[Error: The ALP base varint exceeds 64 bits]`;
+
+exports[`v2 malformed tiles > rejects alp_scale_above_189.mlt 1`] = `[Error: ALP scale byte 190 is above 189]`;
+
 exports[`v2 malformed tiles > rejects bitpacked_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x48 has physical field 0b10, but BitPacked defines its own payload layout]`;
 
-exports[`v2 malformed tiles > rejects byte_length_past_end.mlt 1`] = `[Error: The 127-byte payload of a v2 stream overruns the buffer: 129 > 7]`;
+exports[`v2 malformed tiles > rejects bool_bitmap_past_layer_end.mlt 1`] = `[Error: A bitmap of 1 bits needs 1 bytes, but only 0 are left]`;
+
+exports[`v2 malformed tiles > rejects bool_family_code_unassigned.mlt 1`] = `[Error: Encoding byte 0x20 has logical code 2, which the Bool family does not assign]`;
+
+exports[`v2 malformed tiles > rejects bool_stream_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x04 has physical field 0b01, but Bitmap defines its own payload layout]`;
+
+exports[`v2 malformed tiles > rejects byte_blob_explicit_count.mlt 1`] = `[Error: Encoding byte 0x84 sets the explicit count bit on a byte blob, whose count is its byte length]`;
+
+exports[`v2 malformed tiles > rejects byte_blob_physical_not_01.mlt 1`] = `[Error: Encoding byte 0x00 has physical field 0b00, but a byte blob always has 0b01]`;
+
+exports[`v2 malformed tiles > rejects byte_length_past_end.mlt 1`] = `[Error: The 127-byte payload of a v2 stream overruns the buffer: 129 > 6]`;
+
+exports[`v2 malformed tiles > rejects bytes_family_code_unassigned.mlt 1`] = `[Error: Encoding byte 0x24 has logical code 2, which the Bytes family does not assign]`;
 
 exports[`v2 malformed tiles > rejects column_count_overflow.mlt 1`] = `[Error: The v2 column count 4294967295 is more than the 0 bytes left, though each column takes at least its type byte]`;
 
@@ -10,7 +26,7 @@ exports[`v2 malformed tiles > rejects column_count_past_columns.mlt 1`] = `[Erro
 
 exports[`v2 malformed tiles > rejects column_name_invalid_utf8.mlt 1`] = `[Error: The v2 name of column 0 is not valid UTF-8]`;
 
-exports[`v2 malformed tiles > rejects column_name_length_past_end.mlt 1`] = `[Error: The v2 name of column 0 overruns the data: 16393 > 16]`;
+exports[`v2 malformed tiles > rejects column_name_length_past_end.mlt 1`] = `[Error: The v2 name of column 0 overruns the data: 16392 > 15]`;
 
 exports[`v2 malformed tiles > rejects data_count_mismatch_present.mlt 1`] = `[Error: The v2 data stream of column "a" has an explicit count of 3, but its presence implies 2]`;
 
@@ -20,17 +36,41 @@ exports[`v2 malformed tiles > rejects explicit_count_above_implied.mlt 1`] = `[E
 
 exports[`v2 malformed tiles > rejects extension_bits_on_plain_stream.mlt 1`] = `[Error: Encoding byte 0x09 has extension bits 0b01, which the Int32 family does not assign]`;
 
+exports[`v2 malformed tiles > rejects fastpfor_block_byte_count_overflow.mlt 1`] = `[Error: FastPFOR (v2): payload ends inside a page]`;
+
 exports[`v2 malformed tiles > rejects fastpfor_block_values_not_multiple.mlt 1`] = `[Error: FastPFOR (v2): 5 values in blocks, expected 0]`;
 
+exports[`v2 malformed tiles > rejects fastpfor_block_width_above_32.mlt 1`] = `[Error: FastPFOR (v2): block width 33 is above 32]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_byte_length_past_layer_end.mlt 1`] = `[Error: The 116-byte payload of a v2 stream overruns the buffer: 134 > 130]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_exception_array_short.mlt 1`] = `[Error: FastPFOR (v2): the blocks read more metadata bytes than the metadata size]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_exception_array_too_long.mlt 1`] = `[Error: FastPFOR (v2): exception array of 65537 values is larger than a page]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_exception_position_outside_block.mlt 1`] = `[Error: FastPFOR (v2): exception position 128 is outside the block]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_max_width_not_above_width.mlt 1`] = `[Error: FastPFOR (v2): block max width 2 with width 2]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_meta_offset_past_payload.mlt 1`] = `[Error: FastPFOR (v2): payload ends inside a page]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_more_values_than_1024_per_word.mlt 1`] = `[Error: FastPFOR (v2): 1152 values cannot come from 1 words]`;
+
 exports[`v2 malformed tiles > rejects fastpfor_payload_not_word_aligned.mlt 1`] = `[Error: FastPFOR (v2): payload of 9 bytes is not whole words]`;
+
+exports[`v2 malformed tiles > rejects fastpfor_payload_truncated.mlt 1`] = `[Error: FastPFOR (v2): the packed blocks end before meta_offset]`;
 
 exports[`v2 malformed tiles > rejects fastpfor_value_count_mismatch.mlt 1`] = `[Error: FastPFOR (v2): decoded 3 values, expected 4]`;
 
 exports[`v2 malformed tiles > rejects fastpfor_zero_values_with_payload.mlt 1`] = `[Error: FastPFOR (v2): a stream of no values has a payload of 4 bytes]`;
 
-exports[`v2 malformed tiles > rejects feature_count_above_i32_max.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 2147483648 vertices]`;
+exports[`v2 malformed tiles > rejects feature_count_above_i32_max.mlt 1`] = `[Error: A Predicted payload of 3 bytes cannot hold 2147483648 vertices]`;
 
-exports[`v2 malformed tiles > rejects feature_count_overflow.mlt 1`] = `[Error: A Predicted payload of 4 bytes cannot hold 2000000000 vertices]`;
+exports[`v2 malformed tiles > rejects feature_count_overflow.mlt 1`] = `[Error: A Predicted payload of 3 bytes cannot hold 2000000000 vertices]`;
+
+exports[`v2 malformed tiles > rejects float_alp_without_physical.mlt 1`] = `[Error: Encoding byte 0x10 has physical field 0b00, which only logical None may use]`;
+
+exports[`v2 malformed tiles > rejects float_family_code_unassigned.mlt 1`] = `[Error: Encoding byte 0x28 has logical code 2, which the Float64 family does not assign]`;
 
 exports[`v2 malformed tiles > rejects frame_size_past_end.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
 
@@ -60,7 +100,7 @@ exports[`v2 malformed tiles > rejects layer_name_empty.mlt 1`] = `[Error: A v2 l
 
 exports[`v2 malformed tiles > rejects layer_name_invalid_utf8.mlt 1`] = `[Error: The v2 layer name is not valid UTF-8]`;
 
-exports[`v2 malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[Error: The v2 layer name overruns the layer body: 128 > 17]`;
+exports[`v2 malformed tiles > rejects layer_name_length_past_end.mlt 1`] = `[Error: The v2 layer name overruns the layer body: 128 > 16]`;
 
 exports[`v2 malformed tiles > rejects layer_trailing_bytes.mlt 1`] = `[Error: The v2 layer body has trailing bytes after its last section, 1 in all]`;
 
@@ -82,7 +122,49 @@ exports[`v2 malformed tiles > rejects multipoint_point_count_overflow.mlt 1`] = 
 
 exports[`v2 malformed tiles > rejects multipolygon_ring_lengths_unread.mlt 1`] = `[Error: The ring lengths hold 3 values, but the features read 2 of them]`;
 
-exports[`v2 malformed tiles > rejects plain_layout_vertices_not_predicted.mlt 1`] = `[Error: The vertex stream of the Points layout must be Predicted, not Morton]`;
+exports[`v2 malformed tiles > rejects nested_leaf_below_list_without_count.mlt 1`] = `[Error: Encoding byte 0x08 has no explicit count, and the stream's position implies none]`;
+
+exports[`v2 malformed tiles > rejects nested_leaf_count_above_present.mlt 1`] = `[Error: The v2 data stream of field "rank" of column "obj" has an explicit count of 3, but its presence implies 2]`;
+
+exports[`v2 malformed tiles > rejects nested_leaf_presence_overcount.mlt 1`] = `[Error: The v2 data stream of field "a" of the elements of column "items" has an explicit count of 8, but its presence implies 9]`;
+
+exports[`v2 malformed tiles > rejects nested_list_length_overflow.mlt 1`] = `[Error: The v2 data stream of field "id" of the elements of column "items" has an explicit count of 3, but its presence implies 4294967296]`;
+
+exports[`v2 malformed tiles > rejects nested_list_lengths_disagree.mlt 1`] = `[Error: The v2 data stream of field "id" of the elements of column "items" has an explicit count of 3, but its presence implies 4]`;
+
+exports[`v2 malformed tiles > rejects nested_list_lengths_sum_wraps.mlt 1`] = `[Error: The v2 data stream of field "id" of the elements of column "items" has an explicit count of 3, but its presence implies 4294967299]`;
+
+exports[`v2 malformed tiles > rejects nested_list_lengths_without_count.mlt 1`] = `[Error: Encoding byte 0x08 has no explicit count, and the stream's position implies none]`;
+
+exports[`v2 malformed tiles > rejects nested_map_keys_without_count.mlt 1`] = `[Error: Encoding byte 0x09 has no explicit count, and the stream's position implies none]`;
+
+exports[`v2 malformed tiles > rejects nested_map_lengths_disagree.mlt 1`] = `[Error: The v2 codes stream of the keys of column "tags" has an explicit count of 4, but its presence implies 5]`;
+
+exports[`v2 malformed tiles > rejects nested_map_presence_overcount.mlt 1`] = `[Error: The v2 lengths stream of the elements of column "items" has an explicit count of 3, but its presence implies 4]`;
+
+exports[`v2 malformed tiles > rejects nested_name_repeats_property.mlt 1`] = `[Error: The v2 column name "obj" of column 1 is already the name of column 0]`;
+
+exports[`v2 malformed tiles > rejects nested_node_presence_reserved.mlt 1`] = `[Error: The v2 type byte 0x2b of field 0 of column "obj" has reserved node presence nibble 2]`;
+
+exports[`v2 malformed tiles > rejects nested_node_type_id.mlt 1`] = `[Error: The v2 Id type of field 0 of column "obj" is only for columns]`;
+
+exports[`v2 malformed tiles > rejects nested_node_type_shared_dict.mlt 1`] = `[Error: The v2 SharedDict type of field 0 of column "obj" is only for columns]`;
+
+exports[`v2 malformed tiles > rejects nested_presence_below_list_without_count.mlt 1`] = `[Error: Encoding byte 0x00 has no explicit count, and the stream's position implies none]`;
+
+exports[`v2 malformed tiles > rejects nested_presence_count_above_parent.mlt 1`] = `[Error: The v2 presence stream of field "rank" of column "obj" has an explicit count of 4, but its parent holds 3]`;
+
+exports[`v2 malformed tiles > rejects nested_root_presence_overcount.mlt 1`] = `[Error: The v2 lengths stream of column "items" has an explicit count of 3, but its presence implies 4]`;
+
+exports[`v2 malformed tiles > rejects nested_struct_duplicate_field_name.mlt 1`] = `[Error: The v2 struct of column "obj" has two fields named "name"]`;
+
+exports[`v2 malformed tiles > rejects nested_struct_ends_before_field.mlt 1`] = `[Error: The v2 column section ends before the type byte of field 2 of column "obj"]`;
+
+exports[`v2 malformed tiles > rejects nested_struct_field_count_past_end.mlt 1`] = `[Error: The v2 field count 100 of column "obj" is more than the 31 bytes left, though each field takes at least its type byte]`;
+
+exports[`v2 malformed tiles > rejects nested_struct_without_fields.mlt 1`] = `[Error: The v2 struct of column "obj" has no fields]`;
+
+exports[`v2 malformed tiles > rejects nested_too_deep.mlt 1`] = `[Error: The v2 node below field "a" of field "a" of field "a" of field "a" of field "a" of field "a" of field "a" of column "obj" is more than 8 levels deep]`;
 
 exports[`v2 malformed tiles > rejects polygon_without_rings.mlt 1`] = `[Error: Feature 0 has a polygon of 0 rings, which has no exterior]`;
 
@@ -92,7 +174,11 @@ exports[`v2 malformed tiles > rejects predicted_bit_data_missing.mlt 1`] = `[Err
 
 exports[`v2 malformed tiles > rejects predicted_bit_data_trailing_byte.mlt 1`] = `[Error: A whole byte of Rice bit data follows the last codeword]`;
 
-exports[`v2 malformed tiles > rejects predicted_empty_payload.mlt 1`] = `[Error: A Predicted vertex payload has no header byte]`;
+exports[`v2 malformed tiles > rejects predicted_copy_op_truncated.mlt 1`] = `[Error: The v2 stream ends inside its copy length]`;
+
+exports[`v2 malformed tiles > rejects predicted_copy_source_not_decoded.mlt 1`] = `[Error: The copy to vertex 1 reads a vertex that is not decoded before it]`;
+
+exports[`v2 malformed tiles > rejects predicted_empty_payload.mlt 1`] = `[Error: A Predicted payload of 0 bytes cannot hold 1 vertices]`;
 
 exports[`v2 malformed tiles > rejects predicted_escape_bits_cut_short.mlt 1`] = `[Error: The Rice bit data ends inside a codeword]`;
 
@@ -100,27 +186,33 @@ exports[`v2 malformed tiles > rejects predicted_escape_value_above_u32.mlt 1`] =
 
 exports[`v2 malformed tiles > rejects predicted_escape_width_above_32.mlt 1`] = `[Error: A Rice escape is 33 bits wide, more than 32]`;
 
-exports[`v2 malformed tiles > rejects predicted_header_reserved_bits.mlt 1`] = `[Error: Predicted header byte 0x40 sets the reserved bits 7-6]`;
-
-exports[`v2 malformed tiles > rejects predicted_line_guess_3.mlt 1`] = `[Error: Predicted header byte 0x06 has the reserved line guess 3]`;
+exports[`v2 malformed tiles > rejects predicted_line_guess_3.mlt 1`] = `[Error: Predicted header 0x06 has the reserved line guess 3]`;
 
 exports[`v2 malformed tiles > rejects predicted_padding_bit_set.mlt 1`] = `[Error: A Rice padding bit is set]`;
 
-exports[`v2 malformed tiles > rejects predicted_parameter_byte_missing.mlt 1`] = `[Error: A Predicted payload of 1 bytes cannot hold 1 vertices]`;
-
-exports[`v2 malformed tiles > rejects predicted_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x14 has physical field 0b01, but Predicted defines its own payload layout]`;
+exports[`v2 malformed tiles > rejects predicted_parameter_byte_missing.mlt 1`] = `[Error: The Predicted vertex payload ends before the Rice parameters of the LineSecond class]`;
 
 exports[`v2 malformed tiles > rejects predicted_run_alignment_padding_set.mlt 1`] = `[Error: A Rice padding bit is set]`;
+
+exports[`v2 malformed tiles > rejects predicted_shared_count_without_copy.mlt 1`] = `[Error: The Rice bit data ends inside a codeword]`;
+
+exports[`v2 malformed tiles > rejects predicted_shared_start_without_copy.mlt 1`] = `[Error: The Start class has a shared vertex count that differs from the vertices copied]`;
 
 exports[`v2 malformed tiles > rejects presence_nibble_above_shared_range.mlt 1`] = `[Error: The v2 type byte 0xb6 of column 0 has reserved presence nibble 11]`;
 
 exports[`v2 malformed tiles > rejects presence_nibble_reserved.mlt 1`] = `[Error: The v2 type byte 0x36 of column 0 has reserved presence nibble 3]`;
+
+exports[`v2 malformed tiles > rejects presence_rle_overrun.mlt 1`] = `[Error: Boolean RLE has a run past the 250 bytes of its 2000 bits]`;
+
+exports[`v2 malformed tiles > rejects raw_float_physical_varint.mlt 1`] = `[Error: Encoding byte 0x08 has physical field 0b10, which is unassigned for raw Float64 values]`;
 
 exports[`v2 malformed tiles > rejects raw_u32_byte_length_not_4n.mlt 1`] = `[Error: A raw 32-bit payload with count 1 takes 4 bytes, not 3]`;
 
 exports[`v2 malformed tiles > rejects ring_lengths_unread.mlt 1`] = `[Error: The ring lengths hold 2 values, but the features read 1 of them]`;
 
 exports[`v2 malformed tiles > rejects ring_vertex_count_past_end.mlt 1`] = `[Error: The geometry offsets end at vertex 7, but the layer holds 6 vertices]`;
+
+exports[`v2 malformed tiles > rejects rle_physical_nonzero.mlt 1`] = `[Error: Encoding byte 0x29 has physical field 0b10, but Rle defines its own payload layout]`;
 
 exports[`v2 malformed tiles > rejects rle_value_count_overflow.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 4294967295, but its presence implies 1]`;
 
@@ -142,6 +234,16 @@ exports[`v2 malformed tiles > rejects shared_presence_rle_literal_cut_by_layer_e
 
 exports[`v2 malformed tiles > rejects shared_presence_rle_overrun.mlt 1`] = `[Error: Boolean RLE has a run past the 25 bytes of its 200 bits]`;
 
+exports[`v2 malformed tiles > rejects string_invalid_utf8.mlt 1`] = `[Error: The v2 Values blob of column "val" is not valid UTF-8]`;
+
+exports[`v2 malformed tiles > rejects string_invalid_utf8_past_last_string.mlt 1`] = `[Error: The v2 Values blob of column "val" is not valid UTF-8]`;
+
+exports[`v2 malformed tiles > rejects string_lengths_exceed_data.mlt 1`] = `[Error: String 2 of column "val" ends at byte 186, past the 169-byte Values blob]`;
+
+exports[`v2 malformed tiles > rejects string_lengths_more_than_present.mlt 1`] = `[Error: The v2 lengths stream of column "val" has an explicit count of 2, but its presence implies 1]`;
+
+exports[`v2 malformed tiles > rejects string_splits_char.mlt 1`] = `[Error: String 0 of column "val" ends at byte 2, inside a character]`;
+
 exports[`v2 malformed tiles > rejects two_id_columns.mlt 1`] = `[Error: The v2 Id column 1 is a second id column, after column 0]`;
 
 exports[`v2 malformed tiles > rejects types_stream_holds_mesh.mlt 1`] = `[Error: The types stream names geometry type Mesh for feature 1, which only a Meshes layer's header byte may name]`;
@@ -162,10 +264,6 @@ exports[`v2 malformed tiles > rejects varint_payload_truncated.mlt 1`] = `[Error
 
 exports[`v2 malformed tiles > rejects varint_stream_value_count_overflow.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 4294967295, but its presence implies 1]`;
 
-exports[`v2 malformed tiles > rejects vertex_count_overflow.mlt 1`] = `[Error: A Predicted payload of 14 bytes cannot hold 4294967295 vertices]`;
-
-exports[`v2 malformed tiles > rejects vertex_extension_bit_1.mlt 1`] = `[Error: Encoding byte 0x12 has extension bits 0b10, which the Vertex family does not assign]`;
-
-exports[`v2 malformed tiles > rejects vertex_family_code_unassigned.mlt 1`] = `[Error: Encoding byte 0x20 has logical code 2, which the Vertex family does not assign]`;
+exports[`v2 malformed tiles > rejects vertex_count_overflow.mlt 1`] = `[Error: A Predicted payload of 13 bytes cannot hold 4294967295 vertices]`;
 
 exports[`v2 malformed tiles > rejects z_axis_reserved_bits.mlt 1`] = `[Error: Z axis byte 0x12 sets the reserved bits 7-4]`;

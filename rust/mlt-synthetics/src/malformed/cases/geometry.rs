@@ -237,17 +237,9 @@ pub fn cases() -> Vec<Case> {
         Case::new(
             "0x02/dict_layout_vertices_not_morton",
             "0x02/point_morton_dictionary",
-            "A `Predicted` vertex dictionary in a `PointsDict` layout",
+            "A vertex dictionary of logical code 1, unassigned for vertex dictionaries",
         )
         .set_encoding("layer[0]/geometry/vertex_dict", 0x10),
-        Case::new(
-            "0x02/plain_layout_vertices_not_predicted",
-            "0x02/point",
-            "A Morton vertex stream in a `Points` layout",
-        )
-        .set_encoding("layer[0]/geometry/vertices", 0x08)
-        .insert_after("layer[0]/geometry/vertices/byte_length", &[0x05, 0x00])
-        .set_bytes("layer[0]/geometry/vertices/data", &[0x40]),
         Case::new(
             "0x01/tessellation_triangles_without_index",
             "0x01/poly_tes",

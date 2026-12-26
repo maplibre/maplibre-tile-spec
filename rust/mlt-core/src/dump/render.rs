@@ -8,6 +8,9 @@ use usize_cast::IntoUsize as _;
 use crate::Decoder;
 use crate::decoder::RawStream;
 use crate::dump::model::{BlobInfo, DecodeHint, DumpTree, Region, RegionKind};
+use crate::wire::LogicalEncoding;
+#[cfg(feature = "unstable-v2")]
+use crate::wire::VertexLogical;
 
 /// How data-payload blobs are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -184,15 +187,31 @@ fn render_blob(
 fn blob_summary(region: &Region, bytes: &[u8]) -> String {
     match region.blob {
         Some(info) => format!(
-            "{} [{:?} {:?}/{:?}, {} values, {} B]",
+            "{} [{:?} {}/{:?}, {} values, {} B]",
             region.label,
             info.meta.stream_type,
-            info.meta.encoding.logical,
+            logical_summary(info.meta.encoding.logical),
             info.meta.encoding.physical,
             info.meta.num_values,
             bytes.len()
         ),
         None => format!("{} [{} B]", region.label, bytes.len()),
+    }
+}
+
+/// A stream's logical encoding for its summary, leaving out a predicted header, which its encoding byte's annotation spells out.
+fn logical_summary(logical: LogicalEncoding) -> String {
+    match logical {
+        #[cfg(feature = "unstable-v2")]
+        LogicalEncoding::Vertex(VertexLogical::Predicted(_)) => "Vertex(Predicted)".to_string(),
+        #[cfg(feature = "unstable-v2")]
+        LogicalEncoding::Vertex(VertexLogical::PredictedXyz(axis, _)) => {
+            format!("Vertex(PredictedXyz({axis:?}))")
+        }
+        LogicalEncoding::Int(_)
+        | LogicalEncoding::Bool(_)
+        | LogicalEncoding::Float(_)
+        | LogicalEncoding::Vertex(_) => format!("{logical:?}"),
     }
 }
 
@@ -225,9 +244,14 @@ fn decode_blob(info: BlobInfo, data: &[u8], dec: &mut Decoder) -> String {
             fmt_bits(n, |i| data[i / 8] >> (i % 8) & 1 == 1)
         }
         #[cfg(feature = "unstable-v2")]
-        DecodeHint::Predicted => match crate::codecs::predicted::header(data) {
-            Ok(header) => fmt_predicted(header, data.len()),
-            Err(e) => format!("<undecodable: {e}>"),
+        DecodeHint::Predicted => match meta.encoding.logical {
+            LogicalEncoding::Vertex(
+                VertexLogical::Predicted(header) | VertexLogical::PredictedXyz(_, header),
+            ) => fmt_predicted(header, data.len()),
+            LogicalEncoding::Int(_)
+            | LogicalEncoding::Bool(_)
+            | LogicalEncoding::Float(_)
+            | LogicalEncoding::Vertex(_) => "<undecodable: not a predicted stream>".to_string(),
         },
         DecodeHint::Bool => fmt_res(RawStream::new(meta, data).decode_bools(dec)),
         #[cfg(feature = "unstable-v2")]

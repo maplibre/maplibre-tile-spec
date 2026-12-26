@@ -1,10 +1,21 @@
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import type { TopologyVector } from "../vector/geometry/topologyVector.ts";
 import { TopologyLevel02 } from "./geometryLayout.ts";
-import { type Run02, RunKind02 } from "./predictedDecoder.ts";
 
 /** The length streams of a geometry section by level, each stored or not. */
 export type Lengths02 = Partial<Record<TopologyLevel02, Uint32Array>>;
+
+export enum RunKind02 {
+    Line,
+    Ring,
+}
+
+/** One polygon ring or line part: `length` vertices from vertex `start`. */
+export type Run02 = {
+    start: number;
+    length: number;
+    kind: RunKind02;
+};
 
 const MAX_UINT32 = 0xffffffff;
 

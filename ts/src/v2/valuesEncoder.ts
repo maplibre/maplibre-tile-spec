@@ -1,0 +1,138 @@
+import { encodeVarintInt32Value } from "../codecs/varint.ts";
+import { encodeZigZagInt32, encodeZigZagInt32Value, encodeZigZagInt64 } from "../codecs/zigZag.ts";
+import IntWrapper from "../decoding/intWrapper.ts";
+import { concatenateBuffers } from "../encoding/encodingUtils.ts";
+import {
+    type ColumnEncoding02,
+    DataType02,
+    dataStreamFamily02,
+    type LeafDataType02,
+    type ScalarDataType02,
+    type Strings02,
+    type Values02,
+} from "./columns.ts";
+import { Physical02, type Stream02, StreamFamily02, StrLayout02 } from "./streamDecoder.ts";
+import {
+    encodeBoolStream02,
+    encodeF32Stream02,
+    encodeF64Stream02,
+    encodeStream02,
+    encodeStrStream02,
+    encodeU32Stream02,
+    encodeU64Stream02,
+    encodeU8Stream02,
+} from "./streamEncoder.ts";
+import { checkCodes02, checkStrings02 } from "./valuesDecoder.ts";
+
+const MAX_VARINT32_BYTES = 5;
+
+const textEncoder = new TextEncoder();
+/** Matches only a lone surrogate, since the `u` flag reads a surrogate pair as one code point. */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
+
+/** Hands out the physical encodings of a column's `Int32` and `Int64` streams in stored order, and `VarInt` past the last one. */
+export type NextPhysical02 = () => Physical02;
+
+export function createNextPhysical02(encoding: ColumnEncoding02 = []): NextPhysical02 {
+    let next = 0;
+    return () => encoding[next++] ?? Physical02.VarInt;
+}
+
+/**
+ * Writes the streams that hold `column`'s `count` values. The inverse of `decodeValues02`.
+ * The leading stream carries the count unless `countImplied` is set.
+ */
+export function encodeValues02(
+    column: Values02<LeafDataType02>,
+    nextPhysical: NextPhysical02,
+    count: number,
+    countImplied: boolean,
+    what: string,
+): Uint8Array {
+    const valueCount = countValues(column);
+    if (valueCount !== count) {
+        throw new Error(`The values of ${what} number ${valueCount}, but its presence implies ${count}`);
+    }
+    const impliedCount = countImplied ? count : null;
+    return column.type === DataType02.String
+        ? encodeStrings(column.values, nextPhysical, impliedCount, what)
+        : encodeStream02(encodeScalarStream(column, nextPhysical), dataStreamFamily02(column.type), impliedCount);
+}
+
+function countValues(column: Values02<LeafDataType02>): number {
+    switch (column.type) {
+        case DataType02.Bool:
+            return column.values.size();
+        case DataType02.String:
+            return (column.values.codes ?? column.values.lengths).length;
+        default:
+            return column.values.length;
+    }
+}
+
+/** Encodes scalar values as their single data stream, with signed ones zigzag-encoded. */
+function encodeScalarStream(column: Values02<ScalarDataType02>, nextPhysical: NextPhysical02): Stream02 {
+    switch (column.type) {
+        case DataType02.Id:
+        case DataType02.UInt32:
+            return encodeU32Stream02(column.values, nextPhysical());
+        case DataType02.Int32:
+            return encodeU32Stream02(encodeZigZagInt32(column.values), nextPhysical());
+        case DataType02.LongId:
+        case DataType02.UInt64:
+            return encodeU64Stream02(column.values, nextPhysical());
+        case DataType02.Int64:
+            return encodeU64Stream02(encodeZigZagInt64(column.values), nextPhysical());
+        case DataType02.UInt8:
+            return encodeU8Stream02(column.values);
+        case DataType02.Int8:
+            return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
+        case DataType02.Bool:
+            return encodeBoolStream02(column.values);
+        case DataType02.Float:
+            return encodeF32Stream02(column.values);
+        case DataType02.Double:
+            return encodeF64Stream02(column.values);
+    }
+}
+
+/** Writes a string stream set over a raw blob, in the Dict layout if the strings have codes and the Plain one otherwise. */
+function encodeStrings(
+    { codes, lengths, bytes }: Strings02,
+    nextPhysical: NextPhysical02,
+    impliedCount: number | null,
+    what: string,
+): Uint8Array {
+    const holder = codes === undefined ? what : `the dictionary of ${what}`;
+    const end = checkStrings02(lengths, bytes, holder);
+    if (end !== bytes.length) {
+        throw new Error(`The lengths of ${holder} cover ${end} of its ${bytes.length} bytes of strings`);
+    }
+    const blob = encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null);
+    if (codes === undefined) {
+        const leading = { layout: StrLayout02.Plain, ...encodeU32Stream02(lengths, nextPhysical()) };
+        return concatenateBuffers(encodeStrStream02(leading, impliedCount), blob);
+    }
+    checkCodes02(codes, lengths.length, what);
+    const leading = { layout: StrLayout02.Dict, ...encodeU32Stream02(codes, nextPhysical()) };
+    return concatenateBuffers(
+        encodeStrStream02(leading, impliedCount),
+        // The dictionary's size is not implied, so its count is always written, as the Rust encoder does.
+        encodeStream02(encodeU32Stream02(lengths, nextPhysical()), StreamFamily02.Int32, null),
+        blob,
+    );
+}
+
+/** Writes a name field: a varint byte length, then the name as UTF-8. The inverse of `readName02`. */
+export function encodeName02(name: string): Uint8Array {
+    // TextEncoder writes lone surrogates as U+FFFD, so two different names could end up the same in the tile.
+    if (LONE_SURROGATE.test(name)) {
+        throw new Error(`Name "${name}" is not well-formed Unicode, so it has no UTF-8 form`);
+    }
+    const bytes = textEncoder.encode(name);
+    const field = new Uint8Array(MAX_VARINT32_BYTES + bytes.length);
+    const offset = new IntWrapper(0);
+    encodeVarintInt32Value(bytes.length, field, offset);
+    field.set(bytes, offset.get());
+    return field.subarray(0, offset.get() + bytes.length);
+}

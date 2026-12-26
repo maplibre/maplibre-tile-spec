@@ -39,7 +39,11 @@ pub struct Run {
 
 /// The guess for the first vertex of a run.
 #[cfg_attr(
-    not(any(feature = "decoding", feature = "full-encoding")),
+    not(any(
+        feature = "decoding",
+        feature = "full-encoding",
+        feature = "unstable-v2"
+    )),
     expect(
         dead_code,
         reason = "the fast encoder always guesses from the run start"
@@ -55,7 +59,11 @@ pub enum StartGuess {
 
 /// The guess for a line vertex from the third on.
 #[cfg_attr(
-    not(any(feature = "decoding", feature = "full-encoding")),
+    not(any(
+        feature = "decoding",
+        feature = "full-encoding",
+        feature = "unstable-v2"
+    )),
     expect(
         dead_code,
         reason = "the fast encoder always continues edges of six or more"
@@ -72,7 +80,6 @@ pub enum LineGuess {
 }
 
 /// The guesses a payload was written with.
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Guesses {
     pub start: StartGuess,
@@ -80,7 +87,6 @@ pub struct Guesses {
 }
 
 /// Which vertices a payload takes from earlier vertices instead of from a residual.
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sharing {
     /// Runs of vertices copied from earlier vertices.
@@ -89,8 +95,7 @@ pub struct Sharing {
     pub line_references: bool,
 }
 
-/// What a payload's header byte holds.
-#[cfg(any(feature = "decoding", feature = "simple-encoding"))]
+/// The six header bits a predicted vertex stream's encoding byte holds, from bit 1 up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {
     pub guesses: Guesses,
@@ -123,14 +128,17 @@ enum Tag {
 const CLASSES: usize = 6;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const QUAD: u32 = 4;
+/// The fields of the six header bits.
+#[cfg(feature = "decoding")]
+pub(crate) const START_GUESS: u8 = 0x01;
+#[cfg(feature = "decoding")]
+pub(crate) const LINE_GUESS: u8 = 0x06;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 pub(crate) const COPIES: u8 = 0x08;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-const LINE_REFERENCES: u8 = 0x10;
+pub(crate) const LINE_REFERENCES: u8 = 0x10;
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
-const RUN_ALIGNED: u8 = 0x20;
-#[cfg(feature = "decoding")]
-const RESERVED: u8 = 0xC0;
+pub(crate) const RUN_ALIGNED: u8 = 0x20;
 /// The z parameter byte flag of a class whose z residuals are all zero and have no codeword.
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 const Z_ZERO: u8 = 0x10;
@@ -151,7 +159,7 @@ impl LineGuess {
 
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Guesses {
-    /// Every pair in ascending header byte order.
+    /// Every pair in ascending header order.
     #[cfg(feature = "full-encoding")]
     const ALL: [Self; 6] = [
         Self::new(StartGuess::Previous, LineGuess::Previous),
@@ -182,13 +190,13 @@ impl Guesses {
     }
 
     #[cfg(feature = "decoding")]
-    fn from_bits(byte: u8) -> MltResult<Self> {
-        let start = if byte & 1 == 0 {
+    fn from_bits(bits: u8) -> MltResult<Self> {
+        let start = if bits & START_GUESS == 0 {
             StartGuess::Previous
         } else {
             StartGuess::RunStart
         };
-        let line = match (byte >> 1) & 0b11 {
+        let line = match (bits & LINE_GUESS) >> LINE_GUESS.trailing_zeros() {
             0 => LineGuess::Previous,
             1 => LineGuess::ContinuedFromSix,
             2 => LineGuess::ContinuedFromThree,
@@ -197,7 +205,7 @@ impl Guesses {
         Ok(Self { start, line })
     }
 
-    /// Whether these guesses can write streams over `runs` that no lower header byte writes.
+    /// Whether these guesses can write streams over `runs` that no lower header writes.
     #[cfg(feature = "full-encoding")]
     fn useful(self, runs: &[Run]) -> bool {
         let lines = || runs.iter().filter(|r| r.kind == RunKind::Line);
@@ -227,8 +235,10 @@ impl Sharing {
 
 #[cfg(any(feature = "decoding", feature = "simple-encoding"))]
 impl Header {
+    /// The six header bits, the start guess in bit 0.
     #[cfg(feature = "simple-encoding")]
-    fn byte(self) -> u8 {
+    #[must_use]
+    pub fn bits(self) -> u8 {
         let copies = if self.sharing.copies { COPIES } else { 0 };
         let line_references = if self.sharing.line_references {
             LINE_REFERENCES
@@ -239,18 +249,16 @@ impl Header {
         self.guesses.bits() | copies | line_references | run_aligned
     }
 
+    /// The header that six header `bits` name, the start guess in bit 0.
     #[cfg(feature = "decoding")]
-    fn from_byte(byte: u8) -> MltResult<Self> {
-        if byte & RESERVED != 0 {
-            return Err(Malformed("reserved header bit set"));
-        }
+    pub fn from_bits(bits: u8) -> MltResult<Self> {
         Ok(Self {
-            guesses: Guesses::from_bits(byte)?,
+            guesses: Guesses::from_bits(bits)?,
             sharing: Sharing {
-                copies: byte & COPIES != 0,
-                line_references: byte & LINE_REFERENCES != 0,
+                copies: bits & COPIES != 0,
+                line_references: bits & LINE_REFERENCES != 0,
             },
-            run_aligned: byte & RUN_ALIGNED != 0,
+            run_aligned: bits & RUN_ALIGNED != 0,
         })
     }
 }
@@ -510,13 +518,6 @@ impl<'a> LineReferences<'a> {
     }
 }
 
-/// The header of a payload.
-#[cfg(feature = "decoding")]
-pub fn header(data: &[u8]) -> MltResult<Header> {
-    let (&byte, _) = data.split_first().ok_or(Malformed("no header byte"))?;
-    Header::from_byte(byte)
-}
-
 /// What the residuals of one class cost.
 #[cfg(feature = "simple-encoding")]
 #[derive(Clone, Copy)]
@@ -603,7 +604,7 @@ fn payload_len<const D: usize>(
     stored: &[ClassCost<D>; CLASSES],
     bytes: usize,
 ) -> usize {
-    let mut len = 1 + plan.ops.len() + plan.bits.len();
+    let mut len = plan.ops.len() + plan.bits.len();
     if header.sharing.any() {
         for (total, stored) in totals.iter().zip(stored) {
             if total.vertices > 0 {
@@ -684,9 +685,9 @@ struct Best {
     plan: Plan,
 }
 
-/// The shortest payload for interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`, the lowest header byte on a tie.
+/// The shortest payload for interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`, the lowest header on a tie, and its header.
 #[cfg(feature = "full-encoding")]
-pub fn encode<const D: usize>(vertices: &[i32], runs: &[Run]) -> MltResult<Vec<u8>> {
+pub fn encode<const D: usize>(vertices: &[i32], runs: &[Run]) -> MltResult<(Header, Vec<u8>)> {
     encode_shortest::<D>(vertices, runs, None)
 }
 
@@ -696,7 +697,7 @@ pub fn encode_run_aligned<const D: usize>(
     vertices: &[i32],
     runs: &[Run],
     point_features: &[u32],
-) -> MltResult<Vec<u8>> {
+) -> MltResult<(Header, Vec<u8>)> {
     encode_shortest::<D>(vertices, runs, Some(point_features))
 }
 
@@ -705,7 +706,7 @@ fn encode_shortest<const D: usize>(
     vertices: &[i32],
     runs: &[Run],
     point_features: Option<&[u32]>,
-) -> MltResult<Vec<u8>> {
+) -> MltResult<(Header, Vec<u8>)> {
     let n = vertex_count::<D>(vertices)?;
     classify(runs, n, LineGuess::Previous)?;
     let aligned = point_features.map(|p| alignment(runs, p, n));
@@ -749,7 +750,7 @@ fn encode_shortest<const D: usize>(
             let len = payload_len(header, plan, &totals, &stored, bytes);
             if best
                 .as_ref()
-                .is_none_or(|b| (len, header.byte()) < (b.len, b.header.byte()))
+                .is_none_or(|b| (len, header.bits()) < (b.len, b.header.bits()))
             {
                 best = Some(Best {
                     len,
@@ -770,16 +771,16 @@ fn encode_shortest<const D: usize>(
         aligned.as_deref(),
     );
     debug_assert_eq!(payload.len(), best.len);
-    Ok(payload)
+    Ok((best.header, payload))
 }
 
 /// The guesses [`encode_fast`] writes with.
 #[cfg(feature = "simple-encoding")]
 const FAST_GUESSES: Guesses = Guesses::new(StartGuess::RunStart, LineGuess::ContinuedFromSix);
 
-/// The payload for interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`, with one fixed pair of guesses and no shared vertices.
+/// The payload for interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`, with one fixed pair of guesses and no shared vertices, and its header.
 #[cfg(feature = "simple-encoding")]
-pub fn encode_fast<const D: usize>(vertices: &[i32], runs: &[Run]) -> MltResult<Vec<u8>> {
+pub fn encode_fast<const D: usize>(vertices: &[i32], runs: &[Run]) -> MltResult<(Header, Vec<u8>)> {
     let n = vertex_count::<D>(vertices)?;
     let header = Header {
         guesses: FAST_GUESSES,
@@ -788,13 +789,8 @@ pub fn encode_fast<const D: usize>(vertices: &[i32], runs: &[Run]) -> MltResult<
     };
     let tags = classify(runs, n, header.guesses.line)?;
     let residuals = residuals::<D>(vertices, &tags, header.guesses.start);
-    Ok(write::<D>(
-        &residuals,
-        &tags,
-        header,
-        &Plan::unshared(n),
-        None,
-    ))
+    let payload = write::<D>(&residuals, &tags, header, &Plan::unshared(n), None);
+    Ok((header, payload))
 }
 
 /// The payload for interleaved `D`-component `vertices` over `runs` and `point_features` with `header`.
@@ -880,7 +876,6 @@ fn write<const D: usize>(
     }
     let params = stored.map(|c| c.params().0);
     let mut out = Vec::with_capacity(residuals.len() + plan.ops.len() + plan.bits.len() + 8);
-    out.push(header.byte());
     if header.sharing.any() {
         for (&total, &count) in totals.iter().zip(&shared) {
             if total > 0 {
@@ -926,28 +921,27 @@ fn write<const D: usize>(
     out
 }
 
-/// Decode `vertex_count` interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) over `runs`.
+/// Decode `vertex_count` interleaved `(x, y)` pairs (`D = 2`) or `(x, y, z)` triples (`D = 3`) from the payload `data` written with `header` over `runs`.
 ///
 /// `point_features` holds the first vertex of every point feature in order, which only a run-aligned payload reads.
 #[cfg(feature = "decoding")]
 pub fn decode<const D: usize>(
     data: &[u8],
+    header: Header,
     runs: &[Run],
     point_features: &[u32],
     vertex_count: u32,
     dec: &mut Decoder,
 ) -> MltResult<Vec<i32>> {
     const { assert!(D == 2 || D == 3, "a vertex is a pair or a triple") };
-    let (&byte, rest) = data.split_first().ok_or(Malformed("no header byte"))?;
-    let header = Header::from_byte(byte)?;
     if header.run_aligned {
-        decode_with::<D, true>(rest, header, runs, point_features, vertex_count, dec)
+        decode_with::<D, true>(data, header, runs, point_features, vertex_count, dec)
     } else {
-        decode_with::<D, false>(rest, header, runs, &[], vertex_count, dec)
+        decode_with::<D, false>(data, header, runs, &[], vertex_count, dec)
     }
 }
 
-/// The body of [`decode`] after the header byte, padding to a byte before every run and point feature when `ALIGNED`.
+/// The body of [`decode`], padding to a byte before every run and point feature when `ALIGNED`.
 #[cfg(feature = "decoding")]
 fn decode_with<const D: usize, const ALIGNED: bool>(
     mut rest: &[u8],
@@ -2088,15 +2082,16 @@ mod tests {
             run_aligned: false,
         };
         let payload = encode_as::<2>(&vertices, &runs, &[], header).unwrap();
+        assert_eq!(header.bits(), 0x05);
         assert_eq!(
             payload,
             [
-                0x05, 0x76, 0x54, 0x00, 0x03, 0x10, 0x88, 0x20, 0x04, 0x39, 0x08, 0x84, 0x57, 0x2A,
-                0xC8, 0x09
+                0x76, 0x54, 0x00, 0x03, 0x10, 0x88, 0x20, 0x04, 0x39, 0x08, 0x84, 0x57, 0x2A, 0xC8,
+                0x09
             ]
         );
         assert_eq!(
-            decode::<2>(&payload, &runs, &[], 7, &mut dec()).unwrap(),
+            decode::<2>(&payload, header, &runs, &[], 7, &mut dec()).unwrap(),
             vertices
         );
     }
@@ -2120,16 +2115,16 @@ mod tests {
             run_aligned: false,
         };
         let payload = encode_as::<2>(&vertices, &runs, &[], header).unwrap();
+        assert_eq!(header.bits(), 0x19);
         assert_eq!(
             payload,
             [
-                0x19, 0x02, 0x01, 0x00, 0x00, 0x03, 0x06, 0x57, 0x00, 0x66, 0x0E, 0x81, 0x22, 0x83,
-                0x00, 0x20, 0x5A, 0x64, 0x30, 0x22, 0x11, 0x09, 0x04, 0x10, 0x01, 0x04, 0x05, 0x01,
-                0xC0
+                0x02, 0x01, 0x00, 0x00, 0x03, 0x06, 0x57, 0x00, 0x66, 0x0E, 0x81, 0x22, 0x83, 0x00,
+                0x20, 0x5A, 0x64, 0x30, 0x22, 0x11, 0x09, 0x04, 0x10, 0x01, 0x04, 0x05, 0x01, 0xC0
             ]
         );
         assert_eq!(
-            decode::<2>(&payload, &runs, &[], 12, &mut dec()).unwrap(),
+            decode::<2>(&payload, header, &runs, &[], 12, &mut dec()).unwrap(),
             vertices
         );
     }
@@ -2147,14 +2142,15 @@ mod tests {
             run_aligned: true,
         };
         let payload = encode_as::<2>(&vertices, &runs, &[3, 5], header).unwrap();
+        assert_eq!(header.bits(), 0x20);
         assert_eq!(
             payload,
             [
-                0x20, 0x33, 0x33, 0x01, 0x12, 0x24, 0x49, 0x54, 0x02, 0x40, 0x01, 0x5D, 0x09, 0x37
+                0x33, 0x33, 0x01, 0x12, 0x24, 0x49, 0x54, 0x02, 0x40, 0x01, 0x5D, 0x09, 0x37
             ]
         );
         assert_eq!(
-            decode::<2>(&payload, &runs, &[3, 5], 6, &mut dec()).unwrap(),
+            decode::<2>(&payload, header, &runs, &[3, 5], 6, &mut dec()).unwrap(),
             vertices
         );
     }
@@ -2162,10 +2158,11 @@ mod tests {
     #[test]
     fn a_set_padding_bit_before_a_point_feature_is_rejected() {
         let mut payload = [
-            0x20, 0x33, 0x33, 0x01, 0x12, 0x24, 0x49, 0x54, 0x02, 0x40, 0x01, 0x5D, 0x09, 0x37,
+            0x33, 0x33, 0x01, 0x12, 0x24, 0x49, 0x54, 0x02, 0x40, 0x01, 0x5D, 0x09, 0x37,
         ];
-        payload[8] |= 0x80;
-        let err = decode::<2>(&payload, &[line(0, 3)], &[3, 5], 6, &mut dec()).unwrap_err();
+        payload[7] |= 0x80;
+        let header = Header::from_bits(0x20).unwrap();
+        let err = decode::<2>(&payload, header, &[line(0, 3)], &[3, 5], 6, &mut dec()).unwrap_err();
         assert_eq!(
             err.to_string(),
             "predicted vertex stream is malformed: rice padding bit is set"
@@ -2250,19 +2247,24 @@ mod tests {
             run_aligned: false,
         };
         let payload = encode_as::<2>(&vertices, &runs, &[], header).unwrap();
-        assert_eq!(super::header(&payload).unwrap(), header);
+        assert_eq!(Header::from_bits(header.bits()).unwrap(), header);
         assert_eq!(
-            decode::<2>(&payload, &runs, &[], 24, &mut dec()).unwrap(),
+            decode::<2>(&payload, header, &runs, &[], 24, &mut dec()).unwrap(),
             vertices
         );
     }
 
+    /// The header that six header `bits` name.
+    fn header(bits: u8) -> Header {
+        Header::from_bits(bits).unwrap()
+    }
+
     fn rice_points_payload(bits: &[u8]) -> Vec<u8> {
-        [&[0x00, 0x00], bits].concat()
+        [&[0x00], bits].concat()
     }
 
     fn rice_error(payload: &[u8], vertex_count: u32) -> String {
-        decode::<2>(payload, &[], &[], vertex_count, &mut dec())
+        decode::<2>(payload, header(0), &[], &[], vertex_count, &mut dec())
             .unwrap_err()
             .to_string()
     }
@@ -2287,9 +2289,8 @@ mod tests {
                 run_aligned: false,
             };
             let payload = encode_as::<2>(&vertices, &runs, &[], header).unwrap();
-            assert_eq!(super::header(&payload).unwrap(), header);
             assert_eq!(
-                decode::<2>(&payload, &runs, &[], 17, &mut dec()).unwrap(),
+                decode::<2>(&payload, header, &runs, &[], 17, &mut dec()).unwrap(),
                 vertices
             );
         }
@@ -2305,7 +2306,7 @@ mod tests {
         };
         let payload = encode_as::<2>(&vertices, &[], &[], header).unwrap();
         assert_eq!(
-            decode::<2>(&payload, &[], &[], 5, &mut dec()).unwrap(),
+            decode::<2>(&payload, header, &[], &[], 5, &mut dec()).unwrap(),
             vertices
         );
     }
@@ -2318,7 +2319,7 @@ mod tests {
             run_aligned: false,
         };
         let payload = encode_as::<2>(&[0, 0, 0, 0], &[], &[], header).unwrap();
-        assert_eq!(payload, [0x00, 0x00, 0x0F]);
+        assert_eq!(payload, [0x00, 0x0F]);
     }
 
     #[test]
@@ -2330,10 +2331,7 @@ mod tests {
             run_aligned: false,
         };
         let payload = encode_as::<2>(&vertices, &[], &[], header).unwrap();
-        assert_eq!(
-            payload,
-            [0x00, 0x01, 0xFF, 0xFF, 0x1F, 0x00, 0xC0, 0x80, 0x03]
-        );
+        assert_eq!(payload, [0x01, 0xFF, 0xFF, 0x1F, 0x00, 0xC0, 0x80, 0x03]);
     }
 
     #[test]
@@ -2345,9 +2343,9 @@ mod tests {
             run_aligned: false,
         };
         let payload = encode_as::<2>(&vertices, &[], &[], header).unwrap();
-        assert_eq!(payload[1], 0xFF);
+        assert_eq!(payload[0], 0xFF);
         assert_eq!(
-            decode::<2>(&payload, &[], &[], 2, &mut dec()).unwrap(),
+            decode::<2>(&payload, header, &[], &[], 2, &mut dec()).unwrap(),
             vertices
         );
     }
@@ -2419,7 +2417,7 @@ mod tests {
         bits.put(u64::from(u32::MAX), 32);
         bits.put(0, 32);
         let mut payload = rice_points_payload(&bits.finish());
-        payload[1] = 0x0F;
+        payload[0] = 0x0F;
         assert_eq!(
             rice_error(&payload, 1),
             "predicted vertex stream is malformed: rice value exceeds 32 bits"
@@ -2436,7 +2434,7 @@ mod tests {
         };
         let payload = encode_as::<2>(&vertices, &[], &[], header).unwrap();
         for cut in 0..payload.len() {
-            assert!(decode::<2>(&payload[..cut], &[], &[], 4, &mut dec()).is_err());
+            assert!(decode::<2>(&payload[..cut], header, &[], &[], 4, &mut dec()).is_err());
         }
     }
 
@@ -2449,17 +2447,18 @@ mod tests {
     }
 
     #[test]
-    fn the_race_keeps_the_lowest_header_byte_on_a_tie() {
-        let payload = encode::<2>(&[1, 2, 3, 4], &[line(0, 2)]).unwrap();
-        assert_eq!(payload, [0x00, 0x10, 0x11, 0x24, 0x22]);
+    fn the_race_keeps_the_lowest_header_on_a_tie() {
+        let (header, payload) = encode::<2>(&[1, 2, 3, 4], &[line(0, 2)]).unwrap();
+        assert_eq!(header.bits(), 0x00);
+        assert_eq!(payload, [0x10, 0x11, 0x24, 0x22]);
     }
 
     #[test]
     fn the_race_keeps_the_run_start_guess_for_parallel_lines() {
         let vertices = [0, 0, 1000, 0, 1, 1, 1001, 1];
-        let payload = encode::<2>(&vertices, &[line(0, 2), line(2, 2)]).unwrap();
+        let (header, _) = encode::<2>(&vertices, &[line(0, 2), line(2, 2)]).unwrap();
         assert_eq!(
-            header(&payload).unwrap().guesses,
+            header.guesses,
             Guesses {
                 start: StartGuess::RunStart,
                 line: LineGuess::Previous,
@@ -2470,9 +2469,9 @@ mod tests {
     #[test]
     fn the_race_continues_a_straight_line_of_three() {
         let vertices = [0, 0, 500, 500, 1000, 1000];
-        let payload = encode::<2>(&vertices, &[line(0, 3)]).unwrap();
+        let (header, _) = encode::<2>(&vertices, &[line(0, 3)]).unwrap();
         assert_eq!(
-            header(&payload).unwrap().guesses,
+            header.guesses,
             Guesses {
                 start: StartGuess::Previous,
                 line: LineGuess::ContinuedFromThree,
@@ -2486,9 +2485,9 @@ mod tests {
             0, 0, 1_000_000, 0, 1_000_000, 1_000_000, 0, 1_000_000, 1_000_000, 1_000_000,
             1_000_000, 0, 2_000_000, 0, 2_000_000, 1_000_000,
         ];
-        let payload = encode::<2>(&vertices, &[ring(0, 4), ring(4, 4)]).unwrap();
+        let (header, _) = encode::<2>(&vertices, &[ring(0, 4), ring(4, 4)]).unwrap();
         assert_eq!(
-            header(&payload).unwrap().sharing,
+            header.sharing,
             Sharing {
                 copies: true,
                 line_references: false,
@@ -2501,9 +2500,9 @@ mod tests {
         let vertices = [
             0, 0, 1_000_000, 1_000_000, 5_000_000, 0, 1_000_000, 1_000_000,
         ];
-        let payload = encode::<2>(&vertices, &[line(0, 2), line(2, 2)]).unwrap();
+        let (header, _) = encode::<2>(&vertices, &[line(0, 2), line(2, 2)]).unwrap();
         assert_eq!(
-            header(&payload).unwrap().sharing,
+            header.sharing,
             Sharing {
                 copies: false,
                 line_references: true,
@@ -2524,15 +2523,15 @@ mod tests {
             run_aligned: false,
         };
         let payload = encode_as::<3>(&vertices, &runs, &[], header).unwrap();
+        assert_eq!(header.bits(), 0x00);
         assert_eq!(
             payload,
             [
-                0x00, 0x87, 0x08, 0x23, 0x10, 0x24, 0x10, 0x22, 0x85, 0x94, 0x9E, 0xA4, 0x12, 0xD5,
-                0x05
+                0x87, 0x08, 0x23, 0x10, 0x24, 0x10, 0x22, 0x85, 0x94, 0x9E, 0xA4, 0x12, 0xD5, 0x05
             ]
         );
         assert_eq!(
-            decode::<3>(&payload, &runs, &[], 4, &mut dec()).unwrap(),
+            decode::<3>(&payload, header, &runs, &[], 4, &mut dec()).unwrap(),
             vertices
         );
     }
@@ -2553,40 +2552,45 @@ mod tests {
         assert_eq!(
             payload,
             [
-                0x00, 0x00, 0x03, 0x66, 0x02, 0x00, 0x10, 0x93, 0x88, 0x04, 0x24, 0x80, 0x88, 0x0E
+                0x00, 0x03, 0x66, 0x02, 0x00, 0x10, 0x93, 0x88, 0x04, 0x24, 0x80, 0x88, 0x0E
             ]
         );
         assert_eq!(
-            decode::<3>(&payload, &runs, &[], 4, &mut dec()).unwrap(),
+            decode::<3>(&payload, header, &runs, &[], 4, &mut dec()).unwrap(),
             vertices
         );
     }
 
     #[rstest]
-    #[case::coded_z(&[0x00, 0x00, 0x00, 0x07], [0, 0, 0])]
-    #[case::zero_flag(&[0x00, 0x00, 0x10, 0x03], [0, 0, 0])]
-    #[case::coded_z_with_k_one(&[0x00, 0x00, 0x01, 0x0F], [0, 0, -1])]
+    #[case::coded_z(0x00, &[0x00, 0x00, 0x07], [0, 0, 0])]
+    #[case::zero_flag(0x00, &[0x00, 0x10, 0x03], [0, 0, 0])]
+    #[case::coded_z_with_k_one(0x00, &[0x00, 0x01, 0x0F], [0, 0, -1])]
     fn a_triple_point_reads_z_after_x_and_y_unless_its_class_has_the_zero_flag(
+        #[case] bits: u8,
         #[case] data: &[u8],
         #[case] expected: [i32; 3],
     ) {
         assert_eq!(
-            decode::<3>(data, &[], &[], 1, &mut dec()).unwrap(),
+            decode::<3>(data, header(bits), &[], &[], 1, &mut dec()).unwrap(),
             expected
         );
     }
 
     #[rstest]
-    #[case::no_z_parameter_byte(&[0x00, 0x00], "rice parameters are cut short")]
-    #[case::reserved_z_bit_5(&[0x00, 0x00, 0x20, 0x07], "reserved z parameter bit set")]
-    #[case::reserved_z_bit_6(&[0x00, 0x00, 0x40, 0x07], "reserved z parameter bit set")]
-    #[case::reserved_z_bit_7(&[0x00, 0x00, 0x80, 0x07], "reserved z parameter bit set")]
-    #[case::zero_flag_with_k_one(&[0x00, 0x00, 0x11, 0x03], "z parameter with the zero flag has a nonzero k")]
-    #[case::zero_flag_with_k_fifteen(&[0x00, 0x00, 0x1F, 0x03], "z parameter with the zero flag has a nonzero k")]
-    #[case::z_codeword_cut_short(&[0x00, 0x00, 0x00, 0x03], "rice bits are cut short")]
-    #[case::bits_after_a_zero_flag_class(&[0x00, 0x00, 0x10, 0x07], "rice padding bit is set")]
-    fn malformed_triple_point_payloads_are_rejected(#[case] data: &[u8], #[case] reason: &str) {
-        let err = decode::<3>(data, &[], &[], 1, &mut dec()).unwrap_err();
+    #[case::no_z_parameter_byte(0x00, &[0x00], "rice parameters are cut short")]
+    #[case::reserved_z_bit_5(0x00, &[0x00, 0x20, 0x07], "reserved z parameter bit set")]
+    #[case::reserved_z_bit_6(0x00, &[0x00, 0x40, 0x07], "reserved z parameter bit set")]
+    #[case::reserved_z_bit_7(0x00, &[0x00, 0x80, 0x07], "reserved z parameter bit set")]
+    #[case::zero_flag_with_k_one(0x00, &[0x00, 0x11, 0x03], "z parameter with the zero flag has a nonzero k")]
+    #[case::zero_flag_with_k_fifteen(0x00, &[0x00, 0x1F, 0x03], "z parameter with the zero flag has a nonzero k")]
+    #[case::z_codeword_cut_short(0x00, &[0x00, 0x00, 0x03], "rice bits are cut short")]
+    #[case::bits_after_a_zero_flag_class(0x00, &[0x00, 0x10, 0x07], "rice padding bit is set")]
+    fn malformed_triple_point_payloads_are_rejected(
+        #[case] bits: u8,
+        #[case] data: &[u8],
+        #[case] reason: &str,
+    ) {
+        let err = decode::<3>(data, header(bits), &[], &[], 1, &mut dec()).unwrap_err();
         assert_eq!(
             err.to_string(),
             format!("predicted vertex stream is malformed: {reason}")
@@ -2598,9 +2602,9 @@ mod tests {
         let vertices = [
             0, 0, 0, 1_000_000, 1_000_000, 40, 5_000_000, 0, 0, 1_000_000, 1_000_000, 40,
         ];
-        let payload = encode::<3>(&vertices, &[line(0, 2), line(2, 2)]).unwrap();
+        let (header, _) = encode::<3>(&vertices, &[line(0, 2), line(2, 2)]).unwrap();
         assert_eq!(
-            header(&payload).unwrap().sharing,
+            header.sharing,
             Sharing {
                 copies: false,
                 line_references: true,
@@ -2613,8 +2617,8 @@ mod tests {
         let vertices = [
             0, 0, 0, 1_000_000, 1_000_000, 40, 5_000_000, 0, 0, 1_000_000, 1_000_000, 41,
         ];
-        let payload = encode::<3>(&vertices, &[line(0, 2), line(2, 2)]).unwrap();
-        assert_eq!(header(&payload).unwrap().sharing, Sharing::NONE);
+        let (header, _) = encode::<3>(&vertices, &[line(0, 2), line(2, 2)]).unwrap();
+        assert_eq!(header.sharing, Sharing::NONE);
     }
 
     #[test]
@@ -2624,36 +2628,43 @@ mod tests {
             1_000_000, 1_000_000, 900_000, 1_000_000, 0, 5, 2_000_000, 0, 5, 2_000_000, 1_000_000,
             900_000,
         ];
-        let payload = encode::<3>(&vertices, &[ring(0, 4), ring(4, 4)]).unwrap();
+        let (header, payload) = encode::<3>(&vertices, &[ring(0, 4), ring(4, 4)]).unwrap();
         assert_eq!(
-            header(&payload).unwrap().sharing,
+            header.sharing,
             Sharing {
                 copies: true,
                 line_references: false,
             }
         );
         assert_eq!(
-            decode::<3>(&payload, &[ring(0, 4), ring(4, 4)], &[], 8, &mut dec()).unwrap(),
+            decode::<3>(
+                &payload,
+                header,
+                &[ring(0, 4), ring(4, 4)],
+                &[],
+                8,
+                &mut dec()
+            )
+            .unwrap(),
             vertices
         );
     }
 
     #[rstest]
-    #[case::no_header(&[], "no header byte")]
-    #[case::line_guess_three(&[0x06, 0x00, 0x03], "unknown line guess")]
-    #[case::run_start_line_guess_three(&[0x07, 0x00, 0x03], "unknown line guess")]
-    #[case::reserved_bit_6(&[0x40, 0x00, 0x03], "reserved header bit set")]
-    #[case::reserved_bit_7(&[0x80, 0x00, 0x03], "reserved header bit set")]
-    #[case::trailing_bytes(&[0x00, 0x00, 0x03, 0x00], "bytes after the last rice value")]
-    #[case::no_parameter_byte(&[0x00], "rice parameters are cut short")]
-    #[case::no_bit_data(&[0x00, 0x00], "rice bits are cut short")]
-    #[case::bit_data_shorter_than_its_length(&[0x08, 0x00, 0x00, 0x02, 0x03], "rice bits are cut short")]
-    #[case::more_shared_than_vertices(&[0x08, 0x02], "more shared vertices than vertices in a stream")]
-    #[case::shared_without_a_copy(&[0x08, 0x01, 0x00], "shared vertices disagree with the stream lengths")]
-    #[case::ops_cut_short(&[0x18, 0x00, 0x01, 0x00, 0x01, 0x03], "copy ops are cut short")]
-    #[case::bits_after_the_reference_flags(&[0x10, 0x00, 0x00, 0x01, 0x03, 0x00], "bytes after the last reference bit")]
-    fn malformed_point_payloads_are_rejected(#[case] data: &[u8], #[case] reason: &str) {
-        let err = decode::<2>(data, &[], &[], 1, &mut dec()).unwrap_err();
+    #[case::trailing_bytes(0x00, &[0x00, 0x03, 0x00], "bytes after the last rice value")]
+    #[case::no_parameter_byte(0x00, &[], "rice parameters are cut short")]
+    #[case::no_bit_data(0x00, &[0x00], "rice bits are cut short")]
+    #[case::bit_data_shorter_than_its_length(0x08, &[0x00, 0x00, 0x02, 0x03], "rice bits are cut short")]
+    #[case::more_shared_than_vertices(0x08, &[0x02], "more shared vertices than vertices in a stream")]
+    #[case::shared_without_a_copy(0x08, &[0x01, 0x00], "shared vertices disagree with the stream lengths")]
+    #[case::ops_cut_short(0x18, &[0x00, 0x01, 0x00, 0x01, 0x03], "copy ops are cut short")]
+    #[case::bits_after_the_reference_flags(0x10, &[0x00, 0x00, 0x01, 0x03, 0x00], "bytes after the last reference bit")]
+    fn malformed_point_payloads_are_rejected(
+        #[case] bits: u8,
+        #[case] data: &[u8],
+        #[case] reason: &str,
+    ) {
+        let err = decode::<2>(data, header(bits), &[], &[], 1, &mut dec()).unwrap_err();
         assert_eq!(
             err.to_string(),
             format!("predicted vertex stream is malformed: {reason}")
@@ -2661,12 +2672,16 @@ mod tests {
     }
 
     #[rstest]
-    #[case::no_ring_parameters(&[0x00, 0x00], "rice parameters are cut short")]
-    #[case::ring_bits_cut_short(&[0x00, 0x00, 0x00, 0x03], "rice bits are cut short")]
-    #[case::copy_without_a_count(&[0x08, 0x00, 0x00, 0x00, 0x00, 0x01, 0x0F, 0x01, 0x02, 0x00], "shared vertices disagree with the stream lengths")]
-    #[case::count_without_a_copy(&[0x08, 0x00, 0x01, 0x00, 0x01, 0x03], "shared vertices disagree with the stream lengths")]
-    fn malformed_ring_payloads_are_rejected(#[case] data: &[u8], #[case] reason: &str) {
-        let err = decode::<2>(data, &[ring(0, 2)], &[], 2, &mut dec()).unwrap_err();
+    #[case::no_ring_parameters(0x00, &[0x00], "rice parameters are cut short")]
+    #[case::ring_bits_cut_short(0x00, &[0x00, 0x00, 0x03], "rice bits are cut short")]
+    #[case::copy_without_a_count(0x08, &[0x00, 0x00, 0x00, 0x00, 0x01, 0x0F, 0x01, 0x02, 0x00], "shared vertices disagree with the stream lengths")]
+    #[case::count_without_a_copy(0x08, &[0x00, 0x01, 0x00, 0x01, 0x03], "shared vertices disagree with the stream lengths")]
+    fn malformed_ring_payloads_are_rejected(
+        #[case] bits: u8,
+        #[case] data: &[u8],
+        #[case] reason: &str,
+    ) {
+        let err = decode::<2>(data, header(bits), &[ring(0, 2)], &[], 2, &mut dec()).unwrap_err();
         assert_eq!(
             err.to_string(),
             format!("predicted vertex stream is malformed: {reason}")
@@ -2676,9 +2691,9 @@ mod tests {
     #[test]
     fn a_shared_count_without_a_copy_on_a_class_with_no_residual_is_rejected() {
         let data = [
-            0x08, 0x00, 0x01, 0xCC, 0x08, 0x00, 0x80, 0x00, 0x00, 0x00, 0x02, 0x00, 0x0A,
+            0x00, 0x01, 0xCC, 0x08, 0x00, 0x80, 0x00, 0x00, 0x00, 0x02, 0x00, 0x0A,
         ];
-        let err = decode::<2>(&data, &[line(0, 2)], &[], 2, &mut dec()).unwrap_err();
+        let err = decode::<2>(&data, header(0x08), &[line(0, 2)], &[], 2, &mut dec()).unwrap_err();
         assert_eq!(
             err.to_string(),
             "predicted vertex stream is malformed: shared vertices disagree with the stream lengths"
@@ -2686,13 +2701,17 @@ mod tests {
     }
 
     #[rstest]
-    #[case::flag_cut_short(&[0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF], "reference bits are cut short")]
-    #[case::index_past_the_slots(&[0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF, 0xE0], "reference index past the slots")]
-    #[case::padding_set(&[0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF, 0x88], "bytes after the last reference bit")]
-    #[case::byte_after_the_bits(&[0x10, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF, 0x80, 0x00], "bytes after the last reference bit")]
-    fn malformed_line_references_are_rejected(#[case] data: &[u8], #[case] reason: &str) {
+    #[case::flag_cut_short(0x10, &[0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF], "reference bits are cut short")]
+    #[case::index_past_the_slots(0x10, &[0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF, 0xE0], "reference index past the slots")]
+    #[case::padding_set(0x10, &[0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF, 0x88], "bytes after the last reference bit")]
+    #[case::byte_after_the_bits(0x10, &[0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF, 0x80, 0x00], "bytes after the last reference bit")]
+    fn malformed_line_references_are_rejected(
+        #[case] bits: u8,
+        #[case] data: &[u8],
+        #[case] reason: &str,
+    ) {
         let runs = [line(0, 3), line(3, 2)];
-        let err = decode::<2>(data, &runs, &[], 5, &mut dec()).unwrap_err();
+        let err = decode::<2>(data, header(bits), &runs, &[], 5, &mut dec()).unwrap_err();
         assert_eq!(
             err.to_string(),
             format!("predicted vertex stream is malformed: {reason}")
@@ -2712,8 +2731,15 @@ mod tests {
             run_aligned: false,
         };
         let payload = encode_as::<2>(&vertices, &runs, &[], header).unwrap();
-        let err =
-            decode::<2>(&payload[..payload.len() - 1], &runs, &[], 6, &mut dec()).unwrap_err();
+        let err = decode::<2>(
+            &payload[..payload.len() - 1],
+            header,
+            &runs,
+            &[],
+            6,
+            &mut dec(),
+        )
+        .unwrap_err();
         assert_eq!(
             err.to_string(),
             "predicted vertex stream is malformed: rice bits are cut short"
@@ -2724,7 +2750,7 @@ mod tests {
     #[case::overlapping(&[ring(0, 4), line(2, 6)], "runs overlap or are out of order")]
     #[case::past_the_end(&[line(0, 9)], "a run ends past the last vertex")]
     fn bad_runs_are_rejected(#[case] runs: &[Run], #[case] reason: &str) {
-        let err = decode::<2>(&[0x00], runs, &[], 8, &mut dec()).unwrap_err();
+        let err = decode::<2>(&[0x00], header(0), runs, &[], 8, &mut dec()).unwrap_err();
         assert_eq!(
             err.to_string(),
             format!("predicted vertex stream is malformed: {reason}")
@@ -2759,7 +2785,7 @@ mod tests {
         };
         let payload = encode_as::<2>(&vertices, &runs, &[], header).unwrap();
         assert_eq!(
-            decode::<2>(&payload, &runs, &[], 4, &mut dec()).unwrap(),
+            decode::<2>(&payload, header, &runs, &[], 4, &mut dec()).unwrap(),
             vertices
         );
     }
@@ -2808,8 +2834,9 @@ mod tests {
             let count = u32::try_from(vertices.len() / 2).unwrap();
             for guesses in Guesses::ALL {
                 for sharing in SHARINGS {
-                    let payload = encode_as::<2>(&vertices, &runs, &[], Header { guesses, sharing, run_aligned: false }).unwrap();
-                    prop_assert_eq!(decode::<2>(&payload, &runs, &[], count, &mut dec()).unwrap(), vertices.clone());
+                    let header = Header { guesses, sharing, run_aligned: false };
+                    let payload = encode_as::<2>(&vertices, &runs, &[], header).unwrap();
+                    prop_assert_eq!(decode::<2>(&payload, header, &runs, &[], count, &mut dec()).unwrap(), vertices.clone());
                 }
             }
         }
@@ -2826,7 +2853,7 @@ mod tests {
                 for sharing in SHARINGS {
                     let header = Header { guesses, sharing, run_aligned: true };
                     let payload = encode_as::<2>(&vertices, &runs, &point_features, header).unwrap();
-                    prop_assert_eq!(decode::<2>(&payload, &runs, &point_features, count, &mut dec()).unwrap(), vertices.clone());
+                    prop_assert_eq!(decode::<2>(&payload, header, &runs, &point_features, count, &mut dec()).unwrap(), vertices.clone());
                 }
             }
         }
@@ -2835,29 +2862,29 @@ mod tests {
         fn any_layer_round_trips_the_run_aligned_race((vertices, runs) in arb_layer(2)) {
             let count = u32::try_from(vertices.len() / 2).unwrap();
             let point_features: Vec<u32> = (0..count).step_by(2).collect();
-            let payload = encode_run_aligned::<2>(&vertices, &runs, &point_features).unwrap();
-            prop_assert!(header(&payload).unwrap().run_aligned);
-            prop_assert_eq!(decode::<2>(&payload, &runs, &point_features, count, &mut dec()).unwrap(), vertices);
+            let (header, payload) = encode_run_aligned::<2>(&vertices, &runs, &point_features).unwrap();
+            prop_assert!(header.run_aligned);
+            prop_assert_eq!(decode::<2>(&payload, header, &runs, &point_features, count, &mut dec()).unwrap(), vertices);
         }
 
         #[test]
         fn any_triple_layer_round_trips_the_run_aligned_race((vertices, runs) in arb_layer(3)) {
             let count = u32::try_from(vertices.len() / 3).unwrap();
             let point_features: Vec<u32> = (0..count).step_by(2).collect();
-            let payload = encode_run_aligned::<3>(&vertices, &runs, &point_features).unwrap();
-            prop_assert_eq!(decode::<3>(&payload, &runs, &point_features, count, &mut dec()).unwrap(), vertices);
+            let (header, payload) = encode_run_aligned::<3>(&vertices, &runs, &point_features).unwrap();
+            prop_assert_eq!(decode::<3>(&payload, header, &runs, &point_features, count, &mut dec()).unwrap(), vertices);
         }
 
         #[test]
         fn any_layer_round_trips_the_race((vertices, runs) in arb_layer(2)) {
-            let payload = encode::<2>(&vertices, &runs).unwrap();
+            let (header, payload) = encode::<2>(&vertices, &runs).unwrap();
             let count = u32::try_from(vertices.len() / 2).unwrap();
-            prop_assert_eq!(decode::<2>(&payload, &runs, &[], count, &mut dec()).unwrap(), vertices);
+            prop_assert_eq!(decode::<2>(&payload, header, &runs, &[], count, &mut dec()).unwrap(), vertices);
         }
 
         #[test]
         fn the_race_is_never_longer_than_any_unshared_guess_pair((vertices, runs) in arb_layer(2)) {
-            let raced = encode::<2>(&vertices, &runs).unwrap();
+            let (_, raced) = encode::<2>(&vertices, &runs).unwrap();
             for guesses in Guesses::ALL {
                 let unshared = Header { guesses, sharing: Sharing::NONE, run_aligned: false };
                 prop_assert!(raced.len() <= encode_as::<2>(&vertices, &runs, &[], unshared).unwrap().len());
@@ -2867,7 +2894,7 @@ mod tests {
         #[test]
         fn the_fast_encoder_writes_its_fixed_guesses_unshared((vertices, runs) in arb_layer(2)) {
             let unshared = Header { guesses: FAST_GUESSES, sharing: Sharing::NONE, run_aligned: false };
-            prop_assert_eq!(encode_fast::<2>(&vertices, &runs).unwrap(), encode_as::<2>(&vertices, &runs, &[], unshared).unwrap());
+            prop_assert_eq!(encode_fast::<2>(&vertices, &runs).unwrap(), (unshared, encode_as::<2>(&vertices, &runs, &[], unshared).unwrap()));
         }
 
         #[test]
@@ -2875,28 +2902,29 @@ mod tests {
             let count = u32::try_from(vertices.len() / 3).unwrap();
             for guesses in Guesses::ALL {
                 for sharing in SHARINGS {
-                    let payload = encode_as::<3>(&vertices, &runs, &[], Header { guesses, sharing, run_aligned: false }).unwrap();
-                    prop_assert_eq!(decode::<3>(&payload, &runs, &[], count, &mut dec()).unwrap(), vertices.clone());
+                    let header = Header { guesses, sharing, run_aligned: false };
+                    let payload = encode_as::<3>(&vertices, &runs, &[], header).unwrap();
+                    prop_assert_eq!(decode::<3>(&payload, header, &runs, &[], count, &mut dec()).unwrap(), vertices.clone());
                 }
             }
         }
 
         #[test]
         fn any_triple_layer_round_trips_the_race((vertices, runs) in arb_layer(3)) {
-            let payload = encode::<3>(&vertices, &runs).unwrap();
+            let (header, payload) = encode::<3>(&vertices, &runs).unwrap();
             let count = u32::try_from(vertices.len() / 3).unwrap();
-            prop_assert_eq!(decode::<3>(&payload, &runs, &[], count, &mut dec()).unwrap(), vertices);
+            prop_assert_eq!(decode::<3>(&payload, header, &runs, &[], count, &mut dec()).unwrap(), vertices);
         }
 
         #[test]
         fn the_fast_encoder_writes_its_fixed_guesses_unshared_on_triples((vertices, runs) in arb_layer(3)) {
             let unshared = Header { guesses: FAST_GUESSES, sharing: Sharing::NONE, run_aligned: false };
-            prop_assert_eq!(encode_fast::<3>(&vertices, &runs).unwrap(), encode_as::<3>(&vertices, &runs, &[], unshared).unwrap());
+            prop_assert_eq!(encode_fast::<3>(&vertices, &runs).unwrap(), (unshared, encode_as::<3>(&vertices, &runs, &[], unshared).unwrap()));
         }
 
         #[test]
         fn the_triple_race_is_never_longer_than_any_unshared_guess_pair((vertices, runs) in arb_layer(3)) {
-            let raced = encode::<3>(&vertices, &runs).unwrap();
+            let (_, raced) = encode::<3>(&vertices, &runs).unwrap();
             for guesses in Guesses::ALL {
                 let unshared = Header { guesses, sharing: Sharing::NONE, run_aligned: false };
                 prop_assert!(raced.len() <= encode_as::<3>(&vertices, &runs, &[], unshared).unwrap().len());

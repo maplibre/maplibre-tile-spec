@@ -167,7 +167,7 @@ fn polygons_that_share_walls_are_stored_as_copies() {
     let bytes = layer(strip(0)).encode(predicted).unwrap();
     assert_debug_snapshot!(predicted_headers(&bytes), @r#"
     [
-        "starts from the previous run, lines from the previous vertex, copies, 111 B",
+        "starts from the previous run, lines from the previous vertex, copies, 110 B",
     ]
     "#);
 }
@@ -179,7 +179,7 @@ fn the_fast_encoding_profile_stores_shared_walls_as_residuals() {
     let bytes = layer(strip(0)).encode(fast).unwrap();
     assert_debug_snapshot!(predicted_headers(&bytes), @r#"
     [
-        "starts from the previous run, lines continued from six, 144 B",
+        "starts from the previous run, lines continued from six, 143 B",
     ]
     "#);
 }
@@ -191,7 +191,7 @@ fn polygons_that_share_walls_are_stored_as_run_aligned_copies_under_diffable() {
     let bytes = layer(strip(0)).encode(diffable).unwrap();
     assert_debug_snapshot!(predicted_headers(&bytes), @r#"
     [
-        "starts from the previous run, lines from the previous vertex, copies, run-aligned, 115 B",
+        "starts from the previous run, lines from the previous vertex, copies, run-aligned, 114 B",
     ]
     "#);
 }
@@ -211,8 +211,8 @@ fn copies_make_a_strip_of_polygons_smaller_than_fixed_guesses() {
     let with = source.encode(predicted).unwrap();
     assert_debug_snapshot!((without.len(), with.len()), @"
     (
-        165,
-        131,
+        164,
+        130,
     )
     ");
 }
@@ -248,7 +248,7 @@ fn polygons_that_share_walls_decode_to_the_same_rings_under_vertex_sort() {
         .with_vertex_sort(true);
     let unsorted = source.encode(predicted).unwrap();
     let sorted = source.encode(vertex_sorted).unwrap();
-    assert_eq!((unsorted.len(), sorted.len()), (140, 138));
+    assert_eq!((unsorted.len(), sorted.len()), (139, 137));
     assert_eq!(canonical_layer(&decode(&sorted)), canonical_layer(&source));
 }
 
@@ -261,7 +261,7 @@ fn lines_that_meet_at_a_junction_are_stored_as_line_endpoint_references() {
     let bytes = layer(star()).encode(predicted).unwrap();
     assert_debug_snapshot!(predicted_headers(&bytes), @r#"
     [
-        "starts from the previous vertex, lines from the previous vertex, line endpoint references, 154 B",
+        "starts from the previous vertex, lines from the previous vertex, line endpoint references, 153 B",
     ]
     "#);
 }
