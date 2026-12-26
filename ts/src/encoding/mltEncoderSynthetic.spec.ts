@@ -12,6 +12,14 @@ import { encodeTile, type Feature, type FeatureGeometry, type Layer, type Proper
  */
 const UNSUPPORTED: string[] = [];
 
+/** Fixtures that cannot survive the round trip through a v2 layer, checked the same way as {@link UNSUPPORTED}. */
+const UNSUPPORTED_V2: string[] = [
+    "0x01/extent_1073741824",
+    "0x01/extent_32",
+    "0x01/extent_buf_1073741824",
+    "0x01/extent_buf_32",
+];
+
 /**
  * Decodes each synthetic `.mlt`, re-encodes what came out, and checks the result still decodes to
  * the fixture's expected GeoJSON.
@@ -48,10 +56,43 @@ describe("encodeTile - synthetic fixtures round trip", () => {
     }
 });
 
-/** Reads a reference tile, re-encodes what it decodes to, and decodes that back to GeoJSON. */
-async function reEncode(mltFile: string): Promise<GeoJSON.FeatureCollection> {
+describe("encodeTile - synthetic fixtures round trip through v2 layers", () => {
+    expect.addEqualityTesters([compareWithTolerance]);
+    const { active, skipped } = getV1TestCases(UNSUPPORTED_V2);
+
+    for (const { name, content, fileName } of active.filter(({ content }) => !hasProperties(content))) {
+        it(name, async () => {
+            const actual = await reEncode(fileName, 2);
+            expect(actual).toEqual(normalise(content as GeoJSON.FeatureCollection));
+        });
+    }
+
+    for (const { name, content, fileName } of skipped) {
+        it(`${name} (unsupported)`, async () => {
+            let actual: GeoJSON.FeatureCollection | undefined;
+            try {
+                actual = await reEncode(fileName, 2);
+            } catch {
+                return;
+            }
+            expect(actual, "round-tripped cleanly - remove it from the exclusion list").not.toEqual(
+                normalise(content as GeoJSON.FeatureCollection),
+            );
+        });
+    }
+});
+
+/** Whether any feature has a property, apart from the layer name and extent that every fixture lists as `_` ones. */
+function hasProperties(content: object): boolean {
+    const { features } = content as GeoJSON.FeatureCollection;
+    return features.some(({ properties }) => Object.keys(properties ?? {}).some((key) => !key.startsWith("_")));
+}
+
+/** Reads a reference tile, re-encodes what it decodes to as layers of `version`, and decodes that back to GeoJSON. */
+async function reEncode(mltFile: string, version: 1 | 2 = 1): Promise<GeoJSON.FeatureCollection> {
     const reference = decodeTile(new Uint8Array(await readFile(mltFile)), undefined, false);
-    return featureTablesToFeatureCollection(decodeTile(encodeTile(toLayers(reference)), undefined, false));
+    const encoded = encodeTile(toLayers(reference), { version });
+    return featureTablesToFeatureCollection(decodeTile(encoded, undefined, false));
 }
 
 /** Turns decoded feature tables back into the layer shape the encoder takes. */
