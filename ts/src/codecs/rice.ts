@@ -216,19 +216,60 @@ function riceCodewordBits(value: number, k: number): number {
     return RICE_ESCAPE_Q + ESCAPE_WIDTH_BITS + 32 - Math.clz32(value - (RICE_ESCAPE_Q << k));
 }
 
-/** The parameter from 0 to 15 that writes `values` in the fewest bits, the lowest on a tie. */
+function riceBits(values: ArrayLike<number>, k: number): number {
+    let bits = 0;
+    for (let i = 0; i < values.length; i++) {
+        bits += riceCodewordBits(values[i], k);
+    }
+    return bits;
+}
+
+/** The most values {@link bestRiceParameter} tries every parameter on. */
+const MAX_EXHAUSTIVE_RICE_VALUES = 64;
+
+/**
+ * A parameter from 0 to 15 that writes `values` in the fewest bits, the lowest on a tie.
+ *
+ * Up to {@link MAX_EXHAUSTIVE_RICE_VALUES} values every parameter is tried. Past that the search walks downhill from the
+ * parameter the mean suggests, which finds the best one wherever the cost falls and then rises as the parameter grows.
+ * An escape can make the cost dip a second time, so on a long stream with a few huge values the parameter may not be
+ * the very best.
+ */
 export function bestRiceParameter(values: ArrayLike<number>): number {
-    let best = 0;
-    let bestBits = Number.POSITIVE_INFINITY;
-    for (let k = 0; k <= MAX_RICE_PARAMETER; k++) {
-        let bits = 0;
-        for (let i = 0; i < values.length; i++) {
-            bits += riceCodewordBits(values[i], k);
+    if (values.length <= MAX_EXHAUSTIVE_RICE_VALUES) {
+        let best = 0;
+        let bestBits = Number.POSITIVE_INFINITY;
+        for (let k = 0; k <= MAX_RICE_PARAMETER; k++) {
+            const bits = riceBits(values, k);
+            if (bits < bestBits) {
+                best = k;
+                bestBits = bits;
+            }
         }
-        if (bits < bestBits) {
-            best = k;
-            bestBits = bits;
+        return best;
+    }
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) {
+        sum += values[i];
+    }
+    const mean = sum / values.length;
+    let best = mean < 1 ? 0 : Math.min(MAX_RICE_PARAMETER, Math.max(0, Math.round(Math.log2(mean * Math.LN2))));
+    let bestBits = riceBits(values, best);
+    while (best > 0) {
+        const bits = riceBits(values, best - 1);
+        if (bits > bestBits) {
+            break;
         }
+        best--;
+        bestBits = bits;
+    }
+    while (best < MAX_RICE_PARAMETER) {
+        const bits = riceBits(values, best + 1);
+        if (bits >= bestBits) {
+            break;
+        }
+        best++;
+        bestBits = bits;
     }
     return best;
 }
