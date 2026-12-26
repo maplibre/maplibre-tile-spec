@@ -150,9 +150,29 @@ export type Column02<T extends ColumnType02 = ColumnType02> = Values02<T> & {
     presence: ColumnPresence02;
 };
 
+/** A dictionary that several string columns index into. It is one entry of `column_count`, however many it holds. */
+export type SharedDict02 = {
+    type: DataType02.SharedDict;
+    /** The prefix of its children's names. It names no column itself, so a column may have the same name. */
+    name: string;
+    /** The dictionary entries. */
+    entries: Omit<Strings02, "codes">;
+    children: SharedDictChild02[];
+};
+
+/** A string column of a shared dictionary. */
+export type SharedDictChild02 = {
+    /** The column's name without the dictionary's prefix. */
+    name: string;
+    presence: ColumnPresence02;
+    /** The dictionary entry of each value, one per present feature and in feature order. */
+    codes: Uint32Array;
+};
+
 /**
  * The part of a column's encoding that the encoder cannot derive from its values:
  * the physical encoding of each of its `Int32` and `Int64` streams, in stored order, depth first for a nested column.
- * Such a stream holds the values of a 32-bit or 64-bit integer type, or the lengths of strings, lists or maps.
+ * Such a stream holds the values of a 32-bit or 64-bit integer type, the lengths of strings, lists or maps, or codes.
+ * A shared dictionary has its lengths, then the codes of each child.
  */
 export type ColumnEncoding02 = Physical02[];

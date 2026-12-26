@@ -216,6 +216,14 @@ exports[`v2 malformed tiles > rejects rle_physical_nonzero.mlt 1`] = `[Error: En
 
 exports[`v2 malformed tiles > rejects rle_value_count_overflow.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 4294967295, but its presence implies 1]`;
 
+exports[`v2 malformed tiles > rejects shared_dict_child_count_past_layer_end.mlt 1`] = `[Error: The v2 child count of column 0 18800635 is more than the 69 bytes left, though each column takes at least its type byte]`;
+
+exports[`v2 malformed tiles > rejects shared_dict_corpus_without_count.mlt 1`] = `[Error: Encoding byte 0x08 has no explicit count, and the stream's position implies none]`;
+
+exports[`v2 malformed tiles > rejects shared_dict_entry_past_corpus.mlt 1`] = `[Error: String 0 of shared dictionary "name:" ends at byte 7, past the 6-byte Values blob]`;
+
+exports[`v2 malformed tiles > rejects shared_dict_kind_reserved.mlt 1`] = `[Error: The v2 type byte 0x2f of column 0 has reserved shared dictionary kind 2]`;
+
 exports[`v2 malformed tiles > rejects shared_presence_bitmap_past_layer_end.mlt 1`] = `[Error: A bitmap of 9 bits needs 2 bytes, but only 1 are left]`;
 
 exports[`v2 malformed tiles > rejects shared_presence_coding_explicit_count.mlt 1`] = `[Error: Shared presence field 0 has encoding byte 0x90, not 0x00 (Bitmap) or 0x10 (Boolean RLE)]`;

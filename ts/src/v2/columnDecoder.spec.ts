@@ -115,22 +115,134 @@ describe("decodeColumns02", () => {
         });
     });
 
-    describe("throws not supported yet for a shared dictionary", () => {
-        it("of the Plain kind, type byte 0x0f", () => {
-            expect(() => decodeColumns02(Uint8Array.of(1, 0x0f), new IntWrapper(0), 1, [])).toThrow(
-                "The v2 shared dictionary column type is not supported yet",
+    describe("shared dictionaries", () => {
+        const PLAIN_SHARED_DICT = 0x0f;
+        const entriesAB = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 2, 2, 1, 1, RAW_BLOB, 2, 0x61, 0x62];
+        const codeZero = [NONE_OVER_VARINT | StrLayout02.Dict, 1, 0];
+
+        it("read an inline, a shared and an all-present child, each with one code per present feature", () => {
+            const bitmapString = 0x1b;
+            const sharedField0String = 0x4b;
+            const codes = (...values: number[]) => [NONE_OVER_VARINT | StrLayout02.Dict, values.length, ...values];
+            const data = Uint8Array.of(
+                1,
+                ...[PLAIN_SHARED_DICT, 1, 0x6e, 3, ...entriesAB],
+                ...[bitmapString, 1, 0x78, 0b10, ...codes(1)],
+                ...[sharedField0String, 1, 0x79, ...codes(0)],
+                ...[ALL_PRESENT_STRING, 1, 0x7a, ...codes(1, 0)],
+            );
+            const shared = [new BitVector(Uint8Array.of(0b01), 2)];
+            expect(decodeColumns02(data, new IntWrapper(0), 2, shared).columns).toEqual([
+                {
+                    type: DataType02.SharedDict,
+                    name: "n",
+                    entries: { lengths: Uint32Array.of(1, 1), bytes: Uint8Array.of(0x61, 0x62) },
+                    children: [
+                        {
+                            name: "x",
+                            presence: { kind: "inline", bits: new BitVector(Uint8Array.of(0b10), 2) },
+                            codes: Uint32Array.of(1),
+                        },
+                        { name: "y", presence: { kind: "shared", index: 0 }, codes: Uint32Array.of(0) },
+                        { name: "z", presence: { kind: "all" }, codes: Uint32Array.of(1, 0) },
+                    ],
+                },
+            ]);
+        });
+
+        // The tile `shared_dict_no_children` covers this once front coding decodes.
+        it("may have no children", () => {
+            const data = Uint8Array.of(1, PLAIN_SHARED_DICT, 1, 0x6e, 0, ...entriesAB);
+            expect(decodeColumns02(data, new IntWrapper(0), 1, []).columns).toEqual([
+                {
+                    type: DataType02.SharedDict,
+                    name: "n",
+                    entries: { lengths: Uint32Array.of(1, 1), bytes: Uint8Array.of(0x61, 0x62) },
+                    children: [],
+                },
+            ]);
+        });
+
+        // The tile `shared_dict_child_names_duplicate` covers this once front coding decodes.
+        it("reject two children of one name", () => {
+            const child = [ALL_PRESENT_STRING, 1, 0x78, ...codeZero];
+            const data = Uint8Array.of(1, PLAIN_SHARED_DICT, 1, 0x6e, 2, ...entriesAB, ...child, ...child);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'The v2 column name "nx" of child 1 of column 0 is already the name of column 0',
             );
         });
 
-        it("of type byte 0x3f, whose 3 is a dictionary kind and not the reserved presence nibble", () => {
-            expect(() => decodeColumns02(Uint8Array.of(1, 0x3f), new IntWrapper(0), 1, [])).toThrow(
-                "The v2 shared dictionary column type is not supported yet",
+        it("reject a child whose full name an earlier column has", () => {
+            const allPresentUInt32 = 0x06;
+            const columnNx = [allPresentUInt32, 2, 0x6e, 0x78, NONE_OVER_VARINT, 1, 5];
+            const childX = [ALL_PRESENT_STRING, 1, 0x78, ...codeZero];
+            const data = Uint8Array.of(2, ...columnNx, PLAIN_SHARED_DICT, 1, 0x6e, 1, ...entriesAB, ...childX);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'The v2 column name "nx" of child 0 of column 1 is already the name of column 0',
             );
         });
 
-        it("of type byte 0xbf, whose 11 is a dictionary kind and not a presence nibble past the shared fields", () => {
+        // The tile `shared_dict_child_not_string` covers this once front coding decodes.
+        it("reject a child that is not a String", () => {
+            const allPresentInt32 = 0x05;
+            const data = Uint8Array.of(1, PLAIN_SHARED_DICT, 1, 0x6e, 1, ...entriesAB, allPresentInt32);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                "The v2 child 0 of column 0 has type Int32, but a shared dictionary holds only String",
+            );
+        });
+
+        it("reject a child of a reserved presence nibble", () => {
+            const data = Uint8Array.of(1, PLAIN_SHARED_DICT, 1, 0x6e, 1, ...entriesAB, 0x3b);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                "The v2 type byte 0x3b of child 0 of column 0 has reserved presence nibble 3",
+            );
+        });
+
+        it("reject data that ends before a child", () => {
+            const child = [ALL_PRESENT_STRING, 1, 0x78, ...codeZero];
+            const data = Uint8Array.of(1, PLAIN_SHARED_DICT, 1, 0x6e, 2, ...entriesAB, ...child);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                "The v2 column section ends before the type byte of child 1 of column 0",
+            );
+        });
+
+        it("reject codes in another string layout", () => {
+            const plainZero = [NONE_OVER_VARINT | StrLayout02.Plain, 1, 0];
+            const childX = [ALL_PRESENT_STRING, 1, 0x78, ...plainZero];
+            const data = Uint8Array.of(1, PLAIN_SHARED_DICT, 1, 0x6e, 1, ...entriesAB, ...childX);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'The v2 codes stream of column "nx" has the Plain string layout, not Dict',
+            );
+        });
+
+        it("reject codes with an explicit count other than the presence count", () => {
+            const twoCodes = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT | StrLayout02.Dict, 2, 2, 0, 1];
+            const childX = [ALL_PRESENT_STRING, 1, 0x78, ...twoCodes];
+            const data = Uint8Array.of(1, PLAIN_SHARED_DICT, 1, 0x6e, 1, ...entriesAB, ...childX);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'The v2 codes stream of column "nx" has an explicit count of 2, but its presence implies 1',
+            );
+        });
+
+        // The tile `shared_dict_code_past_end` covers this once front coding decodes.
+        it("reject a code past the end of the dictionary", () => {
+            const codeTwo = [NONE_OVER_VARINT | StrLayout02.Dict, 1, 2];
+            const childX = [ALL_PRESENT_STRING, 1, 0x78, ...codeTwo];
+            const data = Uint8Array.of(1, PLAIN_SHARED_DICT, 1, 0x6e, 1, ...entriesAB, ...childX);
+            expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
+                'Code 0 of column "nx" is 2, but its dictionary has 2 entries',
+            );
+        });
+
+        it("throw not supported yet for the FSST kind", () => {
+            expect(() => decodeColumns02(Uint8Array.of(1, 0x1f), new IntWrapper(0), 1, [])).toThrow(
+                "An FSST v2 shared dictionary is not supported yet",
+            );
+        });
+
+        it("reject kind 11, which is not a presence nibble past the shared fields", () => {
             expect(() => decodeColumns02(Uint8Array.of(1, 0xbf), new IntWrapper(0), 1, [])).toThrow(
-                "The v2 shared dictionary column type is not supported yet",
+                "The v2 type byte 0xbf of column 0 has reserved shared dictionary kind 11",
             );
         });
     });

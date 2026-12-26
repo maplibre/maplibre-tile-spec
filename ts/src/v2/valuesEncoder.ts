@@ -49,14 +49,17 @@ export function encodeValues02(
     countImplied: boolean,
     what: string,
 ): Uint8Array {
-    const valueCount = countValues(column);
-    if (valueCount !== count) {
-        throw new Error(`The values of ${what} number ${valueCount}, but its presence implies ${count}`);
-    }
+    checkValueCount02(countValues(column), count, what);
     const impliedCount = countImplied ? count : null;
     return column.type === DataType02.String
         ? encodeStrings(column.values, nextPhysical, impliedCount, what)
         : encodeStream02(encodeScalarStream(column, nextPhysical), dataStreamFamily02(column.type), impliedCount);
+}
+
+export function checkValueCount02(valueCount: number, count: number, what: string): void {
+    if (valueCount !== count) {
+        throw new Error(`The values of ${what} number ${valueCount}, but its presence implies ${count}`);
+    }
 }
 
 function countValues(column: Values02<LeafDataType02>): number {
@@ -103,24 +106,49 @@ function encodeStrings(
     impliedCount: number | null,
     what: string,
 ): Uint8Array {
-    const holder = codes === undefined ? what : `the dictionary of ${what}`;
-    const end = checkStrings02(lengths, bytes, holder);
-    if (end !== bytes.length) {
-        throw new Error(`The lengths of ${holder} cover ${end} of its ${bytes.length} bytes of strings`);
-    }
-    const blob = encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null);
     if (codes === undefined) {
         const leading = { layout: StrLayout02.Plain, ...encodeU32Stream02(lengths, nextPhysical()) };
-        return concatenateBuffers(encodeStrStream02(leading, impliedCount), blob);
+        return concatenateBuffers(encodeStrStream02(leading, impliedCount), encodeBlob(lengths, bytes, what));
     }
-    checkCodes02(codes, lengths.length, what);
-    const leading = { layout: StrLayout02.Dict, ...encodeU32Stream02(codes, nextPhysical()) };
     return concatenateBuffers(
-        encodeStrStream02(leading, impliedCount),
+        encodeCodes02(codes, lengths.length, nextPhysical, impliedCount, what),
+        encodeEntries02({ lengths, bytes }, nextPhysical, `the dictionary of ${what}`),
+    );
+}
+
+/** Writes the codes of strings in a dictionary of `entryCount` entries. The inverse of `decodeSharedCodes02`. */
+export function encodeCodes02(
+    codes: Uint32Array,
+    entryCount: number,
+    nextPhysical: NextPhysical02,
+    impliedCount: number | null,
+    what: string,
+): Uint8Array {
+    checkCodes02(codes, entryCount, what);
+    const stream = { layout: StrLayout02.Dict, ...encodeU32Stream02(codes, nextPhysical()) };
+    return encodeStrStream02(stream, impliedCount);
+}
+
+/** Writes the entries of a dictionary, over a raw blob. The inverse of `decodeSharedEntries02`. */
+export function encodeEntries02(
+    { lengths, bytes }: Omit<Strings02, "codes">,
+    nextPhysical: NextPhysical02,
+    what: string,
+): Uint8Array {
+    return concatenateBuffers(
         // The dictionary's size is not implied, so its count is always written, as the Rust encoder does.
         encodeStream02(encodeU32Stream02(lengths, nextPhysical()), StreamFamily02.Int32, null),
-        blob,
+        encodeBlob(lengths, bytes, what),
     );
+}
+
+/** Writes the strings of `lengths` as a raw blob. */
+function encodeBlob(lengths: Uint32Array, bytes: Uint8Array, what: string): Uint8Array {
+    const end = checkStrings02(lengths, bytes, what);
+    if (end !== bytes.length) {
+        throw new Error(`The lengths of ${what} cover ${end} of its ${bytes.length} bytes of strings`);
+    }
+    return encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null);
 }
 
 /** Writes a name field: a varint byte length, then the name as UTF-8. The inverse of `readName02`. */
