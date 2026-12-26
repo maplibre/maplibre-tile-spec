@@ -307,14 +307,21 @@ describe("decodeU32Stream02", () => {
         expect(decodeU32Stream02(stream)).toEqual(Uint32Array.of(100, 100, 97));
     });
 
-    it("refuses to decode an RLE payload yet", () => {
+    it("adds up the zigzag-encoded differences of a Delta-RLE payload", () => {
+        // An explicit count of 4: the difference 103 once, then 0 three times.
+        const data = Uint8Array.of(0xb0, 0x04, 0x05, 0x01, 0xce, 0x01, 0x03, 0x00);
+        const stream = decodeStream02(data, new IntWrapper(0), StreamFamily02.Int32, null);
+        expect(decodeU32Stream02(stream)).toEqual(Uint32Array.of(103, 103, 103, 103));
+    });
+
+    it("refuses to decode a bit-packed payload yet", () => {
         const stream = decodeStream02(
-            Uint8Array.of(0x20, 0x02, 0x01, 0x00),
+            Uint8Array.of(0x40, 0x02, 0x01, 0x00),
             new IntWrapper(0),
             StreamFamily02.Int32,
             1,
         );
-        expect(() => decodeU32Stream02(stream)).toThrow("Decoding a Rle stream is not supported yet");
+        expect(() => decodeU32Stream02(stream)).toThrow("Decoding a BitPacked stream is not supported yet");
     });
 });
 

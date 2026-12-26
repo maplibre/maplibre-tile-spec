@@ -105,12 +105,12 @@ describe("decodeColumns02", () => {
             );
         });
 
-        it("throw not supported yet for RLE lengths", () => {
-            const rleLengths = [0b0_010_00_00, 2, 1, 0];
+        it("throw not supported yet for bit-packed lengths", () => {
+            const bitPackedLengths = [0b0_100_00_00, 2, 1, 0];
             const emptyBlob = [RAW_BLOB, 0];
-            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...rleLengths, ...emptyBlob);
+            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...bitPackedLengths, ...emptyBlob);
             expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
-                "Decoding a Rle stream is not supported yet",
+                "Decoding a BitPacked stream is not supported yet",
             );
         });
     });
