@@ -84,7 +84,9 @@ export enum Physical02 {
  * Delta over the physical encoding it names, or runs, which have no physical encoding.
  */
 export type IntEncoding02 =
-    Physical02 | { logical: Logical02.Delta; physical: Physical02 } | { logical: Logical02.Rle | Logical02.DeltaRle };
+    | Physical02
+    | { logical: Logical02.Delta; physical: Physical02 }
+    | { logical: Logical02.Rle | Logical02.DeltaRle };
 
 /** The layout of a string column, named by the extension bits of its leading stream. */
 export enum StrLayout02 {
