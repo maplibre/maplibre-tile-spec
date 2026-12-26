@@ -3,7 +3,7 @@ import type { TopologyVector } from "../vector/geometry/topologyVector.ts";
 import { GeoLayout02, isPlainLayout, LAYOUT_LEVELS } from "./geometryLayout.ts";
 import { GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
 import { checkPredictedPayload02, decodePredicted02, type PredictedHeader02 } from "./predictedDecoder.ts";
-import { decodeStream02, Logical02, type Physical02, StreamFamily02 } from "./streamDecoder.ts";
+import { decodeStream02, type IntEncoding02, Logical02, StreamFamily02 } from "./streamDecoder.ts";
 import { decodeTopology02, type Lengths02, maxTopologyItems02, pointFeatures02, vertexRuns02 } from "./topology.ts";
 import { decodeAndRecordU32 } from "./valuesDecoder.ts";
 import type { VertexCopy02 } from "./vertexCopies.ts";
@@ -22,7 +22,7 @@ export type GeometryEncoding02 = {
     /** The vertex copies in vertex order, empty without {@link PredictedHeader02.copies}. */
     copies: VertexCopy02[];
     /** The physical encoding of each `Int32` stream, in stored order: the types, if stored, then each level's lengths. */
-    physicals: Physical02[];
+    physicals: IntEncoding02[];
 };
 
 /**
@@ -36,7 +36,7 @@ export function decodeGeometry02(
     header: LayerHeader02,
 ): { geometry: Geometry02; encoding: GeometryEncoding02 } {
     const { featureCount, geometryLayout, uniformGeometryType } = header;
-    const physicals: Physical02[] = [];
+    const physicals: IntEncoding02[] = [];
     const typesStream = uniformGeometryType === null ? decodeTypes(data, offset, featureCount, physicals) : null;
     if (!isPlainLayout(geometryLayout)) {
         throw new Error(`The v2 ${GeoLayout02[geometryLayout]} geometry layout is not supported yet`);
@@ -86,7 +86,12 @@ export function decodeGeometry02(
 }
 
 /** Reads the types stream a layer without a uniform geometry type leads its geometry section with. */
-function decodeTypes(data: Uint8Array, offset: IntWrapper, featureCount: number, physicals: Physical02[]): Uint8Array {
+function decodeTypes(
+    data: Uint8Array,
+    offset: IntWrapper,
+    featureCount: number,
+    physicals: IntEncoding02[],
+): Uint8Array {
     const types = decodeAndRecordU32(decodeStream02(data, offset, StreamFamily02.Int32, featureCount), physicals);
     if (types.length !== featureCount) {
         throw new Error(`The types stream has a count of ${types.length}, not the feature count ${featureCount}`);
