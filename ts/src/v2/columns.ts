@@ -70,6 +70,13 @@ export function dataStreamFamily02(type: ScalarDataType02): StreamFamily02 {
     }
 }
 
+/** FSST symbols back to back. */
+export type SymbolTable02 = {
+    /** The byte length of each symbol. */
+    lengths: Uint32Array;
+    bytes: Uint8Array;
+};
+
 /**
  * UTF-8 strings back to back, as the Plain and Dict layouts store them.
  * Kept as bytes so that each string is decoded when it is read, not all of them up front.
@@ -79,8 +86,10 @@ export type Strings02 = {
     codes: Uint32Array | undefined;
     /** The byte length of each string. */
     lengths: Uint32Array;
-    /** Valid UTF-8 that `lengths` split on character boundaries and cover exactly. A view into the input, not a copy. */
+    /** Valid UTF-8 that `lengths` split on character boundaries and cover exactly. A view into the input unless it was compressed. */
     bytes: Uint8Array;
+    /** The table that `bytes` are stored compressed with, if they are. */
+    symbolTable?: SymbolTable02;
 };
 
 /** How the values of each data type are kept, one per present feature and in feature order. */
@@ -173,6 +182,7 @@ export type SharedDictChild02 = {
  * The part of a column's encoding that the encoder cannot derive from its values:
  * the physical encoding of each of its `Int32` and `Int64` streams, in stored order, depth first for a nested column.
  * Such a stream holds the values of a 32-bit or 64-bit integer type, the lengths of strings, lists or maps, or codes.
+ * A symbol table has the lengths of its symbols, after those of the strings.
  * A shared dictionary has its lengths, then the codes of each child.
  */
 export type ColumnEncoding02 = Physical02[];

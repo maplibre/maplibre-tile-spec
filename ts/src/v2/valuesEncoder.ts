@@ -1,3 +1,5 @@
+import { checkSymbolTable } from "../codecs/fsst/fsstDecoder.ts";
+import { encodeFsst } from "../codecs/fsst/fsstEncoder.ts";
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import { encodeZigZagInt32, encodeZigZagInt32Value, encodeZigZagInt64 } from "../codecs/zigZag.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
@@ -99,20 +101,23 @@ function encodeScalarStream(column: Values02<ScalarDataType02>, nextPhysical: Ne
     }
 }
 
-/** Writes a string stream set over a raw blob, in the Dict layout if the strings have codes and the Plain one otherwise. */
+/** Writes a string stream set, in the layout that the codes and symbol table of the strings call for. */
 function encodeStrings(
-    { codes, lengths, bytes }: Strings02,
+    { codes, ...entries }: Strings02,
     nextPhysical: NextPhysical02,
     impliedCount: number | null,
     what: string,
 ): Uint8Array {
+    const isFsst = entries.symbolTable !== undefined;
     if (codes === undefined) {
-        const leading = { layout: StrLayout02.Plain, ...encodeU32Stream02(lengths, nextPhysical()) };
-        return concatenateBuffers(encodeStrStream02(leading, impliedCount), encodeBlob(lengths, bytes, what));
+        const layout = isFsst ? StrLayout02.Fsst : StrLayout02.Plain;
+        const leading = { layout, ...encodeU32Stream02(entries.lengths, nextPhysical()) };
+        return concatenateBuffers(encodeStrStream02(leading, impliedCount), encodeBlob(entries, nextPhysical, what));
     }
+    const layout = isFsst ? StrLayout02.FsstDict : StrLayout02.Dict;
     return concatenateBuffers(
-        encodeCodes02(codes, lengths.length, nextPhysical, impliedCount, what),
-        encodeEntries02({ lengths, bytes }, nextPhysical, `the dictionary of ${what}`),
+        encodeCodes02(codes, entries.lengths.length, layout, nextPhysical, impliedCount, what),
+        encodeEntries02(entries, nextPhysical, `the dictionary of ${what}`),
     );
 }
 
@@ -120,35 +125,49 @@ function encodeStrings(
 export function encodeCodes02(
     codes: Uint32Array,
     entryCount: number,
+    layout: StrLayout02,
     nextPhysical: NextPhysical02,
     impliedCount: number | null,
     what: string,
 ): Uint8Array {
     checkCodes02(codes, entryCount, what);
-    const stream = { layout: StrLayout02.Dict, ...encodeU32Stream02(codes, nextPhysical()) };
+    const stream = { layout, ...encodeU32Stream02(codes, nextPhysical()) };
     return encodeStrStream02(stream, impliedCount);
 }
 
-/** Writes the entries of a dictionary, over a raw blob. The inverse of `decodeSharedEntries02`. */
+/** Writes the entries of a dictionary. The inverse of `decodeSharedEntries02`. */
 export function encodeEntries02(
-    { lengths, bytes }: Omit<Strings02, "codes">,
+    entries: Omit<Strings02, "codes">,
     nextPhysical: NextPhysical02,
     what: string,
 ): Uint8Array {
     return concatenateBuffers(
         // The dictionary's size is not implied, so its count is always written, as the Rust encoder does.
-        encodeStream02(encodeU32Stream02(lengths, nextPhysical()), StreamFamily02.Int32, null),
-        encodeBlob(lengths, bytes, what),
+        encodeStream02(encodeU32Stream02(entries.lengths, nextPhysical()), StreamFamily02.Int32, null),
+        encodeBlob(entries, nextPhysical, what),
     );
 }
 
-/** Writes the strings of `lengths` as a raw blob. */
-function encodeBlob(lengths: Uint32Array, bytes: Uint8Array, what: string): Uint8Array {
+/** Writes the streams after the lengths of strings: a raw blob, or a symbol table and the corpus it compresses. */
+function encodeBlob(
+    { lengths, bytes, symbolTable }: Omit<Strings02, "codes">,
+    nextPhysical: NextPhysical02,
+    what: string,
+): Uint8Array {
     const end = checkStrings02(lengths, bytes, what);
     if (end !== bytes.length) {
         throw new Error(`The lengths of ${what} cover ${end} of its ${bytes.length} bytes of strings`);
     }
-    return encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null);
+    if (symbolTable === undefined) {
+        return encodeStream02(encodeU8Stream02(bytes), StreamFamily02.Bytes, null);
+    }
+    checkSymbolTable(symbolTable.bytes, symbolTable.lengths);
+    const corpus = encodeFsst(symbolTable.bytes, symbolTable.lengths, bytes);
+    return concatenateBuffers(
+        encodeStream02(encodeU32Stream02(symbolTable.lengths, nextPhysical()), StreamFamily02.Int32, null),
+        encodeStream02(encodeU8Stream02(symbolTable.bytes), StreamFamily02.Bytes, null),
+        encodeStream02(encodeU8Stream02(corpus), StreamFamily02.Bytes, null),
+    );
 }
 
 /** Writes a name field: a varint byte length, then the name as UTF-8. The inverse of `readName02`. */
