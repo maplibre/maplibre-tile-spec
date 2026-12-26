@@ -43,6 +43,9 @@ const PREDICTED: PredictedHeader02 = {
     runAligned: false,
 };
 
+/** The fewest values a stream needs before the encoder writes it with FastPFOR. */
+const MIN_FAST_PFOR_COUNT = 256;
+
 /**
  * The shape of a value a column or node is written as.
  *
@@ -69,12 +72,14 @@ export function encodeColumnLayer02(layer: ColumnLayer, options: EncodeOptions):
     const idColumn = toIdColumn(layer.ids);
     if (idColumn !== null) {
         columns.push(idColumn);
-        encodings.push([{ logical: Logical02.Delta, physical: Physical02.VarInt }]);
+        const physical = idColumn.type === DataType02.Id ? physicalFor(idColumn.values.length) : Physical02.VarInt;
+        encodings.push([{ logical: Logical02.Delta, physical }]);
     }
     for (const name of collectPropertyNames(layer.properties)) {
         const values = layer.properties.map((properties) => properties?.[name] ?? null);
-        columns.push(toPropertyColumn(name, values, stringEncodingOf(options, name)));
-        encodings.push([]);
+        const column = toPropertyColumn(name, values, stringEncodingOf(options, name));
+        columns.push(column);
+        encodings.push(leadingEncoding(column));
     }
 
     const body = encodeLayer02(
@@ -87,6 +92,25 @@ export function encodeColumnLayer02(layer: ColumnLayer, options: EncodeOptions):
     );
     const tag = encodeVarint(V2_LAYER_TAG);
     return concatenateBuffers(encodeVarint(tag.length + body.length), tag, body);
+}
+
+/** FastPFOR, which decodes a long stream of 32-bit words faster than varints, from {@link MIN_FAST_PFOR_COUNT} values. */
+function physicalFor(count: number): Physical02 {
+    return count >= MIN_FAST_PFOR_COUNT ? Physical02.FastPfor128 : Physical02.VarInt;
+}
+
+/**
+ * The encoding of a column's leading 32-bit stream, the values of an `Int32` column or the codes or lengths of a string
+ * column. Its other streams, and every stream of a nested column, stay varints.
+ */
+function leadingEncoding(column: Column02): ColumnEncoding02 {
+    if (column.type === DataType02.Int32 || column.type === DataType02.UInt32) {
+        return [physicalFor(column.values.length)];
+    }
+    if (column.type === DataType02.String) {
+        return [physicalFor((column.values.codes ?? column.values.lengths).length)];
+    }
+    return [];
 }
 
 function stringEncodingOf(options: EncodeOptions, name: string): StringEncoding {
