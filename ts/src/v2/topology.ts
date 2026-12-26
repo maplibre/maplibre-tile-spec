@@ -211,20 +211,25 @@ function checkReached(types: Uint8Array, lengths: Lengths02): void {
     let multi = 0;
     for (let feature = 0; feature < types.length; feature++) {
         const type = types[feature];
-        const name = GEOMETRY_TYPE[type];
         if (type >= GEOMETRY_TYPE.MULTIPOINT) {
             if (geometries === undefined) {
-                throw new Error(`Feature ${feature}, a ${name}, needs geometry lengths the layout does not store`);
+                throw new Error(
+                    `Feature ${feature}, a ${GEOMETRY_TYPE[type]}, needs geometry lengths the layout does not store`,
+                );
             }
             if (geometries[multi++] === 0) {
                 continue;
             }
         }
         if (parts === undefined && (isLine(type) || isPolygon(type))) {
-            throw new Error(`Feature ${feature}, a ${name}, needs part lengths the layout does not store`);
+            throw new Error(
+                `Feature ${feature}, a ${GEOMETRY_TYPE[type]}, needs part lengths the layout does not store`,
+            );
         }
         if (rings === undefined && isPolygon(type)) {
-            throw new Error(`Feature ${feature}, a ${name}, needs ring lengths the layout does not store`);
+            throw new Error(
+                `Feature ${feature}, a ${GEOMETRY_TYPE[type]}, needs ring lengths the layout does not store`,
+            );
         }
     }
 }
