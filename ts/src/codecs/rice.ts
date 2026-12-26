@@ -6,6 +6,8 @@ export const MAX_RICE_PARAMETER = 15;
 const ESCAPE_WIDTH_BITS = 6;
 const MAX_ESCAPE_WIDTH = 32;
 const MAX_UINT32 = 0xffffffff;
+/** The last bit position {@link RiceReader.readDeltaPairs} inlines a read at, where `>>> 3` still finds its byte. */
+const MAX_FAST_BIT_POS = MAX_UINT32 - 32;
 /** The bits a 32-bit read holds from any bit offset in its first byte. */
 const WINDOW_BITS = 25;
 
@@ -47,6 +49,55 @@ export class RiceReader {
             throw new Error(`A Rice escape decodes to ${value}, past 32 bits`);
         }
         return value;
+    }
+
+    /**
+     * Reads `to - from` pairs of codewords, with parameters `kx` and `ky`, and stores pair `i` in `vertices` as the pair
+     * before it plus the two zigzag-decoded codewords, wrapped to 32 bits. The pair before `from` is read from
+     * `vertices`, and is `(0, 0)` for the first.
+     *
+     * Does what {@link read} does for each codeword, with the common case inlined: across a long stretch of vertices
+     * the call per codeword costs more than the decoding.
+     */
+    readDeltaPairs(vertices: Int32Array, from: number, to: number, kx: number, ky: number): void {
+        const { data, view } = this;
+        const lastWindow = data.length - 4;
+        const maskX = (1 << kx) - 1;
+        const maskY = (1 << ky) - 1;
+        let bitPos = this.bitPos;
+        let x = from > 0 ? vertices[2 * from - 2] : 0;
+        let y = from > 0 ? vertices[2 * from - 1] : 0;
+        for (let i = from; i < to; i++) {
+            let wordX = -1;
+            let wordY = -1;
+            if (bitPos <= MAX_FAST_BIT_POS && bitPos >>> 3 <= lastWindow) {
+                const windowX = view.getUint32(bitPos >>> 3, true) >>> (bitPos & 7);
+                const zerosX = 31 - Math.clz32(windowX & -windowX);
+                const lengthX = zerosX + 1 + kx;
+                const posY = bitPos + lengthX;
+                if (windowX !== 0 && zerosX < RICE_ESCAPE_Q && lengthX <= WINDOW_BITS && posY >>> 3 <= lastWindow) {
+                    const windowY = view.getUint32(posY >>> 3, true) >>> (posY & 7);
+                    const zerosY = 31 - Math.clz32(windowY & -windowY);
+                    const lengthY = zerosY + 1 + ky;
+                    if (windowY !== 0 && zerosY < RICE_ESCAPE_Q && lengthY <= WINDOW_BITS) {
+                        wordX = (zerosX << kx) | ((windowX >>> (zerosX + 1)) & maskX);
+                        wordY = (zerosY << ky) | ((windowY >>> (zerosY + 1)) & maskY);
+                        bitPos = posY + lengthY;
+                    }
+                }
+            }
+            if (wordX < 0) {
+                this.bitPos = bitPos;
+                wordX = this.read(kx);
+                wordY = this.read(ky);
+                bitPos = this.bitPos;
+            }
+            x = (x + ((wordX >>> 1) ^ -(wordX & 1))) | 0;
+            y = (y + ((wordY >>> 1) ^ -(wordY & 1))) | 0;
+            vertices[2 * i] = x;
+            vertices[2 * i + 1] = y;
+        }
+        this.bitPos = bitPos;
     }
 
     /** Skips the padding up to the next byte boundary, rejecting a set bit. */
