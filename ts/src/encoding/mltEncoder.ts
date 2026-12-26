@@ -173,6 +173,7 @@ const TAG = 1;
  * the format has no plainer form to write them in.
  */
 export function encodeTile(layers: Layer[], options: EncodeOptions = {}): Uint8Array {
+    checkLayerNames(layers, options);
     return concatenateBuffers(...layers.map((layer) => encodeLayer(toColumnLayer(layer), options)));
 }
 
@@ -186,9 +187,19 @@ export function encodeTile(layers: Layer[], options: EncodeOptions = {}): Uint8A
  * it does those of a vector tile.
  */
 export function encodeVectorTile(tile: VectorTileLike, options: EncodeOptions = {}): Uint8Array {
-    return concatenateBuffers(
-        ...Object.values(tile.layers).map((layer) => encodeLayer(vectorTileToColumnLayer(layer), options)),
-    );
+    const layers = Object.values(tile.layers);
+    checkLayerNames(layers, options);
+    return concatenateBuffers(...layers.map((layer) => encodeLayer(vectorTileToColumnLayer(layer), options)));
+}
+
+/** Throws if two layers of a v2 tile share a name, which v1 allows. */
+function checkLayerNames(layers: readonly { name: string }[], { version }: EncodeOptions): void {
+    if (version !== 2) return;
+    const names = new Set<string>();
+    for (const { name } of layers) {
+        if (names.has(name)) throw new Error(`Layer name "${name}" is already used by an earlier v2 layer`);
+        names.add(name);
+    }
 }
 
 function toColumnLayer(layer: Layer): ColumnLayer {

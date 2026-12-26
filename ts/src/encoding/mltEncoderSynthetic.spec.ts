@@ -18,6 +18,9 @@ const UNSUPPORTED_V2: string[] = [
     "0x01/extent_32",
     "0x01/extent_buf_1073741824",
     "0x01/extent_buf_32",
+    // Two layers share a name, which v1 allows and v2 does not.
+    "0x01-rust/duplicate_layer_names",
+    "0x01-rust/unknown_tag_between_layers",
 ];
 
 /**
