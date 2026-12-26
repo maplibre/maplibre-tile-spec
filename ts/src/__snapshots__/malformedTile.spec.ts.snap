@@ -74,7 +74,7 @@ exports[`malformed tiles > rejects layer_size_past_tile_end.mlt 1`] = `[Error: B
 
 exports[`malformed tiles > rejects length_prefix_sum_wraps.mlt 1`] = `[Error: Invalid geometry: 8589934590 vertex coordinates needed from index 0, but there are only 12]`;
 
-exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[Error: Invalid geometry: 60000000 vertex coordinates needed from index 0, but there are only 2]`;
+exports[`malformed tiles > rejects linestring_vertex_count_overflow.mlt 1`] = `[Error: Invalid geometry: 4000000000 vertex coordinates needed from index 0, but there are only 2]`;
 
 exports[`malformed tiles > rejects linestring_without_parts_stream.mlt 1`] = `[Error: Invalid geometry: the part offsets have no entry 1]`;
 

@@ -9,16 +9,17 @@ use crate::LazyParsed::Raw;
 use crate::MltError::{
     BufferUnderflow, DuplicateColumnName, FsstStringWithoutOffsets, GeometryWithoutStreams,
     InvalidSharedDictStreamCount, MissingGeometry, MissingLayerName, MultipleGeometryColumns,
-    MultipleIdColumns, SharedDictChildNotString, SharedDictRequiresStreams, TrailingLayerData,
-    UnexpectedStructChildCount, UnsupportedStringStreamCount,
+    MultipleIdColumns, OffsetsPastVertices, SharedDictChildNotString, SharedDictRequiresStreams,
+    TrailingLayerData, UnexpectedStructChildCount, UnsupportedStringStreamCount,
 };
 use crate::codecs::varint::parse_varint;
 use crate::decoder::stream::header01;
 use crate::decoder::{
-    Column, ColumnType, DictLayout, DictionaryType, GeoTypes, Geometry, Id, IndexBase, Layer01,
-    LayerBytes, LengthType, RawFloats, RawFsstData, RawGeometry, RawId, RawIdValue, RawPlainData,
-    RawPresence, RawProperty, RawScalar, RawSharedDict, RawSharedDictEncoding, RawSharedDictItem,
-    RawStrings, RawStringsEncoding, StreamType, ValueKind,
+    Column, ColumnType, DictLayout, DictionaryType, GeoTypes, Geometry, Id, IndexBase, IntLogical,
+    Layer01, LayerBytes, LengthType, LogicalEncoding, OffsetType, RawFloats, RawFsstData,
+    RawGeometry, RawId, RawIdValue, RawPlainData, RawPresence, RawProperty, RawScalar,
+    RawSharedDict, RawSharedDictEncoding, RawSharedDictItem, RawStream, RawStrings,
+    RawStringsEncoding, StreamMeta, StreamType, ValueKind,
 };
 use crate::errors::AsMltError as _;
 use crate::tile::{ColumnRole, Extent};
@@ -214,16 +215,63 @@ fn parse_geometry_column<'a>(
         return Err(BufferUnderflow(stream_count, input.len()));
     }
     // metadata
-    let (input, meta) = header01::parse_stream(input, ValueKind::Int, parser)?;
+    let (mut input, (types, mut decoded_bytes)) =
+        header01::parse_stream_unreserved(input, ValueKind::Int, false)?;
     // geometry items
-    let (input, items) =
-        header01::parse_multiple_streams(input, stream_count_capa - 1, ValueKind::Int, parser)?;
+    let mut items = Vec::with_capacity(stream_count_capa - 1);
+    for _ in 1..stream_count_capa {
+        let (stream, stream_bytes);
+        (input, (stream, stream_bytes)) =
+            header01::parse_stream_unreserved(input, ValueKind::Int, false)?;
+        decoded_bytes = decoded_bytes.saturating_add(stream_bytes);
+        items.push(stream);
+    }
+    check_points_per_vertex(&types.meta, &items)?;
+    parser.reserve(decoded_bytes)?;
     geometry.set_once(Raw(RawGeometry {
-        types: GeoTypes::Stream(meta),
+        types: GeoTypes::Stream(types),
         index_base: IndexBase::Feature,
         items,
     }))?;
     Ok(input)
+}
+
+/// A column without topology streams holds one point per vertex, so it cannot have more features than vertices.
+fn check_points_per_vertex(types: &StreamMeta, items: &[RawStream<'_>]) -> MltResult<()> {
+    let mut vertices = 0;
+    let mut offsets = None;
+    for stream in items {
+        match stream.meta.stream_type {
+            StreamType::Offset(OffsetType::Vertex) => offsets = Some(decoded_count(&stream.meta)),
+            StreamType::Length(_) | StreamType::Offset(_) => return Ok(()),
+            StreamType::Data(DictionaryType::Vertex | DictionaryType::Morton) => {
+                vertices = stream.meta.num_values;
+            }
+            StreamType::Data(_) | StreamType::Present => {}
+        }
+    }
+    let vertices = offsets.unwrap_or(vertices);
+    let features = decoded_count(types);
+    if features > vertices {
+        return Err(OffsetsPastVertices {
+            end: features.into_usize(),
+            count: vertices.into_usize(),
+        });
+    }
+    Ok(())
+}
+
+/// The values a stream expands to, which for RLE is its run total rather than its words.
+fn decoded_count(meta: &StreamMeta) -> u32 {
+    match meta.encoding.logical {
+        LogicalEncoding::Int(IntLogical::Rle(rle) | IntLogical::DeltaRle(rle)) => {
+            rle.num_rle_values()
+        }
+        LogicalEncoding::Int(_)
+        | LogicalEncoding::Bool(_)
+        | LogicalEncoding::Float(_)
+        | LogicalEncoding::Vertex(_) => meta.num_values,
+    }
 }
 
 fn parse_str_column<'a>(

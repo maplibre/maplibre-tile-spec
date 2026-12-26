@@ -62,13 +62,13 @@ pub fn raw_cases() -> Vec<RawCase> {
     vec![
         Case::raw(
             "0x01/linestring_vertex_count_overflow",
-            &hex!("1f01056c6179657280200104031002010101320201048087a70e130202020204"),
-            "A `LineString` of 30,000,000 vertices in a tile of 1 vertex",
+            &hex!("2001056c61796572802001040310020101013202010580a8d6b907130202020204"),
+            "A `LineString` of 2,000,000,000 vertices in a tile of 1 vertex",
         ),
         Case::raw(
             "0x01/point_feature_count_overflow",
-            &hex!("2001056c6179657280200104021062020501808ece1c808ece1c00130202020204"),
-            "An RLE geometry-type run of 60,000,000 `Point` features in a tile of 1 vertex",
+            &hex!("2201056c617965728020010402106202060180a8d6b90780a8d6b90700130202020204"),
+            "An RLE geometry-type run of 2,000,000,000 `Point` features in a tile of 1 vertex",
         ),
         Case::raw(
             "0x01/polygon_ring_count_overflow",
