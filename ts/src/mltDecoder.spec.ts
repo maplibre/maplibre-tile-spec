@@ -11,6 +11,7 @@ import fs from "node:fs";
 
 const ITERATOR_TILE = path.resolve(__dirname, "../../test/expected/0x01/simple/multiline-boolean.mlt");
 const V2_TILE = path.resolve(__dirname, "../../test/synthetic/0x02/extent_32768.mlt");
+const V2_LINE_TILE = path.resolve(__dirname, "../../test/synthetic/0x02/line.mlt");
 
 describe("MLT Decoder - MVT comparison for SIMPLE tiles", () => {
     const simpleMltTileDir = "../test/expected/0x01/simple";
@@ -37,17 +38,27 @@ describe("MLT Decoder - MVT comparison for Bing tiles", () => {
 }, 150000);
 
 describe("MLT Decoder - v2 layers", () => {
-    it("skips a v2 layer and still decodes the v1 layer next to it", () => {
+    it("decodes v1 and v2 layers side by side, in tile order", () => {
         const v1 = new Uint8Array(fs.readFileSync(ITERATOR_TILE));
         const v2 = new Uint8Array(fs.readFileSync(V2_TILE));
         const mixed = new Uint8Array([...v2, ...v1, ...v2]);
 
-        assert.deepEqual(decodeTile(mixed), decodeTile(v1));
+        const v1Tables = decodeTile(v1);
+        const v2Tables = decodeTile(v2);
+        expect(v2Tables.length).toBeGreaterThan(0);
+        assert.deepEqual(decodeTile(mixed), [...v2Tables, ...v1Tables, ...v2Tables]);
     });
 
-    it("decodes a tile with only v2 layers to no layers", () => {
-        const v2 = new Uint8Array(fs.readFileSync(V2_TILE));
-        assert.deepEqual(decodeTile(v2), []);
+    it("scales and clamps the coordinates of a v2 layer to the requested extent", () => {
+        const line = new Uint8Array(fs.readFileSync(V2_LINE_TILE)); // extent 64
+        const [table] = decodeTile(line, { extent: 128, min: 0, max: 128 });
+        expect(table.getFeature(0).geometry.coordinates).toEqual([
+            [
+                { x: 22, y: 104 },
+                { x: 128, y: 128 },
+                { x: 122, y: 44 },
+            ],
+        ]);
     });
 });
 
