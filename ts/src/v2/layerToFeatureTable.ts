@@ -9,10 +9,13 @@ import { Int32FlatVector } from "../vector/flat/int32FlatVector.ts";
 import { Int64FlatVector } from "../vector/flat/int64FlatVector.ts";
 import { ObjectFlatVector } from "../vector/flat/objectFlatVector.ts";
 import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
-import { createFlatGeometryVector } from "../vector/geometry/geometryVector.ts";
+import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
+import { createFlatGeometryVector, type GeometryVector } from "../vector/geometry/geometryVector.ts";
+import { createFlatGpuVector, type GpuVector } from "../vector/geometry/gpuVector.ts";
 import type { IdVector } from "../vector/idVector.ts";
 import type Vector from "../vector/vector.ts";
 import { type Column02, type ColumnPresence02, type ColumnType02, DataType02, type Strings02 } from "./columns.ts";
+import type { Geometry02 } from "./geometryDecoder.ts";
 import type { Layer02 } from "./layerDecoder.ts";
 import { toFeatureValues02 } from "./nestedDecoder.ts";
 
@@ -21,8 +24,7 @@ import { toFeatureValues02 } from "./nestedDecoder.ts";
  * A column holds only the values present, and a vector has a slot for every feature, so nullable columns are expanded.
  */
 export function toFeatureTable02({ header, sharedPresence, geometry, columns }: Layer02): FeatureTable {
-    const types = new Uint32Array(geometry.types);
-    const geometryVector = createFlatGeometryVector(types, geometry, undefined, geometry.vertices);
+    const geometryVector = toGeometryVector(geometry);
     let ids: IdVector | undefined;
     const properties: Vector[] = [];
     for (const column of columns) {
@@ -38,6 +40,28 @@ export function toFeatureTable02({ header, sharedPresence, geometry, columns }: 
         }
     }
     return new FeatureTable(header.name, geometryVector, ids, properties, header.extent);
+}
+
+function toGeometryVector(geometry: Geometry02): GeometryVector | GpuVector {
+    const { triangles, vertices } = geometry;
+    const types = new Uint32Array(geometry.types);
+    if (triangles === undefined) {
+        return createFlatGeometryVector(types, geometry, undefined, vertices);
+    }
+    const { offsets, indices } = triangles;
+    if (geometry.partOffsets !== undefined) {
+        return createFlatGpuVector(types, offsets, indices, vertices, geometry);
+    }
+    // Without outlines, the spec reads every feature as a MultiPolygon of its triangles.
+    const partOffsets = new Uint32Array(indices.length / 3 + 1);
+    const ringOffsets = new Uint32Array(partOffsets.length);
+    for (let triangle = 1; triangle < partOffsets.length; triangle++) {
+        partOffsets[triangle] = triangle;
+        ringOffsets[triangle] = 3 * triangle;
+    }
+    const topology = { geometryOffsets: offsets, partOffsets, ringOffsets };
+    types.fill(GEOMETRY_TYPE.MULTIPOLYGON);
+    return createFlatGpuVector(types, offsets, indices, vertices, topology, indices);
 }
 
 /** Which features have a value, or `null` when every feature has one. */

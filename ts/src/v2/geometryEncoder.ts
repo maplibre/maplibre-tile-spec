@@ -1,28 +1,41 @@
 import { concatenateBuffers } from "../encoding/encodingUtils.ts";
 import type { Geometry02, GeometryEncoding02 } from "./geometryDecoder.ts";
-import { GeoLayout02, isPlainLayout, LAYOUT_LEVELS, type TopologyLevel02 } from "./geometryLayout.ts";
+import {
+    GeoLayout02,
+    isPlainLayout,
+    isTessellatedLayout,
+    LAYOUT_LEVELS,
+    type TopologyLevel02,
+} from "./geometryLayout.ts";
 import { GEOMETRY_TYPE_MESH, type LayerHeader02 } from "./layerDecoder.ts";
 import { encodePredicted02 } from "./predictedEncoder.ts";
 import { Logical02, StreamFamily02 } from "./streamDecoder.ts";
 import { encodeStream02, encodeU32Stream02 } from "./streamEncoder.ts";
 import { encodeTopology02, LEVELS, pointFeatures02, topologyLevels02, vertexRuns02 } from "./topology.ts";
+import { checkPolygonsOnly02, encodeTriangles02 } from "./triangles.ts";
 import { createNextPhysical02 } from "./valuesEncoder.ts";
 
 /**
- * Writes the geometry section of a layer with a layout without vertex dictionary or tessellation.
+ * Writes the geometry section of a layer with a layout without vertex dictionary or meshes.
  * The offset levels in `geometry` are the ones `header.geometryLayout` stores.
  * A types stream leads the section where `header` names no uniform geometry type.
  */
 export function encodeGeometry02(
     geometry: Geometry02,
     header: LayerHeader02,
-    { predicted, copies, physicals }: GeometryEncoding02,
+    { predicted, copies, physicals, trees }: GeometryEncoding02,
 ): Uint8Array {
     const { featureCount, geometryLayout, uniformGeometryType } = header;
-    if (!isPlainLayout(geometryLayout)) {
-        throw new Error("Only v2 layouts without vertex dictionary or tessellation are supported so far");
+    const tessellated = isTessellatedLayout(geometryLayout);
+    if (!tessellated && !isPlainLayout(geometryLayout)) {
+        throw new Error("Only v2 layouts without vertex dictionary or meshes are supported so far");
     }
-    const { types } = geometry;
+    const { types, triangles } = geometry;
+    if ((triangles !== undefined) !== tessellated) {
+        throw new Error(
+            `The ${GeoLayout02[geometryLayout]} layout ${tessellated ? "needs triangles" : "stores no triangles"}`,
+        );
+    }
     if (types.length !== featureCount) {
         throw new Error(`${featureCount} features need ${featureCount} types, not ${types.length}`);
     }
@@ -41,9 +54,14 @@ export function encodeGeometry02(
         throw new Error(`The offset levels given are not the ones the ${GeoLayout02[geometryLayout]} layout stores`);
     }
 
-    const lengths = encodeTopology02(types, geometry);
+    const trianglesOnly = geometryLayout === GeoLayout02.TessPolygons;
+    if (trianglesOnly) {
+        checkPolygonsOnly02(types);
+    }
+    const lengths = trianglesOnly ? {} : encodeTopology02(types, geometry);
     const deepest = geometry.ringOffsets ?? geometry.partOffsets ?? geometry.geometryOffsets;
-    const vertexCount = deepest === undefined ? featureCount : deepest[deepest.length - 1];
+    const addressed = deepest === undefined ? featureCount : deepest[deepest.length - 1];
+    const vertexCount = trianglesOnly ? geometry.vertices.length / 2 : addressed;
     if (geometry.vertices.length !== 2 * vertexCount) {
         throw new Error(
             `The ${GeoLayout02[geometryLayout]} layout addresses ${vertexCount} vertices, which take ${2 * vertexCount} words, not ${geometry.vertices.length}`,
@@ -68,6 +86,12 @@ export function encodeGeometry02(
             featureCount,
         ),
     );
+    const encoded = triangles && encodeTriangles02(types, triangles, trees, vertexCount);
+    const triangleStreams = encoded
+        ? [encoded.lengths, encoded.trees.symbols, encoded.trees.cycles].map((values) =>
+              encodeStream02(encodeU32Stream02(values, nextPhysical()), StreamFamily02.Int32, featureCount),
+          )
+        : [];
     const payload = encodePredicted02(
         geometry.vertices,
         vertexRuns02(types, geometry),
@@ -80,5 +104,5 @@ export function encodeGeometry02(
         StreamFamily02.Predicted,
         featureCount,
     );
-    return concatenateBuffers(...typesStream, ...lengthStreams, vertexStream);
+    return concatenateBuffers(...typesStream, ...lengthStreams, ...triangleStreams, vertexStream);
 }

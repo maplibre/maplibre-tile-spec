@@ -41,12 +41,6 @@ describe("decodeTriangleTrees", () => {
         expect(decodeTriangleTrees(trees([], []))).toEqual(new Uint32Array(0));
     });
 
-    it("rejects a symbol above 3", () => {
-        expect(() => decodeTriangleTrees(trees([0, 4], [0, 1, 2, 3, 4, 5]))).toThrow(
-            new Error("Triangle tree symbol 4 is above 3"),
-        );
-    });
-
     it("rejects a symbol that sets only the sign bit", () => {
         expect(() => decodeTriangleTrees(trees([0x80000000], [0, 1, 2]))).toThrow(
             new Error("Triangle tree symbol 2147483648 is above 3"),
@@ -62,18 +56,6 @@ describe("decodeTriangleTrees", () => {
     it("rejects symbols that end before a right child", () => {
         expect(() => decodeTriangleTrees(trees([3, 0], [0, 1, 2, 3, 4]))).toThrow(
             new Error("The triangle tree symbols end inside a tree"),
-        );
-    });
-
-    it("rejects cycles that end inside a tree", () => {
-        expect(() => decodeTriangleTrees(trees([0], [0, 1]))).toThrow(
-            new Error("The triangle tree cycles end inside a tree: 3 > 2"),
-        );
-    });
-
-    it("rejects cycles with more entries than the trees take", () => {
-        expect(() => decodeTriangleTrees(trees([0], [0, 1, 2, 3]))).toThrow(
-            new Error("The triangle trees take 3 cycle entries, not 4"),
         );
     });
 });

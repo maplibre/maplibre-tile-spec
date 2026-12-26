@@ -244,6 +244,24 @@ exports[`v2 malformed tiles > rejects string_lengths_more_than_present.mlt 1`] =
 
 exports[`v2 malformed tiles > rejects string_splits_char.mlt 1`] = `[Error: String 0 of column "val" ends at byte 2, inside a character]`;
 
+exports[`v2 malformed tiles > rejects tess_outlines_tri_lengths_count_wrong.mlt 1`] = `[Error: The layer holds 2 triangle lengths for 1 polygon features]`;
+
+exports[`v2 malformed tiles > rejects tess_polygons_non_polygon_feature.mlt 1`] = `[Error: Feature 0, a LINESTRING, needs outlines the TessPolygons layout does not store]`;
+
+exports[`v2 malformed tiles > rejects tree_cycles_count_mismatch.mlt 1`] = `[Error: The triangle trees take 14 cycle entries, not 15]`;
+
+exports[`v2 malformed tiles > rejects tree_cycles_end_inside_tree.mlt 1`] = `[Error: The triangle tree cycles end inside a tree: 14 > 13]`;
+
+exports[`v2 malformed tiles > rejects tree_symbol_above_3.mlt 1`] = `[Error: Triangle tree symbol 4 is above 3]`;
+
+exports[`v2 malformed tiles > rejects tree_symbols_end_inside_tree.mlt 1`] = `[Error: The triangle tree symbols end inside a tree]`;
+
+exports[`v2 malformed tiles > rejects tri_index_past_layer_vertices.mlt 1`] = `[Error: A triangle names vertex 12, but the layer holds only 12 vertices]`;
+
+exports[`v2 malformed tiles > rejects tri_lengths_sum_not_symbol_count.mlt 1`] = `[Error: The triangle lengths sum to 9, but there are 8 tree symbols]`;
+
+exports[`v2 malformed tiles > rejects triangles_only_layout_with_point_type.mlt 1`] = `[Error: Feature 0, a POINT, needs outlines the TessPolygons layout does not store]`;
+
 exports[`v2 malformed tiles > rejects two_id_columns.mlt 1`] = `[Error: The v2 Id column 1 is a second id column, after column 0]`;
 
 exports[`v2 malformed tiles > rejects types_stream_holds_mesh.mlt 1`] = `[Error: The types stream names geometry type Mesh for feature 1, which only a Meshes layer's header byte may name]`;
