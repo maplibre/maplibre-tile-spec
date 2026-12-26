@@ -16,7 +16,7 @@ import {
     StrLayout02,
     StreamFamily02,
 } from "./streamDecoder.ts";
-import { encodeStream02 } from "./streamEncoder.ts";
+import { encodeStream02, encodeU32Stream02 } from "./streamEncoder.ts";
 import { FIXED_GUESSES } from "./v2TestUtils.ts";
 
 const V2_SYNTHETICS = path.resolve(__dirname, "../../../test/synthetic/0x02");
@@ -304,7 +304,11 @@ describe("decodeU32Stream02", () => {
         // Delta over VarInt with an explicit count of 3: the differences 100, 0 and -3.
         const data = Uint8Array.of(0x98, 0x03, 0x04, 0xc8, 0x01, 0x00, 0x05);
         const stream = decodeStream02(data, new IntWrapper(0), StreamFamily02.Int32, null);
-        expect(decodeU32Stream02(stream)).toEqual(Uint32Array.of(100, 100, 97));
+        const values = decodeU32Stream02(stream);
+        expect(values).toEqual(Uint32Array.of(100, 100, 97));
+
+        const encoded = encodeU32Stream02(values, { logical: Logical02.Delta, physical: Physical02.VarInt });
+        expect(encodeStream02(encoded, StreamFamily02.Int32, null)).toEqual(data);
     });
 
     it("refuses to decode an RLE payload yet", () => {
