@@ -1,10 +1,17 @@
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
-import { concatenateBuffers } from "../encoding/encodingUtils.ts";
-import type { ColumnGeometry, ColumnLayer } from "../encoding/mltEncoder.ts";
+import { concatenateBuffers, encodeUtf8Strings } from "../encoding/encodingUtils.ts";
+import type { ColumnGeometry, ColumnLayer, PropertyValue } from "../encoding/mltEncoder.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
-import { type Column02, type ColumnEncoding02, type ColumnPresence02, DataType02 } from "./columns.ts";
+import {
+    type Column02,
+    type ColumnEncoding02,
+    type ColumnPresence02,
+    DataType02,
+    type Strings02,
+    type Values02,
+} from "./columns.ts";
 import type { Geometry02 } from "./geometryDecoder.ts";
 import { GeoLayout02, LAYOUT_LEVELS, TopologyLevel02 } from "./geometryLayout.ts";
 import type { GeometryType02, LayerHeader02 } from "./layerDecoder.ts";
@@ -14,7 +21,10 @@ import { Logical02, Physical02 } from "./streamDecoder.ts";
 
 /** The block tag of a v2 layer. */
 const V2_LAYER_TAG = 2;
+const INT32_MIN = -(2 ** 31);
+const INT32_MAX = 2 ** 31 - 1;
 const UINT32_MAX = 2 ** 32 - 1;
+const INT64_MAX = 2n ** 63n - 1n;
 const MAX_VARINT32_BYTES = 5;
 
 const PREDICTED: PredictedHeader02 = {
@@ -26,13 +36,20 @@ const PREDICTED: PredictedHeader02 = {
 };
 
 /**
+ * The shape of a value a column or node is written as.
+ *
+ * v2 types every node, so the values a column holds across its features are merged into one shape, the way the Rust
+ * encoder merges property types: integers widen, integers mixed with floats become doubles, and any other mix becomes
+ * a string, which a non-string value is written into as text.
+ */
+type Shape = { kind: "empty" } | { kind: "bool" | "int32" | "int64" | "uint64" | "double" | "string" };
+
+/**
  * Writes a layer as a v2 block: its length, the v2 tag, then the layer body.
- * A feature with no id leaves the id column without a value.
+ * A feature with no id leaves the id column without a value, and a property a feature does not have is absent from
+ * that feature.
  */
 export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
-    if (layer.properties.some((properties) => Object.keys(properties ?? {}).length > 0)) {
-        throw new Error("Encoding the properties of a v2 layer is not supported yet");
-    }
     const { header, geometry } = toGeometry02(layer);
     const columns: Column02[] = [];
     const encodings: ColumnEncoding02[] = [];
@@ -41,6 +58,11 @@ export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
     if (idColumn !== null) {
         columns.push(idColumn);
         encodings.push([{ logical: Logical02.Delta, physical: Physical02.VarInt }]);
+    }
+    for (const name of collectPropertyNames(layer.properties)) {
+        const values = layer.properties.map((properties) => properties?.[name] ?? null);
+        columns.push(toPropertyColumn(name, values));
+        encodings.push([]);
     }
 
     const body = encodeLayer02(
@@ -53,6 +75,15 @@ export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
     );
     const tag = encodeVarint(V2_LAYER_TAG);
     return concatenateBuffers(encodeVarint(tag.length + body.length), tag, body);
+}
+
+/** Property names in every feature's order of first appearance, so the layout is stable. */
+function collectPropertyNames(featureProperties: ColumnLayer["properties"]): string[] {
+    const names = new Set<string>();
+    for (const properties of featureProperties) {
+        for (const name of Object.keys(properties ?? {})) names.add(name);
+    }
+    return [...names];
 }
 
 /**
@@ -217,6 +248,93 @@ function toBitVector(bits: boolean[]): BitVector {
         if (bits[i]) bytes[i >> 3] |= 1 << (i & 7);
     }
     return new BitVector(bytes, bits.length);
+}
+
+function toPropertyColumn(name: string, values: PropertyValue[]): Column02 {
+    const present: boolean[] = new Array(values.length);
+    const presentValues: Exclude<PropertyValue, null>[] = [];
+    let shape: Shape = EMPTY;
+    for (let i = 0; i < values.length; i++) {
+        const value = values[i];
+        present[i] = value !== null;
+        if (value === null) continue;
+        presentValues.push(value);
+        shape = mergeShapes(shape, shapeOf(value));
+    }
+    const body = toValues(shape === EMPTY ? STRING : shape, presentValues);
+    return { ...body, name, presence: toColumnPresence(present, presentValues.length) };
+}
+
+const EMPTY: Shape = { kind: "empty" };
+const BOOL: Shape = { kind: "bool" };
+const INT32: Shape = { kind: "int32" };
+const INT64: Shape = { kind: "int64" };
+const UINT64: Shape = { kind: "uint64" };
+const DOUBLE: Shape = { kind: "double" };
+const STRING: Shape = { kind: "string" };
+
+/**
+ * How wide a numeric shape is, for merging: two integers merge to the wider, an integer and a double to a double.
+ * A `UInt64` column that also holds a negative integer fits no integer type, and is written as strings instead.
+ */
+const NUMERIC_RANK: Partial<Record<Shape["kind"], number>> = { int32: 1, int64: 2, uint64: 3, double: 4 };
+
+function shapeOf(value: Exclude<PropertyValue, null>): Shape {
+    switch (typeof value) {
+        case "boolean":
+            return BOOL;
+        case "string":
+            return STRING;
+        case "bigint":
+            return value > INT64_MAX ? UINT64 : INT64;
+        case "number":
+            if (!Number.isSafeInteger(value)) return DOUBLE;
+            return value >= INT32_MIN && value <= INT32_MAX ? INT32 : INT64;
+        default:
+            throw new Error("Encoding nested properties in a v2 layer is not supported yet");
+    }
+}
+
+function mergeShapes(a: Shape, b: Shape): Shape {
+    if (a === b || b.kind === "empty") return a;
+    if (a.kind === "empty") return b;
+    if (a.kind === b.kind) return a;
+    const rankA = NUMERIC_RANK[a.kind];
+    const rankB = NUMERIC_RANK[b.kind];
+    if (rankA === undefined || rankB === undefined) return STRING;
+    if (rankA === 4 || rankB === 4) return DOUBLE;
+    return rankA > rankB ? a : b;
+}
+
+/** The values of a column or node of `shape`, from the values present in it. */
+function toValues(shape: Shape, values: Exclude<PropertyValue, null>[]): Values02 {
+    switch (shape.kind) {
+        case "bool":
+            return { type: DataType02.Bool, values: toBitVector(values.map(Boolean)) };
+        case "int32":
+            return { type: DataType02.Int32, values: mapInto(new Int32Array(values.length), values, Number) };
+        case "int64":
+            return {
+                type: DataType02.Int64,
+                values: mapInto(new BigInt64Array(values.length), values, (value) => BigInt(value as number)),
+            };
+        case "uint64":
+            if (values.some((value) => (value as number | bigint) < 0)) return toValues(STRING, values);
+            return {
+                type: DataType02.UInt64,
+                values: mapInto(new BigUint64Array(values.length), values, (value) => BigInt(value as number)),
+            };
+        case "double":
+            return { type: DataType02.Double, values: mapInto(new Float64Array(values.length), values, Number) };
+        case "string":
+        case "empty":
+            return { type: DataType02.String, values: toPlainStrings(values.map(String)) };
+    }
+}
+
+function toPlainStrings(strings: string[]): Strings02 {
+    const { bytes, lengths } = encodeUtf8Strings(strings);
+    return { codes: undefined, lengths, bytes };
 }
 
 /**
