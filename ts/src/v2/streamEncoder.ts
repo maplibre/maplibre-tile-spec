@@ -1,5 +1,6 @@
 import { encodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
+import { encodeRunPairsU32, encodeRunPairsU64, encodeRunPairsU8 } from "../codecs/rle/runPairs.ts";
 import { encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
 import { encodeZigZagInt64Value } from "../codecs/zigZag.ts";
 import { assertUint, concatenateBuffers, encodeUint32sLE, encodeUint64sLE } from "../encoding/encodingUtils.ts";
@@ -9,6 +10,7 @@ import {
     EXPLICIT_COUNT_BIT,
     FAMILY_MEMBERS,
     type IntEncoding02,
+    isDelta02,
     LOGICAL_SHIFT,
     Logical02,
     MAX_ALP_EXPONENT,
@@ -68,14 +70,18 @@ export function encodeStrStream02(stream: StrStream02, impliedCount: number | nu
 }
 
 /**
- * Writes `values` as a stream of 32-bit words, logical `None`, or `Delta` where `encoding` says so.
+ * Writes `values` as a stream of 32-bit words, logical `None` unless `encoding` names another.
  * The inverse of `decodeU32Stream02`.
  */
 export function encodeU32Stream02(values: Uint32Array, encoding: IntEncoding02): Stream02 {
-    if (typeof encoding === "object") {
-        return asDelta(encodeU32Words(deltaWordsU32(values), encoding.physical));
+    if (typeof encoding !== "object") {
+        return encodeU32Words(values, encoding);
     }
-    return encodeU32Words(values, encoding);
+    const words = isDelta02(encoding.logical) ? deltaWordsU32(values) : values;
+    if (encoding.logical === Logical02.Delta) {
+        return asDelta(encodeU32Words(words, encoding.physical));
+    }
+    return { header: { logical: encoding.logical, numValues: values.length }, payload: encodeRunPairsU32(words) };
 }
 
 /** The zigzag-encoded difference of each value from the one before it, wrapping at 32 bits. */
@@ -112,10 +118,14 @@ function encodeU32Words(values: Uint32Array, physical: Physical02): Stream02 {
 
 /** Writes `values` as {@link encodeU32Stream02} does, with 64-bit words. The inverse of `decodeU64Stream02`. */
 export function encodeU64Stream02(values: BigUint64Array, encoding: IntEncoding02): Stream02 {
-    if (typeof encoding === "object") {
-        return asDelta(encodeU64Words(deltaWordsU64(values), encoding.physical));
+    if (typeof encoding !== "object") {
+        return encodeU64Words(values, encoding);
     }
-    return encodeU64Words(values, encoding);
+    const words = isDelta02(encoding.logical) ? deltaWordsU64(values) : values;
+    if (encoding.logical === Logical02.Delta) {
+        return asDelta(encodeU64Words(words, encoding.physical));
+    }
+    return { header: { logical: encoding.logical, numValues: values.length }, payload: encodeRunPairsU64(words) };
 }
 
 /** {@link deltaWordsU32} for 64-bit words. */
@@ -139,12 +149,34 @@ function encodeU64Words(values: BigUint64Array, physical: Physical02): Stream02 
     };
 }
 
-/** Writes `values` as a logical `None` stream of raw bytes. The inverse of `decodeU8Stream02`. */
-export function encodeU8Stream02(values: Uint8Array): Stream02 {
-    return {
-        header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
-        payload: values.slice(),
-    };
+/**
+ * Writes `values` as a stream of 8-bit words, raw unless `encoding` names runs, since they have no other physical encoding.
+ * The inverse of `decodeU8Stream02`.
+ */
+export function encodeU8Stream02(values: Uint8Array, encoding: IntEncoding02 = Physical02.None): Stream02 {
+    if (typeof encoding !== "object") {
+        return {
+            header: { logical: Logical02.None, physical: Physical02.None, numValues: values.length },
+            payload: values.slice(),
+        };
+    }
+    if (encoding.logical === Logical02.Delta) {
+        throw new Error("Encoding a Delta stream of 8-bit words is not supported yet");
+    }
+    const words = encoding.logical === Logical02.DeltaRle ? deltaWordsU8(values) : values;
+    return { header: { logical: encoding.logical, numValues: values.length }, payload: encodeRunPairsU8(words) };
+}
+
+/** {@link deltaWordsU32} for 8-bit words. */
+function deltaWordsU8(values: Uint8Array): Uint8Array {
+    const words = new Uint8Array(values.length);
+    let previous = 0;
+    for (let i = 0; i < values.length; i++) {
+        const difference = ((values[i] - previous) << 24) >> 24;
+        words[i] = (difference << 1) ^ (difference >> 7);
+        previous = values[i];
+    }
+    return words;
 }
 
 /** Writes `values` as a logical `None` stream of raw floats. The inverse of `decodeF32Stream02`. */

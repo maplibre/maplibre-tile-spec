@@ -22,6 +22,7 @@ import {
     decodeU32Stream02,
     decodeU64Stream02,
     decodeU8Stream02,
+    isDelta02,
     Logical02,
     type PendingStream02,
     type Stream02,
@@ -34,7 +35,7 @@ const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /**
  * Reads the streams that hold `count` values of `type` and moves `offset` past them.
  * `countImplied` is `false` at or below a list or map, where the leading stream must carry the count itself.
- * `what` names the holder of the values in errors, and `encoding` gets the physical encoding of each `Int32` and `Int64` stream.
+ * `what` names the holder of the values in errors, and `encoding` gets the encoding of each integer stream.
  */
 export function decodeValues02(
     data: Uint8Array,
@@ -76,10 +77,15 @@ function decodeScalars(
             return { type, values: isDelta(stream) ? new Int32Array(words.buffer) : decodeZigZagInt32(words) };
         }
         case DataType02.UInt8:
-            return { type, values: decodeU8Stream02(stream) };
-        case DataType02.Int8:
+            return { type, values: decodeAndRecordU8(stream, encoding) };
+        case DataType02.Int8: {
+            const words = decodeAndRecordU8(stream, encoding);
             // A byte zigzag-decodes to -128..=127, so every value fits.
-            return { type, values: Int8Array.from(decodeU8Stream02(stream), decodeZigZagInt32Value) };
+            const values = isDelta(stream)
+                ? new Int8Array(words.buffer)
+                : Int8Array.from(words, decodeZigZagInt32Value);
+            return { type, values };
+        }
         case DataType02.LongId:
         case DataType02.UInt64:
             return { type, values: decodeAndRecordU64(stream, encoding) };
@@ -128,34 +134,44 @@ function checkCount(numValues: number, count: number, streamName: string, source
     }
 }
 
-/** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
+/** Decodes an `Int32` stream and adds its encoding to `encoding`. */
 export function decodeAndRecordU32(stream: Stream02, encoding: ColumnEncoding02): Uint32Array {
     const words = decodeU32Stream02(stream);
-    recordPhysical(stream, encoding);
+    recordEncoding(stream, encoding);
     return words;
 }
 
-/** Decodes an `Int64` stream and adds its physical encoding to `encoding`. */
+/** Decodes an `Int8` stream and adds its encoding to `encoding`. */
+function decodeAndRecordU8(stream: Stream02, encoding: ColumnEncoding02): Uint8Array {
+    const words = decodeU8Stream02(stream);
+    recordEncoding(stream, encoding);
+    return words;
+}
+
+/** Decodes an `Int64` stream and adds its encoding to `encoding`. */
 function decodeAndRecordU64(stream: Stream02, encoding: ColumnEncoding02): BigUint64Array {
     const words = decodeU64Stream02(stream);
-    recordPhysical(stream, encoding);
+    recordEncoding(stream, encoding);
     return words;
 }
 
-/** Whether `stream` is Delta-encoded, whose differences were zigzag-encoded in its own right, so its values are not again. */
 function isDelta({ header }: Stream02): boolean {
-    return header.logical === Logical02.Delta;
+    return isDelta02(header.logical);
 }
 
-/** Adds the encoding of an integer stream that `decodeU32Stream02` or `decodeU64Stream02` accepted to `encoding`. */
-function recordPhysical({ header }: Stream02, encoding: ColumnEncoding02): void {
-    // Always true, since only logical None and Delta decode so far, and their headers have the field.
-    if ("physical" in header) {
-        encoding.push(
-            header.logical === Logical02.Delta
-                ? { logical: Logical02.Delta, physical: header.physical }
-                : header.physical,
-        );
+/** Adds the encoding of an integer stream that was decoded to `encoding`. */
+function recordEncoding({ header }: Stream02, encoding: ColumnEncoding02): void {
+    switch (header.logical) {
+        case Logical02.None:
+            encoding.push(header.physical);
+            break;
+        case Logical02.Delta:
+            encoding.push({ logical: header.logical, physical: header.physical });
+            break;
+        case Logical02.Rle:
+        case Logical02.DeltaRle:
+            encoding.push({ logical: header.logical });
+            break;
     }
 }
 

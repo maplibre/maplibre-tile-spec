@@ -21,7 +21,7 @@ export type GeometryEncoding02 = {
     predicted: PredictedHeader02;
     /** The vertex copies in vertex order, empty without {@link PredictedHeader02.copies}. */
     copies: VertexCopy02[];
-    /** The physical encoding of each `Int32` stream, in stored order: the types, if stored, then each level's lengths. */
+    /** The encoding of each `Int32` stream, in stored order: the types, if stored, then each level's lengths. */
     physicals: IntEncoding02[];
 };
 
