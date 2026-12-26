@@ -306,18 +306,8 @@ class ResidualDecoder02 {
         if (from >= to) {
             return;
         }
-        const { vertices, bits } = this;
-        const kx = this.kx[c];
-        const ky = this.ky[c];
         this.residualCounts[c] -= to - from;
-        let x = from > 0 ? vertices[2 * from - 2] : 0;
-        let y = from > 0 ? vertices[2 * from - 1] : 0;
-        for (let i = from; i < to; i++) {
-            x = (x + decodeZigZagInt32Value(bits.read(kx))) | 0;
-            y = (y + decodeZigZagInt32Value(bits.read(ky))) | 0;
-            vertices[2 * i] = x;
-            vertices[2 * i + 1] = y;
-        }
+        this.bits.readDeltaPairs(this.vertices, from, to, this.kx[c], this.ky[c]);
     }
 
     /**
