@@ -462,6 +462,17 @@ describe("encodeTile - v2 layers", () => {
         const decoded = decodeTile(dictionary)[0].getFeatures();
         expect(decoded.map((feature) => feature.properties.name)).toEqual(names);
     });
+
+    it("keeps the ids and integers of a layer long enough for FastPFOR", () => {
+        const features = Array.from({ length: 1000 }, (_, i) => ({
+            id: 7 * i,
+            geometry: point,
+            properties: { offset: 500 - i },
+        }));
+        const decoded = roundTrip(features, { version: 2 });
+        expect(decoded.map((feature) => feature.id)).toEqual(features.map((feature) => feature.id));
+        expect(decoded.map((feature) => feature.properties)).toEqual(features.map((feature) => feature.properties));
+    });
 });
 
 describe("encodeTile - tiles and layers", () => {
