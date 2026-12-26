@@ -300,9 +300,21 @@ describe("decodeU32Stream02", () => {
         expect(() => decodeU32Stream02(stream)).toThrow("The v2 stream ends inside its payload");
     });
 
-    it("refuses to decode a Delta payload yet", () => {
-        const stream = decodeStream02(Uint8Array.of(0x18, 0x01, 0x02), new IntWrapper(0), StreamFamily02.Int32, 1);
-        expect(() => decodeU32Stream02(stream)).toThrow("Decoding a Delta stream is not supported yet");
+    it("adds up the zigzag-encoded differences of a Delta payload", () => {
+        // Delta over VarInt with an explicit count of 3: the differences 100, 0 and -3.
+        const data = Uint8Array.of(0x98, 0x03, 0x04, 0xc8, 0x01, 0x00, 0x05);
+        const stream = decodeStream02(data, new IntWrapper(0), StreamFamily02.Int32, null);
+        expect(decodeU32Stream02(stream)).toEqual(Uint32Array.of(100, 100, 97));
+    });
+
+    it("refuses to decode an RLE payload yet", () => {
+        const stream = decodeStream02(
+            Uint8Array.of(0x20, 0x02, 0x01, 0x00),
+            new IntWrapper(0),
+            StreamFamily02.Int32,
+            1,
+        );
+        expect(() => decodeU32Stream02(stream)).toThrow("Decoding a Rle stream is not supported yet");
     });
 });
 

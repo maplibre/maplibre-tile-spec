@@ -11,7 +11,7 @@ import {
     type Strings02,
     type Values02,
 } from "./columns.ts";
-import { Physical02, type Stream02, StreamFamily02, StrLayout02 } from "./streamDecoder.ts";
+import { type IntEncoding02, Physical02, type Stream02, StreamFamily02, StrLayout02 } from "./streamDecoder.ts";
 import {
     encodeBoolStream02,
     encodeF32Stream02,
@@ -31,7 +31,7 @@ const textEncoder = new TextEncoder();
 const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
 
 /** Hands out the physical encodings of a column's `Int32` and `Int64` streams in stored order, and `VarInt` past the last one. */
-export type NextPhysical02 = () => Physical02;
+export type NextPhysical02 = () => IntEncoding02;
 
 export function createNextPhysical02(encoding: ColumnEncoding02 = []): NextPhysical02 {
     let next = 0;
@@ -70,19 +70,36 @@ function countValues(column: Values02<LeafDataType02>): number {
     }
 }
 
-/** Encodes scalar values as their single data stream, with signed ones zigzag-encoded. */
+/** Whether `encoding` is Delta, which zigzag-encodes the differences of signed values rather than the values. */
+function isDelta(encoding: IntEncoding02): boolean {
+    return typeof encoding === "object";
+}
+
+/** Encodes scalar values as their single data stream, with signed ones zigzag-encoded unless they are Delta-encoded. */
 function encodeScalarStream(column: Values02<ScalarDataType02>, nextPhysical: NextPhysical02): Stream02 {
     switch (column.type) {
         case DataType02.Id:
         case DataType02.UInt32:
             return encodeU32Stream02(column.values, nextPhysical());
-        case DataType02.Int32:
-            return encodeU32Stream02(encodeZigZagInt32(column.values), nextPhysical());
+        case DataType02.Int32: {
+            const encoding = nextPhysical();
+            const values = column.values;
+            const words = isDelta(encoding)
+                ? new Uint32Array(values.buffer, values.byteOffset, values.length)
+                : encodeZigZagInt32(values);
+            return encodeU32Stream02(words, encoding);
+        }
         case DataType02.LongId:
         case DataType02.UInt64:
             return encodeU64Stream02(column.values, nextPhysical());
-        case DataType02.Int64:
-            return encodeU64Stream02(encodeZigZagInt64(column.values), nextPhysical());
+        case DataType02.Int64: {
+            const encoding = nextPhysical();
+            const values = column.values;
+            const words = isDelta(encoding)
+                ? new BigUint64Array(values.buffer, values.byteOffset, values.length)
+                : encodeZigZagInt64(values);
+            return encodeU64Stream02(words, encoding);
+        }
         case DataType02.UInt8:
             return encodeU8Stream02(column.values);
         case DataType02.Int8:

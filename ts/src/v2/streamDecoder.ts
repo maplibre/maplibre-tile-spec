@@ -78,6 +78,12 @@ export enum Physical02 {
     FastPfor128 = 0b11,
 }
 
+/**
+ * How an integer stream whose encoding the encoder chooses is stored: its physical encoding over logical None,
+ * or Delta over the physical encoding it names.
+ */
+export type IntEncoding02 = Physical02 | { logical: Logical02.Delta; physical: Physical02 };
+
 /** The layout of a string column, named by the extension bits of its leading stream. */
 export enum StrLayout02 {
     Plain,
@@ -373,13 +379,21 @@ function presenceCoding(logical: Logical02): PresenceCoding {
 
 /**
  * Decodes the payload of a 32-bit integer stream, an `Int32` one or a string column's leading stream.
- * Only logical None is supported so far.
+ * A Delta stream comes back as the values its differences add up to, which a signed type takes as they are.
+ * Only logical None and Delta are supported so far.
  */
 export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
-    if (header.logical !== Logical02.None) {
+    if (header.logical !== Logical02.None && header.logical !== Logical02.Delta) {
         throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
     }
-    const { physical, numValues } = header;
+    const words = decodeU32Words(payload, header.physical, header.numValues);
+    if (header.logical === Logical02.Delta) {
+        undoDeltaU32(words);
+    }
+    return words;
+}
+
+function decodeU32Words(payload: Uint8Array, physical: Physical02, numValues: number): Uint32Array {
     if (physical === Physical02.FastPfor128) {
         return decodeFastPfor128(payload, numValues, payload.length, new IntWrapper(0));
     }
@@ -396,12 +410,32 @@ export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
     return decodeUint32sLE(payload, new IntWrapper(0), numValues);
 }
 
-/** Decodes the payload of an `Int64` stream. Only logical None is supported so far, and no FastPFOR. */
+/** Turns zigzag-encoded differences into the values they step through, in place, wrapping at 32 bits. */
+function undoDeltaU32(words: Uint32Array): void {
+    let previous = 0;
+    for (let i = 0; i < words.length; i++) {
+        const word = words[i];
+        previous = (previous + ((word >>> 1) ^ -(word & 1))) >>> 0;
+        words[i] = previous;
+    }
+}
+
+/**
+ * Decodes the payload of an `Int64` stream, as {@link decodeU32Stream02} does a 32-bit one.
+ * Only logical None and Delta are supported so far, and no FastPFOR.
+ */
 export function decodeU64Stream02({ header, payload }: Stream02): BigUint64Array {
-    if (header.logical !== Logical02.None) {
+    if (header.logical !== Logical02.None && header.logical !== Logical02.Delta) {
         throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
     }
-    const { physical, numValues } = header;
+    const words = decodeU64Words(payload, header.physical, header.numValues);
+    if (header.logical === Logical02.Delta) {
+        undoDeltaU64(words);
+    }
+    return words;
+}
+
+function decodeU64Words(payload: Uint8Array, physical: Physical02, numValues: number): BigUint64Array {
     if (physical === Physical02.FastPfor128) {
         throw new Error("Decoding FastPFOR with 64-bit words is not supported yet");
     }
@@ -416,6 +450,15 @@ export function decodeU64Stream02({ header, payload }: Stream02): BigUint64Array
     }
     checkRawLength(payload, numValues, 8);
     return decodeUint64sLE(payload, new IntWrapper(0), numValues);
+}
+
+/** {@link undoDeltaU32} for 64-bit words. */
+function undoDeltaU64(words: BigUint64Array): void {
+    let previous = 0n;
+    for (let i = 0; i < words.length; i++) {
+        previous = BigInt.asUintN(64, previous + decodeZigZagInt64Value(words[i]));
+        words[i] = previous;
+    }
 }
 
 /** Checked before allocating for `numValues`. */
