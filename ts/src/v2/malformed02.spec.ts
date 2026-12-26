@@ -1,17 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { decodeLayer02 } from "./layerDecoder.ts";
-import { v2LayerBodies } from "./v2TestUtils.ts";
+import decodeTile from "../mltDecoder.ts";
 
 const MALFORMED_DIR = path.resolve(import.meta.dirname, "../../../test/malformed/0x02");
 
-const KNOWN_ACCEPTED = new Set([
-    "duplicate_layer_name.mlt",
-    "frame_size_varint_overlong.mlt",
-    "frame_size_varint_truncated.mlt",
-    "frame_size_zero.mlt",
-]);
+const KNOWN_ACCEPTED = new Set(["frame_size_varint_overlong.mlt", "frame_size_zero.mlt"]);
 
 const NOT_SUPPORTED_YET = new Set([
     "bitpack_payload_length_mismatch.mlt",
@@ -104,9 +98,9 @@ const NOT_SUPPORTED_YET = new Set([
     "z_with_morton.mlt",
 ]);
 
+/** Decode every feature of a tile, with the same calls maplibre-gl makes. */
 function decode(file: string) {
-    const tile = new Uint8Array(readFileSync(path.join(MALFORMED_DIR, file)));
-    return v2LayerBodies(tile).map((body) => decodeLayer02(body));
+    return decodeTile(readFileSync(path.join(MALFORMED_DIR, file))).flatMap((table) => table.getFeatures());
 }
 
 describe("v2 malformed tiles", () => {

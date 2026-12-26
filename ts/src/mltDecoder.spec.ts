@@ -41,12 +41,12 @@ describe("MLT Decoder - v2 layers", () => {
     it("decodes v1 and v2 layers side by side, in tile order", () => {
         const v1 = new Uint8Array(fs.readFileSync(ITERATOR_TILE));
         const v2 = new Uint8Array(fs.readFileSync(V2_TILE));
-        const mixed = new Uint8Array([...v2, ...v1, ...v2]);
+        const mixed = new Uint8Array([...v1, ...v2, ...v1]);
 
         const v1Tables = decodeTile(v1);
         const v2Tables = decodeTile(v2);
         expect(v2Tables.length).toBeGreaterThan(0);
-        assert.deepEqual(decodeTile(mixed), [...v2Tables, ...v1Tables, ...v2Tables]);
+        assert.deepEqual(decodeTile(mixed), [...v1Tables, ...v2Tables, ...v1Tables]);
     });
 
     it("scales and clamps the coordinates of a v2 layer to the requested extent", () => {

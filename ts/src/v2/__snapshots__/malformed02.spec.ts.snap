@@ -30,6 +30,8 @@ exports[`v2 malformed tiles > rejects column_name_length_past_end.mlt 1`] = `[Er
 
 exports[`v2 malformed tiles > rejects data_count_mismatch_present.mlt 1`] = `[Error: The v2 data stream of column "a" has an explicit count of 3, but its presence implies 2]`;
 
+exports[`v2 malformed tiles > rejects duplicate_layer_name.mlt 1`] = `[Error: Layer name "layer1" is already used by an earlier v2 layer]`;
+
 exports[`v2 malformed tiles > rejects duplicate_property_name.mlt 1`] = `[Error: The v2 column name "a" of column 2 is already the name of column 0]`;
 
 exports[`v2 malformed tiles > rejects explicit_count_above_implied.mlt 1`] = `[Error: The v2 data stream of column "val" has an explicit count of 2, but its presence implies 1]`;
@@ -72,7 +74,9 @@ exports[`v2 malformed tiles > rejects float_alp_without_physical.mlt 1`] = `[Err
 
 exports[`v2 malformed tiles > rejects float_family_code_unassigned.mlt 1`] = `[Error: Encoding byte 0x28 has logical code 2, which the Float64 family does not assign]`;
 
-exports[`v2 malformed tiles > rejects frame_size_past_end.mlt 1`] = `[Error: The v2 stream ends inside its column counts]`;
+exports[`v2 malformed tiles > rejects frame_size_past_end.mlt 1`] = `[Error: Block overruns tile: 18 > 17]`;
+
+exports[`v2 malformed tiles > rejects frame_size_varint_truncated.mlt 1`] = `[Error: Block overruns tile: 23 > 19]`;
 
 exports[`v2 malformed tiles > rejects geometry_layout_unassigned.mlt 1`] = `[Error: Geometry layout 0xf is unassigned]`;
 

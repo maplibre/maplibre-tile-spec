@@ -57,6 +57,7 @@ export default function decodeTile(
 ): FeatureTable[] {
     const offset = new IntWrapper(0);
     const featureTables: FeatureTable[] = [];
+    const v2LayerNames = new Set<string>();
 
     while (offset.get() < tile.length) {
         const blockLength = decodeVarintInt32(tile, offset, 1)[0] >>> 0;
@@ -69,6 +70,11 @@ export default function decodeTile(
         const tag = decodeVarintInt32(tile, offset, 1)[0] >>> 0;
         if (tag === V2_LAYER_TAG) {
             const layer = decodeLayer02(tile.subarray(offset.get(), blockEnd));
+            const { name } = layer.header;
+            if (v2LayerNames.has(name)) {
+                throw new Error(`Layer name "${name}" is already used by an earlier v2 layer`);
+            }
+            v2LayerNames.add(name);
             featureTables.push(toFeatureTable02(layer, geometryScaling, idWithinMaxSafeInteger, integersAsNumbers));
             offset.set(blockEnd);
             continue;
