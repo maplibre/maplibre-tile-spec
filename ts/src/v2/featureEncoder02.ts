@@ -9,7 +9,9 @@ import {
     type ColumnEncoding02,
     type ColumnPresence02,
     DataType02,
+    type Node02,
     type Strings02,
+    type StructField02,
     type Values02,
 } from "./columns.ts";
 import type { Geometry02 } from "./geometryDecoder.ts";
@@ -39,15 +41,19 @@ const PREDICTED: PredictedHeader02 = {
  * The shape of a value a column or node is written as.
  *
  * v2 types every node, so the values a column holds across its features are merged into one shape, the way the Rust
- * encoder merges property types: integers widen, integers mixed with floats become doubles, and any other mix becomes
- * a string, which a non-string value is written into as text.
+ * encoder merges property types: integers widen, integers mixed with floats become doubles, lists and objects merge
+ * their elements and fields, and any other mix becomes a string, which a non-string value is written into as text.
  */
-type Shape = { kind: "empty" } | { kind: "bool" | "int32" | "int64" | "uint64" | "double" | "string" };
+type Shape =
+    | { kind: "empty" }
+    | { kind: "bool" | "int32" | "int64" | "uint64" | "double" | "string" }
+    | { kind: "list"; element: Shape }
+    | { kind: "struct"; fields: Map<string, Shape> };
 
 /**
  * Writes a layer as a v2 block: its length, the v2 tag, then the layer body.
  * A feature with no id leaves the id column without a value, and a property a feature does not have is absent from
- * that feature.
+ * that feature, as are the null fields of an object; a null list element is kept.
  */
 export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
     const { header, geometry } = toGeometry02(layer);
@@ -290,14 +296,30 @@ function shapeOf(value: Exclude<PropertyValue, null>): Shape {
         case "number":
             if (!Number.isSafeInteger(value)) return DOUBLE;
             return value >= INT32_MIN && value <= INT32_MAX ? INT32 : INT64;
-        default:
-            throw new Error("Encoding nested properties in a v2 layer is not supported yet");
     }
+    if (Array.isArray(value)) {
+        let element = EMPTY;
+        for (const entry of value) if (entry !== null) element = mergeShapes(element, shapeOf(entry));
+        return { kind: "list", element };
+    }
+    const fields = new Map<string, Shape>();
+    for (const key in value) {
+        const entry = value[key];
+        if (entry === null) continue;
+        fields.set(key, mergeShapes(fields.get(key) ?? EMPTY, shapeOf(entry)));
+    }
+    return { kind: "struct", fields };
 }
 
 function mergeShapes(a: Shape, b: Shape): Shape {
     if (a === b || b.kind === "empty") return a;
     if (a.kind === "empty") return b;
+    if (a.kind === "list" && b.kind === "list") return { kind: "list", element: mergeShapes(a.element, b.element) };
+    if (a.kind === "struct" && b.kind === "struct") {
+        const fields = new Map(a.fields);
+        for (const [key, shape] of b.fields) fields.set(key, mergeShapes(fields.get(key) ?? EMPTY, shape));
+        return { kind: "struct", fields };
+    }
     if (a.kind === b.kind) return a;
     const rankA = NUMERIC_RANK[a.kind];
     const rankB = NUMERIC_RANK[b.kind];
@@ -328,8 +350,58 @@ function toValues(shape: Shape, values: Exclude<PropertyValue, null>[]): Values0
             return { type: DataType02.Double, values: mapInto(new Float64Array(values.length), values, Number) };
         case "string":
         case "empty":
-            return { type: DataType02.String, values: toPlainStrings(values.map(String)) };
+            return { type: DataType02.String, values: toPlainStrings(values.map(toText)) };
+        case "list":
+            return toList(shape.element, values as PropertyValue[][]);
+        case "struct":
+            return toStruct(shape.fields, values as Record<string, PropertyValue>[]);
     }
+}
+
+function toText(value: Exclude<PropertyValue, null>): string {
+    if (typeof value === "string") return value;
+    return typeof value === "object" ? JSON.stringify(value, bigintReplacer) : String(value);
+}
+
+function bigintReplacer(_key: string, value: unknown): unknown {
+    return typeof value === "bigint" ? value.toString() : value;
+}
+
+function toList(element: Shape, lists: PropertyValue[][]): Values02 {
+    const lengths = mapInto(new Uint32Array(lists.length), lists, (list) => list.length);
+    const entries = lists.flat();
+    return { type: DataType02.List, values: { lengths, element: toNode(element, entries) } };
+}
+
+/**
+ * A struct with a field for every key any of `objects` has. Objects without a single key anywhere have no field to
+ * write, so they go out as a map without entries.
+ */
+function toStruct(fields: Map<string, Shape>, objects: Record<string, PropertyValue>[]): Values02 {
+    if (fields.size === 0) {
+        const keys = toPlainStrings([]);
+        const value = { ...toValues({ kind: "string" }, []), presence: undefined } as Node02;
+        return { type: DataType02.Map, values: { lengths: new Uint32Array(objects.length), keys, value } };
+    }
+    const structFields: StructField02[] = [];
+    for (const [key, shape] of fields) {
+        const node = toNode(
+            shape,
+            objects.map((object) => object[key] ?? null),
+        );
+        structFields.push({ ...node, name: key });
+    }
+    return { type: DataType02.Struct, values: structFields };
+}
+
+/** A node holding one value per entry of `values`, a `null` one absent. */
+function toNode(shape: Shape, values: PropertyValue[]): Node02 {
+    const present = values.map((value) => value !== null);
+    const body = toValues(
+        shape.kind === "empty" ? { kind: "string" } : shape,
+        values.filter((value) => value !== null),
+    );
+    return { ...body, presence: present.every(Boolean) ? undefined : toBitVector(present) } as Node02;
 }
 
 function toPlainStrings(strings: string[]): Strings02 {

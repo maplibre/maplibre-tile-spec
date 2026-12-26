@@ -450,13 +450,6 @@ describe("encodeTile - v2 layers", () => {
         const tables = decodeTile(encodeTile([{ name: "layer", features, extent: 4096 }], { version: 2 }));
         expect(tables[0].getFeatures()[count - 1].properties.name).toBe(`n${count - 1}`);
     });
-
-    it("refuses to encode a nested property yet", () => {
-        const features = [{ geometry: point, properties: { nested: { a: "b" } } }];
-        expect(() => encodeTile([{ name: "layer", features }], { version: 2 })).toThrow(
-            "Encoding nested properties in a v2 layer is not supported yet",
-        );
-    });
 });
 
 describe("encodeTile - tiles and layers", () => {
