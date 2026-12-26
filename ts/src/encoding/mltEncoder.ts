@@ -149,7 +149,7 @@ export interface EncodeOptions {
     stringEncodings?: StringEncoding | Record<string, StringEncoding>;
     /**
      * The tile version to write, `1` by default. A v2 layer infers each column's type from its values alone, so
-     * `propertyTypes` and `mapOptions` do not apply to it. It writes every string column `plain`.
+     * `propertyTypes` and `mapOptions` do not apply to it.
      */
     version?: 1 | 2;
 }
@@ -221,7 +221,7 @@ function vectorTileToColumnLayer(layer: VectorTileLayerLike): ColumnLayer {
 
 /** Each layer is a self-contained, length-prefixed block, so tiles are concatenations of layers. */
 function encodeLayer(layer: ColumnLayer, options: EncodeOptions): Uint8Array {
-    if (options.version === 2) return encodeColumnLayer02(layer);
+    if (options.version === 2) return encodeColumnLayer02(layer, options);
     const { extent } = layer;
     const propertyNames = collectPropertyNames(layer.properties);
     const hasIds = layer.ids.some((id) => id !== undefined);

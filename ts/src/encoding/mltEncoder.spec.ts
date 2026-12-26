@@ -450,6 +450,18 @@ describe("encodeTile - v2 layers", () => {
         const tables = decodeTile(encodeTile([{ name: "layer", features, extent: 4096 }], { version: 2 }));
         expect(tables[0].getFeatures()[count - 1].properties.name).toBe(`n${count - 1}`);
     });
+
+    it("writes repeated strings once under the dictionary encoding", () => {
+        const names = Array.from({ length: 100 }, (_, i) => `a rather long street name ${i % 2}`);
+        const features = names.map((name) => ({ geometry: point, properties: { name } }));
+        const layers = [{ name: "layer", features }];
+
+        const dictionary = encodeTile(layers, { version: 2, stringEncodings: "dictionary" });
+
+        expect(dictionary.length).toBeLessThan(encodeTile(layers, { version: 2 }).length / 5);
+        const decoded = decodeTile(dictionary)[0].getFeatures();
+        expect(decoded.map((feature) => feature.properties.name)).toEqual(names);
+    });
 });
 
 describe("encodeTile - tiles and layers", () => {
