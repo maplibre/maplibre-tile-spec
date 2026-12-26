@@ -419,6 +419,17 @@ describe("encodeTile - nested properties", () => {
     });
 });
 
+describe("encodeTile - v2 layers", () => {
+    const point: FeatureGeometry = { type: "Point", coordinates: [1, 2] };
+
+    it("refuses to encode a property yet", () => {
+        const features = [{ geometry: point, properties: { name: "a" } }];
+        expect(() => encodeTile([{ name: "layer", features }], { version: 2 })).toThrow(
+            "Encoding the properties of a v2 layer is not supported yet",
+        );
+    });
+});
+
 describe("encodeTile - tiles and layers", () => {
     it("encodes several layers into one tile", () => {
         const point: FeatureGeometry = { type: "Point", coordinates: [1, 1] };
