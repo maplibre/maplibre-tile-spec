@@ -11,7 +11,14 @@ import {
     type Strings02,
     type Values02,
 } from "./columns.ts";
-import { type IntEncoding02, Physical02, type Stream02, StreamFamily02, StrLayout02 } from "./streamDecoder.ts";
+import {
+    type IntEncoding02,
+    isDelta02,
+    Physical02,
+    type Stream02,
+    StreamFamily02,
+    StrLayout02,
+} from "./streamDecoder.ts";
 import {
     encodeBoolStream02,
     encodeF32Stream02,
@@ -30,7 +37,7 @@ const textEncoder = new TextEncoder();
 /** Matches only a lone surrogate, since the `u` flag reads a surrogate pair as one code point. */
 const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
 
-/** Hands out the physical encodings of a column's `Int32` and `Int64` streams in stored order, and `VarInt` past the last one. */
+/** Hands out the encodings of a column's integer streams in stored order, and `VarInt` past the last one. */
 export type NextPhysical02 = () => IntEncoding02;
 
 export function createNextPhysical02(encoding: ColumnEncoding02 = []): NextPhysical02 {
@@ -70,9 +77,9 @@ function countValues(column: Values02<LeafDataType02>): number {
     }
 }
 
-/** Whether `encoding` is Delta, which zigzag-encodes the differences of signed values rather than the values. */
+/** Whether `encoding` zigzag-encodes the differences of signed values rather than the values. */
 function isDelta(encoding: IntEncoding02): boolean {
-    return typeof encoding === "object";
+    return typeof encoding === "object" && isDelta02(encoding.logical);
 }
 
 /** Encodes scalar values as their single data stream, with signed ones zigzag-encoded unless they are Delta-encoded. */
@@ -101,9 +108,15 @@ function encodeScalarStream(column: Values02<ScalarDataType02>, nextPhysical: Ne
             return encodeU64Stream02(words, encoding);
         }
         case DataType02.UInt8:
-            return encodeU8Stream02(column.values);
-        case DataType02.Int8:
-            return encodeU8Stream02(Uint8Array.from(column.values, encodeZigZagInt32Value));
+            return encodeU8Stream02(column.values, nextPhysical());
+        case DataType02.Int8: {
+            const encoding = nextPhysical();
+            const values = column.values;
+            const words = isDelta(encoding)
+                ? new Uint8Array(values.buffer, values.byteOffset, values.length)
+                : Uint8Array.from(values, encodeZigZagInt32Value);
+            return encodeU8Stream02(words, encoding);
+        }
         case DataType02.Bool:
             return encodeBoolStream02(column.values);
         case DataType02.Float:

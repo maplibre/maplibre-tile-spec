@@ -29,7 +29,7 @@ export type GeometryEncoding02 = {
     /** The vertex copies in vertex order, empty without {@link PredictedHeader02.copies}. */
     copies: VertexCopy02[];
     /**
-     * The physical encoding of each `Int32` stream, in stored order: the types, if stored, then each level's lengths.
+     * The encoding of each `Int32` stream, in stored order: the types, if stored, then each level's lengths.
      * A tessellated layout adds its triangle lengths, tree symbols and tree cycles.
      */
     physicals: IntEncoding02[];

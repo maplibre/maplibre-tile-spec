@@ -152,7 +152,7 @@ export type Column02<T extends ColumnType02 = ColumnType02> = Values02<T> & {
 
 /**
  * The part of a column's encoding that the encoder cannot derive from its values:
- * the physical encoding of each of its `Int32` and `Int64` streams, in stored order, depth first for a nested column.
- * Such a stream holds the values of a 32-bit or 64-bit integer type, or the lengths of strings, lists or maps.
+ * the encoding of each of its integer streams, in stored order, depth first for a nested column.
+ * Such a stream holds the values of an integer type, the codes of strings, or the lengths of strings, lists or maps.
  */
 export type ColumnEncoding02 = IntEncoding02[];
