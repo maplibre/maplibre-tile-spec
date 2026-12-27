@@ -59,8 +59,7 @@ export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
         columns.push(idColumn);
         encodings.push([{ logical: Logical02.Delta, physical: Physical02.VarInt }]);
     }
-    for (const name of collectPropertyNames(layer.properties)) {
-        const values = layer.properties.map((properties) => properties?.[name] ?? null);
+    for (const [name, values] of collectValues(layer.properties)) {
         columns.push(toPropertyColumn(name, values));
         encodings.push([]);
     }
@@ -77,13 +76,25 @@ export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
     return concatenateBuffers(encodeVarint(tag.length + body.length), tag, body);
 }
 
-/** Property names in every feature's order of first appearance, so the layout is stable. */
-function collectPropertyNames(featureProperties: ColumnLayer["properties"]): string[] {
-    const names = new Set<string>();
-    for (const properties of featureProperties) {
-        for (const name of Object.keys(properties ?? {})) names.add(name);
+/**
+ * The values of `objects` under each key, `null` for an object without it, in order of first appearance so the layout
+ * is stable. Only an object's own keys are read, not built-ins such as `constructor`.
+ */
+function collectValues(objects: readonly (Record<string, PropertyValue> | undefined)[]): Map<string, PropertyValue[]> {
+    const valuesOf = new Map<string, PropertyValue[]>();
+    for (let i = 0; i < objects.length; i++) {
+        const object = objects[i];
+        if (object === undefined) continue;
+        for (const key of Object.keys(object)) {
+            let values = valuesOf.get(key);
+            if (values === undefined) {
+                values = new Array<PropertyValue>(objects.length).fill(null);
+                valuesOf.set(key, values);
+            }
+            values[i] = object[key] ?? null;
+        }
     }
-    return [...names];
+    return valuesOf;
 }
 
 /**
