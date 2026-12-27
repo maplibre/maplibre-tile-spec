@@ -437,6 +437,20 @@ describe("encodeTile - v2 layers", () => {
         ]);
     });
 
+    it("leaves an object key named like a built-in of every object absent where an object does not have it", () => {
+        const decoded = roundTrip(
+            [
+                { geometry: point, properties: { nested: { constructor: "builder" } } },
+                { geometry: point, properties: { nested: { a: "b" } } },
+            ],
+            { version: 2 },
+        );
+        expect(decoded.map((feature) => Object.entries(feature.properties.nested))).toEqual([
+            [["constructor", "builder"]],
+            [["a", "b"]],
+        ]);
+    });
+
     it("keeps 64-bit integers that only an unsigned column can hold", () => {
         const decoded = roundTrip(
             [
@@ -464,13 +478,6 @@ describe("encodeTile - v2 layers", () => {
         const features = Array.from({ length: count }, (_, i) => ({ geometry: point, properties: { name: `n${i}` } }));
         const tables = decodeTile(encodeTile([{ name: "layer", features, extent: 4096 }], { version: 2 }));
         expect(tables[0].getFeatures()[count - 1].properties.name).toBe(`n${count - 1}`);
-    });
-
-    it("refuses to encode a nested property yet", () => {
-        const features = [{ geometry: point, properties: { nested: { a: "b" } } }];
-        expect(() => encodeTile([{ name: "layer", features }], { version: 2 })).toThrow(
-            "Encoding nested properties in a v2 layer is not supported yet",
-        );
     });
 });
 
