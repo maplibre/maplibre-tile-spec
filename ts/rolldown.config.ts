@@ -5,8 +5,7 @@ import packageJSON from "./package.json" with { type: "json" };
 
 const typesOnly = process.env.BUILD === "types";
 const input = { index: "src/index.ts" };
-// Matches `target` in tsconfig.json and in maplibre-gl-js. tsconfig.json keeps class fields out of the bundles: bundlers
-// with an older target turn them into helper functions, which are missing in the worker of maplibre-gl-js 5
+// Matches `target` in tsconfig.json and in maplibre-gl-js
 const target = "es2022";
 
 /**
