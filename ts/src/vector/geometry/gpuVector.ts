@@ -15,11 +15,14 @@ export class GpuVector implements GeometryCollection {
         private readonly _indexBuffer: Uint32Array,
         private readonly _vertexBuffer: Int32Array | Uint32Array,
         private readonly _topologyVector?: TopologyVector,
+        /** The vertex at each position the topology counts, where the vertex buffer does not hold them in order. */
+        vertexOffsets?: Uint32Array,
     ) {
         if (_topologyVector) {
             this.reader = new GeometryReader({
                 topologyVector: _topologyVector,
                 vertexBufferType: VertexBufferType.VEC_2,
+                vertexOffsets,
                 vertexBuffer: _vertexBuffer,
                 geometryTypeVector: _geometryTypeVector,
             });
@@ -77,6 +80,7 @@ export function createConstGpuVector(
     indexBuffer: Uint32Array,
     vertexBuffer: Int32Array | Uint32Array,
     topologyVector?: TopologyVector,
+    vertexOffsets?: Uint32Array,
 ): GpuVector {
     return new GpuVector(
         new ConstGeometryTypeVector(geometryType, numGeometries),
@@ -84,6 +88,7 @@ export function createConstGpuVector(
         indexBuffer,
         vertexBuffer,
         topologyVector,
+        vertexOffsets,
     );
 }
 
