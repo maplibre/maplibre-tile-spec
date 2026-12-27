@@ -89,7 +89,8 @@ function encodeColumnPresence(
         if (bits.size() !== featureCount) {
             throw new Error(`An inline presence field holds one bit per feature, ${featureCount}, not ${bits.size()}`);
         }
-        const field = Array.from({ length: featureCount }, (_, i) => bits.get(i));
+        const field = new Array<boolean>(featureCount);
+        for (let i = 0; i < featureCount; i++) field[i] = bits.get(i);
         const { coding, bytes } = encodeSmallestPresence(field);
         const presenceBits = coding === PresenceCoding.Bitmap ? PRESENCE_BITMAP : PRESENCE_BOOLEAN_RLE;
         return { presenceBits, bytes, count: countPresent(field) };
