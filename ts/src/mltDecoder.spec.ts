@@ -12,6 +12,8 @@ import fs from "node:fs";
 const ITERATOR_TILE = path.resolve(__dirname, "../../test/expected/0x01/simple/multiline-boolean.mlt");
 const V2_TILE = path.resolve(__dirname, "../../test/synthetic/0x02/extent_32768.mlt");
 const V2_LINE_TILE = path.resolve(__dirname, "../../test/synthetic/0x02/line.mlt");
+const V2_LONG_IDS_TILE = path.resolve(__dirname, "../../test/synthetic/0x02/ids64_opt.mlt");
+const V2_NESTED_TILE = path.resolve(__dirname, "../../test/synthetic/0x02/nested_struct_types.mlt");
 
 describe("MLT Decoder - MVT comparison for SIMPLE tiles", () => {
     const simpleMltTileDir = "../test/expected/0x01/simple";
@@ -59,6 +61,26 @@ describe("MLT Decoder - v2 layers", () => {
                 { x: 122, y: 44 },
             ],
         ]);
+    });
+
+    it("gives the 64-bit ids of a v2 layer as numbers by default", () => {
+        const [table] = decodeTile(fs.readFileSync(V2_LONG_IDS_TILE));
+        expect(table.getFeatures().map((feature) => feature.id)).toEqual([undefined, 9234567890, 101, 105, 106]);
+    });
+
+    it("gives the 64-bit ids of a v2 layer as bigints when they may exceed the safe integer range", () => {
+        const [table] = decodeTile(fs.readFileSync(V2_LONG_IDS_TILE), undefined, false);
+        expect(table.getFeatures().map((feature) => feature.id)).toEqual([undefined, 9234567890n, 101n, 105n, 106n]);
+    });
+
+    it("gives the nested 64-bit integers of a v2 layer as bigints by default", () => {
+        const [table] = decodeTile(fs.readFileSync(V2_NESTED_TILE));
+        expect(table.getFeature(1).properties.obj).toMatchObject({ i64: 0n, u64: 5000000000n });
+    });
+
+    it("gives the nested 64-bit integers of a v2 layer as numbers when asked to", () => {
+        const [table] = decodeTile(fs.readFileSync(V2_NESTED_TILE), undefined, true, true);
+        expect(table.getFeature(1).properties.obj).toMatchObject({ i64: 0, u64: 5000000000 });
     });
 });
 
