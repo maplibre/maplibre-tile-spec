@@ -1,3 +1,4 @@
+import { decodeUnsignedZigZagDeltaInt32, decodeUnsignedZigZagDeltaInt64 } from "../codecs/delta/delta.ts";
 import { decodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { decodePresence, PresenceCoding, skipPresence } from "../codecs/presence.ts";
 import { readBigVarint02, readVarint02 } from "../codecs/varint.ts";
@@ -387,10 +388,7 @@ export function decodeU32Stream02({ header, payload }: Stream02): Uint32Array {
         throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
     }
     const words = decodeU32Words(payload, header.physical, header.numValues);
-    if (header.logical === Logical02.Delta) {
-        undoDeltaU32(words);
-    }
-    return words;
+    return header.logical === Logical02.Delta ? decodeUnsignedZigZagDeltaInt32(words) : words;
 }
 
 function decodeU32Words(payload: Uint8Array, physical: Physical02, numValues: number): Uint32Array {
@@ -410,16 +408,6 @@ function decodeU32Words(payload: Uint8Array, physical: Physical02, numValues: nu
     return decodeUint32sLE(payload, new IntWrapper(0), numValues);
 }
 
-/** Turns zigzag-encoded differences into the values they step through, in place, wrapping at 32 bits. */
-function undoDeltaU32(words: Uint32Array): void {
-    let previous = 0;
-    for (let i = 0; i < words.length; i++) {
-        const word = words[i];
-        previous = (previous + ((word >>> 1) ^ -(word & 1))) >>> 0;
-        words[i] = previous;
-    }
-}
-
 /**
  * Decodes the payload of an `Int64` stream, as {@link decodeU32Stream02} does a 32-bit one.
  * Only logical None and Delta are supported so far, and no FastPFOR.
@@ -429,10 +417,7 @@ export function decodeU64Stream02({ header, payload }: Stream02): BigUint64Array
         throw new Error(`Decoding a ${Logical02[header.logical]} stream is not supported yet`);
     }
     const words = decodeU64Words(payload, header.physical, header.numValues);
-    if (header.logical === Logical02.Delta) {
-        undoDeltaU64(words);
-    }
-    return words;
+    return header.logical === Logical02.Delta ? decodeUnsignedZigZagDeltaInt64(words) : words;
 }
 
 function decodeU64Words(payload: Uint8Array, physical: Physical02, numValues: number): BigUint64Array {
@@ -450,15 +435,6 @@ function decodeU64Words(payload: Uint8Array, physical: Physical02, numValues: nu
     }
     checkRawLength(payload, numValues, 8);
     return decodeUint64sLE(payload, new IntWrapper(0), numValues);
-}
-
-/** {@link undoDeltaU32} for 64-bit words. */
-function undoDeltaU64(words: BigUint64Array): void {
-    let previous = 0n;
-    for (let i = 0; i < words.length; i++) {
-        previous = BigInt.asUintN(64, previous + decodeZigZagInt64Value(words[i]));
-        words[i] = previous;
-    }
 }
 
 /** Checked before allocating for `numValues`. */

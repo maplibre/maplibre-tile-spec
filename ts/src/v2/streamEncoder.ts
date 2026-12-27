@@ -1,3 +1,4 @@
+import { encodeZigZagDeltaInt32, encodeZigZagDeltaInt64 } from "../codecs/delta/delta.ts";
 import { encodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
@@ -73,21 +74,10 @@ export function encodeStrStream02(stream: StrStream02, impliedCount: number | nu
  */
 export function encodeU32Stream02(values: Uint32Array, encoding: IntEncoding02): Stream02 {
     if (typeof encoding === "object") {
-        return asDelta(encodeU32Words(deltaWordsU32(values), encoding.physical));
+        const signed = new Int32Array(values.buffer, values.byteOffset, values.length);
+        return asDelta(encodeU32Words(encodeZigZagDeltaInt32(signed), encoding.physical));
     }
     return encodeU32Words(values, encoding);
-}
-
-/** The zigzag-encoded difference of each value from the one before it, wrapping at 32 bits. */
-function deltaWordsU32(values: Uint32Array): Uint32Array {
-    const words = new Uint32Array(values.length);
-    let previous = 0;
-    for (let i = 0; i < values.length; i++) {
-        const difference = (values[i] - previous) | 0;
-        words[i] = ((difference << 1) ^ (difference >> 31)) >>> 0;
-        previous = values[i];
-    }
-    return words;
 }
 
 /** `stream`, whose words are differences, marked as logical `Delta`. */
@@ -113,20 +103,10 @@ function encodeU32Words(values: Uint32Array, physical: Physical02): Stream02 {
 /** Writes `values` as {@link encodeU32Stream02} does, with 64-bit words. The inverse of `decodeU64Stream02`. */
 export function encodeU64Stream02(values: BigUint64Array, encoding: IntEncoding02): Stream02 {
     if (typeof encoding === "object") {
-        return asDelta(encodeU64Words(deltaWordsU64(values), encoding.physical));
+        const signed = new BigInt64Array(values.buffer, values.byteOffset, values.length);
+        return asDelta(encodeU64Words(encodeZigZagDeltaInt64(signed), encoding.physical));
     }
     return encodeU64Words(values, encoding);
-}
-
-/** {@link deltaWordsU32} for 64-bit words. */
-function deltaWordsU64(values: BigUint64Array): BigUint64Array {
-    const words = new BigUint64Array(values.length);
-    let previous = 0n;
-    for (let i = 0; i < values.length; i++) {
-        words[i] = encodeZigZagInt64Value(BigInt.asIntN(64, values[i] - previous));
-        previous = values[i];
-    }
-    return words;
 }
 
 function encodeU64Words(values: BigUint64Array, physical: Physical02): Stream02 {

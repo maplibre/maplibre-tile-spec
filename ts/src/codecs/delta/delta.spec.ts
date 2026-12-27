@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
     decodeZigZagDeltaInt64,
     decodeDeltaRleInt32,
+    decodeUnsignedZigZagDeltaInt64,
     fastInverseDelta,
     decodeZigZagDeltaInt32,
     decodeZigZagDeltaFloat64,
@@ -26,6 +27,15 @@ describe("Delta encoding", () => {
             const encoded = encodeZigZagDeltaInt64(data);
             const decoded = decodeZigZagDeltaInt64(encoded);
             expect(Array.from(decoded)).toEqual([1n, 2n, 3n, 5n, 6n, 7n]);
+        });
+
+        it("wraps an Int64 difference that does not fit in 64 bits", () => {
+            const data = new BigInt64Array([-(2n ** 63n), 2n ** 63n - 1n, 0n]);
+            expect(decodeZigZagDeltaInt64(encodeZigZagDeltaInt64(data))).toEqual(data);
+        });
+
+        it("decodes no unsigned Int64 values to none", () => {
+            expect(decodeUnsignedZigZagDeltaInt64(new BigUint64Array(0))).toEqual(new BigUint64Array(0));
         });
 
         it("should decode zigzag delta Float64", () => {
