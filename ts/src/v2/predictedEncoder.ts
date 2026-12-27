@@ -70,39 +70,34 @@ export function encodePredicted02(
         copied.fill(1, start, start + length);
     }
     const sharedCounts = new Array<number>(VERTEX_CLASS_COUNT).fill(0);
-    const residuals = new Uint32Array(vertices.length);
-    const xs: number[][] = Array.from({ length: VERTEX_CLASS_COUNT }, () => []);
-    const ys: number[][] = Array.from({ length: VERTEX_CLASS_COUNT }, () => []);
-    let runStart = -1;
-    for (let i = 0; i < vertexCount; i++) {
-        const c = classes[i];
-        for (let axis = 0; axis < 2; axis++) {
-            const guess = guessComponent(vertices, i, guesses[i], runStart, axis);
-            residuals[2 * i + axis] = encodeZigZagInt32Value((vertices[2 * i + axis] - guess) | 0);
-        }
-        if (copied[i]) {
-            sharedCounts[c]++;
-        } else {
-            xs[c].push(residuals[2 * i]);
-            ys[c].push(residuals[2 * i + 1]);
-        }
-        if (c === VertexClass02.Start) {
-            runStart = i;
+    const residuals = residualsOf(vertices, classes, guesses);
+    if (copies.length > 0) {
+        for (let i = 0; i < vertexCount; i++) {
+            sharedCounts[classes[i]] += copied[i];
         }
     }
 
+    const { xs, ys, starts } = groupByClass(residuals, classes, copied, classCounts, sharedCounts);
     const parameters: number[] = [];
-    const kx = xs.map(bestRiceParameter);
-    const ky = ys.map(bestRiceParameter);
+    const kx = new Uint8Array(VERTEX_CLASS_COUNT);
+    const ky = new Uint8Array(VERTEX_CLASS_COUNT);
     for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
-        if (xs[c].length > 0) {
-            parameters.push(kx[c] | (ky[c] << 4));
+        if (starts[c + 1] === starts[c]) {
+            continue;
+        }
+        kx[c] = bestRiceParameter(xs.subarray(starts[c], starts[c + 1]));
+        ky[c] = bestRiceParameter(ys.subarray(starts[c], starts[c + 1]));
+        parameters.push(kx[c] | (ky[c] << 4));
+    }
+    const padded = new Uint8Array(header.runAligned ? vertexCount : 0);
+    if (header.runAligned) {
+        for (const i of paddedVertices02(runs, pointFeatures, vertexCount)) {
+            padded[i] = 1;
         }
     }
-    const pads = new Set(header.runAligned ? paddedVertices02(runs, pointFeatures, vertexCount) : []);
     const bits = new RiceWriter(vertices.length);
     for (let i = 0; i < vertexCount; i++) {
-        if (pads.has(i)) {
+        if (header.runAligned && padded[i]) {
             bits.pad();
         }
         if (!copied[i]) {
@@ -122,6 +117,58 @@ export function encodePredicted02(
         bitData,
         ops,
     );
+}
+
+/** The zigzag-encoded difference of each component of `vertices` from its guess, in the same interleaved order. */
+function residualsOf(vertices: Int32Array, classes: Uint8Array, guesses: Uint8Array): Uint32Array {
+    const residuals = new Uint32Array(vertices.length);
+    let runStart = -1;
+    let previousX = 0;
+    let previousY = 0;
+    for (let i = 0; i < classes.length; i++) {
+        const guess = guesses[i];
+        const x = vertices[2 * i];
+        const y = vertices[2 * i + 1];
+        const guessX = guess === VertexGuess02.Previous ? previousX : guessComponent(vertices, i, guess, runStart, 0);
+        const guessY = guess === VertexGuess02.Previous ? previousY : guessComponent(vertices, i, guess, runStart, 1);
+        residuals[2 * i] = encodeZigZagInt32Value((x - guessX) | 0);
+        residuals[2 * i + 1] = encodeZigZagInt32Value((y - guessY) | 0);
+        previousX = x;
+        previousY = y;
+        if (classes[i] === VertexClass02.Start) {
+            runStart = i;
+        }
+    }
+    return residuals;
+}
+
+/**
+ * The x and y residuals of the vertices that are not `copied`, gathered class by class: class `c` holds the entries
+ * from `starts[c]` up to `starts[c + 1]`, in vertex order.
+ */
+function groupByClass(
+    residuals: Uint32Array,
+    classes: Uint8Array,
+    copied: Uint8Array,
+    classCounts: readonly number[],
+    sharedCounts: readonly number[],
+): { xs: Uint32Array; ys: Uint32Array; starts: Int32Array } {
+    const starts = new Int32Array(VERTEX_CLASS_COUNT + 1);
+    for (let c = 0; c < VERTEX_CLASS_COUNT; c++) {
+        starts[c + 1] = starts[c] + classCounts[c] - sharedCounts[c];
+    }
+    const next = starts.slice(0, VERTEX_CLASS_COUNT);
+    const xs = new Uint32Array(starts[VERTEX_CLASS_COUNT]);
+    const ys = new Uint32Array(starts[VERTEX_CLASS_COUNT]);
+    for (let i = 0; i < classes.length; i++) {
+        if (copied[i]) {
+            continue;
+        }
+        const slot = next[classes[i]]++;
+        xs[slot] = residuals[2 * i];
+        ys[slot] = residuals[2 * i + 1];
+    }
+    return { xs, ys, starts };
 }
 
 /**
