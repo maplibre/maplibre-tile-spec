@@ -1,3 +1,4 @@
+import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import type IntWrapper from "../decoding/intWrapper.ts";
 import type { TopologyVector } from "../vector/geometry/topologyVector.ts";
 import { GeoLayout02, isPlainLayout, LAYOUT_LEVELS } from "./geometryLayout.ts";
@@ -72,7 +73,9 @@ export function decodeGeometry02(
         throw new Error(`${featureCount} features are more than the ${maxItems} lengths and vertices stored`);
     }
     const types = typesStream ?? new Uint8Array(featureCount).fill(uniformGeometryType);
-    const topology = decodeTopology02(types, lengths, vertexCount);
+    // A Points layer of points has no topology, and its vertex per feature is checked above.
+    const onlyPoints = geometryLayout === GeoLayout02.Points && uniformGeometryType === GEOMETRY_TYPE.POINT;
+    const topology = onlyPoints ? {} : decodeTopology02(types, lengths, vertexCount);
     const copies: VertexCopy02[] = [];
     const vertices = decodePredicted02(
         stream.payload,
