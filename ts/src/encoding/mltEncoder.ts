@@ -272,7 +272,7 @@ function collectPropertyNames(featureProperties: (Record<string, PropertyValue> 
 
 /** The value `record` holds under `name` itself, rather than a built-in every object inherits, such as `constructor`. */
 function ownValue<T>(record: Record<string, T> | undefined, name: string): T | undefined {
-    return record && Object.prototype.hasOwnProperty.call(record, name) ? record[name] : undefined;
+    return record && Object.hasOwn(record, name) ? record[name] : undefined;
 }
 
 function inferPropertyType(values: PropertyValue[]): PropertyType {
