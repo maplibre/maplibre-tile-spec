@@ -315,7 +315,10 @@ describe("decodeU32Stream02", () => {
         // An explicit count of 4: the difference 103 once, then 0 three times.
         const data = Uint8Array.of(0xb0, 0x04, 0x05, 0x01, 0xce, 0x01, 0x03, 0x00);
         const stream = decodeStream02(data, new IntWrapper(0), StreamFamily02.Int32, null);
-        expect(decodeU32Stream02(stream)).toEqual(Uint32Array.of(103, 103, 103, 103));
+        const values = decodeU32Stream02(stream);
+        expect(values).toEqual(Uint32Array.of(103, 103, 103, 103));
+        const encoded = encodeU32Stream02(values, { logical: Logical02.DeltaRle });
+        expect(encodeStream02(encoded, StreamFamily02.Int32, null)).toEqual(data);
     });
 
     it("refuses to decode a bit-packed payload yet", () => {

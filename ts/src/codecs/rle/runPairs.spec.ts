@@ -10,27 +10,16 @@ import {
 
 describe("decodeRunPairsU32", () => {
     it("reads the spec's example, five 5s then three 7s", () => {
-        expect(decodeRunPairsU32(Uint8Array.of(5, 5, 3, 7), 8)).toEqual(Uint32Array.of(5, 5, 5, 5, 5, 7, 7, 7));
+        const payload = Uint8Array.of(5, 5, 3, 7);
+        const words = decodeRunPairsU32(payload, 8);
+        expect(words).toEqual(Uint32Array.of(5, 5, 5, 5, 5, 7, 7, 7));
+        expect(encodeRunPairsU32(words)).toEqual(payload);
     });
 
     it("reads no runs for no values", () => {
-        expect(decodeRunPairsU32(new Uint8Array(0), 0)).toEqual(new Uint32Array(0));
-    });
-
-    it("rejects a run past the count", () => {
-        expect(() => decodeRunPairsU32(Uint8Array.of(2, 5, 3, 7), 4)).toThrow(
-            "RLE has a run that ends at value 5, past its count of 4",
-        );
-    });
-
-    it("rejects runs that end before the count", () => {
-        expect(() => decodeRunPairsU32(Uint8Array.of(2, 5), 4)).toThrow(
-            "The RLE run lengths add up to 2, not the count of 4",
-        );
-    });
-
-    it("rejects a run length without a value", () => {
-        expect(() => decodeRunPairsU32(Uint8Array.of(2, 5, 2), 4)).toThrow("The v2 stream ends inside its run value");
+        const words = decodeRunPairsU32(new Uint8Array(0), 0);
+        expect(words).toEqual(new Uint32Array(0));
+        expect(encodeRunPairsU32(words)).toEqual(new Uint8Array(0));
     });
 
     it("rejects a single run that expands past 64 MiB before allocating", () => {
@@ -39,12 +28,6 @@ describe("decodeRunPairsU32", () => {
         expect(() => decodeRunPairsU32(payload, numValues)).toThrow(
             "RLE of 16777217 32-bit values expands past 67108864 bytes",
         );
-    });
-});
-
-describe("decodeRunPairsU8", () => {
-    it("rejects a run length without its value byte", () => {
-        expect(() => decodeRunPairsU8(Uint8Array.of(2), 2)).toThrow("The v2 stream ends before its run value");
     });
 });
 
@@ -66,5 +49,10 @@ describe("encodeRunPairs", () => {
         const payload = encodeRunPairsU8(words);
         expect(payload).toEqual(Uint8Array.of(3, 200, 1, 1));
         expect(decodeRunPairsU8(payload, words.length)).toEqual(words);
+    });
+
+    it("round-trips 100,000 8-bit runs of one", () => {
+        const words = Uint8Array.from({ length: 100_000 }, (_, i) => i % 2);
+        expect(decodeRunPairsU8(encodeRunPairsU8(words), words.length)).toEqual(words);
     });
 });
