@@ -11,6 +11,7 @@ import {
     type EncodeOptions,
     type Feature,
     type FeatureGeometry,
+    type Layer,
     type VectorTileLike,
 } from "./mltEncoder.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
@@ -419,6 +420,17 @@ describe("encodeTile - nested properties", () => {
     });
 });
 
+describe("encodeTile - v2 layers", () => {
+    const point: FeatureGeometry = { type: "Point", coordinates: [1, 2] };
+
+    it("refuses to encode a property yet", () => {
+        const features = [{ geometry: point, properties: { name: "a" } }];
+        expect(() => encodeTile([{ name: "layer", features }], { version: 2 })).toThrow(
+            "Encoding the properties of a v2 layer is not supported yet",
+        );
+    });
+});
+
 describe("encodeTile - tiles and layers", () => {
     it("encodes several layers into one tile", () => {
         const point: FeatureGeometry = { type: "Point", coordinates: [1, 1] };
@@ -435,9 +447,23 @@ describe("encodeTile - tiles and layers", () => {
         const tile = encodeTile([{ name: "layer", features: [{ geometry: { type: "Point", coordinates: [0, 0] } }] }]);
         expect(decodeTile(tile, undefined, false)[0].extent).toBe(4096);
     });
+
+    it("rejects two v2 layers of the same name, which every decoder has to reject", () => {
+        const layer: Layer = { name: "layer", features: [{ geometry: { type: "Point", coordinates: [1, 2] } }] };
+        expect(() => encodeTile([layer, layer], { version: 2 })).toThrow(
+            'Layer name "layer" is already used by an earlier v2 layer',
+        );
+    });
 });
 
 describe("encodeVectorTile", () => {
+    it("rejects two v2 layers of the same name", () => {
+        const layer = { name: "layer", extent: 4096, length: 0, feature: () => undefined };
+        expect(() => encodeVectorTile({ layers: { a: layer, b: layer } }, { version: 2 })).toThrow(
+            'Layer name "layer" is already used by an earlier v2 layer',
+        );
+    });
+
     it("keeps the id, geometry and properties of every feature of a decoded MVT tile", () => {
         const fixtures = "../test/fixtures/simple";
         for (const file of readdirSync(fixtures).filter((name) => name.endsWith(".mvt"))) {
