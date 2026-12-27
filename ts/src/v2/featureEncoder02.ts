@@ -314,7 +314,7 @@ function shapeOf(value: Exclude<PropertyValue, null>): Shape {
         return { kind: "list", element };
     }
     const fields = new Map<string, Shape>();
-    for (const key in value) {
+    for (const key of Object.keys(value)) {
         const entry = value[key];
         if (entry === null) continue;
         fields.set(key, mergeShapes(fields.get(key) ?? EMPTY, shapeOf(entry)));
@@ -395,12 +395,10 @@ function toStruct(fields: Map<string, Shape>, objects: Record<string, PropertyVa
         return { type: DataType02.Map, values: { lengths: new Uint32Array(objects.length), keys, value } };
     }
     const structFields: StructField02[] = [];
-    for (const [key, shape] of fields) {
-        const node = toNode(
-            shape,
-            objects.map((object) => object[key] ?? null),
-        );
-        structFields.push({ ...node, name: key });
+    for (const [key, values] of collectValues(objects)) {
+        const shape = fields.get(key);
+        // A key that is null in every object has no shape, and no field.
+        if (shape !== undefined) structFields.push({ ...toNode(shape, values), name: key });
     }
     return { type: DataType02.Struct, values: structFields };
 }

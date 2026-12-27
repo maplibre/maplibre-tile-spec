@@ -437,6 +437,20 @@ describe("encodeTile - v2 layers", () => {
         ]);
     });
 
+    it("leaves an object key named like a built-in of every object absent where an object does not have it", () => {
+        const decoded = roundTrip(
+            [
+                { geometry: point, properties: { nested: { constructor: "builder" } } },
+                { geometry: point, properties: { nested: { a: "b" } } },
+            ],
+            { version: 2 },
+        );
+        expect(decoded.map((feature) => Object.entries(feature.properties.nested))).toEqual([
+            [["constructor", "builder"]],
+            [["a", "b"]],
+        ]);
+    });
+
     it("keeps 64-bit integers that only an unsigned column can hold", () => {
         const decoded = roundTrip(
             [
