@@ -272,7 +272,8 @@ function collectPropertyNames(featureProperties: (Record<string, PropertyValue> 
 
 /** The value `record` holds under `name` itself, rather than a built-in every object inherits, such as `constructor`. */
 function ownValue<T>(record: Record<string, T> | undefined, name: string): T | undefined {
-    return record && Object.hasOwn(record, name) ? record[name] : undefined;
+    // biome-ignore lint/suspicious/noPrototypeBuiltins: the suggested Object.hasOwn is newer than the ES2020 target
+    return record && Object.prototype.hasOwnProperty.call(record, name) ? record[name] : undefined;
 }
 
 function inferPropertyType(values: PropertyValue[]): PropertyType {
