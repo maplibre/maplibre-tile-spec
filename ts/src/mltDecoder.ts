@@ -33,9 +33,14 @@ import type { GeometryVector } from "./vector/geometry/geometryVector.ts";
 import type Vector from "./vector/vector.ts";
 import type { GpuVector } from "./vector/geometry/gpuVector.ts";
 import { decodeVarintInt32 } from "./codecs/varint.ts";
+import { decodeLayer02 } from "./v2/layerDecoder.ts";
+import { toFeatureTable02 } from "./v2/layerToFeatureTable.ts";
+
+/** The block tag of a v2 layer. */
+const V2_LAYER_TAG = 2;
 
 /**
- * Decodes a tile with embedded metadata (Tag 0x01 format).
+ * Decodes a tile with embedded metadata: its v1 (tag 0x01) and v2 (tag 0x02) layers, in tile order.
  * This is the primary decoder function for MLT tiles.
  *
  * @param tile The tile data to decode (will be decompressed if gzip-compressed)
@@ -52,6 +57,7 @@ export default function decodeTile(
 ): FeatureTable[] {
     const offset = new IntWrapper(0);
     const featureTables: FeatureTable[] = [];
+    const v2LayerNames = new Set<string>();
 
     while (offset.get() < tile.length) {
         const blockLength = decodeVarintInt32(tile, offset, 1)[0] >>> 0;
@@ -62,8 +68,18 @@ export default function decodeTile(
         }
 
         const tag = decodeVarintInt32(tile, offset, 1)[0] >>> 0;
+        if (tag === V2_LAYER_TAG) {
+            const layer = decodeLayer02(tile.subarray(offset.get(), blockEnd));
+            const { name } = layer.header;
+            if (v2LayerNames.has(name)) {
+                throw new Error(`Layer name "${name}" is already used by an earlier v2 layer`);
+            }
+            v2LayerNames.add(name);
+            featureTables.push(toFeatureTable02(layer, geometryScaling, idWithinMaxSafeInteger, integersAsNumbers));
+            offset.set(blockEnd);
+            continue;
+        }
         if (tag !== 1) {
-            // Skip other block types, including v2 layers (tag 0x02), which this decoder cannot read yet
             offset.set(blockEnd);
             continue;
         }
