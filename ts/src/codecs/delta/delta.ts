@@ -226,9 +226,10 @@ export function decodeUnsignedZigZagDeltaInt32(data: Uint32Array): Uint32Array {
 
 export function decodeUnsignedZigZagDeltaInt64(data: BigUint64Array): BigUint64Array {
     const decodedValues = new BigUint64Array(data.length);
-    decodedValues[0] = BigInt.asUintN(64, decodeZigZagInt64Value(data[0]));
-    for (let i = 1; i < data.length; i++) {
-        decodedValues[i] = BigInt.asUintN(64, decodedValues[i - 1] + decodeZigZagInt64Value(data[i]));
+    let previous = 0n;
+    for (let i = 0; i < data.length; i++) {
+        previous = BigInt.asUintN(64, previous + decodeZigZagInt64Value(data[i]));
+        decodedValues[i] = previous;
     }
     return decodedValues;
 }
@@ -267,7 +268,7 @@ export function encodeZigZagDeltaInt64(data: BigInt64Array): BigUint64Array {
 
     for (let i = 1; i < data.length; i++) {
         const currentValue = data[i];
-        const delta = currentValue - previousValue;
+        const delta = BigInt.asIntN(64, currentValue - previousValue);
         const encodedDelta = encodeZigZagInt64Value(delta);
 
         // Store the encoded delta back into the array

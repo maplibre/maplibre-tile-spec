@@ -1,3 +1,4 @@
+import { encodeZigZagDeltaInt32, encodeZigZagDeltaInt64 } from "../codecs/delta/delta.ts";
 import { encodeFastPfor128 } from "../codecs/fastpfor/fastPfor128.ts";
 import { encodeSmallestPresence, PresenceCoding } from "../codecs/presence.ts";
 import { encodeVarintInt32, encodeVarintInt64 } from "../codecs/varint.ts";
@@ -8,6 +9,7 @@ import { encodePredictedHeader02 } from "./predictedEncoder.ts";
 import {
     EXPLICIT_COUNT_BIT,
     FAMILY_MEMBERS,
+    type IntEncoding02,
     LOGICAL_SHIFT,
     Logical02,
     MAX_ALP_EXPONENT,
@@ -66,8 +68,27 @@ export function encodeStrStream02(stream: StrStream02, impliedCount: number | nu
     return writeStream(stream, StreamFamily02.Int32, impliedCount, stream.layout);
 }
 
-/** Writes `values` as a logical `None` stream of 32-bit words. The inverse of `decodeU32Stream02`. */
-export function encodeU32Stream02(values: Uint32Array, physical: Physical02): Stream02 {
+/**
+ * Writes `values` as a stream of 32-bit words, logical `None`, or `Delta` where `encoding` says so.
+ * The inverse of `decodeU32Stream02`.
+ */
+export function encodeU32Stream02(values: Uint32Array, encoding: IntEncoding02): Stream02 {
+    if (typeof encoding === "object") {
+        const signed = new Int32Array(values.buffer, values.byteOffset, values.length);
+        return asDelta(encodeU32Words(encodeZigZagDeltaInt32(signed), encoding.physical));
+    }
+    return encodeU32Words(values, encoding);
+}
+
+/** `stream`, whose words are differences, marked as logical `Delta`. */
+function asDelta({ header, payload }: Stream02): Stream02 {
+    if (!("physical" in header)) {
+        throw new Error(`A ${Logical02[header.logical]} stream cannot be marked as Delta`);
+    }
+    return { header: { logical: Logical02.Delta, physical: header.physical, numValues: header.numValues }, payload };
+}
+
+function encodeU32Words(values: Uint32Array, physical: Physical02): Stream02 {
     let payload: Uint8Array;
     if (physical === Physical02.None) {
         payload = encodeUint32sLE(values);
@@ -79,8 +100,16 @@ export function encodeU32Stream02(values: Uint32Array, physical: Physical02): St
     return { header: { logical: Logical02.None, physical, numValues: values.length }, payload };
 }
 
-/** Writes `values` as a logical `None` stream of 64-bit words. The inverse of `decodeU64Stream02`. */
-export function encodeU64Stream02(values: BigUint64Array, physical: Physical02): Stream02 {
+/** Writes `values` as {@link encodeU32Stream02} does, with 64-bit words. The inverse of `decodeU64Stream02`. */
+export function encodeU64Stream02(values: BigUint64Array, encoding: IntEncoding02): Stream02 {
+    if (typeof encoding === "object") {
+        const signed = new BigInt64Array(values.buffer, values.byteOffset, values.length);
+        return asDelta(encodeU64Words(encodeZigZagDeltaInt64(signed), encoding.physical));
+    }
+    return encodeU64Words(values, encoding);
+}
+
+function encodeU64Words(values: BigUint64Array, physical: Physical02): Stream02 {
     if (physical === Physical02.FastPfor128) {
         throw new Error("Encoding FastPFOR with 64-bit words is not supported yet");
     }

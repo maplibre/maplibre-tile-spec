@@ -24,7 +24,6 @@ import {
     decodeU8Stream02,
     Logical02,
     type PendingStream02,
-    type Physical02,
     type Stream02,
     StreamFamily02,
     StrLayout02,
@@ -72,8 +71,10 @@ function decodeScalars(
         case DataType02.Id:
         case DataType02.UInt32:
             return { type, values: decodeAndRecordU32(stream, encoding) };
-        case DataType02.Int32:
-            return { type, values: decodeZigZagInt32(decodeAndRecordU32(stream, encoding)) };
+        case DataType02.Int32: {
+            const words = decodeAndRecordU32(stream, encoding);
+            return { type, values: isDelta(stream) ? new Int32Array(words.buffer) : decodeZigZagInt32(words) };
+        }
         case DataType02.UInt8:
             return { type, values: decodeU8Stream02(stream) };
         case DataType02.Int8:
@@ -82,8 +83,10 @@ function decodeScalars(
         case DataType02.LongId:
         case DataType02.UInt64:
             return { type, values: decodeAndRecordU64(stream, encoding) };
-        case DataType02.Int64:
-            return { type, values: decodeZigZagInt64(decodeAndRecordU64(stream, encoding)) };
+        case DataType02.Int64: {
+            const words = decodeAndRecordU64(stream, encoding);
+            return { type, values: isDelta(stream) ? new BigInt64Array(words.buffer) : decodeZigZagInt64(words) };
+        }
         case DataType02.Float:
             return { type, values: decodeF32Stream02(stream) };
         case DataType02.Double:
@@ -126,7 +129,7 @@ function checkCount(numValues: number, count: number, streamName: string, source
 }
 
 /** Decodes an `Int32` stream and adds its physical encoding to `encoding`. */
-export function decodeAndRecordU32(stream: Stream02, encoding: Physical02[]): Uint32Array {
+export function decodeAndRecordU32(stream: Stream02, encoding: ColumnEncoding02): Uint32Array {
     const words = decodeU32Stream02(stream);
     recordPhysical(stream, encoding);
     return words;
@@ -139,10 +142,20 @@ function decodeAndRecordU64(stream: Stream02, encoding: ColumnEncoding02): BigUi
     return words;
 }
 
+/** Whether `stream` is Delta-encoded, whose differences were zigzag-encoded in its own right, so its values are not again. */
+function isDelta({ header }: Stream02): boolean {
+    return header.logical === Logical02.Delta;
+}
+
+/** Adds the encoding of an integer stream that `decodeU32Stream02` or `decodeU64Stream02` accepted to `encoding`. */
 function recordPhysical({ header }: Stream02, encoding: ColumnEncoding02): void {
-    // Always true, since only logical None decodes so far, and its header has the field.
+    // Always true, since only logical None and Delta decode so far, and their headers have the field.
     if ("physical" in header) {
-        encoding.push(header.physical);
+        encoding.push(
+            header.logical === Logical02.Delta
+                ? { logical: Logical02.Delta, physical: header.physical }
+                : header.physical,
+        );
     }
 }
 

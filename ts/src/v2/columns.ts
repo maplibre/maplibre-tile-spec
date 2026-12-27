@@ -1,5 +1,5 @@
 import type BitVector from "../vector/flat/bitVector.ts";
-import { type Physical02, StreamFamily02 } from "./streamDecoder.ts";
+import { type IntEncoding02, StreamFamily02 } from "./streamDecoder.ts";
 
 /** The low nibble of a column's type byte. */
 export enum DataType02 {
@@ -155,4 +155,4 @@ export type Column02<T extends ColumnType02 = ColumnType02> = Values02<T> & {
  * the physical encoding of each of its `Int32` and `Int64` streams, in stored order, depth first for a nested column.
  * Such a stream holds the values of a 32-bit or 64-bit integer type, or the lengths of strings, lists or maps.
  */
-export type ColumnEncoding02 = Physical02[];
+export type ColumnEncoding02 = IntEncoding02[];

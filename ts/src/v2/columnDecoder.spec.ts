@@ -105,12 +105,12 @@ describe("decodeColumns02", () => {
             );
         });
 
-        it("throw not supported yet for Delta lengths", () => {
-            const deltaLengths = [0b0_001_10_00, 1, 0];
+        it("throw not supported yet for RLE lengths", () => {
+            const rleLengths = [0b0_010_00_00, 2, 1, 0];
             const emptyBlob = [RAW_BLOB, 0];
-            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...deltaLengths, ...emptyBlob);
+            const data = Uint8Array.of(1, ALL_PRESENT_STRING, 1, 0x73, ...rleLengths, ...emptyBlob);
             expect(() => decodeColumns02(data, new IntWrapper(0), 1, [])).toThrow(
-                "Decoding a Delta stream is not supported yet",
+                "Decoding a Rle stream is not supported yet",
             );
         });
     });
