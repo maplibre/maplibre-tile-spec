@@ -325,6 +325,20 @@ describe("encodeTile - ids and properties", () => {
         expect(decoded[1].properties.name).toBeUndefined();
     });
 
+    it("omits a property named after an object built-in from a feature without it", () => {
+        const decoded = roundTrip([
+            { geometry: point, properties: { constructor: "Eiffel" } },
+            { geometry: point, properties: { name: "bridge" } },
+        ]);
+        expect(decoded.map((feature) => feature.properties)).toEqual([{ constructor: "Eiffel" }, { name: "bridge" }]);
+    });
+
+    it("infers the type of a property named after an object built-in when propertyTypes does not name it", () => {
+        const properties = { constructor: "Eiffel", ratio: 0.5 };
+        const [decoded] = roundTrip([{ geometry: point, properties }], { propertyTypes: { ratio: "float" } });
+        expect(decoded.properties).toEqual(properties);
+    });
+
     it("round-trips several property columns at once", () => {
         const decoded = roundTrip([{ geometry: point, properties: { name: "alpha", count: 3, open: true } }]);
         expect(decoded[0].properties).toMatchObject({ name: "alpha", count: 3, open: true });

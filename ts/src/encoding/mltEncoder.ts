@@ -233,8 +233,8 @@ function encodeLayer(layer: ColumnLayer, options: EncodeOptions): Uint8Array {
 
     const { stringEncodings } = options;
     for (const name of propertyNames) {
-        const values = layer.properties.map((properties) => properties?.[name] ?? null);
-        const type = options.propertyTypes?.[name] ?? inferPropertyType(values);
+        const values = layer.properties.map((properties) => ownValue(properties, name) ?? null);
+        const type = ownValue(options.propertyTypes, name) ?? inferPropertyType(values);
 
         if (type === "map") {
             const { data, numStreams } = encodeMapPropertyColumn([values], options.mapOptions);
@@ -245,7 +245,7 @@ function encodeLayer(layer: ColumnLayer, options: EncodeOptions): Uint8Array {
 
         const nullable = values.some((value) => value === null);
         metadata.push(encodeTypeCode(scalarTypeCode(toScalarType(type), nullable)), encodeFieldName(name));
-        const stringEncoding = typeof stringEncodings === "string" ? stringEncodings : stringEncodings?.[name];
+        const stringEncoding = typeof stringEncodings === "string" ? stringEncodings : ownValue(stringEncodings, name);
         columns.push(encodePropertyColumn(type, values, nullable, stringEncoding));
     }
 
@@ -268,6 +268,12 @@ function collectPropertyNames(featureProperties: (Record<string, PropertyValue> 
         for (const name of Object.keys(properties ?? {})) names.add(name);
     }
     return [...names];
+}
+
+/** The value `record` holds under `name` itself, rather than a built-in every object inherits, such as `constructor`. */
+function ownValue<T>(record: Record<string, T> | undefined, name: string): T | undefined {
+    // biome-ignore lint/suspicious/noPrototypeBuiltins: the suggested Object.hasOwn is newer than the ES2020 target
+    return record && Object.prototype.hasOwnProperty.call(record, name) ? record[name] : undefined;
 }
 
 function inferPropertyType(values: PropertyValue[]): PropertyType {
