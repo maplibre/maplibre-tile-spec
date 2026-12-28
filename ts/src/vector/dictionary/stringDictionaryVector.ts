@@ -10,14 +10,30 @@ export class StringDictionaryVector extends VariableSizeVector<Uint8Array, strin
         dictionaryBuffer: Uint8Array,
         nullabilityBuffer?: BitVector,
         /** The entries decoded so far, since many features and the columns of a SharedDict tend to share one. */
-        private readonly decodedEntries: string[] = new Array(offsetBuffer.length),
+        private readonly decodedEntries: string[] = new Array(offsetBuffer.length - 1),
     ) {
         super(name, offsetBuffer, dictionaryBuffer, nullabilityBuffer ?? indexBuffer.length);
         this.indexBuffer = indexBuffer;
     }
 
+    /** The entry of {@link dictionary} that each feature has. It means nothing for a feature without a value. */
+    get codes(): Uint32Array {
+        return this.indexBuffer;
+    }
+
+    /** Every string once, so that a reader of whole columns can map {@link codes} instead of a string per feature. */
+    get dictionary(): readonly string[] {
+        for (let entry = 0; entry < this.decodedEntries.length; entry++) {
+            this.decodeEntry(entry);
+        }
+        return this.decodedEntries;
+    }
+
     protected getValueFromBuffer(index: number): string {
-        const entry = this.indexBuffer[index];
+        return this.decodeEntry(this.indexBuffer[index]);
+    }
+
+    private decodeEntry(entry: number): string {
         const decoded = this.decodedEntries[entry];
         if (decoded !== undefined) return decoded;
 
