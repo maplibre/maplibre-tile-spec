@@ -10,7 +10,14 @@ import { ObjectFlatVector } from "../vector/flat/objectFlatVector.ts";
 import { StringFlatVector } from "../vector/flat/stringFlatVector.ts";
 import type { IdVector } from "../vector/idVector.ts";
 import type Vector from "../vector/vector.ts";
-import { type Column02, DataType02, type IdDataType02, type NodeType02, type Strings02 } from "./columns.ts";
+import {
+    type Column02,
+    DataType02,
+    type IdDataType02,
+    type NodeType02,
+    type SharedDict02,
+    type Strings02,
+} from "./columns.ts";
 import { toFeatureValues02 } from "./nestedDecoder.ts";
 
 /** 64-bit ids come as doubles where they are known to stay within the safe integer range, as v1 decodes them. */
@@ -73,6 +80,30 @@ export function createPropertyVector(
         case DataType02.Map:
             return new ObjectFlatVector(name, toFeatureValues02(column, present ?? undefined), present ?? undefined);
     }
+}
+
+/**
+ * The children of a shared dictionary share its offsets and its decoded strings, so each entry is decoded once at most.
+ * `presents` holds the presence of each child.
+ */
+export function createSharedDictVectors(
+    { name, entries, children }: SharedDict02,
+    presents: readonly (BitVector | null)[],
+): StringDictionaryVector[] {
+    const offsets = lengthsToOffsets(entries.lengths);
+    const decodedEntries: string[] = new Array(entries.lengths.length);
+    return children.map((child, i) => {
+        const present = presents[i];
+        const indices = unpackNullable(child.codes, present, 0);
+        return new StringDictionaryVector(
+            name + child.name,
+            indices,
+            offsets,
+            entries.bytes,
+            present ?? undefined,
+            decodedEntries,
+        );
+    });
 }
 
 /** A feature without a value gets an empty string or code 0, hidden by its presence bit. */
