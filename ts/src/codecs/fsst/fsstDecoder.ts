@@ -20,6 +20,42 @@ function getDecodedLength(symbolLengths: Uint32Array, compressedData: Uint8Array
     return decodedLength;
 }
 
+/** The code that says the next byte is a literal, so symbols are numbered `0` to `254`. */
+const ESCAPE_MARKER = 255;
+const MAX_SYMBOL_LENGTH = 8;
+
+/** Throws unless there are at most 255 symbols of at most 8 bytes, all inside `symbols`. */
+export function checkSymbolTable(symbols: Uint8Array, symbolLengths: Uint32Array): void {
+    if (symbolLengths.length > ESCAPE_MARKER) {
+        throw new Error(`An FSST symbol table holds at most ${ESCAPE_MARKER} symbols, not ${symbolLengths.length}`);
+    }
+    let end = 0;
+    for (let i = 0; i < symbolLengths.length; i++) {
+        if (symbolLengths[i] > MAX_SYMBOL_LENGTH) {
+            throw new Error(`FSST symbol ${i} is ${symbolLengths[i]} bytes long, more than ${MAX_SYMBOL_LENGTH}`);
+        }
+        end += symbolLengths[i];
+    }
+    if (end > symbols.length) {
+        throw new Error(`The FSST symbols take ${end} bytes, but their table holds ${symbols.length}`);
+    }
+}
+
+/** Throws unless every code of `compressedData` names one of the `symbolCount` symbols or escapes a byte that follows it. */
+export function checkFsstCodes(compressedData: Uint8Array, symbolCount: number): void {
+    for (let i = 0; i < compressedData.length; i++) {
+        const code = compressedData[i];
+        if (code === ESCAPE_MARKER) {
+            i++;
+            if (i === compressedData.length) {
+                throw new Error("The FSST data ends on an escape marker, without the byte it escapes");
+            }
+        } else if (code >= symbolCount) {
+            throw new Error(`FSST code ${code} at byte ${i} is past the ${symbolCount} symbols`);
+        }
+    }
+}
+
 /**
  * Decode FSST compressed data
  *

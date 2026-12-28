@@ -234,10 +234,25 @@ describe("decodeColumns02", () => {
             );
         });
 
-        it("throw not supported yet for the FSST kind", () => {
-            expect(() => decodeColumns02(Uint8Array.of(1, 0x1f), new IntWrapper(0), 1, [])).toThrow(
-                "An FSST v2 shared dictionary is not supported yet",
-            );
+        // The tile `props_shared_dict_sp` covers this once front coding decodes.
+        it("of the FSST kind hold their entries expanded, beside the symbol table", () => {
+            const fsstSharedDict = 0x1f;
+            const lengths3And1 = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 2, 2, 3, 1];
+            const symbolBc = [EXPLICIT_COUNT_BIT | NONE_OVER_VARINT, 1, 1, 2, RAW_BLOB, 2, 0x62, 0x63];
+            const corpusABcD = [RAW_BLOB, 5, 0xff, 0x61, 0x00, 0xff, 0x64];
+            const data = Uint8Array.of(1, fsstSharedDict, 1, 0x6e, 0, ...lengths3And1, ...symbolBc, ...corpusABcD);
+            expect(decodeColumns02(data, new IntWrapper(0), 1, []).columns).toEqual([
+                {
+                    type: DataType02.SharedDict,
+                    name: "n",
+                    entries: {
+                        lengths: Uint32Array.of(3, 1),
+                        bytes: Uint8Array.of(0x61, 0x62, 0x63, 0x64),
+                        symbolTable: { lengths: Uint32Array.of(2), bytes: Uint8Array.of(0x62, 0x63) },
+                    },
+                    children: [],
+                },
+            ]);
         });
 
         it("reject kind 11, which is not a presence nibble past the shared fields", () => {

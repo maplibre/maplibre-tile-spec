@@ -9,6 +9,7 @@ import {
     PRESENCE_FIRST_SHARED,
     PRESENCE_LAST_SHARED,
     PRESENCE_STEP,
+    SHARED_DICT_FSST,
     SHARED_DICT_PLAIN,
 } from "./columnDecoder.ts";
 import {
@@ -20,6 +21,7 @@ import {
     type SharedDict02,
 } from "./columns.ts";
 import { encodeBody02 } from "./nestedEncoder.ts";
+import { StrLayout02 } from "./streamDecoder.ts";
 import {
     checkValueCount02,
     createNextPhysical02,
@@ -37,8 +39,8 @@ const MAX_VARINT32_BYTES = 5;
  * An 8-bit column has no such stream and writes one raw byte per value.
  * A float column is written as raw floats.
  * A Bool column has no such stream either, and its data stream takes the smaller coding, as an inline presence field does.
- * Strings are written in the Dict layout if they have codes and the Plain one otherwise, over a raw blob.
- * A shared dictionary is written over a raw blob too.
+ * Strings are written as a dictionary if they have codes, and compressed if they have a symbol table.
+ * No blob is front-coded.
  * Value counts are left implied wherever the position implies them, and inline presence fields use the smaller coding.
  * An inline field with every bit set stays inline, as in `prop_i8`, rather than becoming nibble 0.
  * `featureCount` and `sharedPresence` are not checked against the layer header.
@@ -102,7 +104,7 @@ function encodeSharedDict(
     sharedCounts: readonly number[],
 ): Uint8Array {
     const parts = [
-        Uint8Array.of(SHARED_DICT_PLAIN | type),
+        Uint8Array.of((entries.symbolTable === undefined ? SHARED_DICT_PLAIN : SHARED_DICT_FSST) | type),
         encodeName02(name),
         encodeCount(children.length),
         encodeEntries02(entries, nextPhysical, `shared dictionary "${name}"`),
@@ -115,7 +117,7 @@ function encodeSharedDict(
             Uint8Array.of(presenceBits | DataType02.String),
             encodeName02(child.name),
             bytes,
-            encodeCodes02(child.codes, entries.lengths.length, nextPhysical, count, what),
+            encodeCodes02(child.codes, entries.lengths.length, StrLayout02.Dict, nextPhysical, count, what),
         );
     }
     return concatenateBuffers(...parts);

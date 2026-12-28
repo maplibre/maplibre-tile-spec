@@ -153,6 +153,22 @@ describe("encodeColumns02 strings", () => {
 });
 
 describe("encodeColumns02 shared dictionaries", () => {
+    it("writes a compressed shared dictionary that decodes back the same", () => {
+        const dictionary: SharedDict02 = {
+            type: DataType02.SharedDict,
+            name: "name:",
+            entries: {
+                lengths: Uint32Array.of(1, 2),
+                bytes: Uint8Array.of(0x61, 0x62, 0x63),
+                symbolTable: { lengths: Uint32Array.of(2), bytes: Uint8Array.of(0x62, 0x63) },
+            },
+            children: [{ name: "de", presence: { kind: "all" }, codes: Uint32Array.of(1, 0) }],
+        };
+        const encodings = [[Physical02.VarInt, Physical02.None, Physical02.FastPfor128]];
+        const bytes = encodeColumns02([dictionary], encodings, 2);
+        expect(decodeColumns02(bytes, new IntWrapper(0), 2, [])).toEqual({ columns: [dictionary], encodings });
+    });
+
     it("writes each stream in its own physical encoding, and all of it decodes back the same", () => {
         const dictionary: SharedDict02 = {
             type: DataType02.SharedDict,
@@ -383,6 +399,23 @@ describe("encodeColumns02 refuses", () => {
         };
         expect(() => encodeColumns02([column], [], 1)).toThrow(
             'The lengths of column "s" cover 1 of its 2 bytes of strings',
+        );
+    });
+
+    it("a symbol table whose lengths run past its bytes", () => {
+        const column: Column02 = {
+            type: DataType02.String,
+            name: "s",
+            presence: { kind: "all" },
+            values: {
+                codes: undefined,
+                lengths: Uint32Array.of(1),
+                bytes: Uint8Array.of(0x61),
+                symbolTable: { lengths: Uint32Array.of(2), bytes: Uint8Array.of(0x61) },
+            },
+        };
+        expect(() => encodeColumns02([column], [], 1)).toThrow(
+            "The FSST symbols take 2 bytes, but their table holds 1",
         );
     });
 
