@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::io::BufRead;
 
-use anyhow::{Result as AnyResult, bail};
+use anyhow::{Context as _, Result as AnyResult, bail};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use serde_json::Map;
@@ -135,7 +135,10 @@ pub fn parse<R: BufRead>(reader: R) -> AnyResult<SourceDocument> {
                 return Ok(parser.document);
             }
             Ok(_) => {}
-            Err(e) => bail!("invalid XML at byte {}: {e}", xml.buffer_position()),
+            Err(e) => {
+                return Err(e)
+                    .with_context(|| format!("invalid XML at byte {}", xml.buffer_position()));
+            }
         }
     }
 }
