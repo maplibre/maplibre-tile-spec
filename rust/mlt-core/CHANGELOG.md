@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.30.1...rust-mlt-core-v0.31.0) - 2027-01-01
+
+### Other
+
+- *(errors)* [**breaking**] make MltError a third smaller in Wasm ([#2452](https://github.com/maplibre/maplibre-tile-spec/pull/2452))
+
 ## [0.30.1](https://github.com/maplibre/maplibre-tile-spec/compare/rust-mlt-core-v0.30.0...rust-mlt-core-v0.30.1) - 2026-12-23
 
 ### Fixed
