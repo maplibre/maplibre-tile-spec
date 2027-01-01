@@ -108,7 +108,7 @@ fn convert(kind: PropKind, name: &str, value: &Value) -> MltResult<PropValue> {
     };
     converted.ok_or_else(|| MltError::PropertyValueMismatch {
         name: name.into(),
-        value: value.to_string(),
+        value: value.to_string().into(),
         kind,
     })
 }
