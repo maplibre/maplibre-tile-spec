@@ -82,6 +82,8 @@ pub use crate::decoder::{
 };
 #[cfg(feature = "full-encoding")]
 pub(crate) use crate::encoder::DictRange;
+#[cfg(any(feature = "decoding", feature = "fastpfor"))]
+pub use crate::errors::FastPforError;
 pub use crate::errors::{MltError, MltResult};
 #[cfg(feature = "simple-encoding")]
 pub use crate::layer_writer::{FeatureWriter, LayerWriter};

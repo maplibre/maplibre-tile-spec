@@ -42,10 +42,16 @@ harness = false
 required-features = ["__private"]
 
 [features]
-default = ["decoding", "simple-encoding", "full-encoding"]
+default = ["decoding", "fastpfor", "simple-encoding", "full-encoding"]
 arbitrary = ["dep:arbitrary", "geo-types/arbitrary"]
-# Parse and decode MLT tiles.
-decoding = ["dep:fastpfor", "dep:integer-encoding", "dep:wide", "dep:zigzag"]
+# Parse and decode MLT tiles. Decodes FastPFOR streams with a compact built-in
+# pure-Rust decoder; enable `fastpfor` (on by default) to use the `fastpfor`
+# crate's unrolled/SIMD kernels instead.
+decoding = ["dep:integer-encoding", "dep:wide", "dep:zigzag"]
+# Use the `fastpfor` crate's unrolled/SIMD kernels for FastPFOR decoding
+# (faster on native, larger binary on Wasm). Enabled by `default` and
+# `full-encoding`.
+fastpfor = ["dep:fastpfor"]
 # Encode tiles with `Profile::FastEncoding`: one pass in the stored order, no FastPFOR, FSST, ALP or shared dictionaries.
 # `earcut` keeps `GeometryValues` triangulating the polygons pushed into a tessellated layout.
 simple-encoding = [
@@ -59,7 +65,7 @@ simple-encoding = [
 # Every encoder profile and setting: sorting, tessellation, FastPFOR, FSST, ALP and shared dictionaries.
 full-encoding = [
     "simple-encoding",
-    "dep:fastpfor",
+    "fastpfor",
     "dep:fsst-rs",
     "dep:union-find",
     "dep:xxhash-rust",

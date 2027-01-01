@@ -534,9 +534,9 @@ pub enum MltError {
     #[error("{triangles} triangles need {} indices, but the index stream holds {indices}", u64::from(*.triangles) * 3)]
     TriangleIndexCount { triangles: u32, indices: usize },
 
-    #[cfg(any(feature = "decoding", feature = "full-encoding"))]
+    #[cfg(any(feature = "decoding", feature = "fastpfor"))]
     #[error("FastPFor error: {0}")]
-    FastPfor(#[from] fastpfor::FastPForError),
+    FastPfor(#[from] FastPforError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("Serde JSON error: {0}")]
@@ -553,6 +553,70 @@ pub enum MltError {
     Mvt(#[from] fast_mvt::MvtError),
     #[error("MVT JSON value error: {0}")]
     MvtJsonValue(#[from] fast_mvt::MvtJsonValueError),
+}
+
+/// Errors reported by the `FastPFOR` codec.
+#[cfg(any(feature = "decoding", feature = "fastpfor"))]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum FastPforError {
+    /// The compressed input ended before all expected words, metadata, or exceptions were read.
+    #[error("Not enough data in the input buffer")]
+    NotEnoughData,
+    /// The output buffer could not hold the decoded values.
+    #[error("Output buffer too small")]
+    OutputBufferTooSmall,
+    /// The input length could not be represented by the codec.
+    #[error("Invalid input length {0}")]
+    InvalidInputLength(usize),
+    /// The declared value count exceeds the maximum that the input words can expand to.
+    #[error("Expected element count {expected} exceeds maximum {max}")]
+    ExpectedCountExceedsMax {
+        /// The expected count provided by the caller.
+        expected: usize,
+        /// The maximum allowed based on input size.
+        max: usize,
+    },
+    /// The stream decoded a different number of elements than declared.
+    #[error("Decoded {actual} elements, expected {expected}")]
+    DecodedCountMismatch {
+        /// Number of elements actually decoded.
+        actual: usize,
+        /// Expected count provided by the caller.
+        expected: usize,
+    },
+    /// Another error reported by the `fastpfor` crate.
+    #[error("{0}")]
+    Other(String),
+}
+
+#[cfg(feature = "fastpfor")]
+impl From<fastpfor::FastPForError> for FastPforError {
+    fn from(err: fastpfor::FastPForError) -> Self {
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "fastpfor::FastPForError is #[non_exhaustive] and carries encoder-only variants"
+        )]
+        match err {
+            fastpfor::FastPForError::NotEnoughData => Self::NotEnoughData,
+            fastpfor::FastPForError::OutputBufferTooSmall => Self::OutputBufferTooSmall,
+            fastpfor::FastPForError::InvalidInputLength(n) => Self::InvalidInputLength(n),
+            fastpfor::FastPForError::ExpectedCountExceedsMax { expected, max } => {
+                Self::ExpectedCountExceedsMax { expected, max }
+            }
+            fastpfor::FastPForError::DecodedCountMismatch { actual, expected } => {
+                Self::DecodedCountMismatch { actual, expected }
+            }
+            other => Self::Other(other.to_string()),
+        }
+    }
+}
+
+#[cfg(feature = "fastpfor")]
+impl From<fastpfor::FastPForError> for MltError {
+    fn from(err: fastpfor::FastPForError) -> Self {
+        Self::FastPfor(FastPforError::from(err))
+    }
 }
 
 impl From<MltError> for std::io::Error {
