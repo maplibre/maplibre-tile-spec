@@ -54,8 +54,8 @@ pub enum MltError {
     NestedPropertyValue { name: String },
     #[error("property {name:?} value {value} does not fit its {kind:?} column")]
     PropertyValueMismatch {
-        name: String,
-        value: String,
+        name: Box<str>,
+        value: Box<str>,
         kind: crate::tile::PropKind,
     },
     #[error("staged column {column} feature count mismatch: expected {expected}, got {actual}")]
