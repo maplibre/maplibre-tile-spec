@@ -804,12 +804,16 @@ fn broken_xml_fails_with_its_position() {
     Error: reading [TMP]/unclosed.gml
 
     Caused by:
-        invalid XML at byte 10: ill-formed document: expected `</b>`, but `</a>` was found
+        0: invalid XML at byte 10
+        1: ill-formed XML
+        2: expected `</b>`, but `</a>` was found
     ---
     Error: reading [TMP]/mismatched.gml
 
     Caused by:
-        invalid XML at byte 10: ill-formed document: expected `</b>`, but `</c>` was found
+        0: invalid XML at byte 10
+        1: ill-formed XML
+        2: expected `</b>`, but `</c>` was found
     ");
 }
 
