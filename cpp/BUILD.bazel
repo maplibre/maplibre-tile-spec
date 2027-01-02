@@ -41,11 +41,11 @@ cc_library(
     defines = [
         "MLT_WITH_JSON=0",
     ],
+    include_prefix = "",
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
     implementation_deps = [
         ":mlt_internal_headers",
         "//cpp/vendor/fastpfor",
     ],
-    include_prefix = "",
-    strip_include_prefix = "include",
-    visibility = ["//visibility:public"],
 )
