@@ -1,7 +1,13 @@
 import { encodeVarintInt32Value } from "../codecs/varint.ts";
 import IntWrapper from "../decoding/intWrapper.ts";
 import { concatenateBuffers, encodeUtf8Strings } from "../encoding/encodingUtils.ts";
-import type { ColumnGeometry, ColumnLayer, PropertyValue } from "../encoding/mltEncoder.ts";
+import type {
+    ColumnGeometry,
+    ColumnLayer,
+    EncodeOptions,
+    PropertyValue,
+    StringEncoding,
+} from "../encoding/mltEncoder.ts";
 import BitVector from "../vector/flat/bitVector.ts";
 import { GEOMETRY_TYPE } from "../vector/geometry/geometryType.ts";
 import {
@@ -55,7 +61,7 @@ type Shape =
  * A feature with no id leaves the id column without a value, and a property a feature does not have is absent from
  * that feature, as are the null fields of an object; a null list element is kept.
  */
-export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
+export function encodeColumnLayer02(layer: ColumnLayer, options: EncodeOptions): Uint8Array {
     const { header, geometry } = toGeometry02(layer);
     const columns: Column02[] = [];
     const encodings: ColumnEncoding02[] = [];
@@ -66,7 +72,7 @@ export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
         encodings.push([{ logical: Logical02.Delta, physical: Physical02.VarInt }]);
     }
     for (const [name, values] of collectValues(layer.properties)) {
-        columns.push(toPropertyColumn(name, values));
+        columns.push(toPropertyColumn(name, values, stringEncodingOf(options, name)));
         encodings.push([]);
     }
 
@@ -80,6 +86,11 @@ export function encodeColumnLayer02(layer: ColumnLayer): Uint8Array {
     );
     const tag = encodeVarint(V2_LAYER_TAG);
     return concatenateBuffers(encodeVarint(tag.length + body.length), tag, body);
+}
+
+function stringEncodingOf(options: EncodeOptions, name: string): StringEncoding {
+    const { stringEncodings } = options;
+    return (typeof stringEncodings === "string" ? stringEncodings : stringEncodings?.[name]) ?? "plain";
 }
 
 /**
@@ -267,7 +278,7 @@ function toBitVector(bits: boolean[]): BitVector {
     return new BitVector(bytes, bits.length);
 }
 
-function toPropertyColumn(name: string, values: PropertyValue[]): Column02 {
+function toPropertyColumn(name: string, values: PropertyValue[], stringEncoding: StringEncoding): Column02 {
     const present: boolean[] = new Array(values.length);
     const presentValues: Exclude<PropertyValue, null>[] = [];
     let shape: Shape = EMPTY;
@@ -278,7 +289,7 @@ function toPropertyColumn(name: string, values: PropertyValue[]): Column02 {
         presentValues.push(value);
         shape = mergeShapes(shape, shapeOf(value));
     }
-    const body = toValues(shape === EMPTY ? STRING : shape, presentValues);
+    const body = toValues(shape === EMPTY ? STRING : shape, presentValues, stringEncoding);
     return { ...body, name, presence: toColumnPresence(present, presentValues.length) };
 }
 
@@ -340,7 +351,7 @@ function mergeShapes(a: Shape, b: Shape): Shape {
 }
 
 /** The values of a column or node of `shape`, from the values present in it. */
-function toValues(shape: Shape, values: Exclude<PropertyValue, null>[]): Values02 {
+function toValues(shape: Shape, values: Exclude<PropertyValue, null>[], stringEncoding: StringEncoding): Values02 {
     switch (shape.kind) {
         case "bool":
             return { type: DataType02.Bool, values: toBitVector(values.map(Boolean)) };
@@ -352,7 +363,7 @@ function toValues(shape: Shape, values: Exclude<PropertyValue, null>[]): Values0
                 values: mapInto(new BigInt64Array(values.length), values, (value) => BigInt(value as number)),
             };
         case "uint64":
-            if (values.some((value) => (value as number | bigint) < 0)) return toValues(STRING, values);
+            if (values.some((value) => (value as number | bigint) < 0)) return toValues(STRING, values, stringEncoding);
             return {
                 type: DataType02.UInt64,
                 values: mapInto(new BigUint64Array(values.length), values, (value) => BigInt(value as number)),
@@ -361,11 +372,11 @@ function toValues(shape: Shape, values: Exclude<PropertyValue, null>[]): Values0
             return { type: DataType02.Double, values: mapInto(new Float64Array(values.length), values, Number) };
         case "string":
         case "empty":
-            return { type: DataType02.String, values: toPlainStrings(values.map(toText)) };
+            return { type: DataType02.String, values: toStrings(values.map(toText), stringEncoding) };
         case "list":
-            return toList(shape.element, values as PropertyValue[][]);
+            return toList(shape.element, values as PropertyValue[][], stringEncoding);
         case "struct":
-            return toStruct(shape.fields, values as Record<string, PropertyValue>[]);
+            return toStruct(shape.fields, values as Record<string, PropertyValue>[], stringEncoding);
     }
 }
 
@@ -378,44 +389,76 @@ function bigintReplacer(_key: string, value: unknown): unknown {
     return typeof value === "bigint" ? value.toString() : value;
 }
 
-function toList(element: Shape, lists: PropertyValue[][]): Values02 {
+function toList(element: Shape, lists: PropertyValue[][], stringEncoding: StringEncoding): Values02 {
     const lengths = mapInto(new Uint32Array(lists.length), lists, (list) => list.length);
     const entries = lists.flat();
-    return { type: DataType02.List, values: { lengths, element: toNode(element, entries) } };
+    return { type: DataType02.List, values: { lengths, element: toNode(element, entries, stringEncoding) } };
 }
 
 /**
  * A struct with a field for every key any of `objects` has. Objects without a single key anywhere have no field to
  * write, so they go out as a map without entries.
  */
-function toStruct(fields: Map<string, Shape>, objects: Record<string, PropertyValue>[]): Values02 {
+function toStruct(
+    fields: Map<string, Shape>,
+    objects: Record<string, PropertyValue>[],
+    stringEncoding: StringEncoding,
+): Values02 {
     if (fields.size === 0) {
-        const keys = toPlainStrings([]);
-        const value = { ...toValues({ kind: "string" }, []), presence: undefined } as Node02;
+        const keys = toStrings([], "plain");
+        const value = { ...toValues({ kind: "string" }, [], stringEncoding), presence: undefined } as Node02;
         return { type: DataType02.Map, values: { lengths: new Uint32Array(objects.length), keys, value } };
     }
     const structFields: StructField02[] = [];
     for (const [key, values] of collectValues(objects)) {
         const shape = fields.get(key);
         // A key that is null in every object has no shape, and no field.
-        if (shape !== undefined) structFields.push({ ...toNode(shape, values), name: key });
+        if (shape !== undefined) structFields.push({ ...toNode(shape, values, stringEncoding), name: key });
     }
     return { type: DataType02.Struct, values: structFields };
 }
 
 /** A node holding one value per entry of `values`, a `null` one absent. */
-function toNode(shape: Shape, values: PropertyValue[]): Node02 {
+function toNode(shape: Shape, values: PropertyValue[], stringEncoding: StringEncoding): Node02 {
     const present = values.map((value) => value !== null);
     const body = toValues(
         shape.kind === "empty" ? { kind: "string" } : shape,
         values.filter((value) => value !== null),
+        stringEncoding,
     );
     return { ...body, presence: present.every(Boolean) ? undefined : toBitVector(present) } as Node02;
+}
+
+/** The strings as one blob, in the Dict layout where asked for and smaller, otherwise Plain. */
+function toStrings(strings: string[], stringEncoding: StringEncoding): Strings02 {
+    if (stringEncoding === "dictionary") {
+        const dictionary = toDictionary(strings);
+        if (dictionary !== null) return dictionary;
+    }
+    return toPlainStrings(strings);
 }
 
 function toPlainStrings(strings: string[]): Strings02 {
     const { bytes, lengths } = encodeUtf8Strings(strings);
     return { codes: undefined, lengths, bytes };
+}
+
+/** The strings as a dictionary and a code per string, or `null` where that is not smaller than writing them out. */
+function toDictionary(strings: string[]): Strings02 | null {
+    const codeOf = new Map<string, number>();
+    const distinct: string[] = [];
+    const codes = new Uint32Array(strings.length);
+    for (let i = 0; i < strings.length; i++) {
+        let code = codeOf.get(strings[i]);
+        if (code === undefined) {
+            code = distinct.length;
+            codeOf.set(strings[i], code);
+            distinct.push(strings[i]);
+        }
+        codes[i] = code;
+    }
+    if (distinct.length === strings.length) return null;
+    return { ...toPlainStrings(distinct), codes };
 }
 
 /**
